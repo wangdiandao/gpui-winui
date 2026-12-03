@@ -1,0 +1,112 @@
+# 组件规格
+
+[English](component.md) | 中文
+
+本文档规范 `gpui-winui` 的 WinUI 3 控件目录、视觉变体、状态契约、键盘与无障碍行为、`gpui-base` 底层原语映射及 Cargo 特性分组。所有控件语义遵循[锁定的 WinUI 3 规范](design-sources.zh.md#winui-3-规范)。
+
+<a id="shared-control-contracts"></a>
+
+## 通用控件契约
+
+GPUI WinUI 中的所有交互控件遵循以下统一基线：
+
+- **受控状态所有权：** 业务状态（`checked`、`selected`、`value`、`open`、`active_key`）由调用方持有，控件通过类型化回调（`on_click`、`on_change`、`on_select`、`on_open_change`、`on_close_requested`）请求变更。
+- **Fluent 视觉状态：** 控件将 `gpui-base` 交互状态映射为 `Rest`、`PointerOver`、`Pressed`、`Disabled`、`Selected` 与 `KeyboardFocused`，禁用态一律压制悬停与按下样式。
+- **键盘焦点视觉：** 仅键盘焦点可见时，在控件外廓（`ControlCornerRadius` + 2 epx）绘制 WinUI 3 双层焦点描边（`FocusStrokeOuter` + `FocusStrokeInner`）；鼠标点击不留焦点框。
+- **密度与 RTL：** 控件尺寸自动响应当前 `WinUiTheme` / `ThemeScope` 的 `Density::Standard` 与 `Density::Compact`；水平插槽、箭头方向与键盘方向键遍历在 RTL 窗口中自动镜像。
+- **焦点与状态观测：** 交互控件支持 `.track_focus(&focus)` 绑定调用方持有的 `FocusHandle`，并支持 `.interaction_source(&source)` 进行被动状态观测。
+
+<a id="basic-input-and-selection"></a>
+
+## 基础输入与选择
+
+核心特性分组：`actions` 与 `selection`。
+
+| 组件 | 变体、结构与行为 | `gpui-base` 原语 | WinUI 3 参考 |
+| --- | --- | --- | --- |
+| `Button`、`HyperlinkButton` | `Standard`（带 `ControlElevationBorder`）、`Accent`（`AccentFillDefault` + `AccentControlElevationBorder`）与 `Subtle`（静止透明、悬停 `SubtleFillSecondary`）。支持前置/后置图标、自定义 `.content(element)`、保持静止宽度的受控 `.loading(bool)` 忙碌态，以及采用强调色文本样式的 `HyperlinkButton`。 | `gpui_base::Button`、`gpui_base::Link` | [Buttons](https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons) · [Hyperlinks](https://learn.microsoft.com/en-us/windows/apps/design/controls/hyperlinks) |
+| `RepeatButton` | 按下即触发 `on_click`，持续按住指针或 Space/Enter 超过 `delay`（默认 250 ms）后按 `interval`（默认 50 ms）重复触发；松开、移出、捕获丢失或按 `Escape` 立即取消。 | `gpui_base::Button` | [Buttons](https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons) |
+| `ToggleButton` | 受控布尔开关按钮，在 Standard 静止态与 Accent 选中态之间切换。 | `gpui_base::Toggle` | [Buttons](https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons) |
+| `DropDownButton` | 带有后置向下箭头的 Standard/Accent/Subtle 按钮，点击弹出锚定的 `MenuFlyout` 或 `Flyout`。 | `gpui_base::Button` + `Popover` | [Drop-down button](https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons#create-a-drop-down-button) |
+| `SplitButton`、`ToggleSplitButton` | 共享 `ControlCornerRadius` 外壳内由主操作段、1 epx 纵向分割线与次级下拉箭头段组成；两段各自拥有独立的激活回调与无障碍名称。 | `gpui_base::Button` / `Toggle` + `Popover` | [SplitButton](https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons#create-a-split-button) |
+| `CheckBox` | 二态（`Unchecked` / `Checked`）与三态（`Indeterminate`）复选框（`20 × 20 epx` 选框、4 epx 圆角），支持可选标签槽与带动画勾选/短横线的 `AccentFillDefault` 选中填充。 | `gpui_base::Checkbox` | [Check box](https://learn.microsoft.com/en-us/windows/apps/design/controls/checkbox) |
+| `RadioButton`、`RadioButtons` | 带内圆点缩放动画的 `20 × 20 epx` 圆形单选框；`RadioButtons` 提供可选标题、多列换行布局、单一漫游 Tab 停靠点（`Up`/`Down`/`Left`/`Right`/`Home`/`End`）并跳过禁用项。 | `gpui_base::Radio`、`RadioGroup` | [Radio button](https://learn.microsoft.com/en-us/windows/apps/design/controls/radio-button) |
+| `ToggleSwitch` | 胶囊轨道（`40 × 20 epx`）与随交互形变的圆点滑块（静止 `12 epx` → 悬停 `14 epx` → 按下微拉长），支持可选标题与本地化开/关状态文案（`WinUiStrings`）。 | `gpui_base::Switch` | [Toggle switch](https://learn.microsoft.com/en-us/windows/apps/design/controls/toggles) |
+| `Slider` | 水平或垂直连续/步进滑块：`4 epx` 圆角轨道、`AccentFillDefault` 激活段、带扩展内圆点的 `20 × 20 epx` 圆形滑块、可选标题、刻度线（`TopLeft`/`BottomRight`/`Outside`/`Inline`）及实时数值 `ToolTip`；支持 `Home`/`End`/`PageUp`/`PageDown` 与 `Escape` 拖拽取消。 | `gpui_base::slider::SliderState` | [Slider](https://learn.microsoft.com/en-us/windows/apps/design/controls/slider) |
+| `RatingControl` | 1–N 星级评分控件，支持可清空的整数/半星/小数评分、占位评分展示、说明文字槽、悬停预览及左右方向键步进。 | 自定义 + `gpui_base::FocusableExt` | [Rating control](https://learn.microsoft.com/en-us/windows/apps/design/controls/rating) |
+| `ComboBox` | 不可编辑选择框与可编辑下拉框，提供可选标题、占位提示、Acrylic 下拉 `Flyout`、选中项强调胶囊、支持输入法的键盘过滤及关闭回焦。 | `gpui_base::Select` / `Input` + `Popup` | [ComboBox](https://learn.microsoft.com/en-us/windows/apps/design/controls/combo-box) |
+
+<a id="text-and-numeric-inputs"></a>
+
+## 文本与数值输入
+
+核心特性分组：`inputs`。
+
+| 组件 | 变体、结构与行为 | `gpui-base` 原语 | WinUI 3 参考 |
+| --- | --- | --- | --- |
+| `TextBlock` | 主题化只读文本，提供全部 9 档 Windows `TypeRole` 快捷构造（`caption` 至 `display`）、颜色覆盖、自动换行、截断（`CharacterEllipsis` / `WordEllipsis`）、`max_lines` 以及可选中变体。 | GPUI 文本 + `gpui_base::SelectableText` | [TextBlock](https://learn.microsoft.com/en-us/windows/apps/design/controls/text-block) |
+| `TextBox` | 单行与多行（`accepts_return`）文本输入框，采用 `TextControlElevationBorder`（底边 1 epx 强描边，聚焦强化为 2 epx `AccentFillDefault`），提供可选标题、占位提示、说明/校验信息、聚焦且非空时的内联清除（`×`）按钮、前置/后置槽及完整输入法/剪贴板集成。 | `gpui_base::input::{InputState, TextareaState}` | [TextBox](https://learn.microsoft.com/en-us/windows/apps/design/controls/text-box) |
+| `PasswordBox` | 复用 `gpui-base` 固定圆点脱敏掩码（`text_for_range` 输入法安全），支持 `PasswordRevealMode`（`Peek` 按住显示按钮、`Hidden`、`Visible`）、可选标题与占位符。 | `gpui_base::input::InputState` | [PasswordBox](https://learn.microsoft.com/en-us/windows/apps/design/controls/password-box) |
+| `AutoSuggestBox` | 带可选搜索图标按钮与虚拟化建议下拉列表（`VirtualList`）的输入框，在输入法组合期间拦截回车/方向键避免误提交，提供 `TextChanged` / `SuggestionChosen` / `QuerySubmitted` 回调与稳定建议 ID。 | `gpui_base::input::InputState` + `Popup` + `VirtualList` | [AutoSuggestBox](https://learn.microsoft.com/en-us/windows/apps/design/controls/auto-suggest-box) |
+| `NumberBox` | 数值输入框，支持 `SpinButtonPlacementMode`（`Hidden`、`Inline`、`Compact`）、`small_change` / `large_change`、上下界钳制、循环步进、滚轮及 Up/Down/PageUp/PageDown 调整，以及应用自定义格式化/解析器。 | `gpui_base::NumberInput` | [NumberBox](https://learn.microsoft.com/en-us/windows/apps/design/controls/number-box) |
+
+<a id="surfaces-status-and-feedback"></a>
+
+## 表面、状态与反馈
+
+核心特性分组：`display`、`surfaces` 与 `feedback`。
+
+| 组件 | 变体、结构与行为 | `gpui-base` 原语 | WinUI 3 参考 |
+| --- | --- | --- | --- |
+| `Icon`、`FontIcon`、`PathIcon` | `Icon::new(IconName::...)` 渲染内置 Fluent UI System Icons SVG（Regular/Filled，继承插槽尺寸与颜色，按需 `.mirror_in_rtl(true)`）；`Icon::svg_data` 接收 `gpui-winui-icons` 或自定义 SVG；`FontIcon` 渲染系统字体字形码位（如 Windows 上的 `Segoe Fluent Icons`）；`PathIcon` 绘制自定义 GPUI 路径。 | GPUI SVG / 文本 / 路径 | [Icons](https://learn.microsoft.com/en-us/windows/apps/design/style/icons) |
+| `PersonPicture` | 圆形用户/联系人头像（`24`–`96 epx`），支持 `ObjectFit::Cover` 图片、自动首字母缩写回退、默认人像剪影、可选状态/计数 `InfoBadge` 以及 `Role::Image` 无障碍名称。 | `gpui_base::Avatar` | [PersonPicture](https://learn.microsoft.com/en-us/windows/apps/design/controls/person-picture) |
+| `InfoBadge` | 锚定式或独立式通知徽章，支持 `Dot`、`Icon` 与 `Value(i32)` 形态，覆盖 `Attention`、`Informational`、`Success`、`Caution` 与 `Critical` 五种语义样式。 | 纯 GPUI 元素 | [InfoBadge](https://learn.microsoft.com/en-us/windows/apps/design/controls/info-badge) |
+| `InfoBar` | 内联或悬浮状态提示条，支持 `InfoBarSeverity`（`Informational`、`Success`、`Warning`、`Error`）、状态图标、标题、正文、可选操作按钮/链接槽、关闭按钮（`on_close`）以及 `Role::Status` / `Role::Alert` 实时语义。 | `gpui_base::Button`（关闭/操作） | [InfoBar](https://learn.microsoft.com/en-us/windows/apps/design/controls/infobar) |
+| `ProgressBar`、`ProgressRing` | 支持确定态（`0.0..=1.0`）、不确定态循环动画、`Paused`（警告色）与 `Error`（错误色）状态；不确定动画遵守减弱动效并在屏外或非活动窗口自动暂停。 | `gpui_base::Progress` | [Progress controls](https://learn.microsoft.com/en-us/windows/apps/design/controls/progress-controls) |
+| `ToolTip` | 高程层级 16（`ElevationLevel::Tooltip`）浮层，`ControlCornerRadius`（4 epx）配 `SurfaceStrokeFlyout`，支持悬停与键盘聚焦延时触发、逻辑方位与纯文本或富内容。 | `gpui_base::Tooltip` | [ToolTip](https://learn.microsoft.com/en-us/windows/apps/design/controls/tooltips) |
+| `Surface`、`Card`、`Border`、`Divider` | `Surface` / `Card` 层容器（`LayerFillDefault`、`CardBackgroundFillDefault`、`CardStrokeDefault`、`OverlayCornerRadius`/`ControlCornerRadius`，支持可选点击/选中交互）；`Border` 结构边框；1 epx 水平/垂直 `Divider`（`DividerStrokeDefault`）。 | `gpui_base::StyledExt` | [Layering](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/layering) |
+| `Expander` | 可折叠标题卡片与展开内容区（`ExpandDirection::Down` / `Up`），包含旋转指示箭头、250 ms 平滑展开动画与 `expanded` 无障碍状态。 | `gpui_base::Collapsible` | [Expander](https://learn.microsoft.com/en-us/windows/apps/design/controls/expander) |
+| `SplitView` | 双窗格容器（`Pane` + `Content`），支持 `Inline`、`Overlay`、`CompactInline` 与 `CompactOverlay` 四种展示模式以及逻辑 `Start`/`End` 侧边定位。 | `gpui_base::StyledExt` + 浮层遮罩 | [SplitView](https://learn.microsoft.com/en-us/windows/apps/design/controls/split-view) |
+| `ScrollBar`、`ScrollViewer` | WinUI 3 自动隐藏细条指示器（`2 epx`），指针悬停平滑展开为 `12 epx` 可交互轨道、圆角滑块与可选步进箭头按钮。 | `gpui_base::Scrollbar` | [ScrollViewer](https://learn.microsoft.com/en-us/windows/apps/design/controls/scroll-controls) |
+
+<a id="dialogs-and-flyouts"></a>
+
+## 对话框与浮出控件
+
+核心特性分组：`overlays`。
+
+| 组件 | 变体、结构与行为 | `gpui-base` 原语 | WinUI 3 参考 |
+| --- | --- | --- | --- |
+| `ContentDialog` | 居中于 `SmokeFillDefault` 遮罩之上的模态对话框（`ElevationLevel::Dialog` 128、`OverlayCornerRadius` 8 epx），包含 `Subtitle` 标题、可滚动正文及最多三个底部操作按钮（`Primary`、`Secondary`、`Close`），支持 `ContentDialogButton` 默认高亮（`Accent` 样式）、焦点陷阱、`Enter`/`Escape` 路由与关闭回焦。 | `gpui_base::Dialog` / `AlertDialog` + `FocusTrapElement` | [ContentDialog](https://learn.microsoft.com/en-us/windows/apps/design/controls/dialogs-and-flyouts/dialogs) |
+| `Flyout` | 轻触关闭的 Acrylic/高程瞬态浮层（`ElevationLevel::Flyout` 32、`OverlayCornerRadius` 8 epx），锚定目标并自动视口翻转，支持 `Escape` 关闭与 `ThemeScope` 继承。 | `gpui_base::Popover` | [Flyout](https://learn.microsoft.com/en-us/windows/apps/design/controls/dialogs-and-flyouts/flyouts) |
+| `MenuFlyout` | 上下文与命令菜单，支持 `MenuFlyoutItem`、`ToggleMenuFlyoutItem`、`RadioMenuFlyoutItem`、`MenuFlyoutSubItem`（级联子菜单）、`MenuFlyoutSeparator`、前置图标、后置快捷键提示（如 `Ctrl+S`）及方向键/Home/End 漫游导航。 | `gpui_base::Popover` + `Popup` | [Menus and context menus](https://learn.microsoft.com/en-us/windows/apps/design/controls/menus) |
+| `TeachingTip` | 目标指向式（带方向尾针）或非指向式引导浮层，支持顶部视觉区（hero content）、图标、标题、副标题、操作/关闭按钮以及 `is_light_dismiss_enabled` 开关。 | `gpui_base::Popover` / `Popup` | [TeachingTip](https://learn.microsoft.com/en-us/windows/apps/design/controls/dialogs-and-flyouts/teaching-tip) |
+
+<a id="navigation"></a>
+
+## 导航控件
+
+核心特性分组：`navigation`。
+
+| 组件 | 变体、结构与行为 | `gpui-base` 原语 | WinUI 3 参考 |
+| --- | --- | --- | --- |
+| `NavigationView` | 自适应应用壳层，支持 `Auto`、`Left`、`LeftCompact`、`LeftMinimal` 与 `Top` 五种面板模式（`641` / `1008 epx` 断点）。内置可选返回按钮、面板切换按钮、`AutoSuggestBox` 搜索槽、可展开层级 `NavigationViewItem`、`NavigationViewItemHeader`、`NavigationViewItemSeparator`、页脚项（如 Settings）、`InfoBadge`、紧凑模式 `ToolTip` 以及 WinUI 3 标志性的纵向/横向滑动强调色选中胶囊（`3 × 16 epx` / `16 × 3 epx`）。 | `gpui_base::FocusTrapElement`、`Popover`、`Tooltip`、`Scrollbar` | [NavigationView](https://learn.microsoft.com/en-us/windows/apps/design/controls/navigationview) |
+| `BreadcrumbBar` | 以逻辑右向箭头分隔的层级面包屑；空间不足时自动将前导层级折叠入省略号（`...`）`MenuFlyout` 并保持当前项可见。 | `gpui_base::Button` + `Popover` | [BreadcrumbBar](https://learn.microsoft.com/en-us/windows/apps/design/controls/breadcrumbbar) |
+| `TabView` | 专为与 `MicaAlt` `TitleBar` 融合设计的文档标签栏，支持 `TabWidthMode`（`Equal`、`SizeToContent`、`Compact`）、每标签图标/标题/关闭按钮、新建（`+`）按钮、溢出滚动按钮、首尾自定义槽以及 `Ctrl+Tab` / `Ctrl+W` 快捷键。 | `gpui_base::Tabs` | [TabView](https://learn.microsoft.com/en-us/windows/apps/design/controls/tab-view) |
+| `SelectorBar`、`Pivot` | 轻量级横向分段切换器（带底部滑动强调色胶囊的 `SelectorBar`）与标签页分区切换器（`Pivot`），支持 Left/Right/Home/End 漫游焦点。 | `gpui_base::Tabs` | [SelectorBar](https://learn.microsoft.com/en-us/windows/apps/design/controls/selectorbar) |
+
+<a id="optional-component-families"></a>
+
+## 可选组件族
+
+可选组件族位于 `gpui-winui-extras`，通过 `gpui-winui` 门面按需启用：
+
+| 特性 | 包含组件 | 设计摘要与 `gpui-base` 依托 |
+| --- | --- | --- |
+| `collections` | `ListView`、`GridView`、`TreeView`、`DataGrid`、`FlipView`、`PipsPager`、`SwipeControl`、`RefreshContainer` | `ListView` 与 `GridView` 基于 `gpui_base::VirtualList` 提供单选/多选/扩展选择、WinUI 选中胶囊与多选复选框覆盖层；`TreeView` 封装 `gpui_base::Tree` 提供层级展开箭头、父子联动勾选与漫游焦点；`DataGrid` 组合 `gpui_base::Table` + `VirtualList` 支持列排序与列宽调整；`FlipView` + `PipsPager` 提供分页画廊浏览；`SwipeControl` 与 `RefreshContainer` 提供手势与无障碍动作命令。 |
+| `menus-toolbars` | `MenuBar`、`CommandBar`、`CommandBarFlyout`、`AppBarButton`、`AppBarToggleButton`、`AppBarSeparator` | `MenuBar` 提供顶部横向菜单栏及悬停切换的 `MenuFlyout` 级联展开；`CommandBar` 呈现主命令（`DefaultLabelPosition`：`Bottom`/`Right`/`Collapsed`）并在宽度不足时自动将溢出主命令与次级命令折叠入 `...` `MenuFlyout`；`CommandBarFlyout` 将紧凑横向命令条与可展开纵向菜单组合。 |
+| `settings` | `SettingsCard`、`SettingsExpander` | Windows 11 设置页布局原语（`CardBackgroundFillDefault` + `CardStrokeDefault`、`ControlCornerRadius`、16 epx 内边距）：图标槽、主标题（`Body`）、副说明（`TextFillSecondary` 的 `Caption`）、尾部交互控件槽、可点击带箭头变体及可展开子设置项（基于 `Expander`）。 |
+| `date-time` | `CalendarView`、`CalendarDatePicker`、`DatePicker`、`TimePicker` | 基于 `gpui_base::Calendar`、`gpui_base::TimeField` 与 `jiff::civil::{Date, Time, Weekday}`。`CalendarView` 支持月/年/十年视图缩放、禁用日期与单/多选；`CalendarDatePicker` 将其锚定在浮层中；`DatePicker` 与 `TimePicker` 提供 WinUI 3 列选择器浮层，支持 12/24 小时制与分钟步长。 |
+| `color-picker` | `ColorPicker` | 基于 `gpui_base::ColorPicker`，提供二维色谱（方形或圆环）、明度/色相/透明度滑块、可选 Hex/RGB/HSV 数值输入与预览色块。 |
+| `rich-text` | `RichTextBlock`、`MarkdownView` | 基于 `gpui_base::SelectableText` 与 `gpui_base::TextView`，应用 Windows 排版阶梯、`AccentTextFillPrimary` 链接以及 WinUI 风格代码块/表格/提示框表面。 |
+| `window-chrome` | `TitleBar`、`CaptionButtons` | WinUI 3 自定义标题栏（承载搜索/标签时高 `48 epx`，紧凑模式 `32 epx`），包含返回按钮、应用图标、标题（`Caption`）、副标题、自定义内容槽与窗口控制按钮，融合 `Mica`/`MicaAlt` 背景、Windows 原生贴靠布局、macOS 交通灯留白与 Linux CSD/SSD 路由。 |

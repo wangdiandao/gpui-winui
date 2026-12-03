@@ -1,0 +1,112 @@
+# Components
+
+English | [中文](component.zh.md)
+
+This document specifies the WinUI 3 component catalog, visual variants, state contracts, keyboard and accessibility behavior, `gpui-base` backing primitives, and Cargo feature grouping for `gpui-winui`. All control semantics follow the [pinned WinUI 3 specification](design-sources.md#winui-3-specification).
+
+<a id="通用控件契约"></a>
+
+## Shared control contracts
+
+Every interactive control in GPUI WinUI adheres to a common behavioral baseline:
+
+- **Controlled ownership:** Domain state (`checked`, `selected`, `value`, `open`, `active_key`) belongs to the caller and is requested back via typed callbacks (`on_click`, `on_change`, `on_select`, `on_open_change`, `on_close_requested`).
+- **Fluent visual states:** Controls map `gpui-base` interaction states to `Rest`, `PointerOver`, `Pressed`, `Disabled`, `Selected`, and `KeyboardFocused`, suppressing hover/press styling when disabled.
+- **Keyboard focus visuals:** Keyboard focus draws WinUI 3's two-layer focus stroke (`FocusStrokeOuter` + `FocusStrokeInner`) outside the control bounds (`ControlCornerRadius` + 2 epx); mouse activation never leaves a focus ring.
+- **Density and RTL:** Sizing responds automatically to `Density::Standard` and `Density::Compact` from the active `WinUiTheme` / `ThemeScope`, and horizontal slots, chevrons, and keyboard arrow traversal mirror automatically in RTL windows.
+- **Focus & state observation:** Interactive controls support `.track_focus(&focus)` for caller-owned `FocusHandle`s and `.interaction_source(&source)` for passive state observation.
+
+<a id="基础输入与选择"></a>
+
+## Basic input and selection
+
+Core feature groups: `actions` and `selection`.
+
+| Component | Variants, anatomy, and behavior | `gpui-base` primitive | WinUI 3 reference |
+| --- | --- | --- | --- |
+| `Button`, `HyperlinkButton` | `Standard` (with `ControlElevationBorder`), `Accent` (`AccentFillDefault` + `AccentControlElevationBorder`), and `Subtle` (transparent rest, `SubtleFillSecondary` hover). Supports leading/trailing icons, custom `.content(element)`, controlled `.loading(bool)` busy state preserving resting width, and `HyperlinkButton` accent-text link presentation. | `gpui_base::Button`, `gpui_base::Link` | [Buttons](https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons) · [Hyperlinks](https://learn.microsoft.com/en-us/windows/apps/design/controls/hyperlinks) |
+| `RepeatButton` | Fires `on_click` on press and repeats after `delay` (default 250 ms) at `interval` (default 50 ms) while held via pointer or Space/Enter; cancels cleanly on release, leave, capture loss, or `Escape`. | `gpui_base::Button` | [Buttons](https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons) |
+| `ToggleButton` | Controlled `checked` boolean toggle switching between Standard rest and Accent checked fills. | `gpui_base::Toggle` | [Buttons](https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons) |
+| `DropDownButton` | Standard/Accent/Subtle button paired with a trailing chevron that anchors a `MenuFlyout` or `Flyout`. | `gpui_base::Button` + `Popover` | [Drop-down button](https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons#create-a-drop-down-button) |
+| `SplitButton`, `ToggleSplitButton` | Primary action segment + 1 epx vertical divider + secondary flyout chevron segment inside a shared `ControlCornerRadius` shell; each segment exposes independent activation and accessible naming. | `gpui_base::Button` / `Toggle` + `Popover` | [SplitButton](https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons#create-a-split-button) |
+| `CheckBox` | 2-state (`Unchecked` / `Checked`) and 3-state (`Indeterminate`) checkbox (`20 × 20 epx` indicator, 4 epx radius), optional label slot, and `AccentFillDefault` checked box with animated checkmark/dash. | `gpui_base::Checkbox` | [Check box](https://learn.microsoft.com/en-us/windows/apps/design/controls/checkbox) |
+| `RadioButton`, `RadioButtons` | Circular `20 × 20 epx` indicator with animated inner dot; `RadioButtons` provides optional header, multi-column wrapping layout, single roving Tab stop (`Up`/`Down`/`Left`/`Right`/`Home`/`End`), and disabled-item skipping. | `gpui_base::Radio`, `RadioGroup` | [Radio button](https://learn.microsoft.com/en-us/windows/apps/design/controls/radio-button) |
+| `ToggleSwitch` | Pill track (`40 × 20 epx`) with scaling inner thumb (`12 epx` rest → `14 epx` hover → elongated on press), optional header, and localized On/Off content label (`WinUiStrings`). | `gpui_base::Switch` | [Toggle switch](https://learn.microsoft.com/en-us/windows/apps/design/controls/toggles) |
+| `Slider` | Horizontal or vertical continuous/stepped slider with `4 epx` rounded track, `AccentFillDefault` active fill, `20 × 20 epx` circular thumb with expanding inner accent dot, optional header, tick marks (`TopLeft`/`BottomRight`/`Outside`/`Inline`), and live value `ToolTip`. Supports `Home`/`End`/`PageUp`/`PageDown` and `Escape` drag cancellation. | `gpui_base::slider::SliderState` | [Slider](https://learn.microsoft.com/en-us/windows/apps/design/controls/slider) |
+| `RatingControl` | 1–N star rating control supporting clearable integer/half/fractional values, placeholder rating display, caption slot, hover preview, and Left/Right keyboard stepping. | Custom + `gpui_base::FocusableExt` | [Rating control](https://learn.microsoft.com/en-us/windows/apps/design/controls/rating) |
+| `ComboBox` | Non-editable selection box and editable variant with optional header, placeholder, Acrylic dropdown `Flyout`, selected item accent pill, type-ahead/IME-safe filtering, and focus restoration on close. | `gpui_base::Select` / `Input` + `Popup` | [ComboBox](https://learn.microsoft.com/en-us/windows/apps/design/controls/combo-box) |
+
+<a id="文本与数值输入"></a>
+
+## Text and numeric inputs
+
+Core feature group: `inputs`.
+
+| Component | Variants, anatomy, and behavior | `gpui-base` primitive | WinUI 3 reference |
+| --- | --- | --- | --- |
+| `TextBlock` | Non-editable themed text supporting all 9 Windows `TypeRole` shorthands (`caption` through `display`), color role override, wrapping, truncation (`CharacterEllipsis` / `WordEllipsis`), `max_lines`, and optional selection mode. | GPUI text + `gpui_base::SelectableText` | [TextBlock](https://learn.microsoft.com/en-us/windows/apps/design/controls/text-block) |
+| `TextBox` | Single-line and multiline (`accepts_return`) text input with `TextControlElevationBorder` (1 epx bottom accent line strengthening to 2 epx `AccentFillDefault` on focus), optional header, placeholder, description/validation text, inline clear (`×`) button when focused and non-empty, leading/trailing slots, and IME/clipboard integration. | `gpui_base::input::{InputState, TextareaState}` | [TextBox](https://learn.microsoft.com/en-us/windows/apps/design/controls/text-box) |
+| `PasswordBox` | Masked text input using `gpui-base` fixed-bullet redaction (IME-safe `text_for_range`), supporting `PasswordRevealMode` (`Peek` hold-to-reveal button, `Hidden`, `Visible`), optional header, and placeholder. | `gpui_base::input::InputState` | [PasswordBox](https://learn.microsoft.com/en-us/windows/apps/design/controls/password-box) |
+| `AutoSuggestBox` | Text input with optional query icon button and virtualized dropdown suggestion list (`VirtualList`), IME composition veto for Enter/Arrow keys, `TextChanged` / `SuggestionChosen` / `QuerySubmitted` callbacks, and stable suggestion IDs. | `gpui_base::input::InputState` + `Popup` + `VirtualList` | [AutoSuggestBox](https://learn.microsoft.com/en-us/windows/apps/design/controls/auto-suggest-box) |
+| `NumberBox` | Numeric input with `SpinButtonPlacementMode` (`Hidden`, `Inline`, `Compact`), `small_change` / `large_change`, min/max clamping, wrap behavior, mouse-wheel and Up/Down/PageUp/PageDown stepping, and caller-supplied number formatting/parsing. | `gpui_base::NumberInput` | [NumberBox](https://learn.microsoft.com/en-us/windows/apps/design/controls/number-box) |
+
+<a id="表面状态与反馈"></a>
+
+## Surfaces, status, and feedback
+
+Core feature groups: `display`, `surfaces`, and `feedback`.
+
+| Component | Variants, anatomy, and behavior | `gpui-base` primitive | WinUI 3 reference |
+| --- | --- | --- | --- |
+| `Icon`, `FontIcon`, `PathIcon` | `Icon::new(IconName::...)` renders bundled Fluent UI System Icons SVGs (Regular/Filled, slot color/size inheritance, opt-in `.mirror_in_rtl(true)`). `Icon::svg_data` accepts `gpui-winui-icons` or custom SVGs; `FontIcon` renders OS glyph codepoints (e.g., `Segoe Fluent Icons` on Windows); `PathIcon` paints custom GPUI paths. | GPUI SVG / text / path | [Icons](https://learn.microsoft.com/en-us/windows/apps/design/style/icons) |
+| `PersonPicture` | Circular user/contact avatar (`24`–`96 epx`) with image + `ObjectFit::Cover`, automatic initials fallback, default person silhouette, optional status/count `InfoBadge`, and `Role::Image` accessible labeling. | `gpui_base::Avatar` | [PersonPicture](https://learn.microsoft.com/en-us/windows/apps/design/controls/person-picture) |
+| `InfoBadge` | Anchored or standalone notification indicator in `Dot`, `Icon`, or `Value(i32)` forms across `Attention`, `Informational`, `Success`, `Caution`, and `Critical` semantic styles. | Pure GPUI element | [InfoBadge](https://learn.microsoft.com/en-us/windows/apps/design/controls/info-badge) |
+| `InfoBar` | Inline or floating status banner with `InfoBarSeverity` (`Informational`, `Success`, `Warning`, `Error`), severity glyph, title, message, optional action button/link slot, closable button (`on_close`), and `Role::Status` / `Role::Alert` live semantics. | `gpui_base::Button` (dismiss/action) | [InfoBar](https://learn.microsoft.com/en-us/windows/apps/design/controls/infobar) |
+| `ProgressBar`, `ProgressRing` | Determinate (`0.0..=1.0`), indeterminate animated loop, `Paused` (caution color), and `Error` (critical color) states. Indeterminate animations honor reduced motion and pause automatically when off-screen or inactive. | `gpui_base::Progress` | [Progress controls](https://learn.microsoft.com/en-us/windows/apps/design/controls/progress-controls) |
+| `ToolTip` | Elevated (`ElevationLevel::Tooltip`, 16) surface with `ControlCornerRadius` (4 epx), `SurfaceStrokeFlyout`, hover and keyboard-focus display delays, logical placement, and text or rich content. | `gpui_base::Tooltip` | [ToolTip](https://learn.microsoft.com/en-us/windows/apps/design/controls/tooltips) |
+| `Surface`, `Card`, `Border`, `Divider` | `Surface` / `Card` layers (`LayerFillDefault`, `CardBackgroundFillDefault`, `CardStrokeDefault`, `OverlayCornerRadius` / `ControlCornerRadius`, optional clickable/selectable interaction); `Border` structural frame; horizontal/vertical `Divider` (`DividerStrokeDefault`, 1 epx). | `gpui_base::StyledExt` | [Layering](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/layering) |
+| `Expander` | Collapsible header card + expandable content body (`ExpandDirection::Down` / `Up`), animated chevron rotation and smooth 250 ms reveal, accessible `expanded` state. | `gpui_base::Collapsible` | [Expander](https://learn.microsoft.com/en-us/windows/apps/design/controls/expander) |
+| `SplitView` | Two-pane container (`Pane` + `Content`) supporting `Inline`, `Overlay`, `CompactInline`, and `CompactOverlay` display modes and logical `Start`/`End` pane placement. | `gpui_base::StyledExt` + overlay backdrop | [SplitView](https://learn.microsoft.com/en-us/windows/apps/design/controls/split-view) |
+| `ScrollBar`, `ScrollViewer` | WinUI 3 auto-hiding panning indicator (`2 epx` thin bar) that smoothly expands on pointer hover into a `12 epx` interactive track with rounded thumb and optional step buttons. | `gpui_base::Scrollbar` | [ScrollViewer](https://learn.microsoft.com/en-us/windows/apps/design/controls/scroll-controls) |
+
+<a id="对话框与浮出控件"></a>
+
+## Dialogs and flyouts
+
+Core feature group: `overlays`.
+
+| Component | Variants, anatomy, and behavior | `gpui-base` primitive | WinUI 3 reference |
+| --- | --- | --- | --- |
+| `ContentDialog` | Modal dialog centered over a `SmokeFillDefault` scrim (`ElevationLevel::Dialog`, 128; `OverlayCornerRadius`, 8 epx) with title (`Subtitle`), scrollable body, and up to three footer buttons (`Primary`, `Secondary`, `Close`) with configurable `ContentDialogButton` default highlight (`Accent` style), focus trap, `Enter`/`Escape` routing, and focus restoration. | `gpui_base::Dialog` / `AlertDialog` + `FocusTrapElement` | [ContentDialog](https://learn.microsoft.com/en-us/windows/apps/design/controls/dialogs-and-flyouts/dialogs) |
+| `Flyout` | Light-dismiss Acrylic/elevated (`ElevationLevel::Flyout`, 32; `OverlayCornerRadius`, 8 epx) transient container anchored to a target with smart viewport flipping, `Escape` dismissal, and `ThemeScope` inheritance. | `gpui_base::Popover` | [Flyout](https://learn.microsoft.com/en-us/windows/apps/design/controls/dialogs-and-flyouts/flyouts) |
+| `MenuFlyout` | Contextual/command menu supporting `MenuFlyoutItem`, `ToggleMenuFlyoutItem`, `RadioMenuFlyoutItem`, `MenuFlyoutSubItem` (cascading submenus), `MenuFlyoutSeparator`, leading icons, trailing keyboard accelerator labels (e.g. `Ctrl+S`), and Up/Down/Left/Right/Home/End roving navigation. | `gpui_base::Popover` + `Popup` | [Menus and context menus](https://learn.microsoft.com/en-us/windows/apps/design/controls/menus) |
+| `TeachingTip` | Targeted (anchored with directional beak/tail) or non-targeted callout surface supporting hero content slot, icon, title, subtitle, action/close buttons, and `is_light_dismiss_enabled` toggle. | `gpui_base::Popover` / `Popup` | [TeachingTip](https://learn.microsoft.com/en-us/windows/apps/design/controls/dialogs-and-flyouts/teaching-tip) |
+
+<a id="导航控件"></a>
+
+## Navigation
+
+Core feature group: `navigation`.
+
+| Component | Variants, anatomy, and behavior | `gpui-base` primitive | WinUI 3 reference |
+| --- | --- | --- | --- |
+| `NavigationView` | Adaptive application shell supporting `Auto`, `Left`, `LeftCompact`, `LeftMinimal`, and `Top` pane display modes (`641` / `1008 epx` breakpoints). Includes optional back button, pane toggle, `AutoSuggestBox` slot, hierarchical expandable `NavigationViewItem`s, `NavigationViewItemHeader`, `NavigationViewItemSeparator`, footer items (e.g., Settings), `InfoBadge` attachment, `ToolTip`s in compact mode, and WinUI 3's animated vertical/horizontal accent selection pill (`3 × 16 epx` / `16 × 3 epx`). | `gpui_base::FocusTrapElement`, `Popover`, `Tooltip`, `Scrollbar` | [NavigationView](https://learn.microsoft.com/en-us/windows/apps/design/controls/navigationview) |
+| `BreadcrumbBar` | Horizontal path trail separated by logical chevrons; when constrained, collapses leading items into an ellipsis (`...`) `MenuFlyout` while keeping the current node visible. | `gpui_base::Button` + `Popover` | [BreadcrumbBar](https://learn.microsoft.com/en-us/windows/apps/design/controls/breadcrumbbar) |
+| `TabView` | Document tab strip designed to merge cleanly with `MicaAlt` `TitleBar` chrome. Supports `TabWidthMode` (`Equal`, `SizeToContent`, `Compact`), icon/title/close button per tab, add (`+`) button, overflow scroll buttons, header/footer slots, and `Ctrl+Tab` / `Ctrl+W` keyboard shortcuts. | `gpui_base::Tabs` | [TabView](https://learn.microsoft.com/en-us/windows/apps/design/controls/tab-view) |
+| `SelectorBar`, `Pivot` | Lightweight horizontal segmented view switcher with animated bottom accent pill (`SelectorBar`) and tabbed section switching (`Pivot`) with Left/Right/Home/End roving focus. | `gpui_base::Tabs` | [SelectorBar](https://learn.microsoft.com/en-us/windows/apps/design/controls/selectorbar) |
+
+<a id="可选组件族"></a>
+
+## Optional component families
+
+Optional families live in `gpui-winui-extras` and are activated individually on `gpui-winui`:
+
+| Feature | Components | Design summary and `gpui-base` backing |
+| --- | --- | --- |
+| `collections` | `ListView`, `GridView`, `TreeView`, `DataGrid`, `FlipView`, `PipsPager`, `SwipeControl`, `RefreshContainer` | `ListView` and `GridView` provide virtualized (`gpui_base::VirtualList`) single/multiple/extended selection with WinUI's accent selection pill and check-box multi-select overlay. `TreeView` wraps `gpui_base::Tree` with chevron disclosure, hierarchical selection propagation, and roving focus. `DataGrid` pairs `gpui_base::Table` + `VirtualList` with sortable column headers and resizable columns. `FlipView` + `PipsPager` provide paged gallery browsing; `SwipeControl` and `RefreshContainer` add gesture and accessible action commands. |
+| `menus-toolbars` | `MenuBar`, `CommandBar`, `CommandBarFlyout`, `AppBarButton`, `AppBarToggleButton`, `AppBarSeparator` | `MenuBar` renders a horizontal top-level menu bar with hover-switching `MenuFlyout` cascades. `CommandBar` renders primary commands (`DefaultLabelPosition`: `Bottom`, `Right`, `Collapsed`) and automatically overflows constrained commands alongside secondary commands into a `...` `MenuFlyout`. `CommandBarFlyout` combines a compact horizontal command strip with an expandable vertical menu. |
+| `settings` | `SettingsCard`, `SettingsExpander` | Windows 11 Settings layout primitives (`CardBackgroundFillDefault` + `CardStrokeDefault`, `ControlCornerRadius`, 16 epx padding): icon slot, header (`Body`), description (`Caption` in `TextFillSecondary`), trailing interactive content slot, clickable card variant with chevron, and expandable nested settings items (`Expander`-backed). |
+| `date-time` | `CalendarView`, `CalendarDatePicker`, `DatePicker`, `TimePicker` | Backed by `gpui_base::Calendar`, `gpui_base::TimeField`, and `jiff::civil::{Date, Time, Weekday}`. `CalendarView` supports Month/Year/Decade zoom views, blackout dates, and single/multiple selection; `CalendarDatePicker` anchors it in a flyout; `DatePicker` and `TimePicker` provide WinUI 3 column-selector flyouts supporting 12h/24h clocks and minute increments. |
+| `color-picker` | `ColorPicker` | Backed by `gpui_base::ColorPicker`. Provides 2D color spectrum (Box or Ring), value/hue/alpha sliders, optional hex/RGB/HSV numeric inputs, and color preview swatch. |
+| `rich-text` | `RichTextBlock`, `MarkdownView` | Backed by `gpui_base::SelectableText` and `gpui_base::TextView`, styled with the Windows type ramp, `AccentTextFillPrimary` links, and WinUI code/table/callout surfaces. |
+| `window-chrome` | `TitleBar`, `CaptionButtons` | WinUI 3 custom title bar (`48 epx` tall when hosting search/tabs, `32 epx` compact) with back button, app icon, title (`Caption`), subtitle, custom content slot, and platform caption buttons. Integrates with `Mica`/`MicaAlt` backdrops, native Windows Snap Layouts, macOS traffic-light insets, and Linux CSD/SSD routing. |
