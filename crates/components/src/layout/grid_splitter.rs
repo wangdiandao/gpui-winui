@@ -9,9 +9,9 @@ use gpui::{
 };
 use gpui_base::{StyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, Density, Direction, DragCapture, FocusVisual,
-    InteractionSource, InteractionState, apply_control_a11y, current_winui_theme,
-    resolve_color_role,
+    A11yDisabledExt as _, ColorRole, CornerRadiusRole, Density, Direction, DragCapture,
+    FocusVisual, InteractionSource, InteractionState, apply_control_a11y, current_winui_theme,
+    resolve_color_role, resolve_corners,
 };
 
 use crate::layout::Orientation;
@@ -287,6 +287,7 @@ impl RenderOnce for GridSplitter {
         };
 
         let focus_visual = show_focus_ring.then(|| FocusVisual::from_theme(&theme));
+        let layout_direction = theme.layout.direction;
         let cursor = if disabled {
             CursorStyle::Arrow
         } else {
@@ -490,7 +491,13 @@ impl RenderOnce for GridSplitter {
                 }
 
                 if let Some(focus) = focus_visual {
-                    focus.paint(bounds, Corners::all(px(4.0)), window);
+                    let focus_corners = resolve_corners(
+                        CornerRadiusRole::Control.shape(),
+                        f32::from(bounds.size.width),
+                        f32::from(bounds.size.height),
+                        layout_direction,
+                    );
+                    focus.paint(bounds, focus_corners, window);
                 }
 
                 if !disabled && drag_for_paint.read(cx).dragging {
