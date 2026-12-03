@@ -46,9 +46,9 @@
 | WinUI 控件模板 | 各控件的 `VisualStateManager` 状态迁移、指针/焦点/禁用状态与局部度量。 | [`microsoft/microsoft-ui-xaml` · `controls/dev/`](https://github.com/microsoft/microsoft-ui-xaml/tree/main/controls/dev) |
 | WinUI 3 Gallery | 交互式控件目录、Windows 11 布局范式与实时视觉对照参考。 | [`microsoft/WinUI-Gallery`](https://github.com/microsoft/WinUI-Gallery) |
 | Windows Community Toolkit | `SettingsCard` 与 `SettingsExpander` 等桌面设置页控件模式。 | [`CommunityToolkit/Windows`](https://github.com/CommunityToolkit/Windows) |
-| Fluent UI System Icons | MIT 许可的 Regular/Filled 矢量 SVG 图标，用于跨平台图标渲染而不打包专有 Windows 系统字体。 | [`microsoft/fluentui-system-icons`](https://github.com/microsoft/fluentui-system-icons) |
+| Fluent UI System Icons | Fluent 20×20 Regular/Filled 视觉语言参考；`crates/icons` 内嵌自研洁净室 Rust SVG 路径（Apache-2.0）并附带官方 `Segoe Fluent Icons` 与 WinUI 3 `Symbol` 码位映射，不打包专有 Windows 系统字体。 | [`microsoft/fluentui-system-icons`](https://github.com/microsoft/fluentui-system-icons) |
 
-将数值表写入 `tokens/winui.json` 或内嵌图标 SVG 时，需在 Token 数据文件与资源清单中精确登记上游提交哈希与文件 SHA-256 校验和。
+将数值表写入 `tokens/winui.json` 或原样引入第三方上游图标 SVG 文件时，需在 Token 数据文件与资源清单中精确登记上游提交哈希与文件 SHA-256 校验和。直接编写于 `crates/icons/src/svg/` 的洁净室几何 SVG 不复制上游二进制/矢量文件，其来源说明记录在 `crates/icons/src/lib.rs` 中。
 
 <a id="gpui-and-base"></a>
 

@@ -1,5 +1,5 @@
-//! Pure-Rust Fluent UI System Icons SVG catalog and `Segoe Fluent Icons`
-//! Unicode codepoints for GPUI WinUI.
+//! Pure-Rust Fluent UI System Icons SVG catalog, WinUI 3 [`Symbol`] mappings,
+//! and `Segoe Fluent Icons` Unicode codepoints for GPUI WinUI.
 //!
 //! This crate has **zero GPUI dependencies**. Every [`IconName`] resolves to
 //! clean, embedded 20×20 Fluent-style SVG assets in both [`IconVariant::Regular`]
@@ -7,9 +7,22 @@
 //! `resvg` renderer tints them cleanly via `.text_color(...)` on Windows,
 //! macOS, and Linux without bundling proprietary Windows fonts.
 //!
-//! For optional Windows `FontIcon` usage against the OS-installed
-//! `Segoe Fluent Icons` font, see [`SegoeGlyph`] (and the [`segoe_glyph`]
-//! module).
+//! # Asset Provenance
+//!
+//! - **Embedded SVGs (`src/svg/*.rs`):** Original clean-room 20×20 geometric SVG
+//!   paths authored directly in Rust following Microsoft's Fluent UI System Icons
+//!   design language (`20 × 20` viewBox, `1.5 epx` Regular stroke geometry,
+//!   rounded joins/caps, `fill="currentColor"`), distributed under this
+//!   repository's Apache-2.0 license rather than vendoring third-party SVG files
+//!   verbatim.
+//! - **Segoe Fluent Icons codepoints ([`SegoeGlyph`] / [`segoe_glyph`]):**
+//!   Follow Microsoft's official Segoe Fluent Icons specification
+//!   (<https://learn.microsoft.com/en-us/windows/apps/design/style/segoe-fluent-icons-font>)
+//!   without redistributing proprietary Windows system font binaries.
+//! - **WinUI 3 Symbols ([`Symbol`] / [`symbol`]):** Follow
+//!   `Microsoft.UI.Xaml.Controls.Symbol`
+//!   (<https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.controls.symbol>)
+//!   and resolve to both [`IconName`] SVGs and [`SegoeGlyph`] codepoints.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -19,9 +32,11 @@ use core::str::FromStr;
 
 pub mod segoe;
 mod svg;
+pub mod symbol;
 
 pub use segoe as segoe_glyph;
 pub use segoe::SegoeGlyph;
+pub use symbol::{ParseSymbolError, Symbol};
 
 /// Visual style variant of a Fluent UI System Icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -46,9 +61,9 @@ impl IconVariant {
 pub enum IconCategory {
     /// Navigation controls, chevrons, arrows, and overflow menus.
     Navigation,
-    /// Command bar actions, clipboard, editing, and document operations.
+    /// Command bar actions, clipboard, editing, text formatting, and document operations.
     Actions,
-    /// Input, media playback, status indicators, objects, and theme icons.
+    /// Input, media playback, status indicators, system, objects, and theme icons.
     MediaAndStatus,
     /// Windows 11 title bar caption icons (minimize, maximize, restore, close).
     WindowChrome,
@@ -100,8 +115,10 @@ pub enum IconName {
     MoreVertical,
     /// Open in new window / external link (mirrors in RTL).
     OpenInNew,
+    /// All apps 3×3 launcher grid.
+    AllApps,
 
-    // --- Actions & editing ---
+    // --- Actions, editing & RichEdit formatting ---
     /// Plus / add icon.
     Add,
     /// Minus / subtract icon.
@@ -126,6 +143,8 @@ pub enum IconName {
     Paste,
     /// Floppy disk save icon.
     Save,
+    /// Floppy disk save-as icon with pencil.
+    SaveAs,
     /// Curved undo arrow (mirrors in RTL).
     Undo,
     /// Curved redo arrow (mirrors in RTL).
@@ -154,8 +173,58 @@ pub enum IconName {
     Send,
     /// Paperclip attachment icon.
     Attach,
+    /// Printer icon.
+    Print,
+    /// Rename text cursor icon.
+    Rename,
+    /// Dashed select-all marquee icon.
+    SelectAll,
+    /// New folder with plus badge.
+    NewFolder,
+    /// New window with plus badge.
+    NewWindow,
+    /// Archive box icon.
+    Archive,
+    /// Bookmark ribbon icon.
+    Bookmark,
+    /// History clock with counter-clockwise arrow.
+    History,
+    /// Slashed unpin icon.
+    Unpin,
+    /// Bold text formatting (`B`).
+    Bold,
+    /// Italic text formatting (`I`).
+    Italic,
+    /// Underline text formatting (`U`).
+    Underline,
+    /// Strikethrough text formatting (`S`).
+    Strikethrough,
+    /// Align text left.
+    AlignLeft,
+    /// Align text center.
+    AlignCenter,
+    /// Align text right.
+    AlignRight,
+    /// Bulleted list formatting (mirrors in RTL).
+    BulletList,
+    /// Numbered list formatting (mirrors in RTL).
+    NumberedList,
+    /// Increase paragraph indent (mirrors in RTL).
+    IndentIncrease,
+    /// Decrease paragraph indent (mirrors in RTL).
+    IndentDecrease,
+    /// Font family (`T`) formatting icon.
+    Font,
+    /// Font size (`T` + small `T`) formatting icon.
+    FontSize,
+    /// Text highlighter pen icon.
+    Highlight,
+    /// Font color (`A` over bar) formatting icon.
+    FontColor,
+    /// Clear text formatting (slashed `T`).
+    ClearFormatting,
 
-    // --- Input, media & status ---
+    // --- Input, media, status & system ---
     /// Eye reveal icon (e.g., `PasswordBox` peek button).
     Eye,
     /// Slashed eye hide icon.
@@ -168,7 +237,7 @@ pub enum IconName {
     Warning,
     /// Error cross inside a circle.
     ErrorCircle,
-    /// Help question mark inside a circle.
+    /// Help question mark inside a circle (mirrors in RTL).
     QuestionCircle,
     /// Five-point star (e.g., `RatingControl`, favorites).
     Star,
@@ -206,6 +275,8 @@ pub enum IconName {
     Image,
     /// Source code angle brackets (`</>`).
     Code,
+    /// Command-line terminal prompt (`>_`).
+    Terminal,
     /// Meridians globe / web icon.
     Globe,
     /// Interlocking chain link icon.
@@ -228,14 +299,80 @@ pub enum IconName {
     Play,
     /// Media pause double-bar icon.
     Pause,
+    /// Media stop square icon.
+    Stop,
+    /// Media previous track icon (mirrors in RTL).
+    Previous,
+    /// Media next track icon (mirrors in RTL).
+    Next,
+    /// Media fast-forward icon (mirrors in RTL).
+    FastForward,
+    /// Media rewind icon (mirrors in RTL).
+    Rewind,
+    /// Media shuffle icon.
+    Shuffle,
+    /// Media repeat-all icon.
+    Repeat,
+    /// Media repeat-one icon.
+    RepeatOne,
+    /// Expand to full-screen icon.
+    FullScreen,
+    /// Exit full-screen / back-to-window icon.
+    ExitFullScreen,
+    /// Camera icon.
+    Camera,
+    /// Video camera icon.
+    Video,
+    /// Microphone icon.
+    Microphone,
     /// Speaker volume icon (mirrors in RTL).
     Volume,
     /// Muted speaker icon (mirrors in RTL).
     VolumeMute,
+    /// Closed captions (`CC`) icon.
+    ClosedCaption,
+    /// Headphones audio device icon.
+    Headphones,
     /// Bulleted list layout icon (mirrors in RTL).
     List,
     /// Four-tile grid layout icon.
     Grid,
+    /// Structured data table icon.
+    Table,
+    /// Application window frame icon.
+    Window,
+    /// Design ruler icon.
+    Design,
+    /// Motion / animation trails icon (mirrors in RTL).
+    Animation,
+    /// Stacked layers / elevation icon.
+    Layers,
+    /// Split dashboard / layout panes icon.
+    Layout,
+    /// Hardware keyboard icon.
+    Keyboard,
+    /// Cloud storage / sync icon.
+    Cloud,
+    /// Wi-Fi wireless signal icon.
+    Wifi,
+    /// Bluetooth wireless icon.
+    Bluetooth,
+    /// Accessibility / ease-of-access icon.
+    Accessibility,
+    /// Security shield icon.
+    Shield,
+    /// Calculator icon.
+    Calculator,
+    /// Battery status icon.
+    Battery,
+    /// Map pin / location icon.
+    Location,
+    /// Telephone handset icon.
+    Phone,
+    /// Chat / message bubble icon.
+    Chat,
+    /// Power button icon.
+    Power,
 
     // --- Window chrome caption icons ---
     /// Window minimize caption glyph.
@@ -267,7 +404,8 @@ impl IconName {
         Self::MoreHorizontal,
         Self::MoreVertical,
         Self::OpenInNew,
-        // Actions & editing
+        Self::AllApps,
+        // Actions, editing & RichEdit formatting
         Self::Add,
         Self::Subtract,
         Self::Dismiss,
@@ -280,6 +418,7 @@ impl IconName {
         Self::Cut,
         Self::Paste,
         Self::Save,
+        Self::SaveAs,
         Self::Undo,
         Self::Redo,
         Self::Refresh,
@@ -294,7 +433,32 @@ impl IconName {
         Self::ZoomOut,
         Self::Send,
         Self::Attach,
-        // Input, media & status
+        Self::Print,
+        Self::Rename,
+        Self::SelectAll,
+        Self::NewFolder,
+        Self::NewWindow,
+        Self::Archive,
+        Self::Bookmark,
+        Self::History,
+        Self::Unpin,
+        Self::Bold,
+        Self::Italic,
+        Self::Underline,
+        Self::Strikethrough,
+        Self::AlignLeft,
+        Self::AlignCenter,
+        Self::AlignRight,
+        Self::BulletList,
+        Self::NumberedList,
+        Self::IndentIncrease,
+        Self::IndentDecrease,
+        Self::Font,
+        Self::FontSize,
+        Self::Highlight,
+        Self::FontColor,
+        Self::ClearFormatting,
+        // Input, media, status & system
         Self::Eye,
         Self::EyeOff,
         Self::Info,
@@ -320,6 +484,7 @@ impl IconName {
         Self::Document,
         Self::Image,
         Self::Code,
+        Self::Terminal,
         Self::Globe,
         Self::Link,
         Self::Tag,
@@ -331,10 +496,43 @@ impl IconName {
         Self::Contrast,
         Self::Play,
         Self::Pause,
+        Self::Stop,
+        Self::Previous,
+        Self::Next,
+        Self::FastForward,
+        Self::Rewind,
+        Self::Shuffle,
+        Self::Repeat,
+        Self::RepeatOne,
+        Self::FullScreen,
+        Self::ExitFullScreen,
+        Self::Camera,
+        Self::Video,
+        Self::Microphone,
         Self::Volume,
         Self::VolumeMute,
+        Self::ClosedCaption,
+        Self::Headphones,
         Self::List,
         Self::Grid,
+        Self::Table,
+        Self::Window,
+        Self::Design,
+        Self::Animation,
+        Self::Layers,
+        Self::Layout,
+        Self::Keyboard,
+        Self::Cloud,
+        Self::Wifi,
+        Self::Bluetooth,
+        Self::Accessibility,
+        Self::Shield,
+        Self::Calculator,
+        Self::Battery,
+        Self::Location,
+        Self::Phone,
+        Self::Chat,
+        Self::Power,
         // Window chrome caption icons
         Self::WindowMinimize,
         Self::WindowMaximize,
@@ -361,6 +559,7 @@ impl IconName {
             Self::MoreHorizontal => "more-horizontal",
             Self::MoreVertical => "more-vertical",
             Self::OpenInNew => "open-in-new",
+            Self::AllApps => "all-apps",
             Self::Add => "add",
             Self::Subtract => "subtract",
             Self::Dismiss => "dismiss",
@@ -373,6 +572,7 @@ impl IconName {
             Self::Cut => "cut",
             Self::Paste => "paste",
             Self::Save => "save",
+            Self::SaveAs => "save-as",
             Self::Undo => "undo",
             Self::Redo => "redo",
             Self::Refresh => "refresh",
@@ -387,6 +587,31 @@ impl IconName {
             Self::ZoomOut => "zoom-out",
             Self::Send => "send",
             Self::Attach => "attach",
+            Self::Print => "print",
+            Self::Rename => "rename",
+            Self::SelectAll => "select-all",
+            Self::NewFolder => "new-folder",
+            Self::NewWindow => "new-window",
+            Self::Archive => "archive",
+            Self::Bookmark => "bookmark",
+            Self::History => "history",
+            Self::Unpin => "unpin",
+            Self::Bold => "bold",
+            Self::Italic => "italic",
+            Self::Underline => "underline",
+            Self::Strikethrough => "strikethrough",
+            Self::AlignLeft => "align-left",
+            Self::AlignCenter => "align-center",
+            Self::AlignRight => "align-right",
+            Self::BulletList => "bullet-list",
+            Self::NumberedList => "numbered-list",
+            Self::IndentIncrease => "indent-increase",
+            Self::IndentDecrease => "indent-decrease",
+            Self::Font => "font",
+            Self::FontSize => "font-size",
+            Self::Highlight => "highlight",
+            Self::FontColor => "font-color",
+            Self::ClearFormatting => "clear-formatting",
             Self::Eye => "eye",
             Self::EyeOff => "eye-off",
             Self::Info => "info",
@@ -412,6 +637,7 @@ impl IconName {
             Self::Document => "document",
             Self::Image => "image",
             Self::Code => "code",
+            Self::Terminal => "terminal",
             Self::Globe => "globe",
             Self::Link => "link",
             Self::Tag => "tag",
@@ -423,10 +649,43 @@ impl IconName {
             Self::Contrast => "contrast",
             Self::Play => "play",
             Self::Pause => "pause",
+            Self::Stop => "stop",
+            Self::Previous => "previous",
+            Self::Next => "next",
+            Self::FastForward => "fast-forward",
+            Self::Rewind => "rewind",
+            Self::Shuffle => "shuffle",
+            Self::Repeat => "repeat",
+            Self::RepeatOne => "repeat-one",
+            Self::FullScreen => "full-screen",
+            Self::ExitFullScreen => "exit-full-screen",
+            Self::Camera => "camera",
+            Self::Video => "video",
+            Self::Microphone => "microphone",
             Self::Volume => "volume",
             Self::VolumeMute => "volume-mute",
+            Self::ClosedCaption => "closed-caption",
+            Self::Headphones => "headphones",
             Self::List => "list",
             Self::Grid => "grid",
+            Self::Table => "table",
+            Self::Window => "window",
+            Self::Design => "design",
+            Self::Animation => "animation",
+            Self::Layers => "layers",
+            Self::Layout => "layout",
+            Self::Keyboard => "keyboard",
+            Self::Cloud => "cloud",
+            Self::Wifi => "wifi",
+            Self::Bluetooth => "bluetooth",
+            Self::Accessibility => "accessibility",
+            Self::Shield => "shield",
+            Self::Calculator => "calculator",
+            Self::Battery => "battery",
+            Self::Location => "location",
+            Self::Phone => "phone",
+            Self::Chat => "chat",
+            Self::Power => "power",
             Self::WindowMinimize => "window-minimize",
             Self::WindowMaximize => "window-maximize",
             Self::WindowRestore => "window-restore",
@@ -453,6 +712,7 @@ impl IconName {
             "more-horizontal" => Some(Self::MoreHorizontal),
             "more-vertical" => Some(Self::MoreVertical),
             "open-in-new" => Some(Self::OpenInNew),
+            "all-apps" => Some(Self::AllApps),
             "add" => Some(Self::Add),
             "subtract" => Some(Self::Subtract),
             "dismiss" => Some(Self::Dismiss),
@@ -465,6 +725,7 @@ impl IconName {
             "cut" => Some(Self::Cut),
             "paste" => Some(Self::Paste),
             "save" => Some(Self::Save),
+            "save-as" => Some(Self::SaveAs),
             "undo" => Some(Self::Undo),
             "redo" => Some(Self::Redo),
             "refresh" => Some(Self::Refresh),
@@ -479,6 +740,31 @@ impl IconName {
             "zoom-out" => Some(Self::ZoomOut),
             "send" => Some(Self::Send),
             "attach" => Some(Self::Attach),
+            "print" => Some(Self::Print),
+            "rename" => Some(Self::Rename),
+            "select-all" => Some(Self::SelectAll),
+            "new-folder" => Some(Self::NewFolder),
+            "new-window" => Some(Self::NewWindow),
+            "archive" => Some(Self::Archive),
+            "bookmark" => Some(Self::Bookmark),
+            "history" => Some(Self::History),
+            "unpin" => Some(Self::Unpin),
+            "bold" => Some(Self::Bold),
+            "italic" => Some(Self::Italic),
+            "underline" => Some(Self::Underline),
+            "strikethrough" => Some(Self::Strikethrough),
+            "align-left" => Some(Self::AlignLeft),
+            "align-center" => Some(Self::AlignCenter),
+            "align-right" => Some(Self::AlignRight),
+            "bullet-list" => Some(Self::BulletList),
+            "numbered-list" => Some(Self::NumberedList),
+            "indent-increase" => Some(Self::IndentIncrease),
+            "indent-decrease" => Some(Self::IndentDecrease),
+            "font" => Some(Self::Font),
+            "font-size" => Some(Self::FontSize),
+            "highlight" => Some(Self::Highlight),
+            "font-color" => Some(Self::FontColor),
+            "clear-formatting" => Some(Self::ClearFormatting),
             "eye" => Some(Self::Eye),
             "eye-off" => Some(Self::EyeOff),
             "info" => Some(Self::Info),
@@ -504,6 +790,7 @@ impl IconName {
             "document" => Some(Self::Document),
             "image" => Some(Self::Image),
             "code" => Some(Self::Code),
+            "terminal" => Some(Self::Terminal),
             "globe" => Some(Self::Globe),
             "link" => Some(Self::Link),
             "tag" => Some(Self::Tag),
@@ -515,10 +802,43 @@ impl IconName {
             "contrast" => Some(Self::Contrast),
             "play" => Some(Self::Play),
             "pause" => Some(Self::Pause),
+            "stop" => Some(Self::Stop),
+            "previous" => Some(Self::Previous),
+            "next" => Some(Self::Next),
+            "fast-forward" => Some(Self::FastForward),
+            "rewind" => Some(Self::Rewind),
+            "shuffle" => Some(Self::Shuffle),
+            "repeat" => Some(Self::Repeat),
+            "repeat-one" => Some(Self::RepeatOne),
+            "full-screen" => Some(Self::FullScreen),
+            "exit-full-screen" => Some(Self::ExitFullScreen),
+            "camera" => Some(Self::Camera),
+            "video" => Some(Self::Video),
+            "microphone" => Some(Self::Microphone),
             "volume" => Some(Self::Volume),
             "volume-mute" => Some(Self::VolumeMute),
+            "closed-caption" => Some(Self::ClosedCaption),
+            "headphones" => Some(Self::Headphones),
             "list" => Some(Self::List),
             "grid" => Some(Self::Grid),
+            "table" => Some(Self::Table),
+            "window" => Some(Self::Window),
+            "design" => Some(Self::Design),
+            "animation" => Some(Self::Animation),
+            "layers" => Some(Self::Layers),
+            "layout" => Some(Self::Layout),
+            "keyboard" => Some(Self::Keyboard),
+            "cloud" => Some(Self::Cloud),
+            "wifi" => Some(Self::Wifi),
+            "bluetooth" => Some(Self::Bluetooth),
+            "accessibility" => Some(Self::Accessibility),
+            "shield" => Some(Self::Shield),
+            "calculator" => Some(Self::Calculator),
+            "battery" => Some(Self::Battery),
+            "location" => Some(Self::Location),
+            "phone" => Some(Self::Phone),
+            "chat" => Some(Self::Chat),
+            "power" => Some(Self::Power),
             "window-minimize" => Some(Self::WindowMinimize),
             "window-maximize" => Some(Self::WindowMaximize),
             "window-restore" => Some(Self::WindowRestore),
@@ -527,13 +847,163 @@ impl IconName {
         }
     }
 
+    /// Resolves a Windows `Segoe Fluent Icons` Unicode codepoint to a matching
+    /// built-in [`IconName`] SVG when one exists.
+    #[must_use]
+    pub const fn from_segoe_glyph(glyph: char) -> Option<Self> {
+        Some(match glyph {
+            SegoeGlyph::CHEVRON_UP => Self::ChevronUp,
+            SegoeGlyph::CHEVRON_DOWN => Self::ChevronDown,
+            SegoeGlyph::CHEVRON_LEFT => Self::ChevronLeft,
+            SegoeGlyph::CHEVRON_RIGHT => Self::ChevronRight,
+            SegoeGlyph::BACK => Self::Back,
+            SegoeGlyph::FORWARD => Self::Forward,
+            SegoeGlyph::UP => Self::ArrowUp,
+            SegoeGlyph::DOWN => Self::ArrowDown,
+            SegoeGlyph::HOME => Self::Home,
+            SegoeGlyph::GLOBAL_NAV => Self::Navigation,
+            SegoeGlyph::MORE => Self::MoreHorizontal,
+            SegoeGlyph::OPEN_IN_NEW => Self::OpenInNew,
+            SegoeGlyph::ALL_APPS => Self::AllApps,
+            SegoeGlyph::ADD => Self::Add,
+            SegoeGlyph::REMOVE => Self::Subtract,
+            SegoeGlyph::CANCEL => Self::Dismiss,
+            SegoeGlyph::CHECK_MARK => Self::Checkmark,
+            SegoeGlyph::CHECKBOX_INDETERMINATE => Self::IndeterminateDash,
+            SegoeGlyph::SEARCH => Self::Search,
+            SegoeGlyph::EDIT => Self::Edit,
+            SegoeGlyph::DELETE => Self::Delete,
+            SegoeGlyph::COPY => Self::Copy,
+            SegoeGlyph::CUT => Self::Cut,
+            SegoeGlyph::PASTE => Self::Paste,
+            SegoeGlyph::SAVE => Self::Save,
+            SegoeGlyph::SAVE_AS => Self::SaveAs,
+            SegoeGlyph::UNDO => Self::Undo,
+            SegoeGlyph::REDO => Self::Redo,
+            SegoeGlyph::REFRESH => Self::Refresh,
+            SegoeGlyph::SYNC => Self::Sync,
+            SegoeGlyph::SHARE => Self::Share,
+            SegoeGlyph::DOWNLOAD => Self::Download,
+            SegoeGlyph::UPLOAD => Self::Upload,
+            SegoeGlyph::FILTER => Self::Filter,
+            SegoeGlyph::SORT => Self::Sort,
+            SegoeGlyph::SETTING => Self::Settings,
+            SegoeGlyph::ZOOM_IN => Self::ZoomIn,
+            SegoeGlyph::ZOOM_OUT => Self::ZoomOut,
+            SegoeGlyph::SEND => Self::Send,
+            SegoeGlyph::ATTACH => Self::Attach,
+            SegoeGlyph::PRINT => Self::Print,
+            SegoeGlyph::RENAME => Self::Rename,
+            SegoeGlyph::SELECT_ALL => Self::SelectAll,
+            SegoeGlyph::NEW_FOLDER => Self::NewFolder,
+            SegoeGlyph::NEW_WINDOW => Self::NewWindow,
+            SegoeGlyph::ARCHIVE => Self::Archive,
+            SegoeGlyph::BOOKMARKS => Self::Bookmark,
+            SegoeGlyph::HISTORY => Self::History,
+            SegoeGlyph::UNPIN => Self::Unpin,
+            SegoeGlyph::BOLD => Self::Bold,
+            SegoeGlyph::ITALIC => Self::Italic,
+            SegoeGlyph::UNDERLINE => Self::Underline,
+            SegoeGlyph::STRIKETHROUGH => Self::Strikethrough,
+            SegoeGlyph::ALIGN_LEFT => Self::AlignLeft,
+            SegoeGlyph::ALIGN_CENTER => Self::AlignCenter,
+            SegoeGlyph::ALIGN_RIGHT => Self::AlignRight,
+            SegoeGlyph::BULLET_LIST => Self::BulletList,
+            SegoeGlyph::TEXT_BULLET_LIST_SQUARE => Self::NumberedList,
+            SegoeGlyph::DOCK_RIGHT => Self::IndentIncrease,
+            SegoeGlyph::DOCK_LEFT => Self::IndentDecrease,
+            SegoeGlyph::FONT => Self::Font,
+            SegoeGlyph::FONT_SIZE => Self::FontSize,
+            SegoeGlyph::HIGHLIGHT => Self::Highlight,
+            SegoeGlyph::FONT_COLOR => Self::FontColor,
+            SegoeGlyph::CLEAR_SELECTION => Self::ClearFormatting,
+            SegoeGlyph::RED_EYE => Self::Eye,
+            SegoeGlyph::HIDE => Self::EyeOff,
+            SegoeGlyph::INFO => Self::Info,
+            SegoeGlyph::COMPLETED => Self::CheckmarkCircle,
+            SegoeGlyph::WARNING => Self::Warning,
+            SegoeGlyph::ERROR_BADGE => Self::ErrorCircle,
+            SegoeGlyph::HELP => Self::QuestionCircle,
+            SegoeGlyph::FAVORITE_STAR | SegoeGlyph::FAVORITE_STAR_FILL => Self::Star,
+            SegoeGlyph::HEART | SegoeGlyph::HEART_FILL => Self::Heart,
+            SegoeGlyph::FLAG => Self::Flag,
+            SegoeGlyph::PIN => Self::Pin,
+            SegoeGlyph::LOCK => Self::Lock,
+            SegoeGlyph::UNLOCK => Self::Unlock,
+            SegoeGlyph::MAIL => Self::Mail,
+            SegoeGlyph::RINGER => Self::Bell,
+            SegoeGlyph::CALENDAR => Self::Calendar,
+            SegoeGlyph::CLOCK => Self::Clock,
+            SegoeGlyph::COLOR => Self::Color,
+            SegoeGlyph::CONTACT => Self::Person,
+            SegoeGlyph::PEOPLE => Self::People,
+            SegoeGlyph::FOLDER => Self::Folder,
+            SegoeGlyph::FOLDER_OPEN => Self::FolderOpen,
+            SegoeGlyph::DOCUMENT => Self::Document,
+            SegoeGlyph::PHOTO => Self::Image,
+            SegoeGlyph::CODE => Self::Code,
+            SegoeGlyph::COMMAND_PROMPT => Self::Terminal,
+            SegoeGlyph::GLOBE => Self::Globe,
+            SegoeGlyph::LINK => Self::Link,
+            SegoeGlyph::TAG => Self::Tag,
+            SegoeGlyph::BOOK => Self::Book,
+            SegoeGlyph::LIBRARY => Self::Library,
+            SegoeGlyph::DESIGN => Self::Design,
+            SegoeGlyph::QUIET_HOURS => Self::DarkTheme,
+            SegoeGlyph::BRIGHTNESS => Self::LightTheme,
+            SegoeGlyph::CONTRAST => Self::Contrast,
+            SegoeGlyph::PLAY => Self::Play,
+            SegoeGlyph::PAUSE => Self::Pause,
+            SegoeGlyph::STOP => Self::Stop,
+            SegoeGlyph::PREVIOUS => Self::Previous,
+            SegoeGlyph::NEXT => Self::Next,
+            SegoeGlyph::FAST_FORWARD => Self::FastForward,
+            SegoeGlyph::REWIND => Self::Rewind,
+            SegoeGlyph::SHUFFLE => Self::Shuffle,
+            SegoeGlyph::REPEAT_ALL => Self::Repeat,
+            SegoeGlyph::REPEAT_ONE => Self::RepeatOne,
+            SegoeGlyph::FULL_SCREEN => Self::FullScreen,
+            SegoeGlyph::BACK_TO_WINDOW => Self::ExitFullScreen,
+            SegoeGlyph::CAMERA => Self::Camera,
+            SegoeGlyph::VIDEO => Self::Video,
+            SegoeGlyph::MICROPHONE => Self::Microphone,
+            SegoeGlyph::VOLUME => Self::Volume,
+            SegoeGlyph::MUTE => Self::VolumeMute,
+            SegoeGlyph::CLOSED_CAPTION => Self::ClosedCaption,
+            SegoeGlyph::HEADPHONE => Self::Headphones,
+            SegoeGlyph::LIST => Self::List,
+            SegoeGlyph::GRID_VIEW => Self::Grid,
+            SegoeGlyph::VIEW_ALL => Self::Table,
+            SegoeGlyph::LIGHTNING_BOLT => Self::Animation,
+            SegoeGlyph::MAP_LAYERS => Self::Layers,
+            SegoeGlyph::VIEW_DASHBOARD => Self::Layout,
+            SegoeGlyph::KEYBOARD_CLASSIC => Self::Keyboard,
+            SegoeGlyph::CLOUD => Self::Cloud,
+            SegoeGlyph::WIFI => Self::Wifi,
+            SegoeGlyph::BLUETOOTH => Self::Bluetooth,
+            SegoeGlyph::EASE_OF_ACCESS => Self::Accessibility,
+            SegoeGlyph::SHIELD => Self::Shield,
+            SegoeGlyph::CALCULATOR => Self::Calculator,
+            SegoeGlyph::BATTERY_10 => Self::Battery,
+            SegoeGlyph::MAP_PIN => Self::Location,
+            SegoeGlyph::PHONE => Self::Phone,
+            SegoeGlyph::MESSAGE => Self::Chat,
+            SegoeGlyph::POWER_BUTTON => Self::Power,
+            SegoeGlyph::CHROME_MINIMIZE => Self::WindowMinimize,
+            SegoeGlyph::CHROME_MAXIMIZE => Self::WindowMaximize,
+            SegoeGlyph::CHROME_RESTORE => Self::WindowRestore,
+            SegoeGlyph::CHROME_CLOSE => Self::WindowClose,
+            _ => return None,
+        })
+    }
+
     /// Returns the embedded 20×20 Fluent SVG document for this icon.
     ///
     /// Pass `filled = false` for [`IconVariant::Regular`] or `filled = true`
     /// for [`IconVariant::Filled`].
     #[must_use]
     pub const fn svg(&self, filled: bool) -> &'static str {
-        use svg::{actions, chrome, media, navigation};
+        use svg::{actions, chrome, formatting, media, media_extended, navigation, system};
 
         match (self, filled) {
             // Navigation & arrows
@@ -567,8 +1037,10 @@ impl IconName {
             (Self::MoreVertical, true) => navigation::MORE_VERTICAL_FILLED,
             (Self::OpenInNew, false) => navigation::OPEN_IN_NEW_REGULAR,
             (Self::OpenInNew, true) => navigation::OPEN_IN_NEW_FILLED,
+            (Self::AllApps, false) => system::ALL_APPS_REGULAR,
+            (Self::AllApps, true) => system::ALL_APPS_FILLED,
 
-            // Actions & editing
+            // Actions, editing & RichEdit formatting
             (Self::Add, false) => actions::ADD_REGULAR,
             (Self::Add, true) => actions::ADD_FILLED,
             (Self::Subtract, false) => actions::SUBTRACT_REGULAR,
@@ -593,6 +1065,8 @@ impl IconName {
             (Self::Paste, true) => actions::PASTE_FILLED,
             (Self::Save, false) => actions::SAVE_REGULAR,
             (Self::Save, true) => actions::SAVE_FILLED,
+            (Self::SaveAs, false) => system::SAVE_AS_REGULAR,
+            (Self::SaveAs, true) => system::SAVE_AS_FILLED,
             (Self::Undo, false) => actions::UNDO_REGULAR,
             (Self::Undo, true) => actions::UNDO_FILLED,
             (Self::Redo, false) => actions::REDO_REGULAR,
@@ -621,8 +1095,58 @@ impl IconName {
             (Self::Send, true) => actions::SEND_FILLED,
             (Self::Attach, false) => actions::ATTACH_REGULAR,
             (Self::Attach, true) => actions::ATTACH_FILLED,
+            (Self::Print, false) => system::PRINT_REGULAR,
+            (Self::Print, true) => system::PRINT_FILLED,
+            (Self::Rename, false) => system::RENAME_REGULAR,
+            (Self::Rename, true) => system::RENAME_FILLED,
+            (Self::SelectAll, false) => system::SELECT_ALL_REGULAR,
+            (Self::SelectAll, true) => system::SELECT_ALL_FILLED,
+            (Self::NewFolder, false) => system::NEW_FOLDER_REGULAR,
+            (Self::NewFolder, true) => system::NEW_FOLDER_FILLED,
+            (Self::NewWindow, false) => system::NEW_WINDOW_REGULAR,
+            (Self::NewWindow, true) => system::NEW_WINDOW_FILLED,
+            (Self::Archive, false) => system::ARCHIVE_REGULAR,
+            (Self::Archive, true) => system::ARCHIVE_FILLED,
+            (Self::Bookmark, false) => system::BOOKMARK_REGULAR,
+            (Self::Bookmark, true) => system::BOOKMARK_FILLED,
+            (Self::History, false) => system::HISTORY_REGULAR,
+            (Self::History, true) => system::HISTORY_FILLED,
+            (Self::Unpin, false) => system::UNPIN_REGULAR,
+            (Self::Unpin, true) => system::UNPIN_FILLED,
+            (Self::Bold, false) => formatting::BOLD_REGULAR,
+            (Self::Bold, true) => formatting::BOLD_FILLED,
+            (Self::Italic, false) => formatting::ITALIC_REGULAR,
+            (Self::Italic, true) => formatting::ITALIC_FILLED,
+            (Self::Underline, false) => formatting::UNDERLINE_REGULAR,
+            (Self::Underline, true) => formatting::UNDERLINE_FILLED,
+            (Self::Strikethrough, false) => formatting::STRIKETHROUGH_REGULAR,
+            (Self::Strikethrough, true) => formatting::STRIKETHROUGH_FILLED,
+            (Self::AlignLeft, false) => formatting::ALIGN_LEFT_REGULAR,
+            (Self::AlignLeft, true) => formatting::ALIGN_LEFT_FILLED,
+            (Self::AlignCenter, false) => formatting::ALIGN_CENTER_REGULAR,
+            (Self::AlignCenter, true) => formatting::ALIGN_CENTER_FILLED,
+            (Self::AlignRight, false) => formatting::ALIGN_RIGHT_REGULAR,
+            (Self::AlignRight, true) => formatting::ALIGN_RIGHT_FILLED,
+            (Self::BulletList, false) => formatting::BULLET_LIST_REGULAR,
+            (Self::BulletList, true) => formatting::BULLET_LIST_FILLED,
+            (Self::NumberedList, false) => formatting::NUMBERED_LIST_REGULAR,
+            (Self::NumberedList, true) => formatting::NUMBERED_LIST_FILLED,
+            (Self::IndentIncrease, false) => formatting::INDENT_INCREASE_REGULAR,
+            (Self::IndentIncrease, true) => formatting::INDENT_INCREASE_FILLED,
+            (Self::IndentDecrease, false) => formatting::INDENT_DECREASE_REGULAR,
+            (Self::IndentDecrease, true) => formatting::INDENT_DECREASE_FILLED,
+            (Self::Font, false) => formatting::FONT_REGULAR,
+            (Self::Font, true) => formatting::FONT_FILLED,
+            (Self::FontSize, false) => formatting::FONT_SIZE_REGULAR,
+            (Self::FontSize, true) => formatting::FONT_SIZE_FILLED,
+            (Self::Highlight, false) => formatting::HIGHLIGHT_REGULAR,
+            (Self::Highlight, true) => formatting::HIGHLIGHT_FILLED,
+            (Self::FontColor, false) => formatting::FONT_COLOR_REGULAR,
+            (Self::FontColor, true) => formatting::FONT_COLOR_FILLED,
+            (Self::ClearFormatting, false) => formatting::CLEAR_FORMATTING_REGULAR,
+            (Self::ClearFormatting, true) => formatting::CLEAR_FORMATTING_FILLED,
 
-            // Input, media & status
+            // Input, media, status & system
             (Self::Eye, false) => media::EYE_REGULAR,
             (Self::Eye, true) => media::EYE_FILLED,
             (Self::EyeOff, false) => media::EYE_OFF_REGULAR,
@@ -673,6 +1197,8 @@ impl IconName {
             (Self::Image, true) => media::IMAGE_FILLED,
             (Self::Code, false) => media::CODE_REGULAR,
             (Self::Code, true) => media::CODE_FILLED,
+            (Self::Terminal, false) => system::TERMINAL_REGULAR,
+            (Self::Terminal, true) => system::TERMINAL_FILLED,
             (Self::Globe, false) => media::GLOBE_REGULAR,
             (Self::Globe, true) => media::GLOBE_FILLED,
             (Self::Link, false) => media::LINK_REGULAR,
@@ -695,14 +1221,80 @@ impl IconName {
             (Self::Play, true) => media::PLAY_FILLED,
             (Self::Pause, false) => media::PAUSE_REGULAR,
             (Self::Pause, true) => media::PAUSE_FILLED,
+            (Self::Stop, false) => media_extended::STOP_REGULAR,
+            (Self::Stop, true) => media_extended::STOP_FILLED,
+            (Self::Previous, false) => media_extended::PREVIOUS_REGULAR,
+            (Self::Previous, true) => media_extended::PREVIOUS_FILLED,
+            (Self::Next, false) => media_extended::NEXT_REGULAR,
+            (Self::Next, true) => media_extended::NEXT_FILLED,
+            (Self::FastForward, false) => media_extended::FAST_FORWARD_REGULAR,
+            (Self::FastForward, true) => media_extended::FAST_FORWARD_FILLED,
+            (Self::Rewind, false) => media_extended::REWIND_REGULAR,
+            (Self::Rewind, true) => media_extended::REWIND_FILLED,
+            (Self::Shuffle, false) => media_extended::SHUFFLE_REGULAR,
+            (Self::Shuffle, true) => media_extended::SHUFFLE_FILLED,
+            (Self::Repeat, false) => media_extended::REPEAT_REGULAR,
+            (Self::Repeat, true) => media_extended::REPEAT_FILLED,
+            (Self::RepeatOne, false) => media_extended::REPEAT_ONE_REGULAR,
+            (Self::RepeatOne, true) => media_extended::REPEAT_ONE_FILLED,
+            (Self::FullScreen, false) => media_extended::FULL_SCREEN_REGULAR,
+            (Self::FullScreen, true) => media_extended::FULL_SCREEN_FILLED,
+            (Self::ExitFullScreen, false) => media_extended::EXIT_FULL_SCREEN_REGULAR,
+            (Self::ExitFullScreen, true) => media_extended::EXIT_FULL_SCREEN_FILLED,
+            (Self::Camera, false) => media_extended::CAMERA_REGULAR,
+            (Self::Camera, true) => media_extended::CAMERA_FILLED,
+            (Self::Video, false) => media_extended::VIDEO_REGULAR,
+            (Self::Video, true) => media_extended::VIDEO_FILLED,
+            (Self::Microphone, false) => media_extended::MICROPHONE_REGULAR,
+            (Self::Microphone, true) => media_extended::MICROPHONE_FILLED,
             (Self::Volume, false) => media::VOLUME_REGULAR,
             (Self::Volume, true) => media::VOLUME_FILLED,
             (Self::VolumeMute, false) => media::VOLUME_MUTE_REGULAR,
             (Self::VolumeMute, true) => media::VOLUME_MUTE_FILLED,
+            (Self::ClosedCaption, false) => media_extended::CLOSED_CAPTION_REGULAR,
+            (Self::ClosedCaption, true) => media_extended::CLOSED_CAPTION_FILLED,
+            (Self::Headphones, false) => system::HEADPHONES_REGULAR,
+            (Self::Headphones, true) => system::HEADPHONES_FILLED,
             (Self::List, false) => media::LIST_REGULAR,
             (Self::List, true) => media::LIST_FILLED,
             (Self::Grid, false) => media::GRID_REGULAR,
             (Self::Grid, true) => media::GRID_FILLED,
+            (Self::Table, false) => system::TABLE_REGULAR,
+            (Self::Table, true) => system::TABLE_FILLED,
+            (Self::Window, false) => system::WINDOW_REGULAR,
+            (Self::Window, true) => system::WINDOW_FILLED,
+            (Self::Design, false) => system::DESIGN_REGULAR,
+            (Self::Design, true) => system::DESIGN_FILLED,
+            (Self::Animation, false) => system::ANIMATION_REGULAR,
+            (Self::Animation, true) => system::ANIMATION_FILLED,
+            (Self::Layers, false) => system::LAYERS_REGULAR,
+            (Self::Layers, true) => system::LAYERS_FILLED,
+            (Self::Layout, false) => system::LAYOUT_REGULAR,
+            (Self::Layout, true) => system::LAYOUT_FILLED,
+            (Self::Keyboard, false) => system::KEYBOARD_REGULAR,
+            (Self::Keyboard, true) => system::KEYBOARD_FILLED,
+            (Self::Cloud, false) => system::CLOUD_REGULAR,
+            (Self::Cloud, true) => system::CLOUD_FILLED,
+            (Self::Wifi, false) => system::WIFI_REGULAR,
+            (Self::Wifi, true) => system::WIFI_FILLED,
+            (Self::Bluetooth, false) => system::BLUETOOTH_REGULAR,
+            (Self::Bluetooth, true) => system::BLUETOOTH_FILLED,
+            (Self::Accessibility, false) => system::ACCESSIBILITY_REGULAR,
+            (Self::Accessibility, true) => system::ACCESSIBILITY_FILLED,
+            (Self::Shield, false) => system::SHIELD_REGULAR,
+            (Self::Shield, true) => system::SHIELD_FILLED,
+            (Self::Calculator, false) => system::CALCULATOR_REGULAR,
+            (Self::Calculator, true) => system::CALCULATOR_FILLED,
+            (Self::Battery, false) => system::BATTERY_REGULAR,
+            (Self::Battery, true) => system::BATTERY_FILLED,
+            (Self::Location, false) => system::LOCATION_REGULAR,
+            (Self::Location, true) => system::LOCATION_FILLED,
+            (Self::Phone, false) => system::PHONE_REGULAR,
+            (Self::Phone, true) => system::PHONE_FILLED,
+            (Self::Chat, false) => system::CHAT_REGULAR,
+            (Self::Chat, true) => system::CHAT_FILLED,
+            (Self::Power, false) => system::POWER_REGULAR,
+            (Self::Power, true) => system::POWER_FILLED,
 
             // Window chrome caption icons
             (Self::WindowMinimize, false) => chrome::WINDOW_MINIMIZE_REGULAR,
@@ -755,6 +1347,15 @@ impl IconName {
                 | Self::Volume
                 | Self::VolumeMute
                 | Self::List
+                | Self::BulletList
+                | Self::NumberedList
+                | Self::IndentIncrease
+                | Self::IndentDecrease
+                | Self::Previous
+                | Self::Next
+                | Self::FastForward
+                | Self::Rewind
+                | Self::Animation
         )
     }
 
@@ -776,7 +1377,8 @@ impl IconName {
             | Self::Navigation
             | Self::MoreHorizontal
             | Self::MoreVertical
-            | Self::OpenInNew => IconCategory::Navigation,
+            | Self::OpenInNew
+            | Self::AllApps => IconCategory::Navigation,
 
             Self::Add
             | Self::Subtract
@@ -790,6 +1392,7 @@ impl IconName {
             | Self::Cut
             | Self::Paste
             | Self::Save
+            | Self::SaveAs
             | Self::Undo
             | Self::Redo
             | Self::Refresh
@@ -803,7 +1406,32 @@ impl IconName {
             | Self::ZoomIn
             | Self::ZoomOut
             | Self::Send
-            | Self::Attach => IconCategory::Actions,
+            | Self::Attach
+            | Self::Print
+            | Self::Rename
+            | Self::SelectAll
+            | Self::NewFolder
+            | Self::NewWindow
+            | Self::Archive
+            | Self::Bookmark
+            | Self::History
+            | Self::Unpin
+            | Self::Bold
+            | Self::Italic
+            | Self::Underline
+            | Self::Strikethrough
+            | Self::AlignLeft
+            | Self::AlignCenter
+            | Self::AlignRight
+            | Self::BulletList
+            | Self::NumberedList
+            | Self::IndentIncrease
+            | Self::IndentDecrease
+            | Self::Font
+            | Self::FontSize
+            | Self::Highlight
+            | Self::FontColor
+            | Self::ClearFormatting => IconCategory::Actions,
 
             Self::Eye
             | Self::EyeOff
@@ -830,6 +1458,7 @@ impl IconName {
             | Self::Document
             | Self::Image
             | Self::Code
+            | Self::Terminal
             | Self::Globe
             | Self::Link
             | Self::Tag
@@ -841,10 +1470,43 @@ impl IconName {
             | Self::Contrast
             | Self::Play
             | Self::Pause
+            | Self::Stop
+            | Self::Previous
+            | Self::Next
+            | Self::FastForward
+            | Self::Rewind
+            | Self::Shuffle
+            | Self::Repeat
+            | Self::RepeatOne
+            | Self::FullScreen
+            | Self::ExitFullScreen
+            | Self::Camera
+            | Self::Video
+            | Self::Microphone
             | Self::Volume
             | Self::VolumeMute
+            | Self::ClosedCaption
+            | Self::Headphones
             | Self::List
-            | Self::Grid => IconCategory::MediaAndStatus,
+            | Self::Grid
+            | Self::Table
+            | Self::Window
+            | Self::Design
+            | Self::Animation
+            | Self::Layers
+            | Self::Layout
+            | Self::Keyboard
+            | Self::Cloud
+            | Self::Wifi
+            | Self::Bluetooth
+            | Self::Accessibility
+            | Self::Shield
+            | Self::Calculator
+            | Self::Battery
+            | Self::Location
+            | Self::Phone
+            | Self::Chat
+            | Self::Power => IconCategory::MediaAndStatus,
 
             Self::WindowMinimize
             | Self::WindowMaximize
@@ -854,7 +1516,8 @@ impl IconName {
     }
 
     /// Returns the corresponding Windows `Segoe Fluent Icons` Unicode codepoint
-    /// when a direct mapping exists, for optional `FontIcon` rendering on Windows.
+    /// when a direct mapping exists, for optional `FontIcon` or `SymbolIcon`
+    /// rendering on Windows.
     #[must_use]
     pub const fn segoe_glyph(&self) -> Option<char> {
         Some(match self {
@@ -869,8 +1532,9 @@ impl IconName {
             Self::Home => SegoeGlyph::HOME,
             Self::Navigation => SegoeGlyph::GLOBAL_NAV,
             Self::MoreHorizontal => SegoeGlyph::MORE,
-            Self::MoreVertical => return None,
+            Self::MoreVertical => SegoeGlyph::MORE_VERTICAL,
             Self::OpenInNew => SegoeGlyph::OPEN_IN_NEW,
+            Self::AllApps => SegoeGlyph::ALL_APPS,
             Self::Add => SegoeGlyph::ADD,
             Self::Subtract => SegoeGlyph::REMOVE,
             Self::Dismiss => SegoeGlyph::CANCEL,
@@ -883,6 +1547,7 @@ impl IconName {
             Self::Cut => SegoeGlyph::CUT,
             Self::Paste => SegoeGlyph::PASTE,
             Self::Save => SegoeGlyph::SAVE,
+            Self::SaveAs => SegoeGlyph::SAVE_AS,
             Self::Undo => SegoeGlyph::UNDO,
             Self::Redo => SegoeGlyph::REDO,
             Self::Refresh => SegoeGlyph::REFRESH,
@@ -897,6 +1562,31 @@ impl IconName {
             Self::ZoomOut => SegoeGlyph::ZOOM_OUT,
             Self::Send => SegoeGlyph::SEND,
             Self::Attach => SegoeGlyph::ATTACH,
+            Self::Print => SegoeGlyph::PRINT,
+            Self::Rename => SegoeGlyph::RENAME,
+            Self::SelectAll => SegoeGlyph::SELECT_ALL,
+            Self::NewFolder => SegoeGlyph::NEW_FOLDER,
+            Self::NewWindow => SegoeGlyph::NEW_WINDOW,
+            Self::Archive => SegoeGlyph::ARCHIVE,
+            Self::Bookmark => SegoeGlyph::BOOKMARKS,
+            Self::History => SegoeGlyph::HISTORY,
+            Self::Unpin => SegoeGlyph::UNPIN,
+            Self::Bold => SegoeGlyph::BOLD,
+            Self::Italic => SegoeGlyph::ITALIC,
+            Self::Underline => SegoeGlyph::UNDERLINE,
+            Self::Strikethrough => SegoeGlyph::STRIKETHROUGH,
+            Self::AlignLeft => SegoeGlyph::ALIGN_LEFT,
+            Self::AlignCenter => SegoeGlyph::ALIGN_CENTER,
+            Self::AlignRight => SegoeGlyph::ALIGN_RIGHT,
+            Self::BulletList => SegoeGlyph::BULLET_LIST,
+            Self::NumberedList => SegoeGlyph::TEXT_BULLET_LIST_SQUARE,
+            Self::IndentIncrease => SegoeGlyph::DOCK_RIGHT,
+            Self::IndentDecrease => SegoeGlyph::DOCK_LEFT,
+            Self::Font => SegoeGlyph::FONT,
+            Self::FontSize => SegoeGlyph::FONT_SIZE,
+            Self::Highlight => SegoeGlyph::HIGHLIGHT,
+            Self::FontColor => SegoeGlyph::FONT_COLOR,
+            Self::ClearFormatting => SegoeGlyph::CLEAR_SELECTION,
             Self::Eye => SegoeGlyph::RED_EYE,
             Self::EyeOff => SegoeGlyph::HIDE,
             Self::Info => SegoeGlyph::INFO,
@@ -922,6 +1612,7 @@ impl IconName {
             Self::Document => SegoeGlyph::DOCUMENT,
             Self::Image => SegoeGlyph::PHOTO,
             Self::Code => SegoeGlyph::CODE,
+            Self::Terminal => SegoeGlyph::COMMAND_PROMPT,
             Self::Globe => SegoeGlyph::GLOBE,
             Self::Link => SegoeGlyph::LINK,
             Self::Tag => SegoeGlyph::TAG,
@@ -933,10 +1624,43 @@ impl IconName {
             Self::Contrast => SegoeGlyph::CONTRAST,
             Self::Play => SegoeGlyph::PLAY,
             Self::Pause => SegoeGlyph::PAUSE,
+            Self::Stop => SegoeGlyph::STOP,
+            Self::Previous => SegoeGlyph::PREVIOUS,
+            Self::Next => SegoeGlyph::NEXT,
+            Self::FastForward => SegoeGlyph::FAST_FORWARD,
+            Self::Rewind => SegoeGlyph::REWIND,
+            Self::Shuffle => SegoeGlyph::SHUFFLE,
+            Self::Repeat => SegoeGlyph::REPEAT_ALL,
+            Self::RepeatOne => SegoeGlyph::REPEAT_ONE,
+            Self::FullScreen => SegoeGlyph::FULL_SCREEN,
+            Self::ExitFullScreen => SegoeGlyph::BACK_TO_WINDOW,
+            Self::Camera => SegoeGlyph::CAMERA,
+            Self::Video => SegoeGlyph::VIDEO,
+            Self::Microphone => SegoeGlyph::MICROPHONE,
             Self::Volume => SegoeGlyph::VOLUME,
             Self::VolumeMute => SegoeGlyph::MUTE,
-            Self::List => SegoeGlyph::BULLETED_LIST,
+            Self::ClosedCaption => SegoeGlyph::CLOSED_CAPTION,
+            Self::Headphones => SegoeGlyph::HEADPHONE,
+            Self::List => SegoeGlyph::LIST,
             Self::Grid => SegoeGlyph::GRID_VIEW,
+            Self::Table => SegoeGlyph::VIEW_ALL,
+            Self::Window => SegoeGlyph::NEW_WINDOW,
+            Self::Design => SegoeGlyph::DESIGN,
+            Self::Animation => SegoeGlyph::LIGHTNING_BOLT,
+            Self::Layers => SegoeGlyph::MAP_LAYERS,
+            Self::Layout => SegoeGlyph::VIEW_DASHBOARD,
+            Self::Keyboard => SegoeGlyph::KEYBOARD_CLASSIC,
+            Self::Cloud => SegoeGlyph::CLOUD,
+            Self::Wifi => SegoeGlyph::WIFI,
+            Self::Bluetooth => SegoeGlyph::BLUETOOTH,
+            Self::Accessibility => SegoeGlyph::EASE_OF_ACCESS,
+            Self::Shield => SegoeGlyph::SHIELD,
+            Self::Calculator => SegoeGlyph::CALCULATOR,
+            Self::Battery => SegoeGlyph::BATTERY_10,
+            Self::Location => SegoeGlyph::MAP_PIN,
+            Self::Phone => SegoeGlyph::PHONE,
+            Self::Chat => SegoeGlyph::MESSAGE,
+            Self::Power => SegoeGlyph::POWER_BUTTON,
             Self::WindowMinimize => SegoeGlyph::CHROME_MINIMIZE,
             Self::WindowMaximize => SegoeGlyph::CHROME_MAXIMIZE,
             Self::WindowRestore => SegoeGlyph::CHROME_RESTORE,
@@ -1081,7 +1805,6 @@ mod tests {
                     sx = cx;
                     sy = cy;
                     check_bounds(cx, cy, current);
-                    // Subsequent coordinate pairs after M/m are implicit L/l.
                     cmd = Some(if current == 'M' { 'L' } else { 'l' });
                 }
                 'L' | 'l' | 'T' | 't' => {
@@ -1187,8 +1910,8 @@ mod tests {
     #[test]
     fn catalog_size_and_unique_names_and_roundtrips() {
         assert!(
-            IconName::ALL.len() >= 65,
-            "expected at least 65 icons, got {}",
+            IconName::ALL.len() >= 130,
+            "expected at least 130 icons, got {}",
             IconName::ALL.len()
         );
 
@@ -1314,6 +2037,15 @@ mod tests {
             IconName::Volume,
             IconName::VolumeMute,
             IconName::List,
+            IconName::BulletList,
+            IconName::NumberedList,
+            IconName::IndentIncrease,
+            IconName::IndentDecrease,
+            IconName::Previous,
+            IconName::Next,
+            IconName::FastForward,
+            IconName::Rewind,
+            IconName::Animation,
         ];
         for icon in must_mirror {
             assert!(
@@ -1335,6 +2067,13 @@ mod tests {
             IconName::Checkmark,
             IconName::Search,
             IconName::Settings,
+            IconName::Bold,
+            IconName::Italic,
+            IconName::Underline,
+            IconName::Stop,
+            IconName::Cloud,
+            IconName::Wifi,
+            IconName::Shield,
             IconName::Info,
             IconName::Warning,
             IconName::ErrorCircle,
@@ -1354,30 +2093,108 @@ mod tests {
     }
 
     #[test]
-    fn segoe_glyph_codepoints_are_valid_pua_and_match_winui_spec() {
+    fn segoe_glyph_codepoints_cover_entire_catalog_and_rtl_pairs() {
         assert_eq!(SegoeGlyph::FONT_FAMILY, "Segoe Fluent Icons");
         assert_eq!(SegoeGlyph::GLOBAL_NAV, '\u{E700}');
         assert_eq!(SegoeGlyph::SETTING, '\u{E713}');
         assert_eq!(SegoeGlyph::HOME, '\u{E80F}');
         assert_eq!(SegoeGlyph::BACK, '\u{E72B}');
         assert_eq!(SegoeGlyph::FORWARD, '\u{E72A}');
+        assert_eq!(SegoeGlyph::MORE_VERTICAL, '\u{E712}');
+        assert_eq!(IconName::MoreVertical.segoe_glyph(), Some('\u{E712}'));
+        assert_eq!(SegoeGlyph::BOLD, '\u{E8DD}');
+        assert_eq!(SegoeGlyph::ITALIC, '\u{E8DB}');
+        assert_eq!(SegoeGlyph::UNDERLINE, '\u{E8DC}');
+        assert_eq!(SegoeGlyph::STRIKETHROUGH, '\u{EDE0}');
+        assert_eq!(SegoeGlyph::STOP, '\u{E71A}');
+        assert_eq!(SegoeGlyph::PREVIOUS, '\u{E892}');
+        assert_eq!(SegoeGlyph::NEXT, '\u{E893}');
+        assert_eq!(SegoeGlyph::CLOSED_CAPTION, '\u{E7F0}');
+        assert_eq!(SegoeGlyph::CLOUD, '\u{E753}');
+        assert_eq!(SegoeGlyph::WIFI, '\u{E701}');
+        assert_eq!(SegoeGlyph::BLUETOOTH, '\u{E702}');
+        assert_eq!(SegoeGlyph::EASE_OF_ACCESS, '\u{E776}');
+        assert_eq!(SegoeGlyph::SHIELD, '\u{EA18}');
+        assert_eq!(SegoeGlyph::CALCULATOR, '\u{E8EF}');
+        assert_eq!(SegoeGlyph::COMMAND_PROMPT, '\u{E756}');
         assert_eq!(SegoeGlyph::CHROME_MINIMIZE, '\u{E921}');
         assert_eq!(SegoeGlyph::CHROME_MAXIMIZE, '\u{E922}');
         assert_eq!(SegoeGlyph::CHROME_RESTORE, '\u{E923}');
         assert_eq!(SegoeGlyph::CHROME_CLOSE, '\u{E8BB}');
         assert_eq!(segoe_glyph::SETTING, SegoeGlyph::SETTING);
 
-        // Verify all mapped IconName::segoe_glyph() codepoints sit inside the
-        // Unicode Private Use Area (U+E000..=U+F8FF) used by Segoe Fluent Icons.
+        // Every IconName in the catalog must map to a valid PUA Segoe Fluent Icons glyph
+        // and reverse-resolve via IconName::from_segoe_glyph.
         for &icon in IconName::ALL {
-            if let Some(glyph) = icon.segoe_glyph() {
-                assert!(
-                    ('\u{E000}'..='\u{F8FF}').contains(&glyph),
-                    "{icon:?} mapped to non-PUA codepoint U+{:04X}",
-                    glyph as u32
-                );
-            }
+            let glyph = icon
+                .segoe_glyph()
+                .unwrap_or_else(|| panic!("{icon:?} missing SegoeGlyph mapping"));
+            assert!(
+                ('\u{E000}'..='\u{F8FF}').contains(&glyph),
+                "{icon:?} mapped to non-PUA codepoint U+{:04X}",
+                glyph as u32
+            );
+            assert!(
+                IconName::from_segoe_glyph(glyph).is_some(),
+                "from_segoe_glyph returned None for {icon:?} (U+{:04X})",
+                glyph as u32
+            );
         }
+
+        // Verify bidirectional RTL glyph mirroring is involutive.
+        let rtl_pairs = [
+            (SegoeGlyph::BACK, SegoeGlyph::FORWARD),
+            (SegoeGlyph::CHEVRON_LEFT, SegoeGlyph::CHEVRON_RIGHT),
+            (SegoeGlyph::PREVIOUS, SegoeGlyph::NEXT),
+            (SegoeGlyph::FAST_FORWARD, SegoeGlyph::REWIND),
+            (SegoeGlyph::UNDO, SegoeGlyph::REDO),
+            (SegoeGlyph::ALIGN_LEFT, SegoeGlyph::ALIGN_RIGHT),
+            (SegoeGlyph::DOCK_LEFT, SegoeGlyph::DOCK_RIGHT),
+            (SegoeGlyph::BULLET_LIST, SegoeGlyph::BULLETED_LIST_MIRRORED),
+            (SegoeGlyph::LIST, SegoeGlyph::LIST_MIRRORED),
+            (SegoeGlyph::SEND, SegoeGlyph::SEND_MIRRORED),
+            (SegoeGlyph::HELP, SegoeGlyph::HELP_MIRRORED),
+        ];
+        for (ltr, rtl) in rtl_pairs {
+            assert_eq!(SegoeGlyph::mirrored_rtl(ltr), Some(rtl));
+            assert_eq!(SegoeGlyph::mirrored_rtl(rtl), Some(ltr));
+        }
+        assert_eq!(SegoeGlyph::mirrored_rtl(SegoeGlyph::HOME), None);
+    }
+
+    #[test]
+    fn symbol_enum_roundtrips_and_maps_to_icons_and_segoe() {
+        assert!(
+            Symbol::ALL.len() >= 90,
+            "expected at least 90 WinUI Symbols, got {}",
+            Symbol::ALL.len()
+        );
+        let mut seen_names = HashSet::new();
+        let mut seen_variants = HashSet::new();
+
+        for &sym in Symbol::ALL {
+            assert!(seen_variants.insert(sym), "duplicate Symbol {sym:?}");
+            let name = sym.name();
+            assert!(seen_names.insert(name), "duplicate Symbol name `{name}`");
+            assert_eq!(Symbol::from_name(name), Some(sym));
+            assert_eq!(sym.to_string(), name);
+            assert_eq!(name.parse::<Symbol>(), Ok(sym));
+
+            let icon: IconName = sym.into();
+            assert_eq!(icon, sym.icon_name());
+            assert_eq!(sym.default_mirror_in_rtl(), icon.default_mirror_in_rtl());
+            let glyph = sym.segoe_glyph();
+            assert!(('\u{E000}'..='\u{F8FF}').contains(&glyph));
+        }
+
+        assert_eq!(Symbol::Setting.icon_name(), IconName::Settings);
+        assert_eq!(Symbol::Setting.segoe_glyph(), SegoeGlyph::SETTING);
+        assert_eq!(Symbol::Bold.icon_name(), IconName::Bold);
+        assert_eq!(Symbol::Stop.icon_name(), IconName::Stop);
+        assert!(Symbol::Back.default_mirror_in_rtl());
+        assert!(!Symbol::Home.default_mirror_in_rtl());
+        assert_eq!(Symbol::from_name("NonExistent"), None);
+        assert!("NonExistent".parse::<Symbol>().is_err());
     }
 
     #[test]
@@ -1403,9 +2220,9 @@ mod tests {
             .filter(|i| i.category() == IconCategory::WindowChrome)
             .count();
 
-        assert_eq!(nav_count, 15);
-        assert!(act_count >= 24);
-        assert!(media_count >= 34);
+        assert_eq!(nav_count, 16);
+        assert!(act_count >= 50);
+        assert!(media_count >= 70);
         assert_eq!(chrome_count, 4);
         assert_eq!(
             nav_count + act_count + media_count + chrome_count,

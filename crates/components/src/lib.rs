@@ -31,7 +31,9 @@ pub use actions::{
 };
 
 #[cfg(feature = "display")]
-pub use display::{FontIcon, Icon, PathIcon, Surface, SurfaceKind, TextBlock, TextTrimming};
+pub use display::{
+    BitmapIcon, FontIcon, Icon, PathIcon, Surface, SurfaceKind, SymbolIcon, TextBlock, TextTrimming,
+};
 
 #[cfg(feature = "selection")]
 pub use selection::{

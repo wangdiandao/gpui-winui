@@ -29,5 +29,8 @@ macro_rules! path_svg {
 
 pub(crate) mod actions;
 pub(crate) mod chrome;
+pub(crate) mod formatting;
 pub(crate) mod media;
+pub(crate) mod media_extended;
 pub(crate) mod navigation;
+pub(crate) mod system;
