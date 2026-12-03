@@ -1,0 +1,25 @@
+[package]
+name = "gpui-winui-theme"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+readme.workspace = true
+description = "WinUI 3 (Fluent Design System) pure-value tokens and themes for GPUI WinUI"
+publish.workspace = true
+
+[features]
+default = ["system-accent"]
+system-accent = []
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
