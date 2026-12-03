@@ -5,7 +5,8 @@ use std::rc::Rc;
 use gpui::{
     AccessibleAction, App, Corners, ElementId, FocusHandle, Hsla, InteractiveElement, IntoElement,
     ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled,
-    Window, WindowControlArea, canvas, div, px, rgb, svg, transparent_black,
+    Window, WindowControlArea, canvas, div, prelude::FluentBuilder as _, px, rgb, svg,
+    transparent_black,
 };
 use gpui_base::{A11yDisabledExt as _, LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
@@ -273,8 +274,11 @@ fn render_caption_button(
     let invoke_a11y = invoke.clone();
     let invoke_key = invoke;
 
+    let group_name: SharedString = format!("winui-caption-btn-{button_id}").into();
+
     let mut button = div()
         .id(button_id)
+        .group(group_name.clone())
         .test_support()
         .relative()
         .role(Role::Button)
@@ -325,7 +329,11 @@ fn render_caption_button(
         svg()
             .data(icon.svg_bytes(false))
             .size(px(10.0))
-            .flex_shrink_0(),
+            .flex_shrink_0()
+            .text_color(rest_fg)
+            .when(!disabled, |s| {
+                s.group_hover(group_name, move |s| s.text_color(hover_fg))
+            }),
     );
 
     if focus_visible {

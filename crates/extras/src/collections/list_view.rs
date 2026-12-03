@@ -243,6 +243,8 @@ fn render_list_row(
         .clone()
         .unwrap_or_else(|| item.label.clone());
 
+    // Omit `aria_selected` so `accesskit_consumer::is_invocable()` exposes Windows UIA
+    // `InvokePattern` on `Role::ListItem`, ensuring headless `Invoke()` / `click` activates rows.
     let mut row = apply_a11y(
         div().id(row_el_id).test_support(),
         Role::ListItem,
@@ -250,7 +252,6 @@ fn render_list_row(
         item.subtitle.clone(),
         item.accessibility_id.clone(),
     )
-    .aria_selected(selected)
     .aria_position_in_set(ix + 1)
     .aria_size_of_set(ctx.items.len())
     .relative()

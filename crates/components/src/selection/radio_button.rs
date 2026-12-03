@@ -220,11 +220,12 @@ impl RenderOnce for RadioButton {
         let focus_visual = focus_visible.then(|| FocusVisual::from_theme(&theme));
         let a11y_label = self.accessibility_label.or_else(|| self.label.clone());
 
+        // `gpui_base::Radio` projects `Role::RadioButton`, `aria_toggled`, `aria_selected`,
+        // `position_in_set`/`size_of_set`, disabled state, and `RadioGroup` roving focus.
         let mut radio = gpui_base::Radio::new(self.id)
             .checked(self.checked)
             .disabled(self.disabled)
             .track_focus(&focus_handle)
-            .aria_selected(self.checked)
             .relative()
             .flex()
             .items_center()

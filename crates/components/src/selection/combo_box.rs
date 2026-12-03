@@ -697,12 +697,14 @@ impl RenderOnce for ComboBox {
                         .map(|prefix| SharedString::from(format!("{prefix}.option-{ix}")))
                 });
 
+                // Omit `aria_selected` so `accesskit_consumer::is_invocable()` exposes
+                // Windows UIA `InvokePattern` on `Role::ListBoxOption`, allowing headless
+                // `Invoke()` / `agent-desktop click` to commit selection reliably.
                 let mut row = div()
                     .id(option_id)
                     .test_support()
                     .role(Role::ListBoxOption)
                     .aria_label(item.label.clone())
-                    .aria_selected(is_selected)
                     .relative()
                     .flex()
                     .items_center()

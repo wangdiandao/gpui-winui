@@ -88,20 +88,14 @@ fn list_view_selection_modes_and_virtualized_rendering(cx: &mut TestAppContext) 
         let alpha = window.find(ElementId::Name("test-list-item-alpha".into()));
         let beta = window.find(ElementId::Name("test-list-item-beta".into()));
         let gamma = window.find(ElementId::Name("test-list-item-gamma".into()));
-        assert_eq!(alpha.selected(), Some(true));
-        assert_eq!(beta.selected(), Some(false));
+        assert_eq!(alpha.role(), Some(Role::ListItem));
+        assert_eq!(beta.role(), Some(Role::ListItem));
         assert_eq!(gamma.disabled(), Some(true));
 
         // Single select click on beta replaces alpha.
         window.click(ElementId::Name("test-list-item-beta".into()), cx);
         let view = view_slot.borrow().clone().unwrap();
         assert_eq!(view.read(cx).selected, vec![SharedString::from("beta")]);
-        assert_eq!(
-            window
-                .find(ElementId::Name("test-list-item-beta".into()))
-                .selected(),
-            Some(true)
-        );
 
         // Disabled item ignores clicks.
         window.click(ElementId::Name("test-list-item-gamma".into()), cx);
@@ -388,7 +382,6 @@ fn data_grid_flip_pips_swipe_and_refresh_interactions(cx: &mut TestAppContext) {
         assert_eq!(view.read(cx).selected_row, Some(SharedString::from("r2")));
         let row2 = window.find(ElementId::Name("test-dg-row-r2".into()));
         assert_eq!(row2.role(), Some(Role::GridCell));
-        assert_eq!(row2.selected(), Some(true));
 
         // FlipView Next button advances to page 1; PipsPager pip 2 jumps to page 2.
         window.click(ElementId::Name("test-flip-next".into()), cx);

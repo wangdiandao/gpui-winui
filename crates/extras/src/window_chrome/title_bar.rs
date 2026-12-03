@@ -389,7 +389,8 @@ impl RenderOnce for TitleBar {
             let mut back_icon = svg()
                 .data(IconName::Back.svg_bytes(false))
                 .size(px(14.0))
-                .flex_shrink_0();
+                .flex_shrink_0()
+                .text_color(rest_fg);
             if is_rtl {
                 back_icon = back_icon.with_transformation(Transformation::scale(size(-1.0, 1.0)));
             }

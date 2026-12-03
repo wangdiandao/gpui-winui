@@ -286,6 +286,8 @@ impl RenderOnce for GridView {
                 .accessibility_label
                 .unwrap_or_else(|| item.title.clone());
 
+            // Omit `aria_selected` so `accesskit_consumer::is_invocable()` exposes Windows UIA
+            // `InvokePattern` on `Role::ListItem`, ensuring headless `Invoke()` / `click` activates tiles.
             let mut tile = apply_a11y(
                 div().id(tile_id).test_support(),
                 Role::ListItem,
@@ -293,7 +295,6 @@ impl RenderOnce for GridView {
                 item.subtitle.clone(),
                 item.accessibility_id,
             )
-            .aria_selected(selected)
             .aria_position_in_set(ix + 1)
             .aria_size_of_set(item_count)
             .relative()

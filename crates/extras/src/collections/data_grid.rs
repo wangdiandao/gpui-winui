@@ -486,9 +486,8 @@ impl RenderOnce for DataGrid {
                 .accessibility_label
                 .unwrap_or_else(|| SharedString::from(row_data.cells.join(", ")));
 
-            // Use `Role::GridCell` so Windows UIA exposes `DataItem` (`row`) with
-            // `SelectionItemPattern` (`Select` + `IsSelected`), avoiding the `Role::Row` +
-            // `aria_selected` AccessKit pattern dead zone.
+            // Use `Role::GridCell` without `aria_selected` so Windows UIA exposes BOTH
+            // `InvokePattern` (`Click`) and `SelectionItemPattern` (`Select`).
             let mut row = div()
                 .id(ElementId::Name(
                     format!("{}-row-{}", self.id, row_data.id).into(),
@@ -497,7 +496,6 @@ impl RenderOnce for DataGrid {
                 .role(Role::GridCell)
                 .aria_row_index(row_ix + 2)
                 .aria_label(row_label)
-                .aria_selected(selected)
                 .relative()
                 .w_full()
                 .min_h(row_height)

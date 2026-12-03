@@ -89,6 +89,42 @@ impl SurfacesFeedbackStory {
         theme: &WinUiTheme,
         on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
     ) -> impl IntoElement {
+        Self::button_inner(
+            id,
+            a11y_id,
+            a11y_label,
+            text,
+            active,
+            Some(active),
+            theme,
+            on_click,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn push_button(
+        id: &'static str,
+        a11y_id: &'static str,
+        a11y_label: &'static str,
+        text: &'static str,
+        accent: bool,
+        theme: &WinUiTheme,
+        on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> impl IntoElement {
+        Self::button_inner(id, a11y_id, a11y_label, text, accent, None, theme, on_click)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn button_inner(
+        id: &'static str,
+        a11y_id: &'static str,
+        a11y_label: &'static str,
+        text: &'static str,
+        active: bool,
+        toggled: Option<bool>,
+        theme: &WinUiTheme,
+        on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> impl IntoElement {
         let colors = if active {
             ControlColors::accent(theme, false, false, false)
         } else {
@@ -104,16 +140,11 @@ impl SurfacesFeedbackStory {
         let on_click_mouse = on_click.clone();
         let on_click_a11y = on_click;
 
-        div()
+        let mut btn = div()
             .id(id)
             .role(Role::Button)
             .aria_label(a11y_label)
             .accessibility_id(a11y_id)
-            .aria_toggled(if active {
-                Toggled::True
-            } else {
-                Toggled::False
-            })
             .focusable()
             .cursor_pointer()
             .h(height)
@@ -138,7 +169,15 @@ impl SurfacesFeedbackStory {
                 );
                 window.refresh();
             })
-            .child(text)
+            .child(text);
+        if let Some(toggled) = toggled {
+            btn = btn.aria_toggled(if toggled {
+                Toggled::True
+            } else {
+                Toggled::False
+            });
+        }
+        btn
     }
 }
 
@@ -762,7 +801,7 @@ impl Render for SurfacesFeedbackStory {
                                 cx.notify();
                             }),
                         ))
-                        .child(Self::pill_button(
+                        .child(Self::push_button(
                             "prog-dec",
                             "gallery.surfaces-feedback.progress.dec",
                             "Decrease Progress 10 Percent",
@@ -775,7 +814,7 @@ impl Render for SurfacesFeedbackStory {
                                 cx.notify();
                             }),
                         ))
-                        .child(Self::pill_button(
+                        .child(Self::push_button(
                             "prog-inc",
                             "gallery.surfaces-feedback.progress.inc",
                             "Increase Progress 10 Percent",
@@ -829,7 +868,7 @@ impl Render for SurfacesFeedbackStory {
                         .child(
                             ToolTip::new(
                                 "story-tooltip-plain",
-                                Self::pill_button(
+                                Self::push_button(
                                     "tooltip-plain-trigger",
                                     "gallery.surfaces-feedback.tooltip.plain",
                                     "Hover Plain ToolTip Trigger",
