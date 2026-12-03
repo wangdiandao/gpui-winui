@@ -13,6 +13,7 @@ pub use gpui_winui_theme as theme;
     feature = "actions",
     feature = "selection",
     feature = "inputs",
+    feature = "layout",
     feature = "surfaces",
     feature = "feedback",
     feature = "overlays",
@@ -75,6 +76,15 @@ pub use gpui_winui_components::inputs::{
     AutoSuggestBox, AutoSuggestItem, AutoSuggestReason, MultiLineTextBoxState, NumberBox,
     PasswordBox, PasswordRevealMode, SpinButtonPlacementMode, TextBox, TextBoxEvent, TextBoxState,
     TextMaskPattern,
+};
+
+#[cfg(feature = "layout")]
+pub use gpui_winui_components::layout::{
+    Canvas, CanvasItem, ColumnDefinition, Grid, GridItem, GridLength, GridSplitter, Orientation,
+    RelativePanel, RelativePanelItem, RowDefinition, StackPanel, Stretch, StretchDirection,
+    TwoPaneView, TwoPaneViewMode, TwoPaneViewPriority, TwoPaneViewTallModeConfiguration,
+    TwoPaneViewWideModeConfiguration, UniformGrid, VariableSizedWrapGrid,
+    VariableSizedWrapGridItem, Viewbox, WrapPanel,
 };
 
 #[cfg(feature = "surfaces")]
@@ -151,6 +161,7 @@ pub fn init(theme: WinUiTheme, cx: &mut gpui::App) {
         feature = "actions",
         feature = "selection",
         feature = "inputs",
+        feature = "layout",
         feature = "surfaces",
         feature = "feedback",
         feature = "overlays",

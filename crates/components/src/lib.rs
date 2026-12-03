@@ -13,6 +13,8 @@ pub mod display;
 pub mod feedback;
 #[cfg(feature = "inputs")]
 pub mod inputs;
+#[cfg(feature = "layout")]
+pub mod layout;
 #[cfg(feature = "navigation")]
 pub mod navigation;
 #[cfg(feature = "overlays")]
@@ -42,6 +44,15 @@ pub use inputs::{
     AutoSuggestBox, AutoSuggestItem, AutoSuggestReason, MultiLineTextBoxState, NumberBox,
     PasswordBox, PasswordRevealMode, SpinButtonPlacementMode, TextBox, TextBoxEvent, TextBoxState,
     TextMaskPattern,
+};
+
+#[cfg(feature = "layout")]
+pub use layout::{
+    Canvas, CanvasItem, ColumnDefinition, Grid, GridItem, GridLength, GridSplitter, Orientation,
+    RelativePanel, RelativePanelItem, RowDefinition, StackPanel, Stretch, StretchDirection,
+    TwoPaneView, TwoPaneViewMode, TwoPaneViewPriority, TwoPaneViewTallModeConfiguration,
+    TwoPaneViewWideModeConfiguration, UniformGrid, VariableSizedWrapGrid,
+    VariableSizedWrapGridItem, Viewbox, WrapPanel,
 };
 
 #[cfg(feature = "surfaces")]

@@ -50,6 +50,24 @@ GPUI WinUI 中的所有交互控件遵循以下统一基线：
 | `AutoSuggestBox` | 带可选搜索图标按钮与虚拟化建议下拉列表（`VirtualList`）的输入框，在输入法组合期间拦截回车/方向键避免误提交，提供 `TextChanged` / `SuggestionChosen` / `QuerySubmitted` 回调与稳定建议 ID。 | `gpui_base::input::InputState` + `Popup` + `VirtualList` | [AutoSuggestBox](https://learn.microsoft.com/en-us/windows/apps/design/controls/auto-suggest-box) |
 | `NumberBox` | 数值输入框，支持 `SpinButtonPlacementMode`（`Hidden`、`Inline`、`Compact`）、`small_change` / `large_change`、上下界钳制、循环步进、滚轮及 Up/Down/PageUp/PageDown 调整，以及应用自定义格式化/解析器。 | `gpui_base::NumberInput` | [NumberBox](https://learn.microsoft.com/en-us/windows/apps/design/controls/number-box) |
 
+<a id="layout-panels"></a>
+
+## 布局面板
+
+核心特性分组：`layout`。
+
+| 组件 | 变体、结构与行为 | `gpui-base` 原语 | WinUI 3 参考 |
+| --- | --- | --- | --- |
+| `StackPanel` | 线性纵向或横向布局容器，支持 `spacing`（默认 `0`，适配 4 epx 网格）、RTL 感知的横向流向与 `LogicalEdges` 内边距，以及可选背景、边框画刷/厚度与圆角。 | GPUI Flex + `gpui_base::StyledExt` | [StackPanel](https://learn.microsoft.com/en-us/windows/apps/design/layout/layout-panels#stackpanel) |
+| `Grid` | 二维轨道网格，支持 `RowDefinition` / `ColumnDefinition` 与 `GridLength`（`Auto`、`Px`、`Star`）、最小/最大轨道约束、`row_spacing` / `column_spacing`、`GridItem`（`row`、`column`、`row_span`、`column_span`）及 RTL 列镜像。 | 自定义 GPUI `Element` | [Grid](https://learn.microsoft.com/en-us/windows/apps/design/layout/layout-panels#grid) |
+| `WrapPanel`、`UniformGrid` | `WrapPanel` 按水平或垂直方向排布并在超出空间时自动折行/换列，支持 `horizontal_spacing`、`vertical_spacing` 与可选统一 `item_width` / `item_height`；`UniformGrid` 将子元素排布为等宽等高的 `rows × columns` 网格并支持 `first_column` 首行偏移与间距。 | GPUI Flex / 自定义 `Grid` | [Layout panels](https://learn.microsoft.com/en-us/windows/apps/design/layout/layout-panels) |
+| `Canvas` | 绝对坐标定位容器（`CanvasItem` 支持 `left`、`top` 与 `z_index` 叠放顺序），支持可选的 RTL 水平坐标镜像（`rtl_aware`）。 | GPUI 绝对定位 | [Canvas](https://learn.microsoft.com/en-us/windows/apps/design/layout/layout-panels#canvas) |
+| `TwoPaneView` | 自适应双窗格布局，依据 `min_wide_mode_width` / `min_tall_mode_height`（默认 `641 epx`）、`pane_priority` 与 `GridLength` 窗格长度在 `SinglePane`、`Wide`（`LeftRight`/`RightLeft`/`SinglePane`）与 `Tall`（`TopBottom`/`BottomTop`/`SinglePane`）之间切换。 | 自定义 GPUI `Element` | [TwoPaneView](https://learn.microsoft.com/en-us/windows/apps/design/controls/two-pane-view) |
+| `GridSplitter` | 可交互 Fluent 拖拽分割条（`Vertical` / `Horizontal`），提供悬停/拖拽手柄胶囊（`ControlStrongFillDefault` → `AccentFillDefault`）、指针拖拽与 `Escape` 取消、方向键 / `Shift`+方向键调整、双击重置、双层 `FocusVisual` 与 `Role::Splitter` 无障碍语义。 | 自定义 GPUI 元素 + `DragCapture` | [Layout panels](https://learn.microsoft.com/en-us/windows/apps/design/layout/layout-panels) |
+| `RelativePanel` | 基于约束的相对布局，支持相对面板边缘对齐（`align_*_with_panel`）以及相对兄弟元素定位与对齐（`right_of`、`left_of`、`above`、`below`、`align_*_with`），通过拓扑排序两阶段布局求解并支持 RTL 镜像。 | 自定义 GPUI `Element` | [RelativePanel](https://learn.microsoft.com/en-us/windows/apps/design/layout/layout-panels#relativepanel) |
+| `VariableSizedWrapGrid` | 磁贴打包网格，支持 `item_width`、`item_height`、`maximum_rows_or_columns`、`Orientation`、间距与单项 `row_span` / `column_span` 二维占位排布。 | 自定义 GPUI `Element` | [VariableSizedWrapGrid](https://learn.microsoft.com/en-us/windows/apps/design/layout/layout-panels) |
+| `Viewbox` | 缩放容器，支持 WinUI 3 `Stretch`（`None`、`Fill`、`Uniform`、`UniformToFill`）与 `StretchDirection`（`UpOnly`、`DownOnly`、`Both`）。**GPUI 适配边界：** GPUI 不提供任意子树的 2D 仿射变换矩阵；`Viewbox` 按 WinUI 3 规则精确计算缩放后的目标布局尺寸并在自身边界内对子元素进行布局与裁剪（适合响应式容器、图标与矢量路径），而非对固定像素字体或边框执行 GPU 矩阵缩放。 | 自定义 GPUI `Element` | [Viewbox](https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.controls.viewbox) |
+
 <a id="surfaces-status-and-feedback"></a>
 
 ## 表面、状态与反馈

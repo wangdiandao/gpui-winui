@@ -50,6 +50,24 @@ Core feature group: `inputs`.
 | `AutoSuggestBox` | Text input with optional query icon button and virtualized dropdown suggestion list (`VirtualList`), IME composition veto for Enter/Arrow keys, `TextChanged` / `SuggestionChosen` / `QuerySubmitted` callbacks, and stable suggestion IDs. | `gpui_base::input::InputState` + `Popup` + `VirtualList` | [AutoSuggestBox](https://learn.microsoft.com/en-us/windows/apps/design/controls/auto-suggest-box) |
 | `NumberBox` | Numeric input with `SpinButtonPlacementMode` (`Hidden`, `Inline`, `Compact`), `small_change` / `large_change`, min/max clamping, wrap behavior, mouse-wheel and Up/Down/PageUp/PageDown stepping, and caller-supplied number formatting/parsing. | `gpui_base::NumberInput` | [NumberBox](https://learn.microsoft.com/en-us/windows/apps/design/controls/number-box) |
 
+<a id="布局面板"></a>
+
+## Layout panels
+
+Core feature group: `layout`.
+
+| Component | Variants, anatomy, and behavior | `gpui-base` primitive | WinUI 3 reference |
+| --- | --- | --- | --- |
+| `StackPanel` | Linear vertical or horizontal container with `spacing` (default `0`, aligned to the 4 epx grid), RTL-aware horizontal flow and `LogicalEdges` padding, plus optional background, border brush/thickness, and corner radius. | GPUI flex + `gpui_base::StyledExt` | [StackPanel](https://learn.microsoft.com/en-us/windows/apps/design/layout/layout-panels#stackpanel) |
+| `Grid` | 2D track layout supporting `RowDefinition` / `ColumnDefinition` with `GridLength` (`Auto`, `Px`, `Star`), min/max track constraints, `row_spacing` / `column_spacing`, `GridItem` (`row`, `column`, `row_span`, `column_span`), and RTL column mirroring. | Custom GPUI `Element` | [Grid](https://learn.microsoft.com/en-us/windows/apps/design/layout/layout-panels#grid) |
+| `WrapPanel`, `UniformGrid` | `WrapPanel` flows items horizontally or vertically and wraps to new lines/columns with `horizontal_spacing`, `vertical_spacing`, and optional uniform `item_width` / `item_height`; `UniformGrid` arranges items into equal-sized `rows × columns` cells with optional `first_column` offset and spacing. | GPUI flex / custom `Grid` | [Layout panels](https://learn.microsoft.com/en-us/windows/apps/design/layout/layout-panels) |
+| `Canvas` | Absolute coordinate positioning container (`CanvasItem` with `left`, `top`, and `z_index` stacking order) with optional RTL horizontal coordinate mirroring (`rtl_aware`). | GPUI absolute layout | [Canvas](https://learn.microsoft.com/en-us/windows/apps/design/layout/layout-panels#canvas) |
+| `TwoPaneView` | Adaptive dual-pane layout switching between `SinglePane`, `Wide` (`LeftRight`/`RightLeft`/`SinglePane`), and `Tall` (`TopBottom`/`BottomTop`/`SinglePane`) using `min_wide_mode_width` / `min_tall_mode_height` (default `641 epx`), `pane_priority`, and `GridLength` pane sizing. | Custom GPUI `Element` | [TwoPaneView](https://learn.microsoft.com/en-us/windows/apps/design/controls/two-pane-view) |
+| `GridSplitter` | Interactive Fluent draggable splitter (`Vertical` / `Horizontal`) with hover/drag grip pill (`ControlStrongFillDefault` → `AccentFillDefault`), pointer drag + `Escape` cancel, keyboard arrow / `Shift`+arrow resizing, double-click reset, `FocusVisual`, and `Role::Splitter` accessibility. | Custom GPUI element + `DragCapture` | [Layout panels](https://learn.microsoft.com/en-us/windows/apps/design/layout/layout-panels) |
+| `RelativePanel` | Constraint-based layout supporting panel-edge alignment (`align_*_with_panel`) and sibling positioning/alignment (`right_of`, `left_of`, `above`, `below`, `align_*_with`), solved via a topological two-pass layout with RTL mirroring. | Custom GPUI `Element` | [RelativePanel](https://learn.microsoft.com/en-us/windows/apps/design/layout/layout-panels#relativepanel) |
+| `VariableSizedWrapGrid` | Tile-packing grid supporting `item_width`, `item_height`, `maximum_rows_or_columns`, `Orientation`, spacing, and per-item `row_span` / `column_span` occupancy packing. | Custom GPUI `Element` | [VariableSizedWrapGrid](https://learn.microsoft.com/en-us/windows/apps/design/layout/layout-panels) |
+| `Viewbox` | Scaling container supporting WinUI 3 `Stretch` (`None`, `Fill`, `Uniform`, `UniformToFill`) and `StretchDirection` (`UpOnly`, `DownOnly`, `Both`). **GPUI boundary:** GPUI does not expose arbitrary 2D subtree transform matrices; `Viewbox` computes WinUI 3's exact scaled box dimensions and lays out/clips its child to that target rect (ideal for responsive layouts, icons, and vector paths) rather than applying GPU matrix scaling to fixed-pixel fonts or borders. | Custom GPUI `Element` | [Viewbox](https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.controls.viewbox) |
+
 <a id="表面状态与反馈"></a>
 
 ## Surfaces, status, and feedback
