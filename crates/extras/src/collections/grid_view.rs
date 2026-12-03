@@ -3,9 +3,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Axis, ElementId, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled,
-    Window, div, px,
+    AccessibleAction, AnyElement, App, Axis, ElementId, FocusHandle, InteractiveElement,
+    IntoElement, KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement, Styled, Window, div, px,
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_components::display::{Icon, TextBlock};
@@ -339,10 +339,12 @@ impl RenderOnce for GridView {
                                 cb(&next, window, cx);
                             }
                         }
+                        window.refresh();
                     },
                 );
 
                 let activate_click = activate.clone();
+                let activate_a11y = activate.clone();
                 let focus_handles = focus_handles.clone();
                 let enabled_flags = enabled_flags.clone();
 
@@ -359,6 +361,9 @@ impl RenderOnce for GridView {
                             window,
                             cx,
                         );
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        activate_a11y(false, false, window, cx);
                     })
                     .on_key_down(move |event: &KeyDownEvent, window, cx| {
                         let key = event.keystroke.key.as_str();

@@ -3,8 +3,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ElementId, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div, px,
+    AccessibleAction, App, ElementId, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
+    ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Toggled,
+    Window, div, px,
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_components::display::{Icon, TextBlock};
@@ -219,6 +220,7 @@ impl RenderOnce for AppBarButton {
 
         if !self.disabled {
             let on_click = self.on_click.clone();
+            let on_a11y = self.on_click.clone();
             let on_key = self.on_click;
             el = el
                 .track_focus(&focus_handle)
@@ -229,12 +231,20 @@ impl RenderOnce for AppBarButton {
                     if let Some(cb) = on_click.as_ref() {
                         cb(&(), window, cx);
                     }
+                    window.refresh();
+                })
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    if let Some(cb) = on_a11y.as_ref() {
+                        cb(&(), window, cx);
+                    }
+                    window.refresh();
                 })
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
                     if is_activation_key(event.keystroke.key.as_str()) {
                         if let Some(cb) = on_key.as_ref() {
                             cb(&(), window, cx);
                         }
+                        window.refresh();
                         cx.stop_propagation();
                     }
                 });
@@ -465,6 +475,7 @@ impl RenderOnce for AppBarToggleButton {
         if !self.disabled {
             let next = !self.checked;
             let on_change = self.on_change.clone();
+            let on_a11y = self.on_change.clone();
             let on_key = self.on_change;
             el = el
                 .track_focus(&focus_handle)
@@ -475,12 +486,20 @@ impl RenderOnce for AppBarToggleButton {
                     if let Some(cb) = on_change.as_ref() {
                         cb(&next, window, cx);
                     }
+                    window.refresh();
+                })
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    if let Some(cb) = on_a11y.as_ref() {
+                        cb(&next, window, cx);
+                    }
+                    window.refresh();
                 })
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
                     if is_activation_key(event.keystroke.key.as_str()) {
                         if let Some(cb) = on_key.as_ref() {
                             cb(&next, window, cx);
                         }
+                        window.refresh();
                         cx.stop_propagation();
                     }
                 });

@@ -4,9 +4,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, AnyElement, App, Axis, Bounds, ElementId, FocusHandle, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement, Styled, Toggled, Window, canvas, div, px,
+    AccessibleAction, Anchor, AnyElement, App, Axis, Bounds, ElementId, FocusHandle,
+    InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Pixels, RenderOnce, Role,
+    SharedString, StatefulInteractiveElement, Styled, Toggled, Window, canvas, div, px,
 };
 use gpui_base::{Popup, TestSupportExt as _};
 use gpui_winui_components::display::{Icon, TextBlock};
@@ -541,6 +541,7 @@ fn render_menu_entries(
                         close(window, cx);
                     });
                     let trigger_click = trigger_action.clone();
+                    let trigger_a11y = trigger_action.clone();
                     let close_esc = close_all.clone();
                     let handles = item_handles.clone();
                     let enabled_list = item_enabled.clone();
@@ -559,6 +560,9 @@ fn render_menu_entries(
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
                             trigger_click(window, cx);
+                        })
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            trigger_a11y(window, cx);
                         })
                         .on_key_down(move |event: &KeyDownEvent, window, cx| {
                             let key = event.keystroke.key.as_str();
@@ -654,9 +658,14 @@ fn render_menu_entries(
                 if !disabled {
                     let sub_id = sub.id.clone();
                     let sub_id_click = sub.id.clone();
+                    let sub_id_a11y = sub.id.clone();
+                    let sub_id_expand = sub.id.clone();
                     let sub_id_key = sub.id.clone();
                     let set_sub_hover = set_submenu.clone();
                     let set_sub_click = set_submenu.clone();
+                    let set_sub_a11y = set_submenu.clone();
+                    let set_sub_expand = set_submenu.clone();
+                    let set_sub_collapse = set_submenu.clone();
                     let set_sub_key = set_submenu.clone();
                     let close_esc = close_all.clone();
                     let handles = item_handles.clone();
@@ -674,6 +683,23 @@ fn render_menu_entries(
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
                             set_sub_click(Some(sub_id_click.clone()), window, cx);
+                        })
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            set_sub_a11y(
+                                if is_sub_open {
+                                    None
+                                } else {
+                                    Some(sub_id_a11y.clone())
+                                },
+                                window,
+                                cx,
+                            );
+                        })
+                        .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                            set_sub_expand(Some(sub_id_expand.clone()), window, cx);
+                        })
+                        .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                            set_sub_collapse(None, window, cx);
                         })
                         .on_key_down(move |event: &KeyDownEvent, window, cx| {
                             let key = event.keystroke.key.as_str();
@@ -920,9 +946,14 @@ impl RenderOnce for MenuBar {
 
             if !disabled {
                 let item_id = item.id.clone();
+                let item_id_a11y = item.id.clone();
+                let item_id_expand = item.id.clone();
                 let item_id_hover = item.id.clone();
                 let item_id_key = item.id.clone();
                 let set_open_click = set_open.clone();
+                let set_open_a11y = set_open.clone();
+                let set_open_expand = set_open.clone();
+                let set_open_collapse = set_open.clone();
                 let set_open_hover = set_open.clone();
                 let set_open_key = set_open.clone();
                 let handles = trigger_handles.clone();
@@ -946,6 +977,23 @@ impl RenderOnce for MenuBar {
                             window,
                             cx,
                         );
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        set_open_a11y(
+                            if is_open {
+                                None
+                            } else {
+                                Some(item_id_a11y.clone())
+                            },
+                            window,
+                            cx,
+                        );
+                    })
+                    .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                        set_open_expand(Some(item_id_expand.clone()), window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                        set_open_collapse(None, window, cx);
                     })
                     .on_key_down(move |event: &KeyDownEvent, window, cx| {
                         let key = event.keystroke.key.as_str();

@@ -1,8 +1,9 @@
 //! Gallery story showcasing WinUI 3 `ColorPicker`, `RichTextBlock`, and `MarkdownView`.
 
 use gpui::{
-    AnyView, App, AppContext as _, Context, InteractiveElement, IntoElement, ParentElement as _,
-    Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div, px,
+    AccessibleAction, AnyView, App, AppContext as _, Context, InteractiveElement, IntoElement,
+    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled,
+    Window, div, px,
 };
 use gpui_base::LogicalStyledExt as _;
 use gpui_winui::{
@@ -179,10 +180,21 @@ impl Render for ColorRichTextStory {
                                             .hover(move |s| s.bg(alpha_hover.background))
                                             .flex()
                                             .items_center()
-                                            .on_click(cx.listener(|this, _, _, cx| {
+                                            .on_click(cx.listener(|this, _, window, cx| {
                                                 this.alpha_enabled = !this.alpha_enabled;
                                                 cx.notify();
+                                                window.refresh();
                                             }))
+                                            .on_a11y_action(AccessibleAction::Click, {
+                                                let entity = cx.entity().downgrade();
+                                                move |_, window, cx| {
+                                                    let _ = entity.update(cx, |this, cx| {
+                                                        this.alpha_enabled = !this.alpha_enabled;
+                                                        cx.notify();
+                                                    });
+                                                    window.refresh();
+                                                }
+                                            })
                                             .child(if alpha_enabled {
                                                 "Alpha: Enabled"
                                             } else {
@@ -275,11 +287,30 @@ impl Render for ColorRichTextStory {
                                                                 .items_center()
                                                                 .gap(px(6.0))
                                                                 .on_click(cx.listener(
-                                                                    move |this, _, _, cx| {
+                                                                    move |this, _, window, cx| {
                                                                         this.selected_color = argb;
                                                                         cx.notify();
+                                                                        window.refresh();
                                                                     },
                                                                 ))
+                                                                .on_a11y_action(
+                                                                    AccessibleAction::Click,
+                                                                    {
+                                                                        let entity =
+                                                                            cx.entity().downgrade();
+                                                                        move |_, window, cx| {
+                                                                            let _ = entity.update(
+                                                                                cx,
+                                                                                |this, cx| {
+                                                                                    this.selected_color =
+                                                                                        argb;
+                                                                                    cx.notify();
+                                                                                },
+                                                                            );
+                                                                            window.refresh();
+                                                                        }
+                                                                    },
+                                                                )
                                                                 .child(
                                                                     div()
                                                                         .size(px(14.0))

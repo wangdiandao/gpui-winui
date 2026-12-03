@@ -1,9 +1,12 @@
 //! Gallery story showcasing WinUI 3 `TitleBar` (Standard 48px & Compact 32px) and interactive
 //! preview `CaptionButtons` that log actions safely without closing the Gallery window.
 
+use std::rc::Rc;
+
 use gpui::{
-    AnyView, App, AppContext as _, Context, InteractiveElement, IntoElement, ParentElement as _,
-    Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div, px,
+    AccessibleAction, AnyView, App, AppContext as _, Context, InteractiveElement, IntoElement,
+    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled,
+    Window, div, px,
 };
 use gpui_base::LogicalStyledExt as _;
 use gpui_winui::{
@@ -29,7 +32,7 @@ fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| WindowChromeStory::new()).into()
 }
 
-type ToggleClickHandler = Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>;
+type ToggleActivateHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// Interactive showcase of `TitleBar` and `CaptionButtons` in safe preview mode.
 pub struct WindowChromeStory {
@@ -73,7 +76,8 @@ impl Render for WindowChromeStory {
                            label: &'static str,
                            text: &'static str,
                            active: bool,
-                           on_click: ToggleClickHandler| {
+                           on_activate: ToggleActivateHandler| {
+            let on_a11y = on_activate.clone();
             let colors = if active {
                 ControlColors::accent(&theme, false, false, false)
             } else {
@@ -106,7 +110,14 @@ impl Render for WindowChromeStory {
                 .hover(move |s| s.bg(hover.background))
                 .flex()
                 .items_center()
-                .on_click(move |ev, window, cx| on_click(ev, window, cx))
+                .on_click(move |_, window, cx| {
+                    on_activate(window, cx);
+                    window.refresh();
+                })
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    on_a11y(window, cx);
+                    window.refresh();
+                })
                 .child(text)
         };
 
@@ -156,20 +167,26 @@ impl Render for WindowChromeStory {
                                             "Window State: Normal"
                                         },
                                         max_sim,
-                                        Box::new(cx.listener(|this, _, _, cx| {
-                                            this.simulated_maximized = !this.simulated_maximized;
-                                            this.log(
-                                                format!(
-                                                    "Preview state -> {}",
-                                                    if this.simulated_maximized {
-                                                        "Maximized"
-                                                    } else {
-                                                        "Normal"
-                                                    }
-                                                ),
-                                                cx,
-                                            );
-                                        })),
+                                        {
+                                            let entity = cx.entity().downgrade();
+                                            Rc::new(move |_, cx| {
+                                                let _ = entity.update(cx, |this, cx| {
+                                                    this.simulated_maximized =
+                                                        !this.simulated_maximized;
+                                                    this.log(
+                                                        format!(
+                                                            "Preview state -> {}",
+                                                            if this.simulated_maximized {
+                                                                "Maximized"
+                                                            } else {
+                                                                "Normal"
+                                                            }
+                                                        ),
+                                                        cx,
+                                                    );
+                                                });
+                                            })
+                                        },
                                     ))
                                     .child(make_toggle(
                                         "wc-toggle-back",
@@ -181,10 +198,15 @@ impl Render for WindowChromeStory {
                                             "Back Button: Disabled"
                                         },
                                         back_enabled,
-                                        Box::new(cx.listener(|this, _, _, cx| {
-                                            this.back_enabled = !this.back_enabled;
-                                            cx.notify();
-                                        })),
+                                        {
+                                            let entity = cx.entity().downgrade();
+                                            Rc::new(move |_, cx| {
+                                                let _ = entity.update(cx, |this, cx| {
+                                                    this.back_enabled = !this.back_enabled;
+                                                    cx.notify();
+                                                });
+                                            })
+                                        },
                                     ))
                                     .child(make_toggle(
                                         "wc-toggle-macos",
@@ -196,10 +218,16 @@ impl Render for WindowChromeStory {
                                             "macOS Inset: Off"
                                         },
                                         macos_inset,
-                                        Box::new(cx.listener(|this, _, _, cx| {
-                                            this.simulate_macos_inset = !this.simulate_macos_inset;
-                                            cx.notify();
-                                        })),
+                                        {
+                                            let entity = cx.entity().downgrade();
+                                            Rc::new(move |_, cx| {
+                                                let _ = entity.update(cx, |this, cx| {
+                                                    this.simulate_macos_inset =
+                                                        !this.simulate_macos_inset;
+                                                    cx.notify();
+                                                });
+                                            })
+                                        },
                                     )),
                             ),
                     ),

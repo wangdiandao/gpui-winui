@@ -4,8 +4,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Axis, Context, ElementId, FocusHandle, InteractiveElement, IntoElement,
-    KeyDownEvent, ListSizingBehavior, ParentElement, Pixels, Render, RenderOnce, Role,
+    AccessibleAction, AnyElement, App, Axis, Context, ElementId, FocusHandle, InteractiveElement,
+    IntoElement, KeyDownEvent, ListSizingBehavior, ParentElement, Pixels, Render, RenderOnce, Role,
     SharedString, Size, StatefulInteractiveElement, Styled, Window, div,
     prelude::FluentBuilder as _, px, size,
 };
@@ -306,15 +306,21 @@ fn render_list_row(
                         cb(&next, window, cx);
                     }
                 }
+                window.refresh();
             },
         );
 
         let activate_click = activate.clone();
-        row = row.on_click(move |event, window, cx| {
-            let modifiers = event.modifiers();
-            let ctrl = is_primary_shortcut_modifier(modifiers, cx);
-            activate_click(ctrl, modifiers.shift, window, cx);
-        });
+        let activate_a11y = activate.clone();
+        row = row
+            .on_click(move |event, window, cx| {
+                let modifiers = event.modifiers();
+                let ctrl = is_primary_shortcut_modifier(modifiers, cx);
+                activate_click(ctrl, modifiers.shift, window, cx);
+            })
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                activate_a11y(false, false, window, cx);
+            });
 
         let focus_handles = ctx.focus_handles.clone();
         let enabled_flags: Vec<bool> = ctx

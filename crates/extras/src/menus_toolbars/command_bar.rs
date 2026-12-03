@@ -4,9 +4,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, AnyElement, App, Axis, ElementId, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Toggled,
-    Window, div, px,
+    AccessibleAction, Anchor, AnyElement, App, Axis, ElementId, InteractiveElement, IntoElement,
+    KeyDownEvent, ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement,
+    Styled, Toggled, Window, div, px,
 };
 use gpui_base::{Popup, TestSupportExt as _, Toolbar};
 use gpui_winui_components::display::{Icon, TextBlock};
@@ -297,8 +297,10 @@ fn render_secondary_menu_items(
 
                 if !disabled {
                     let on_click = btn.on_click.clone();
+                    let on_click_a11y = on_click.clone();
                     let on_click_key = on_click.clone();
                     let close = on_close.clone();
+                    let close_a11y = close.clone();
                     let close_key = close.clone();
                     row = row
                         .focusable()
@@ -313,6 +315,16 @@ fn render_secondary_menu_items(
                             if let Some(close) = close.as_ref() {
                                 close(window, cx);
                             }
+                            window.refresh();
+                        })
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            if let Some(cb) = on_click_a11y.as_ref() {
+                                cb(&(), window, cx);
+                            }
+                            if let Some(close) = close_a11y.as_ref() {
+                                close(window, cx);
+                            }
+                            window.refresh();
                         })
                         .on_key_down(move |event: &KeyDownEvent, window, cx| {
                             if is_activation_key(event.keystroke.key.as_str()) {
@@ -322,6 +334,7 @@ fn render_secondary_menu_items(
                                 if let Some(close) = close_key.as_ref() {
                                     close(window, cx);
                                 }
+                                window.refresh();
                                 cx.stop_propagation();
                             }
                         });
@@ -399,8 +412,10 @@ fn render_secondary_menu_items(
                 if !disabled {
                     let next = !toggle.checked;
                     let on_change = toggle.on_change.clone();
+                    let on_change_a11y = on_change.clone();
                     let on_change_key = on_change.clone();
                     let close = on_close.clone();
+                    let close_a11y = close.clone();
                     let close_key = close.clone();
                     row = row
                         .focusable()
@@ -415,6 +430,16 @@ fn render_secondary_menu_items(
                             if let Some(close) = close.as_ref() {
                                 close(window, cx);
                             }
+                            window.refresh();
+                        })
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            if let Some(cb) = on_change_a11y.as_ref() {
+                                cb(&next, window, cx);
+                            }
+                            if let Some(close) = close_a11y.as_ref() {
+                                close(window, cx);
+                            }
+                            window.refresh();
                         })
                         .on_key_down(move |event: &KeyDownEvent, window, cx| {
                             if is_activation_key(event.keystroke.key.as_str()) {
@@ -424,6 +449,7 @@ fn render_secondary_menu_items(
                                 if let Some(close) = close_key.as_ref() {
                                     close(window, cx);
                                 }
+                                window.refresh();
                                 cx.stop_propagation();
                             }
                         });
@@ -744,6 +770,9 @@ impl RenderOnce for CommandBar {
 
             if !self.disabled {
                 let set_click = set_open.clone();
+                let set_a11y = set_open.clone();
+                let set_expand = set_open.clone();
+                let set_collapse = set_open.clone();
                 let set_key = set_open.clone();
                 more_btn = more_btn
                     .track_focus(&overflow_focus)
@@ -753,6 +782,15 @@ impl RenderOnce for CommandBar {
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
                         set_click(!is_open, window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        set_a11y(!is_open, window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                        set_expand(true, window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                        set_collapse(false, window, cx);
                     })
                     .on_key_down(move |event: &KeyDownEvent, window, cx| {
                         let key = event.keystroke.key.as_str();
@@ -977,7 +1015,7 @@ impl CommandBarFlyout {
         theme: &WinUiTheme,
         direction: Direction,
         expanded: bool,
-        toggle_expanded: WindowCallback,
+        set_expanded: BoolSetter,
         close_cb: Option<WindowCallback>,
         window: &mut Window,
     ) -> AnyElement {
@@ -1033,19 +1071,31 @@ impl CommandBarFlyout {
             .child(Icon::new(IconName::MoreHorizontal).size(px(16.0)));
 
             if !self.disabled {
-                let toggle_click = toggle_expanded.clone();
-                let toggle_key = toggle_expanded;
+                let set_click = set_expanded.clone();
+                let set_a11y = set_expanded.clone();
+                let set_expand = set_expanded.clone();
+                let set_collapse = set_expanded.clone();
+                let set_key = set_expanded;
                 more_btn = more_btn
                     .focusable()
                     .cursor_pointer()
                     .hover(move |s| s.bg(hover_bg))
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
-                        toggle_click(window, cx);
+                        set_click(!expanded, window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        set_a11y(!expanded, window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                        set_expand(true, window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                        set_collapse(false, window, cx);
                     })
                     .on_key_down(move |event: &KeyDownEvent, window, cx| {
                         if is_activation_key(event.keystroke.key.as_str()) {
-                            toggle_key(window, cx);
+                            set_key(!expanded, window, cx);
                             cx.stop_propagation();
                         }
                     });
@@ -1115,11 +1165,11 @@ impl RenderOnce for CommandBarFlyout {
             |_, _| false,
         );
         let expanded = *expanded_state.read(cx);
-        let toggle_expanded: WindowCallback = {
+        let set_expanded: BoolSetter = {
             let expanded_state = expanded_state.clone();
-            Rc::new(move |window, cx| {
+            Rc::new(move |next, window, cx| {
                 expanded_state.update(cx, |s, cx| {
-                    *s = !*s;
+                    *s = next;
                     cx.notify();
                 });
                 window.refresh();
@@ -1143,7 +1193,7 @@ impl RenderOnce for CommandBarFlyout {
                     &theme,
                     direction,
                     expanded,
-                    toggle_expanded,
+                    set_expanded,
                     close_cb,
                     window,
                 );
@@ -1151,14 +1201,7 @@ impl RenderOnce for CommandBarFlyout {
             }
             popup.into_any_element()
         } else if self.open {
-            self.render_flyout_surface(
-                &theme,
-                direction,
-                expanded,
-                toggle_expanded,
-                close_cb,
-                window,
-            )
+            self.render_flyout_surface(&theme, direction, expanded, set_expanded, close_cb, window)
         } else {
             div().id(self.id).into_any_element()
         }

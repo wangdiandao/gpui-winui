@@ -91,7 +91,7 @@ fn calendar_view_zoom_selection_and_blackout(cx: &mut TestAppContext) {
     cx.update_window(window.into(), |_, window, cx| {
         window.render_frame(cx);
 
-        // Click weekday April 16, 2026 (Thursday) -> adds to multiple selection.
+        // Click weekday April 16, 2026 (Thursday) -> adds to multiple selection and exposes Toggle state.
         window.click(eid("test-cal", "day-2026-04-16"), cx);
         assert_eq!(
             entity.read(cx).last_single,
@@ -100,6 +100,10 @@ fn calendar_view_zoom_selection_and_blackout(cx: &mut TestAppContext) {
         assert_eq!(
             entity.read(cx).selected,
             vec![Date::constant(2026, 4, 15), Date::constant(2026, 4, 16)]
+        );
+        assert_eq!(
+            window.find(eid("test-cal", "day-2026-04-16")).checked(),
+            Some(true)
         );
 
         // Weekend April 18, 2026 (Saturday) is blacked out -> disabled in a11y & unclickable.
@@ -451,12 +455,11 @@ fn color_picker_spectrum_sliders_and_modes(cx: &mut TestAppContext) {
         );
         assert!(entity.read(cx).color.alpha() < 200);
 
-        // Switch to HSV channel mode.
+        // Switch to HSV channel mode (Role::Tab + aria_selected for SelectionItemPattern).
         window.click(eid("test-cp", "mode-hsv"), cx);
-        assert_eq!(
-            window.find(eid("test-cp", "mode-hsv")).selected(),
-            Some(true)
-        );
+        let hsv_tab = window.find(eid("test-cp", "mode-hsv"));
+        assert_eq!(hsv_tab.role(), Some(Role::Tab));
+        assert_eq!(hsv_tab.selected(), Some(true));
 
         // Disabled picker reports disabled state in UIA snapshot.
         entity.update(cx, |h, cx| {

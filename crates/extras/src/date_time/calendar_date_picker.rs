@@ -252,15 +252,10 @@ impl RenderOnce for CalendarDatePicker {
                 }
 
                 if !disabled {
-                    let open_state = open_state.clone();
-                    let on_open_change = on_open_change.clone();
-                    btn = btn
-                        .track_focus(&trigger_focus)
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(hover.background))
-                        .active(move |s| s.bg(press.background))
-                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                            let next = !expanded;
+                    let set_open = Rc::new({
+                        let open_state = open_state.clone();
+                        let on_open_change = on_open_change.clone();
+                        move |next: bool, window: &mut Window, cx: &mut App| {
                             if controlled_open.is_none() {
                                 open_state.update(cx, |s, cx| {
                                     *s = next;
@@ -271,6 +266,24 @@ impl RenderOnce for CalendarDatePicker {
                                 cb(&next, window, cx);
                             }
                             window.refresh();
+                        }
+                    });
+                    let set_click = set_open.clone();
+                    let set_expand = set_open.clone();
+                    let set_collapse = set_open;
+                    btn = btn
+                        .track_focus(&trigger_focus)
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(hover.background))
+                        .active(move |s| s.bg(press.background))
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            set_click(!expanded, window, cx);
+                        })
+                        .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                            set_expand(true, window, cx);
+                        })
+                        .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                            set_collapse(false, window, cx);
                         });
                 }
 
