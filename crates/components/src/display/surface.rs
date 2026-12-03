@@ -93,7 +93,9 @@ impl RenderOnce for Surface {
         let mut container =
             div().text_color(resolve_color_role(ColorRole::TextFillPrimary, &theme));
         container = match self.kind {
-            SurfaceKind::WindowBackdrop => MaterialSurface::window_root(container, &theme, window),
+            SurfaceKind::WindowBackdrop => {
+                MaterialSurface::window_root(container.size_full(), &theme, window)
+            }
             SurfaceKind::Layer => MaterialSurface::layer(container, &theme),
             SurfaceKind::Card => MaterialSurface::card(container, &theme),
             SurfaceKind::Acrylic => MaterialSurface::flyout(container, &theme, window),

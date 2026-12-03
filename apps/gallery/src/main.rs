@@ -31,7 +31,7 @@ fn main() {
             let theme = WinUiTheme::with_accent(mode, accent);
             gpui_winui::init(theme, cx);
 
-            let bounds = Bounds::centered(None, size(px(1200.0), px(800.0)), cx);
+            let bounds = Bounds::centered(None, size(px(1280.0), px(860.0)), cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..WindowOptions::default()

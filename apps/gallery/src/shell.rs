@@ -6,12 +6,13 @@
 
 use gpui::{
     AnyView, Context, InteractiveElement, IntoElement, ParentElement as _, Render, Role,
-    SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div, px,
+    ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div, point,
+    px,
 };
 use gpui_base::LogicalStyledExt as _;
 use gpui_winui::{
     AccentPalette, Argb, ColorRole, ControlColors, Density, Direction, Icon, IconName,
-    MaterialBackdrop, Surface, TextBlock, ThemeMode, WinUiTheme, current_winui_theme,
+    MaterialBackdrop, ScrollBar, Surface, TextBlock, ThemeMode, WinUiTheme, current_winui_theme,
     resolve_color_role, set_winui_theme,
 };
 
@@ -38,6 +39,8 @@ impl AccentPreset {
 pub struct GalleryShell {
     active_story: StoryEntry,
     active_view: AnyView,
+    sidebar_scroll: ScrollHandle,
+    story_scroll: ScrollHandle,
     mode: ThemeMode,
     density: Density,
     direction: Direction,
@@ -58,6 +61,8 @@ impl GalleryShell {
         Self {
             active_story,
             active_view,
+            sidebar_scroll: ScrollHandle::new(),
+            story_scroll: ScrollHandle::new(),
             mode: current.mode(),
             density: current.layout.density,
             direction: current.layout.direction,
@@ -81,6 +86,7 @@ impl GalleryShell {
         }
         self.active_story = entry;
         self.active_view = (entry.build)(window, cx);
+        self.story_scroll.set_offset(point(px(0.0), px(0.0)));
         cx.notify();
     }
 
@@ -143,85 +149,93 @@ impl Render for GalleryShell {
         let active_id = self.active_story.meta.id;
 
         let sidebar = div()
-            .id("gallery-sidebar")
-            .role(Role::TabList)
-            .aria_label("Gallery Stories")
-            .accessibility_id("gallery.shell.sidebar")
+            .relative()
             .w(px(248.0))
             .h_full()
             .flex_shrink_0()
-            .flex()
-            .flex_col()
-            .gap(px(4.0))
-            .p(px(12.0))
             .border_e(px(1.0), cx)
             .border_color(divider)
             .child(
                 div()
+                    .id("gallery-sidebar")
+                    .role(Role::TabList)
+                    .aria_label("Gallery Stories")
+                    .accessibility_id("gallery.shell.sidebar")
+                    .size_full()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.sidebar_scroll)
                     .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .px(px(8.0))
-                    .py(px(6.0))
-                    .child(
-                        Icon::new(IconName::Home)
-                            .size(px(20.0))
-                            .color_spec(ColorRole::AccentTextFillPrimary),
-                    )
-                    .child(TextBlock::body_strong("WinUI 3 Gallery")),
-            )
-            .children(stories::all_stories().iter().copied().map(|entry| {
-                let is_selected = entry.meta.id == active_id;
-                let bg = if is_selected {
-                    resolve_color_role(ColorRole::SubtleFillSecondary, &theme)
-                } else {
-                    resolve_color_role(ColorRole::SubtleFillTransparent, &theme)
-                };
-                let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
-                let fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
-                let nav_id = SharedString::from(format!("gallery-nav-{}", entry.meta.id));
-                let nav_a11y_id =
-                    SharedString::from(format!("gallery.shell.nav.{}", entry.meta.id));
-                let nav_label = SharedString::from(format!("Navigate: {}", entry.meta.title));
-
-                div()
-                    .id(nav_id)
-                    .role(Role::Tab)
-                    .aria_label(nav_label)
-                    .accessibility_id(nav_a11y_id)
-                    .aria_selected(is_selected)
-                    .focusable()
-                    .cursor_pointer()
-                    .h(nav_height)
-                    .px(px(8.0))
-                    .rounded(px(4.0))
-                    .bg(bg)
-                    .hover(move |s| s.bg(hover_bg))
-                    .flex_row_dir(cx)
-                    .items_center()
-                    .gap(px(10.0))
-                    .text_color(fg)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.select_story(entry, window, cx);
-                    }))
+                    .flex_col()
+                    .gap(px(4.0))
+                    .p(px(12.0))
                     .child(
                         div()
-                            .w(px(3.0))
-                            .h(px(16.0))
-                            .rounded(px(2.0))
-                            .bg(if is_selected {
-                                accent_pill
-                            } else {
-                                gpui::transparent_black()
-                            }),
+                            .flex()
+                            .items_center()
+                            .flex_shrink_0()
+                            .gap(px(8.0))
+                            .px(px(8.0))
+                            .py(px(6.0))
+                            .child(
+                                Icon::new(IconName::Home)
+                                    .size(px(20.0))
+                                    .color_spec(ColorRole::AccentTextFillPrimary),
+                            )
+                            .child(TextBlock::body_strong("WinUI 3 Gallery")),
                     )
-                    .child(
-                        Icon::new(entry.meta.icon)
-                            .filled(is_selected)
-                            .size(px(16.0)),
-                    )
-                    .child(TextBlock::body(entry.meta.title))
-            }));
+                    .children(stories::all_stories().iter().copied().map(|entry| {
+                        let is_selected = entry.meta.id == active_id;
+                        let bg = if is_selected {
+                            resolve_color_role(ColorRole::SubtleFillSecondary, &theme)
+                        } else {
+                            resolve_color_role(ColorRole::SubtleFillTransparent, &theme)
+                        };
+                        let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
+                        let fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
+                        let nav_id = SharedString::from(format!("gallery-nav-{}", entry.meta.id));
+                        let nav_a11y_id =
+                            SharedString::from(format!("gallery.shell.nav.{}", entry.meta.id));
+                        let nav_label =
+                            SharedString::from(format!("Navigate: {}", entry.meta.title));
+
+                        div()
+                            .id(nav_id)
+                            .role(Role::Tab)
+                            .aria_label(nav_label)
+                            .accessibility_id(nav_a11y_id)
+                            .aria_selected(is_selected)
+                            .focusable()
+                            .cursor_pointer()
+                            .flex_shrink_0()
+                            .h(nav_height)
+                            .px(px(8.0))
+                            .rounded(px(4.0))
+                            .bg(bg)
+                            .hover(move |s| s.bg(hover_bg))
+                            .flex_row_dir(cx)
+                            .items_center()
+                            .gap(px(10.0))
+                            .text_color(fg)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.select_story(entry, window, cx);
+                            }))
+                            .child(div().w(px(3.0)).h(px(16.0)).rounded(px(2.0)).bg(
+                                if is_selected {
+                                    accent_pill
+                                } else {
+                                    gpui::transparent_black()
+                                },
+                            ))
+                            .child(
+                                Icon::new(entry.meta.icon)
+                                    .filled(is_selected)
+                                    .size(px(16.0)),
+                            )
+                            .child(TextBlock::body(entry.meta.title))
+                    })),
+            )
+            .child(ScrollBar::vertical(&self.sidebar_scroll).id("gallery-sidebar-scrollbar"));
 
         let toolbar = div()
             .id("gallery-toolbar")
@@ -373,31 +387,44 @@ impl Render for GalleryShell {
             .child(toolbar)
             .child(
                 div()
-                    .id("gallery-story-scroll")
+                    .relative()
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .p(px(24.0))
+                    .w_full()
                     .child(
-                        Surface::layer().padding(px(24.0)).child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(px(16.0))
-                                .child(
+                        div()
+                            .id("gallery-story-scroll")
+                            .size_full()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.story_scroll)
+                            .p(px(24.0))
+                            .child(
+                                Surface::layer().padding(px(24.0)).child(
                                     div()
                                         .flex()
                                         .flex_col()
-                                        .gap(px(4.0))
-                                        .child(TextBlock::title(self.active_story.meta.title))
+                                        .gap(px(16.0))
                                         .child(
-                                            TextBlock::caption(self.active_story.meta.description)
-                                                .wrap(true),
-                                        ),
-                                )
-                                .child(self.active_view.clone()),
-                        ),
-                    ),
+                                            div()
+                                                .flex()
+                                                .flex_col()
+                                                .gap(px(4.0))
+                                                .child(TextBlock::title(
+                                                    self.active_story.meta.title,
+                                                ))
+                                                .child(
+                                                    TextBlock::caption(
+                                                        self.active_story.meta.description,
+                                                    )
+                                                    .wrap(true),
+                                                ),
+                                        )
+                                        .child(self.active_view.clone()),
+                                ),
+                            ),
+                    )
+                    .child(ScrollBar::vertical(&self.story_scroll).id("gallery-story-scrollbar")),
             );
 
         Surface::window_backdrop().child(
