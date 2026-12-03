@@ -281,7 +281,7 @@ impl Render for MotionGuidancePage {
         let mut curve_lanes = StackPanel::vertical().spacing(px(8.0)).w_full();
         for (curve, label, usage, slug) in curves {
             let bez = curve.bezier();
-            let spec = MotionSpec::resolve(self.duration, curve, false);
+            let spec = MotionSpec::resolve(self.duration, curve, reduced);
             let value = animate(
                 SharedString::from(format!("motion-curve-{slug}")),
                 self.curve_target,
@@ -347,8 +347,13 @@ impl Render for MotionGuidancePage {
         .doc_url(DesignTopic::Motion.doc_url())
         .accessibility_id("gallery.design.motion.curves")
         .source_code(format!(
-            "use gpui_winui::{{EasingCurve, MotionDuration, MotionSpec, animate}};\n\n\
-             let spec = MotionSpec::resolve(MotionDuration::{:?}, EasingCurve::FastOutSlowIn, false);\n\
+            "use gpui_winui::{{EasingCurve, MotionDuration, MotionSpec, animate, current_winui_theme}};\n\n\
+             let theme = current_winui_theme(window, cx);\n\
+             let spec = MotionSpec::resolve(\n\
+                 MotionDuration::{:?},\n\
+                 EasingCurve::FastOutSlowIn,\n\
+                 theme.motion.reduced_motion,\n\
+             );\n\
              let progress = animate(\"my-channel\", target, spec, window, cx);",
             self.duration
         ))
