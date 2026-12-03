@@ -2,7 +2,7 @@
 
 English | [中文](theme.zh.md)
 
-`gpui-winui-theme` provides `WinUiTheme` and pure-value Fluent Design System primitives with zero GPUI dependencies. Applications select `ThemeMode` (`Light`, `Dark`, or `HighContrast`), accent color, backdrop material preference, font fallback overrides, density (`Standard` or `Compact`), and layout direction. The rendering layer (`gpui-winui-foundation`) computes responsive breakpoints from available logical width and applies active text scaling and reduced-motion preferences.
+`gpui-winui-theme` provides `WinUiTheme` and pure-value Fluent Design System primitives with zero GPUI dependencies. Applications select `ThemeMode` (`Light`, `Dark`, or `HighContrast`), accent color, backdrop material preference, font fallback overrides, density (`Standard` or `Compact`), layout direction, and UI sound policy. The rendering layer (`gpui-winui-foundation`) computes responsive breakpoints from available logical width and applies active text scaling and reduced-motion preferences.
 
 <a id="色彩体系与强调色"></a>
 
@@ -16,12 +16,13 @@ WinUI 3 organizes colors by **semantic purpose and interaction state** rather th
 | Accent text fills | `AccentTextFillPrimary`, `AccentTextFillSecondary`, `AccentTextFillTertiary`, `AccentTextFillDisabled` | Hyperlinks, emphasized titles, and active text links (uses `AccentDark1`/`AccentDark2` in Light and `AccentLight2`/`AccentLight3` in Dark for contrast). |
 | Text on accent | `TextOnAccentFillPrimary`, `TextOnAccentFillSecondary`, `TextOnAccentFillDisabled`, `TextOnAccentFillSelectedText` | Labels and icons placed on Accent buttons, selected checkboxes, and active indicators. |
 | Control fills | `ControlFillDefault`, `ControlFillSecondary`, `ControlFillTertiary`, `ControlFillInputActive`, `ControlFillDisabled`, `ControlFillTransparent` | Rest, PointerOver, Pressed, focused input, and disabled fills for standard controls (`Button`, `TextBox`, `ComboBox`). |
+| Control on image fills | `ControlOnImageFillDefault`, `ControlOnImageFillSecondary`, `ControlOnImageFillTertiary`, `ControlOnImageFillDisabled` | Interactive controls overlaid on photographs or rich media backgrounds. |
 | Subtle fills | `SubtleFillTransparent`, `SubtleFillSecondary`, `SubtleFillTertiary`, `SubtleFillDisabled` | Borderless/subtle controls (`NavigationView` items, `ListView` items, `AppBarButton`, `MenuFlyout` items). |
 | Control Alt fills | `ControlAltFillTransparent`, `ControlAltFillSecondary`, `ControlAltFillTertiary`, `ControlAltFillQuarternary`, `ControlAltFillDisabled` | Unchecked/off surfaces of `CheckBox`, `RadioButton`, and `ToggleSwitch`. |
 | Control Strong fills | `ControlStrongFillDefault`, `ControlStrongFillDisabled` | High-contrast chrome elements such as `ScrollBar` thumbs and slider/toggle rest outlines. |
 | Accent fills | `AccentFillDefault`, `AccentFillSecondary`, `AccentFillTertiary`, `AccentFillDisabled`, `AccentFillSelectedTextBackground` | Accent buttons, checked `CheckBox`/`ToggleSwitch`, active `Slider` track, and active `NavigationView` indicator pill. |
-| Background & layer fills | `SolidBackgroundFillBase`, `SolidBackgroundFillBaseAlt`, `SolidBackgroundFillSecondary`, `SolidBackgroundFillTertiary`, `SolidBackgroundFillQuarternary`, `LayerFillDefault`, `LayerFillAlt`, `LayerOnMicaBaseAltFillDefault`, `CardBackgroundFillDefault`, `CardBackgroundFillSecondary`, `SmokeFillDefault` | Window base canvas, nested content layers, cards/settings rows, and modal dialog smoke scrim. |
-| Strokes & focus | `ControlStrokeDefault`, `ControlStrokeSecondary`, `ControlStrokeOnAccentDefault`, `ControlStrokeOnAccentSecondary`, `ControlStrongStrokeDefault`, `SurfaceStrokeDefault`, `SurfaceStrokeFlyout`, `CardStrokeDefault`, `DividerStrokeDefault`, `FocusStrokeOuter`, `FocusStrokeInner` | Control outlines, elevation gradients, card/flyout borders, hairline dividers, and double-stroke keyboard focus rings. |
+| Background, material & layer fills | `SolidBackgroundFillBase`, `SolidBackgroundFillBaseAlt`, `SolidBackgroundFillSecondary`, `SolidBackgroundFillTertiary`, `SolidBackgroundFillQuarternary`, `SolidBackgroundFillQuinary`, `SolidBackgroundFillSenary`, `LayerFillDefault`, `LayerFillAlt`, `LayerOnAcrylicFillDefault`, `LayerOnMicaBaseAltFillDefault`, `LayerOnMicaBaseAltFillSecondary`, `LayerOnMicaBaseAltFillTertiary`, `LayerOnMicaBaseAltFillTransparent`, `CardBackgroundFillDefault`, `CardBackgroundFillDefaultSolid`, `CardBackgroundFillSecondary`, `AcrylicBackgroundFillBase`, `AcrylicBackgroundFillDefault`, `AcrylicBackgroundFillBaseFallback`, `AcrylicBackgroundFillDefaultFallback`, `AcrylicInAppFillBase`, `AcrylicInAppFillDefault`, `AcrylicInAppFillBaseFallback`, `AcrylicInAppFillDefaultFallback`, `MicaBackgroundFillBase`, `MicaBackgroundFillBaseAlt`, `SmokeFillDefault` | Window base canvas, Mica and Desktop/In-App Acrylic tints and fallbacks, nested content layers, translucent and solid cards, and modal dialog smoke scrim. |
+| Strokes & focus | `ControlStrokeDefault`, `ControlStrokeSecondary`, `ControlStrokeOnAccentDefault`, `ControlStrokeOnAccentSecondary`, `ControlStrokeForStrongFillWhenOnImage`, `ControlStrongStrokeDefault`, `SurfaceStrokeDefault`, `SurfaceStrokeFlyout`, `CardStrokeDefault`, `CardStrokeDefaultSolid`, `DividerStrokeDefault`, `FocusStrokeOuter`, `FocusStrokeInner` | Control outlines, image-overlaid strokes, elevation gradients, translucent and solid card/flyout borders, hairline dividers, and double-stroke keyboard focus rings. |
 | System status | `SystemFillSuccess`, `SystemFillCaution`, `SystemFillCritical`, `SystemFillAttention`, `SystemFillNeutral`, `SystemFillSolidNeutral`, plus `*Background` pairs | `InfoBar`, `InfoBadge`, validation states, and paused/error progress indicators. |
 
 ### Accent color ramp (`AccentPalette`)
@@ -46,12 +47,12 @@ WinUI 3 distinguishes **base materials** (long-lived app windows) from **transie
 
 | Material | Intended surface | Active Windows behavior | Inactive / Reduced transparency / High Contrast / Non-Windows fallback |
 | --- | --- | --- | --- |
-| `Mica` | Primary application window backdrop (`TitleBar`, `NavigationView` pane). | Native Windows 11 Mica wallpaper-tinted opaque backdrop via DWM when supported. | `SolidBackgroundFillBase` (Light `#F3F3F3` / Dark `#202020`; High Contrast `SystemColorWindow`). |
-| `MicaAlt` | Tabbed windows (`TabView` in `TitleBar`) requiring stronger hierarchy between title bar and content. | Native Windows 11 Mica Alt backdrop via DWM when supported. | `SolidBackgroundFillBaseAlt` (Light `#DADADA` / Dark `#0A0A0A`; High Contrast `SystemColorWindow`). |
-| `Acrylic` | Transient overlays (`Flyout`, `MenuFlyout`, `ComboBox` dropdown, `AutoSuggestBox` list, `TeachingTip`, `ToolTip`). | Translucent frosted surface with luminosity/tint blend and `SurfaceStrokeFlyout` border. | `AcrylicBackgroundFillDefaultFallback` / `AcrylicInAppFillDefaultFallback` opaque surface with `SurfaceStrokeFlyout`. |
+| `Mica` | Primary application window backdrop (`TitleBar`, `NavigationView` pane). | Native Windows 11 Mica wallpaper-tinted opaque backdrop via DWM when supported (`MicaBackgroundFillBase`). | `SolidBackgroundFillBase` (Light `#F3F3F3` / Dark `#202020`; High Contrast `SystemColorWindow`). |
+| `MicaAlt` | Tabbed windows (`TabView` in `TitleBar`) requiring stronger hierarchy between title bar and content. | Native Windows 11 Mica Alt backdrop via DWM when supported (`MicaBackgroundFillBaseAlt`). | `SolidBackgroundFillBaseAlt` (Light `#DADADA` / Dark `#0A0A0A`; High Contrast `SystemColorWindow`). |
+| `Acrylic` (`AcrylicKind::Desktop` / `AcrylicKind::InApp`) | Transient overlays (`Flyout`, `MenuFlyout`, `ComboBox` dropdown, `AutoSuggestBox` list, `TeachingTip`, `ToolTip`) and translucent panes (`SplitView`, `NavigationView` overlay). | Distinguishes **Desktop Acrylic** (`AcrylicBackgroundFillDefault` / `AcrylicBackgroundFillBase`) from **In-App Acrylic** (`AcrylicInAppFillDefault` / `AcrylicInAppFillBase`) with luminosity/tint blend and `SurfaceStrokeFlyout` border. | `AcrylicBackgroundFillDefaultFallback` / `AcrylicBackgroundFillBaseFallback` or `AcrylicInAppFillDefaultFallback` / `AcrylicInAppFillBaseFallback` opaque surface with `SurfaceStrokeFlyout`. |
 | `Smoke` | Modal backdrop behind `ContentDialog`. | Translucent dark scrim (`SmokeFillDefault`, `#4D000000`) consistent across Light and Dark modes. | Retained in Light/Dark; solid high-contrast dimming border in High Contrast. |
 
-Layers stack over the base backdrop using `LayerFillDefault` / `CardBackgroundFillDefault` + 1 epx `CardStrokeDefault` to establish content grouping without heavy drop shadows.
+Layers stack over the base backdrop using `LayerFillDefault`, `LayerOnMicaBaseAltFill*`, `LayerOnAcrylicFillDefault`, or `CardBackgroundFillDefault` / `CardBackgroundFillDefaultSolid` + 1 epx `CardStrokeDefault` / `CardStrokeDefaultSolid` to establish content grouping without heavy drop shadows.
 
 <a id="排版体系"></a>
 
@@ -87,7 +88,7 @@ WinUI 3 aligns control metrics to a **4 epx spatial grid** and uses two primary 
 | `CornerRadiusRole::Overlay` (`OverlayCornerRadius`) | `8 epx` | Floating/overlay containers and top-level cards (`Flyout`, `MenuFlyout`, `ContentDialog`, `TeachingTip`, `Card`, `TabView` tab top corners) |
 | `CornerRadiusRole::Pill` | Half of shorter side | `ToggleSwitch` track/thumb, `Slider` thumb, `InfoBadge`, `PersonPicture`, `NavigationView` selection pill |
 
-`CornerShape` stores corners in logical order (`top_start`, `top_end`, `bottom_end`, `bottom_start`), mirrors automatically in RTL, and scales adjacent radii proportionally if their sum exceeds an edge length. `LogicalEdges` stores non-negative `start`, `end`, `top`, and `bottom` insets resolved by text direction.
+`CornerShape` stores corners in logical order (`top_start`, `top_end`, `bottom_end`, `bottom_start`), mirrors automatically in RTL, scales adjacent radii proportionally if their sum exceeds an edge length, and exposes `CornerShape::nested(inset)` to compute concentric inner radii (`max(0, outer - inset)`). `LogicalEdges` stores non-negative `start`, `end`, `top`, and `bottom` insets resolved by text direction. `Spacing` provides typed 4 epx grid tokens (`XS` `4` through `XXXL` `32`), `Spacing::grid(units)`, and `Spacing::snap(value)`.
 
 <a id="高程与阴影"></a>
 
@@ -128,14 +129,18 @@ WinUI 3 motion is responsive, direct, and subtle:
 | `MotionDuration::Faster` | `ControlFasterAnimationDuration` | `83 ms` | Press/release color & border state shifts, focus transitions |
 | `MotionDuration::Fast` | `ControlFastAnimationDuration` | `167 ms` | `ToggleSwitch` thumb travel, `CheckBox`/`RadioButton` mark, `ToolTip`/`Flyout` entrance, `NavigationView` indicator slide |
 | `MotionDuration::Normal` | `ControlNormalAnimationDuration` | `250 ms` | `Expander` reveal, `NavigationView` pane open/close, `ContentDialog` scale/fade, page transitions |
+| `MotionDuration::Slow` | `ControlSlowAnimationDuration` | `367 ms` | Connected animations and longer point-to-point motion |
+| `MotionDuration::Slower` | `ThemeTransitionSlowDuration` | `500 ms` | Expressive hero or full-view emphasis transitions |
 
 | `EasingCurve` | Cubic Bézier | Role |
 | --- | --- | --- |
-| `FastOutSlowIn` (Entrance / Decelerate) | `cubic-bezier(0.0, 0.0, 0.0, 1.0)` | Entering overlays, expanding panels, sliding indicators, page entrances |
-| `SlowOutFastIn` (Exit / Accelerate) | `cubic-bezier(1.0, 0.0, 1.0, 1.0)` | Exiting flyouts, dismissing dialogs, collapsing content |
+| `FastOutSlowIn` (`DECELERATE`) | `cubic-bezier(0.0, 0.0, 0.0, 1.0)` | Entering overlays, expanding panels, page entrances |
+| `SlowOutFastIn` (`ACCELERATE`) | `cubic-bezier(1.0, 0.0, 1.0, 1.0)` | Exiting flyouts, dismissing dialogs, collapsing content |
+| `PointToPoint` | `cubic-bezier(0.55, 0.55, 0.0, 1.0)` | Existing elements relocating smoothly (selection pills, repositioned items) |
+| `Gravity` | `cubic-bezier(0.5, 0.0, 1.0, 1.0)` | Gravity-driven connected animation departure curves |
 | `Linear` | `cubic-bezier(0.0, 0.0, 1.0, 1.0)` | Opacity fades and continuous progress loops |
 
-Page navigation models WinUI's four semantic transition kinds (`DrillIn`, `Entrance`, `Slide`, `Suppress`). When `ReduceMotionPreference` is active, all state and layout animations resolve immediately to their target values.
+Page navigation models WinUI's four semantic transition kinds (`DrillIn`, `Entrance`, `Slide`, `Suppress`), while `ThemeTransitionKind` models the five XAML theme transitions (`Entrance`, `Content`, `Popup`, `Reposition`, `AddDelete`). `SpringSpec` defines pure-value damped spring parameters (`stiffness`, `damping`, `mass`) with `SNAPPY`, `DEFAULT`, and `GENTLE` presets for physics-based micro-interactions. When `ReduceMotionPreference` is active, all state, theme, and page animations resolve immediately to their target values.
 
 <a id="布局与密度"></a>
 
@@ -155,10 +160,18 @@ Window width classes follow the official Windows responsive layout breakpoints (
 
 WinUI 3 provides two official sizing modes:
 
-- **`Density::Standard`** (default): Windows 11 balanced touch-and-mouse sizing (e.g., 32 epx standard `Button`/`TextBox`/`ComboBox` height, 40 epx `NavigationView`/`ListView` row height, 8 epx item spacing).
-- **`Density::Compact`**: Modeled on WinUI's `DensityStyles/Compact.xaml` for information-dense mouse/keyboard desktop tools (e.g., 24–28 epx input/button height, 32 epx list/nav row height, tighter vertical padding while preserving readable `Body` / `Caption` text and keyboard focus clarity).
+- **`Density::Standard`** (default): Windows 11 balanced touch-and-mouse sizing (32 epx standard `Button`/`TextBox`/`ComboBox` height, 64 epx min width, 40 epx `NavigationView`/`ListView` row height, 32 epx `TreeView` row height, 36 epx menu item height, 48 epx expander header height, 20 epx checkbox/radio/slider thumb, 40×20 epx toggle track, 8 epx item spacing).
+- **`Density::Compact`**: Modeled on WinUI's `DensityStyles/Compact.xaml` for information-dense mouse/keyboard desktop tools (24 epx input/button/tree-item height, 48 epx min width, 32 epx list/nav row height, 28 epx menu item height, 36 epx expander header height, 16 epx checkbox/radio/slider thumb, 36×18 epx toggle track, 4 epx item spacing, tighter vertical padding while keeping 14 epx `Body` readability and keyboard focus clarity).
 
 `Density` can be configured globally on `WinUiTheme` or overridden per subtree via `ThemeScope::density`.
+
+<a id="声音策略"></a>
+
+## Sound policy
+
+WinUI 3 defines `ElementSoundPlayer` (`ElementSoundPlayerState`: `Off`, `Auto`, `On`; `ElementSpatialAudioMode`: `Off`, `Auto`, `On`; `ElementSoundKind`: `Focus`, `Invoke`, `Show`, `Hide`, `MovePrevious`, `MoveNext`, `GoBack`) for optional audio feedback and 10-foot/Xbox spatial audio.
+
+In `gpui-winui-theme`, `SoundSettings` models these pure-value settings on `WinUiTheme::sound` with normalized `volume` (`0.0..=1.0`, default `1.0`). **Cross-platform desktop adaptation:** Following WinUI 3's Windows PC guidance—where UI sounds are silent by default on mouse/keyboard desktops and spatial audio is intended for 10-foot living-room experiences—`SoundSettings::default()` sets `state` to `ElementSoundPlayerState::Off` and `spatial_audio_mode` to `ElementSpatialAudioMode::Off`. Both `Off` and `Auto` resolve silently on desktop unless an application explicitly opts into `ElementSoundPlayerState::On` and wires an audio sink in the rendering/application layer.
 
 <a id="token-数据"></a>
 

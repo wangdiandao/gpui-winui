@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
 use gpui_winui_theme::{
-    AccentPalette, Argb, ColorRole, ColorScheme, ColorSpec, CornerRadiusRole, CornerShape,
-    CubicBezier, Density, DensityMetrics, Direction, EasingCurve, ElevationBorderRole,
-    ElevationLevel, FontFamilies, HighContrastPalette, HighContrastRole, LayoutPolicy,
-    LogicalEdges, MaterialBackdrop, MaterialContext, MaterialFallback, MotionDuration,
-    MotionPolicy, MotionSpec, OpticalRamp, PageTransitionKind, TextStyleSpec, ThemeMode,
-    TokenValue, TypeRole, Typography, WinUiStrings, WinUiTheme, WindowWidthClass, non_negative_f32,
-    token,
+    AccentPalette, AcrylicKind, Argb, ColorRole, ColorScheme, ColorSpec, CornerRadiusRole,
+    CornerShape, CubicBezier, Density, DensityMetrics, Direction, EasingCurve, ElementSoundKind,
+    ElementSoundPlayerState, ElementSpatialAudioMode, ElevationBorderRole, ElevationLevel,
+    FontFamilies, HighContrastPalette, HighContrastRole, LayoutPolicy, LogicalEdges,
+    MaterialBackdrop, MaterialContext, MaterialFallback, MotionDuration, MotionPolicy, MotionSpec,
+    OpticalRamp, PageTransitionKind, SoundSettings, Spacing, SpringSpec, TextStyleSpec, ThemeMode,
+    ThemeTransitionKind, TokenValue, TypeRole, Typography, WinUiStrings, WinUiTheme,
+    WindowWidthClass, non_negative_f32, token,
 };
 
 #[test]
@@ -634,4 +635,496 @@ fn serde_roundtrip_theme_and_strings() {
         serde_json::from_str(r#"{"close":"Fermer"}"#).expect("partial WinUiStrings");
     assert_eq!(partial.close.as_ref(), "Fermer");
     assert_eq!(partial.cancel.as_ref(), "Cancel");
+    assert_eq!(partial.toggle_on.as_ref(), "On");
+    assert_eq!(partial.cut.as_ref(), "Cut");
+    assert_eq!(partial.month_names[0].as_ref(), "January");
+    assert_eq!(partial.weekday_short_names[0].as_ref(), "Su");
+
+    // SoundSettings clamping and WinUiTheme backwards-compatible deserialization
+    let clamped_sound: SoundSettings =
+        serde_json::from_str(r#"{"state":"On","spatial_audio_mode":"Auto","volume":2.5}"#)
+            .expect("deserialize clamped SoundSettings");
+    assert_eq!(clamped_sound.state, ElementSoundPlayerState::On);
+    assert_eq!(
+        clamped_sound.spatial_audio_mode,
+        ElementSpatialAudioMode::Auto
+    );
+    assert_eq!(clamped_sound.volume(), 1.0);
+    assert!(clamped_sound.is_audible_on_desktop());
+    assert!(clamped_sound.spatial_audio_enabled_on_desktop());
+
+    let theme_with_sound = WinUiTheme::light().sound(
+        SoundSettings::silent()
+            .with_state(ElementSoundPlayerState::On)
+            .with_spatial_audio_mode(ElementSpatialAudioMode::On)
+            .with_volume(0.6),
+    );
+    let sound_json = serde_json::to_string(&theme_with_sound).expect("serialize theme with sound");
+    let decoded_sound_theme: WinUiTheme =
+        serde_json::from_str(&sound_json).expect("deserialize theme with sound");
+    assert_eq!(decoded_sound_theme, theme_with_sound);
+}
+
+#[test]
+fn extended_winui3_color_roles_match_upstream_xaml() {
+    assert_eq!(ColorRole::ALL.len(), 96);
+
+    let light = ColorScheme::light();
+    let dark = ColorScheme::dark();
+    let hc = ColorScheme::high_contrast();
+
+    let expected = [
+        (
+            ColorRole::ControlOnImageFillDefault,
+            0xC9FF_FFFF,
+            0xB31C_1C1C,
+        ),
+        (
+            ColorRole::ControlOnImageFillSecondary,
+            0xFFF3_F3F3,
+            0xFF1A_1A1A,
+        ),
+        (
+            ColorRole::ControlOnImageFillTertiary,
+            0xFFEB_EBEB,
+            0xFF13_1313,
+        ),
+        (
+            ColorRole::ControlOnImageFillDisabled,
+            0x00FF_FFFF,
+            0xFF1E_1E1E,
+        ),
+        (
+            ColorRole::ControlStrokeForStrongFillWhenOnImage,
+            0x59FF_FFFF,
+            0x6B00_0000,
+        ),
+        (
+            ColorRole::LayerOnAcrylicFillDefault,
+            0x40FF_FFFF,
+            0x09FF_FFFF,
+        ),
+        (
+            ColorRole::LayerOnMicaBaseAltFillSecondary,
+            0x0A00_0000,
+            0x0FFF_FFFF,
+        ),
+        (
+            ColorRole::LayerOnMicaBaseAltFillTertiary,
+            0xFFF9_F9F9,
+            0xFF2C_2C2C,
+        ),
+        (
+            ColorRole::LayerOnMicaBaseAltFillTransparent,
+            0x0000_0000,
+            0x00FF_FFFF,
+        ),
+        (
+            ColorRole::CardBackgroundFillDefaultSolid,
+            0xFFFB_FBFB,
+            0xFF2B_2B2B,
+        ),
+        (ColorRole::CardStrokeDefaultSolid, 0xFFEB_EBEB, 0xFF1C_1C1C),
+        (
+            ColorRole::SolidBackgroundFillQuinary,
+            0xFFFD_FDFD,
+            0xFF33_3333,
+        ),
+        (
+            ColorRole::SolidBackgroundFillSenary,
+            0xFFFF_FFFF,
+            0xFF37_3737,
+        ),
+        (
+            ColorRole::AcrylicBackgroundFillBase,
+            0xE6F3_F3F3,
+            0xF520_2020,
+        ),
+        (
+            ColorRole::AcrylicBackgroundFillDefault,
+            0xD9FC_FCFC,
+            0xF52C_2C2C,
+        ),
+        (
+            ColorRole::AcrylicBackgroundFillBaseFallback,
+            0xFFEE_EEEE,
+            0xFF1C_1C1C,
+        ),
+        (ColorRole::AcrylicInAppFillBase, 0xE6F3_F3F3, 0xF520_2020),
+        (ColorRole::AcrylicInAppFillDefault, 0xD9FC_FCFC, 0xF52C_2C2C),
+        (
+            ColorRole::AcrylicInAppFillBaseFallback,
+            0xFFEE_EEEE,
+            0xFF1C_1C1C,
+        ),
+        (ColorRole::MicaBackgroundFillBase, 0xFFF3_F3F3, 0xFF20_2020),
+        (
+            ColorRole::MicaBackgroundFillBaseAlt,
+            0xFFDA_DADA,
+            0xFF0A_0A0A,
+        ),
+    ];
+
+    for (role, expected_light, expected_dark) in expected {
+        assert_eq!(
+            light.color(role),
+            Argb::from_u32(expected_light),
+            "Light mismatch for {role:?}"
+        );
+        assert_eq!(
+            dark.color(role),
+            Argb::from_u32(expected_dark),
+            "Dark mismatch for {role:?}"
+        );
+        assert!(
+            hc.color(role).is_opaque(),
+            "High Contrast must be opaque for {role:?}"
+        );
+        assert_eq!(token(role.name()), Some(TokenValue::ColorRole(role)));
+    }
+
+    // Custom High Contrast palette updates all new roles too
+    let desert = ColorScheme::high_contrast_with_palette(HighContrastPalette::DESERT);
+    assert_eq!(
+        desert.color(ColorRole::ControlOnImageFillDefault),
+        HighContrastPalette::DESERT.color(HighContrastRole::ButtonFace)
+    );
+    assert_eq!(
+        desert.color(ColorRole::ControlStrokeForStrongFillWhenOnImage),
+        HighContrastPalette::DESERT.color(HighContrastRole::ButtonText)
+    );
+    assert_eq!(
+        desert.color(ColorRole::CardStrokeDefaultSolid),
+        HighContrastPalette::DESERT.color(HighContrastRole::WindowText)
+    );
+    assert_eq!(
+        desert.color(ColorRole::MicaBackgroundFillBase),
+        HighContrastPalette::DESERT.color(HighContrastRole::Window)
+    );
+
+    // Paired foreground roles
+    assert_eq!(
+        ColorRole::ControlOnImageFillDefault.on_role(),
+        Some(ColorRole::TextFillPrimary)
+    );
+    assert_eq!(
+        ColorRole::ControlOnImageFillDisabled.on_role(),
+        Some(ColorRole::TextFillDisabled)
+    );
+    assert_eq!(
+        ColorRole::CardBackgroundFillDefaultSolid.on_role(),
+        Some(ColorRole::TextFillPrimary)
+    );
+    assert_eq!(ColorRole::CardStrokeDefaultSolid.on_role(), None);
+}
+
+#[test]
+fn desktop_and_in_app_acrylic_and_mica_tint_roles() {
+    let active = MaterialContext::active_native();
+    let inactive = MaterialContext::inactive();
+
+    assert_eq!(
+        MaterialBackdrop::Mica.mica_tint_role(),
+        Some(ColorRole::MicaBackgroundFillBase)
+    );
+    assert_eq!(
+        MaterialBackdrop::MicaAlt.mica_tint_role(),
+        Some(ColorRole::MicaBackgroundFillBaseAlt)
+    );
+    assert_eq!(MaterialBackdrop::Acrylic.mica_tint_role(), None);
+    assert_eq!(MaterialBackdrop::Solid.mica_tint_role(), None);
+
+    assert_eq!(
+        MaterialBackdrop::resolve_desktop_acrylic(ThemeMode::Light, active),
+        MaterialFallback::AcrylicSurface {
+            tint: ColorRole::AcrylicBackgroundFillDefault,
+            fallback_fill: ColorRole::AcrylicBackgroundFillDefaultFallback,
+            border: ColorRole::SurfaceStrokeFlyout,
+            opacity: 0.85,
+        }
+    );
+    assert_eq!(
+        MaterialBackdrop::resolve_in_app_acrylic(ThemeMode::Dark, active),
+        MaterialFallback::AcrylicSurface {
+            tint: ColorRole::AcrylicInAppFillDefault,
+            fallback_fill: ColorRole::AcrylicInAppFillDefaultFallback,
+            border: ColorRole::SurfaceStrokeFlyout,
+            opacity: 0.96,
+        }
+    );
+    assert_eq!(
+        MaterialBackdrop::resolve_acrylic_base(AcrylicKind::Desktop, ThemeMode::Light, active),
+        MaterialFallback::AcrylicSurface {
+            tint: ColorRole::AcrylicBackgroundFillBase,
+            fallback_fill: ColorRole::AcrylicBackgroundFillBaseFallback,
+            border: ColorRole::SurfaceStrokeFlyout,
+            opacity: 0.90,
+        }
+    );
+    assert_eq!(
+        MaterialBackdrop::resolve_acrylic_base(AcrylicKind::InApp, ThemeMode::Dark, inactive),
+        MaterialFallback::Solid {
+            fill: ColorRole::AcrylicInAppFillBaseFallback,
+            border: Some(ColorRole::SurfaceStrokeFlyout),
+        }
+    );
+    assert_eq!(
+        MaterialBackdrop::resolve_acrylic(AcrylicKind::InApp, ThemeMode::HighContrast, active),
+        MaterialFallback::Solid {
+            fill: ColorRole::AcrylicInAppFillDefaultFallback,
+            border: Some(ColorRole::SurfaceStrokeFlyout),
+        }
+    );
+}
+
+#[test]
+fn motion_extended_curves_durations_springs_and_theme_transitions() {
+    assert_eq!(MotionDuration::Slow.ms(), 367);
+    assert_eq!(MotionDuration::Slower.ms(), 500);
+    assert_eq!(MotionDuration::Slow.effective_ms(true), 0);
+    assert_eq!(MotionDuration::Slower.effective_ms(false), 500);
+
+    assert_eq!(EasingCurve::DECELERATE, EasingCurve::FastOutSlowIn);
+    assert_eq!(EasingCurve::ACCELERATE, EasingCurve::SlowOutFastIn);
+    assert_eq!(EasingCurve::decelerate(), EasingCurve::FastOutSlowIn);
+    assert_eq!(EasingCurve::accelerate(), EasingCurve::SlowOutFastIn);
+    assert_eq!(CubicBezier::DECELERATE, CubicBezier::FAST_OUT_SLOW_IN);
+    assert_eq!(CubicBezier::ACCELERATE, CubicBezier::SLOW_OUT_FAST_IN);
+    assert_eq!(
+        EasingCurve::PointToPoint.bezier(),
+        CubicBezier {
+            x1: 0.55,
+            y1: 0.55,
+            x2: 0.0,
+            y2: 1.0,
+        }
+    );
+    assert_eq!(
+        EasingCurve::Gravity.bezier(),
+        CubicBezier {
+            x1: 0.5,
+            y1: 0.0,
+            x2: 1.0,
+            y2: 1.0,
+        }
+    );
+    assert_eq!(CubicBezier::POINT_TO_POINT.sample(0.0), 0.0);
+    assert_eq!(CubicBezier::POINT_TO_POINT.sample(1.0), 1.0);
+    assert!(CubicBezier::POINT_TO_POINT.sample(0.5) > 0.5);
+    assert!(CubicBezier::GRAVITY.sample(0.5) < 0.5);
+
+    // Pure-value spring physics (underdamped, critically damped, overdamped)
+    assert_eq!(SpringSpec::DEFAULT.sample(0.0), 0.0);
+    assert_eq!(SpringSpec::DEFAULT.sample(-1.0), 0.0);
+    assert_eq!(SpringSpec::DEFAULT.sample(f32::NAN), 0.0);
+    assert!((SpringSpec::SNAPPY.sample(2.0) - 1.0).abs() < 1e-3);
+    assert!((SpringSpec::GENTLE.sample(2.0) - 1.0).abs() < 1e-3);
+
+    let critical = SpringSpec::new(100.0, 20.0, 1.0);
+    assert!((critical.damping_ratio() - 1.0).abs() < 1e-5);
+    assert!(critical.sample(0.2) > 0.5 && critical.sample(0.2) < 1.0);
+    assert!((critical.sample(2.0) - 1.0).abs() < 1e-3);
+
+    let overdamped = SpringSpec::new(100.0, 30.0, 1.0);
+    assert!(overdamped.damping_ratio() > 1.0);
+    assert!(overdamped.sample(0.5) > 0.7 && overdamped.sample(0.5) < 1.0);
+
+    let sanitized = SpringSpec::new(-5.0, f32::NAN, 0.0);
+    assert_eq!(sanitized, SpringSpec::DEFAULT);
+
+    // Five WinUI 3 ThemeTransitionKinds
+    assert_eq!(ThemeTransitionKind::ALL.len(), 5);
+    let policy = MotionPolicy::default();
+    assert_eq!(
+        policy.theme_transition_spec(ThemeTransitionKind::Popup),
+        MotionSpec::Tween {
+            duration_ms: 167,
+            easing: CubicBezier::FAST_OUT_SLOW_IN,
+        }
+    );
+    assert_eq!(
+        policy.theme_transition_spec(ThemeTransitionKind::Reposition),
+        MotionSpec::Tween {
+            duration_ms: 250,
+            easing: CubicBezier::POINT_TO_POINT,
+        }
+    );
+    let reduced = MotionPolicy {
+        reduced_motion: true,
+        ..MotionPolicy::default()
+    };
+    for kind in ThemeTransitionKind::ALL {
+        assert_eq!(reduced.theme_transition_spec(kind), MotionSpec::Instant);
+    }
+}
+
+#[test]
+fn compact_density_grid_spacing_and_nested_corners() {
+    let std = DensityMetrics::STANDARD;
+    let cmp = DensityMetrics::COMPACT;
+
+    assert_eq!(std.control_height, 32.0);
+    assert_eq!(cmp.control_height, 24.0);
+    assert_eq!(std.control_min_width, 64.0);
+    assert_eq!(cmp.control_min_width, 48.0);
+    assert_eq!(std.list_item_height, 40.0);
+    assert_eq!(cmp.list_item_height, 32.0);
+    assert_eq!(std.nav_item_height, 40.0);
+    assert_eq!(cmp.nav_item_height, 32.0);
+    assert_eq!(std.tree_item_height, 32.0);
+    assert_eq!(cmp.tree_item_height, 24.0);
+    assert_eq!(std.menu_item_height, 36.0);
+    assert_eq!(cmp.menu_item_height, 28.0);
+    assert_eq!(std.expander_header_height, 48.0);
+    assert_eq!(cmp.expander_header_height, 36.0);
+    assert_eq!(std.input_padding_horizontal, 10.0);
+    assert_eq!(cmp.input_padding_horizontal, 6.0);
+    assert_eq!(std.input_padding_vertical, 5.0);
+    assert_eq!(cmp.input_padding_vertical, 2.0);
+    assert_eq!(std.checkbox_size, 20.0);
+    assert_eq!(cmp.checkbox_size, 16.0);
+    assert_eq!(std.radio_size, 20.0);
+    assert_eq!(cmp.radio_size, 16.0);
+    assert_eq!(std.toggle_width, 40.0);
+    assert_eq!(cmp.toggle_width, 36.0);
+    assert_eq!(std.toggle_height, 20.0);
+    assert_eq!(cmp.toggle_height, 18.0);
+    assert_eq!(std.slider_thumb_size, 20.0);
+    assert_eq!(cmp.slider_thumb_size, 16.0);
+    assert_eq!(std.slider_track_thickness, 4.0);
+    assert_eq!(cmp.slider_track_thickness, 4.0);
+
+    // 4 epx grid spacing constants & helpers
+    assert_eq!(Spacing::UNIT, 4.0);
+    assert_eq!(Spacing::NONE, 0.0);
+    assert_eq!(Spacing::XS, 4.0);
+    assert_eq!(Spacing::SM, 8.0);
+    assert_eq!(Spacing::MD, 12.0);
+    assert_eq!(Spacing::LG, 16.0);
+    assert_eq!(Spacing::XL, 20.0);
+    assert_eq!(Spacing::XXL, 24.0);
+    assert_eq!(Spacing::XXXL, 32.0);
+    assert_eq!(Spacing::grid(5), 20.0);
+    assert_eq!(Spacing::snap(10.0), 12.0);
+    assert_eq!(Spacing::snap(9.0), 8.0);
+    assert_eq!(Spacing::snap(-4.0), 0.0);
+    assert_eq!(Spacing::snap(f32::NAN), 0.0);
+    assert_eq!(token("winui.sys.spacing.lg"), Some(TokenValue::Epx(16.0)));
+
+    // Concentric nested corner radius calculations
+    assert_eq!(
+        CornerRadiusRole::Overlay.nested(4.0),
+        CornerShape::uniform(4.0)
+    );
+    assert_eq!(
+        CornerRadiusRole::Control.nested(6.0),
+        CornerShape::uniform(0.0)
+    );
+    assert_eq!(
+        CornerShape::Radii([8.0, 4.0, 2.0, 0.0]).nested(3.0),
+        CornerShape::Radii([5.0, 1.0, 0.0, 0.0])
+    );
+    assert_eq!(
+        CornerShape::uniform(8.0).nested(-2.0),
+        CornerShape::uniform(8.0)
+    );
+    assert_eq!(
+        CornerShape::uniform(8.0).nested(f32::NAN),
+        CornerShape::uniform(8.0)
+    );
+    assert_eq!(CornerShape::Full.nested(4.0), CornerShape::Full);
+}
+
+#[test]
+fn extended_winui_strings_and_sound_policy() {
+    let s = WinUiStrings::default();
+    assert_eq!(s.toggle_on.as_ref(), "On");
+    assert_eq!(s.toggle_off.as_ref(), "Off");
+    assert_eq!(s.add_tab.as_ref(), "Add new tab");
+    assert_eq!(s.close_tab.as_ref(), "Close tab");
+    assert_eq!(s.rating.as_ref(), "Rating");
+    assert_eq!(s.password.as_ref(), "Password");
+    assert_eq!(s.reveal_password.as_ref(), "Reveal password");
+    assert_eq!(s.notification.as_ref(), "Notification");
+    assert_eq!(s.person_picture.as_ref(), "Person picture");
+    assert_eq!(s.refreshing.as_ref(), "Refreshing...");
+    assert_eq!(s.pull_to_refresh.as_ref(), "Pull to refresh");
+    assert_eq!(s.release_to_refresh.as_ref(), "Release to refresh");
+    assert_eq!(s.month.as_ref(), "Month");
+    assert_eq!(s.day.as_ref(), "Day");
+    assert_eq!(s.year.as_ref(), "Year");
+    assert_eq!(s.hour.as_ref(), "Hour");
+    assert_eq!(s.minute.as_ref(), "Minute");
+    assert_eq!(s.am.as_ref(), "AM");
+    assert_eq!(s.pm.as_ref(), "PM");
+    assert_eq!(s.previous_month.as_ref(), "Previous month");
+    assert_eq!(s.next_month.as_ref(), "Next month");
+    assert_eq!(s.today.as_ref(), "Today");
+    assert_eq!(s.month_names.len(), 12);
+    assert_eq!(s.month_names[11].as_ref(), "December");
+    assert_eq!(s.month_short_names[0].as_ref(), "Jan");
+    assert_eq!(s.weekday_short_names[6].as_ref(), "Sa");
+
+    // StandardUICommand labels
+    assert_eq!(s.cut.as_ref(), "Cut");
+    assert_eq!(s.copy.as_ref(), "Copy");
+    assert_eq!(s.paste.as_ref(), "Paste");
+    assert_eq!(s.delete.as_ref(), "Delete");
+    assert_eq!(s.save.as_ref(), "Save");
+    assert_eq!(s.undo.as_ref(), "Undo");
+    assert_eq!(s.redo.as_ref(), "Redo");
+    assert_eq!(s.select_all.as_ref(), "Select all");
+    assert_eq!(s.share.as_ref(), "Share");
+    assert_eq!(s.play.as_ref(), "Play");
+    assert_eq!(s.pause.as_ref(), "Pause");
+    assert_eq!(s.stop.as_ref(), "Stop");
+    assert_eq!(s.forward.as_ref(), "Forward");
+    assert_eq!(s.backward.as_ref(), "Backward");
+    assert_eq!(s.find.as_ref(), "Find");
+    assert_eq!(s.open.as_ref(), "Open");
+    assert_eq!(s.print.as_ref(), "Print");
+
+    let s2 = WinUiStrings::default();
+    assert!(Arc::ptr_eq(&s.toggle_on, &s2.toggle_on));
+    assert!(Arc::ptr_eq(&s.month_names, &s2.month_names));
+
+    let custom = s
+        .toggle_on("开")
+        .toggle_off("关")
+        .cut("剪切")
+        .weekday_short_names(["日", "一", "二", "三", "四", "五", "六"]);
+    assert_eq!(custom.toggle_on.as_ref(), "开");
+    assert_eq!(custom.toggle_off.as_ref(), "关");
+    assert_eq!(custom.cut.as_ref(), "剪切");
+    assert_eq!(custom.weekday_short_names[0].as_ref(), "日");
+
+    // Sound policy defaults silent on cross-platform desktop
+    assert_eq!(ElementSoundKind::ALL.len(), 7);
+    let default_sound = SoundSettings::default();
+    assert_eq!(default_sound.state, ElementSoundPlayerState::Off);
+    assert_eq!(
+        default_sound.spatial_audio_mode,
+        ElementSpatialAudioMode::Off
+    );
+    assert_eq!(default_sound.volume(), 1.0);
+    assert!(!default_sound.is_audible_on_desktop());
+    assert!(!default_sound.spatial_audio_enabled_on_desktop());
+    assert!(!ElementSoundPlayerState::Auto.is_audible_on_desktop());
+
+    let enabled = SoundSettings::default()
+        .with_state(ElementSoundPlayerState::On)
+        .with_spatial_audio_mode(ElementSpatialAudioMode::Auto)
+        .with_volume(0.75);
+    assert!(enabled.is_audible_on_desktop());
+    assert!(enabled.spatial_audio_enabled_on_desktop());
+    assert_eq!(enabled.volume(), 0.75);
+
+    let muted = enabled.with_volume(0.0);
+    assert!(!muted.is_audible_on_desktop());
+    assert_eq!(enabled.with_volume(-0.5).volume(), 0.0);
+    assert_eq!(enabled.with_volume(5.0).volume(), 1.0);
+    assert_eq!(enabled.with_volume(f32::NAN).volume(), 1.0);
+
+    let theme = WinUiTheme::light().sound_state(ElementSoundPlayerState::On);
+    assert!(theme.sound.is_audible_on_desktop());
 }

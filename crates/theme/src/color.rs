@@ -548,6 +548,9 @@ impl ColorRole {
             | ControlFillSecondary
             | ControlFillTertiary
             | ControlFillInputActive
+            | ControlOnImageFillDefault
+            | ControlOnImageFillSecondary
+            | ControlOnImageFillTertiary
             | SubtleFillTransparent
             | SubtleFillSecondary
             | SubtleFillTertiary
@@ -556,14 +559,31 @@ impl ColorRole {
             | SolidBackgroundFillSecondary
             | SolidBackgroundFillTertiary
             | SolidBackgroundFillQuarternary
+            | SolidBackgroundFillQuinary
+            | SolidBackgroundFillSenary
             | LayerFillDefault
             | LayerFillAlt
+            | LayerOnAcrylicFillDefault
             | LayerOnMicaBaseAltFillDefault
+            | LayerOnMicaBaseAltFillSecondary
+            | LayerOnMicaBaseAltFillTertiary
+            | LayerOnMicaBaseAltFillTransparent
             | CardBackgroundFillDefault
+            | CardBackgroundFillDefaultSolid
             | CardBackgroundFillSecondary
+            | AcrylicBackgroundFillBase
+            | AcrylicBackgroundFillDefault
+            | AcrylicBackgroundFillBaseFallback
             | AcrylicBackgroundFillDefaultFallback
-            | AcrylicInAppFillDefaultFallback => TextFillPrimary,
-            ControlFillDisabled | SubtleFillDisabled => TextFillDisabled,
+            | AcrylicInAppFillBase
+            | AcrylicInAppFillDefault
+            | AcrylicInAppFillBaseFallback
+            | AcrylicInAppFillDefaultFallback
+            | MicaBackgroundFillBase
+            | MicaBackgroundFillBaseAlt => TextFillPrimary,
+            ControlFillDisabled | ControlOnImageFillDisabled | SubtleFillDisabled => {
+                TextFillDisabled
+            }
             SystemFillSuccessBackground => SystemFillSuccess,
             SystemFillCautionBackground => SystemFillCaution,
             SystemFillCriticalBackground => SystemFillCritical,
@@ -705,6 +725,10 @@ impl ColorScheme {
             (ControlFillInputActive, w),
             (ControlFillDisabled, bf),
             (ControlFillTransparent, Argb::TRANSPARENT),
+            (ControlOnImageFillDefault, bf),
+            (ControlOnImageFillSecondary, bf),
+            (ControlOnImageFillTertiary, bf),
+            (ControlOnImageFillDisabled, bf),
             (SubtleFillTransparent, Argb::TRANSPARENT),
             (SubtleFillSecondary, hi),
             (SubtleFillTertiary, hi),
@@ -726,13 +750,28 @@ impl ColorScheme {
             (SolidBackgroundFillSecondary, w),
             (SolidBackgroundFillTertiary, w),
             (SolidBackgroundFillQuarternary, w),
+            (SolidBackgroundFillQuinary, w),
+            (SolidBackgroundFillSenary, w),
             (LayerFillDefault, w),
             (LayerFillAlt, w),
+            (LayerOnAcrylicFillDefault, w),
             (LayerOnMicaBaseAltFillDefault, w),
+            (LayerOnMicaBaseAltFillSecondary, w),
+            (LayerOnMicaBaseAltFillTertiary, w),
+            (LayerOnMicaBaseAltFillTransparent, w),
             (CardBackgroundFillDefault, w),
+            (CardBackgroundFillDefaultSolid, w),
             (CardBackgroundFillSecondary, w),
+            (AcrylicBackgroundFillBase, w),
+            (AcrylicBackgroundFillDefault, w),
+            (AcrylicBackgroundFillBaseFallback, w),
             (AcrylicBackgroundFillDefaultFallback, w),
+            (AcrylicInAppFillBase, w),
+            (AcrylicInAppFillDefault, w),
+            (AcrylicInAppFillBaseFallback, w),
             (AcrylicInAppFillDefaultFallback, w),
+            (MicaBackgroundFillBase, w),
+            (MicaBackgroundFillBaseAlt, w),
             (SmokeFillDefault, WINUI_REF_HC_SCRIM),
             (ControlStrokeDefault, bt),
             (ControlStrokeSecondary, hi),
@@ -740,11 +779,13 @@ impl ColorScheme {
             (ControlStrokeOnAccentSecondary, hit),
             (ControlStrokeOnAccentTertiary, hit),
             (ControlStrokeOnAccentDisabled, gt),
+            (ControlStrokeForStrongFillWhenOnImage, bt),
             (ControlStrongStrokeDefault, bt),
             (ControlStrongStrokeDisabled, gt),
             (SurfaceStrokeDefault, wt),
             (SurfaceStrokeFlyout, wt),
             (CardStrokeDefault, wt),
+            (CardStrokeDefaultSolid, wt),
             (DividerStrokeDefault, wt),
             (FocusStrokeOuter, wt),
             (FocusStrokeInner, w),

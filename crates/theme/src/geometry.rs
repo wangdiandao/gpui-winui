@@ -58,6 +58,24 @@ impl CornerShape {
         Self::Radii([0.0, radius, radius, 0.0])
     }
 
+    /// Computes a concentric nested corner shape by subtracting `inset` from each corner radius
+    /// and clamping each result to `>= 0.0` (`max(0, outer - inset)`).
+    ///
+    /// Invalid or negative `inset` values normalize to `0.0`. [`Self::Full`] remains
+    /// [`Self::Full`] because pill rounding automatically adapts to the inner box's shorter side.
+    pub const fn nested(self, inset: f32) -> Self {
+        let inset = non_negative_f32(inset);
+        match self {
+            Self::Full => Self::Full,
+            Self::Radii([ts, te, be, bs]) => Self::Radii([
+                non_negative_f32(non_negative_f32(ts) - inset),
+                non_negative_f32(non_negative_f32(te) - inset),
+                non_negative_f32(non_negative_f32(be) - inset),
+                non_negative_f32(non_negative_f32(bs) - inset),
+            ]),
+        }
+    }
+
     /// Resolves physical radii in `[top_left, top_right, bottom_right, bottom_left]` order.
     ///
     /// Mirrors horizontally in [`Direction::Rtl`] and scales adjacent radii proportionally
@@ -123,6 +141,11 @@ impl CornerRadiusRole {
             CornerShape::Radii([r, _, _, _]) => Some(r),
             CornerShape::Full => None,
         }
+    }
+
+    /// Computes a concentric inner [`CornerShape`] inset by `inset` `epx` (`max(0, outer - inset)`).
+    pub const fn nested(self, inset: f32) -> CornerShape {
+        self.shape().nested(inset)
     }
 }
 

@@ -2,7 +2,7 @@
 
 [English](theme.md) | 中文
 
-`gpui-winui-theme` 为应用提供零 GPUI 依赖的 `WinUiTheme` 与纯值 Fluent Design System 原语。应用可选择 `ThemeMode`（`Light`、`Dark` 或 `HighContrast`）、强调色、背景材质偏好、字体回退覆盖、密度模式（`Standard` 或 `Compact`）以及布局方向。渲染层（`gpui-winui-foundation`）根据可用逻辑宽度计算响应式断点，并应用当前的文本缩放与减弱动效偏好。
+`gpui-winui-theme` 为应用提供零 GPUI 依赖的 `WinUiTheme` 与纯值 Fluent Design System 原语。应用可选择 `ThemeMode`（`Light`、`Dark` 或 `HighContrast`）、强调色、背景材质偏好、字体回退覆盖、密度模式（`Standard` 或 `Compact`）、布局方向以及界面声音策略。渲染层（`gpui-winui-foundation`）根据可用逻辑宽度计算响应式断点，并应用当前的文本缩放与减弱动效偏好。
 
 <a id="color-system-and-accent-ramp"></a>
 
@@ -16,12 +16,13 @@ WinUI 3 按**语义用途与交互状态**而非原始色阶编号组织色彩�
 | 强调文本填充 | `AccentTextFillPrimary`、`AccentTextFillSecondary`、`AccentTextFillTertiary`、`AccentTextFillDisabled` | 超链接、强调标题与活动文本链接（浅色使用 `AccentDark1`/`AccentDark2`，深色使用 `AccentLight2`/`AccentLight3` 以保证对比度）。 |
 | 强调背景上文本 | `TextOnAccentFillPrimary`、`TextOnAccentFillSecondary`、`TextOnAccentFillDisabled`、`TextOnAccentFillSelectedText` | Accent 按钮、已勾选复选框与选中指示器上的文字和图标。 |
 | 控件填充 | `ControlFillDefault`、`ControlFillSecondary`、`ControlFillTertiary`、`ControlFillInputActive`、`ControlFillDisabled`、`ControlFillTransparent` | 标准控件（`Button`、`TextBox`、`ComboBox`）的默认、悬停、按下、输入聚焦与禁用背景。 |
+| 图像上控件填充 | `ControlOnImageFillDefault`、`ControlOnImageFillSecondary`、`ControlOnImageFillTertiary`、`ControlOnImageFillDisabled` | 叠加在照片或富媒体背景之上的交互控件填充。 |
 | 柔和填充 | `SubtleFillTransparent`、`SubtleFillSecondary`、`SubtleFillTertiary`、`SubtleFillDisabled` | 无边框/柔和控件（`NavigationView` 导航项、`ListView` 列表项、`AppBarButton`、`MenuFlyout` 菜单项）。 |
 | 控件备用填充 | `ControlAltFillTransparent`、`ControlAltFillSecondary`、`ControlAltFillTertiary`、`ControlAltFillQuarternary`、`ControlAltFillDisabled` | `CheckBox`、`RadioButton` 与 `ToggleSwitch` 未选中/关闭态背景。 |
 | 控件强填充 | `ControlStrongFillDefault`、`ControlStrongFillDisabled` | 滚动条滑块、滑块/开关默认轮廓等高辨识度元素。 |
 | 强调填充 | `AccentFillDefault`、`AccentFillSecondary`、`AccentFillTertiary`、`AccentFillDisabled`、`AccentFillSelectedTextBackground` | Accent 按钮、已勾选的 `CheckBox`/`ToggleSwitch`、`Slider` 激活轨道与 `NavigationView` 选中胶囊。 |
-| 背景与层填充 | `SolidBackgroundFillBase`、`SolidBackgroundFillBaseAlt`、`SolidBackgroundFillSecondary`、`SolidBackgroundFillTertiary`、`SolidBackgroundFillQuarternary`、`LayerFillDefault`、`LayerFillAlt`、`LayerOnMicaBaseAltFillDefault`、`CardBackgroundFillDefault`、`CardBackgroundFillSecondary`、`SmokeFillDefault` | 窗口底层画布、嵌套内容层、卡片/设置行以及模态对话框压暗遮罩。 |
-| 描边与焦点 | `ControlStrokeDefault`、`ControlStrokeSecondary`、`ControlStrokeOnAccentDefault`、`ControlStrokeOnAccentSecondary`、`ControlStrongStrokeDefault`、`SurfaceStrokeDefault`、`SurfaceStrokeFlyout`、`CardStrokeDefault`、`DividerStrokeDefault`、`FocusStrokeOuter`、`FocusStrokeInner` | 控件外框、高程渐变描边、卡片/浮层边框、分割线与双层键盘焦点框。 |
+| 背景、材质与层填充 | `SolidBackgroundFillBase`、`SolidBackgroundFillBaseAlt`、`SolidBackgroundFillSecondary`、`SolidBackgroundFillTertiary`、`SolidBackgroundFillQuarternary`、`SolidBackgroundFillQuinary`、`SolidBackgroundFillSenary`、`LayerFillDefault`、`LayerFillAlt`、`LayerOnAcrylicFillDefault`、`LayerOnMicaBaseAltFillDefault`、`LayerOnMicaBaseAltFillSecondary`、`LayerOnMicaBaseAltFillTertiary`、`LayerOnMicaBaseAltFillTransparent`、`CardBackgroundFillDefault`、`CardBackgroundFillDefaultSolid`、`CardBackgroundFillSecondary`、`AcrylicBackgroundFillBase`、`AcrylicBackgroundFillDefault`、`AcrylicBackgroundFillBaseFallback`、`AcrylicBackgroundFillDefaultFallback`、`AcrylicInAppFillBase`、`AcrylicInAppFillDefault`、`AcrylicInAppFillBaseFallback`、`AcrylicInAppFillDefaultFallback`、`MicaBackgroundFillBase`、`MicaBackgroundFillBaseAlt`、`SmokeFillDefault` | 窗口底层画布、Mica 与桌面/应用内 Acrylic 着色与回退、嵌套内容层、半透明与纯色卡片以及模态对话框压暗遮罩。 |
+| 描边与焦点 | `ControlStrokeDefault`、`ControlStrokeSecondary`、`ControlStrokeOnAccentDefault`、`ControlStrokeOnAccentSecondary`、`ControlStrokeForStrongFillWhenOnImage`、`ControlStrongStrokeDefault`、`SurfaceStrokeDefault`、`SurfaceStrokeFlyout`、`CardStrokeDefault`、`CardStrokeDefaultSolid`、`DividerStrokeDefault`、`FocusStrokeOuter`、`FocusStrokeInner` | 控件外框、图像上描边、高程渐变描边、半透明与纯色卡片/浮层边框、分割线与双层键盘焦点框。 |
 | 系统状态 | `SystemFillSuccess`、`SystemFillCaution`、`SystemFillCritical`、`SystemFillAttention`、`SystemFillNeutral`、`SystemFillSolidNeutral` 及对应 `*Background` 配对 | `InfoBar`、`InfoBadge`、表单校验状态以及暂停/错误进度指示器。 |
 
 ### 强调色阶梯（`AccentPalette`）
@@ -46,12 +47,12 @@ WinUI 3 明确区分**基础背景材质**（常驻应用窗口）、**瞬态材
 
 | 材质 | 适用表面 | Windows 活动窗口行为 | 失焦 / 关闭透明 / 高对比度 / 非 Windows 回退 |
 | --- | --- | --- | --- |
-| `Mica` | 主应用窗口背景（`TitleBar`、`NavigationView` 侧栏）。 | 支持时通过 DWM 启用原生 Windows 11 Mica 壁纸着色不透明背景。 | `SolidBackgroundFillBase`（浅色 `#F3F3F3` / 深色 `#202020`；高对比度 `SystemColorWindow`）。 |
-| `MicaAlt` | 标签页窗口（标题栏内嵌 `TabView`），需强化标题栏与内容区层级。 | 支持时通过 DWM 启用原生 Windows 11 Mica Alt 背景。 | `SolidBackgroundFillBaseAlt`（浅色 `#DADADA` / 深色 `#0A0A0A`；高对比度 `SystemColorWindow`）。 |
-| `Acrylic` | 瞬态浮层（`Flyout`、`MenuFlyout`、`ComboBox` 下拉列表、`AutoSuggestBox` 建议列表、`TeachingTip`、`ToolTip`）。 | 带亮度/着色混合与 `SurfaceStrokeFlyout` 边框的半透明磨砂表面。 | `AcrylicBackgroundFillDefaultFallback` / `AcrylicInAppFillDefaultFallback` 不透明表面配 `SurfaceStrokeFlyout`。 |
+| `Mica` | 主应用窗口背景（`TitleBar`、`NavigationView` 侧栏）。 | 支持时通过 DWM 启用原生 Windows 11 Mica 壁纸着色不透明背景（`MicaBackgroundFillBase`）。 | `SolidBackgroundFillBase`（浅色 `#F3F3F3` / 深色 `#202020`；高对比度 `SystemColorWindow`）。 |
+| `MicaAlt` | 标签页窗口（标题栏内嵌 `TabView`），需强化标题栏与内容区层级。 | 支持时通过 DWM 启用原生 Windows 11 Mica Alt 背景（`MicaBackgroundFillBaseAlt`）。 | `SolidBackgroundFillBaseAlt`（浅色 `#DADADA` / 深色 `#0A0A0A`；高对比度 `SystemColorWindow`）。 |
+| `Acrylic`（`AcrylicKind::Desktop` / `AcrylicKind::InApp`） | 瞬态浮层（`Flyout`、`MenuFlyout`、`ComboBox` 下拉列表、`AutoSuggestBox` 建议列表、`TeachingTip`、`ToolTip`）与半透明窗格（`SplitView`、`NavigationView` 浮层）。 | 区分**桌面 Acrylic**（`AcrylicBackgroundFillDefault` / `AcrylicBackgroundFillBase`）与**应用内 Acrylic**（`AcrylicInAppFillDefault` / `AcrylicInAppFillBase`），配亮度/着色混合与 `SurfaceStrokeFlyout` 边框。 | `AcrylicBackgroundFillDefaultFallback` / `AcrylicBackgroundFillBaseFallback` 或 `AcrylicInAppFillDefaultFallback` / `AcrylicInAppFillBaseFallback` 不透明表面配 `SurfaceStrokeFlyout`。 |
 | `Smoke` | `ContentDialog` 背后的模态遮罩。 | 浅色与深色模式一致的半透明深色遮罩（`SmokeFillDefault`，`#4D000000`）。 | 浅/深色保留；高对比度下采用高对比边界阻断提示。 |
 
-内容区域通过 `LayerFillDefault` / `CardBackgroundFillDefault` 叠加 1 epx `CardStrokeDefault` 在基础材质之上形成轻盈层级，避免过度依赖厚重阴影。
+内容区域通过 `LayerFillDefault`、`LayerOnMicaBaseAltFill*`、`LayerOnAcrylicFillDefault` 或 `CardBackgroundFillDefault` / `CardBackgroundFillDefaultSolid` 叠加 1 epx `CardStrokeDefault` / `CardStrokeDefaultSolid` 在基础材质之上形成轻盈层级，避免过度依赖厚重阴影。
 
 <a id="typography"></a>
 
@@ -87,7 +88,7 @@ WinUI 3 以 **4 epx 空间网格**为基准，核心圆角体系如下：
 | `CornerRadiusRole::Overlay`（`OverlayCornerRadius`） | `8 epx` | 浮层容器与顶层卡片（`Flyout`、`MenuFlyout`、`ContentDialog`、`TeachingTip`、`Card`、`TabView` 标签顶角） |
 | `CornerRadiusRole::Pill` | 短边一半 | `ToggleSwitch` 轨道与滑块、`Slider` 滑块、`InfoBadge`、`PersonPicture`、`NavigationView` 选中胶囊 |
 
-`CornerShape` 以逻辑顺序（`top_start`、`top_end`、`bottom_end`、`bottom_start`）描述四角，在 RTL 窗口中自动镜像，并在相邻圆角之和超出边长时按比例缩放。`LogicalEdges` 以非负 `start`、`end`、`top`、`bottom` 描述内边距并按文本方向解析。
+`CornerShape` 以逻辑顺序（`top_start`、`top_end`、`bottom_end`、`bottom_start`）描述四角，在 RTL 窗口中自动镜像，在相邻圆角之和超出边长时按比例缩放，并提供 `CornerShape::nested(inset)` 以计算同心嵌套内圆角（`max(0, outer - inset)`）。`LogicalEdges` 以非负 `start`、`end`、`top`、`bottom` 描述内边距并按文本方向解析。`Spacing` 提供类型化的 4 epx 网格常量（`XS` `4` 至 `XXXL` `32`）、`Spacing::grid(units)` 与 `Spacing::snap(value)`。
 
 <a id="elevation-and-shadows"></a>
 
@@ -128,14 +129,18 @@ WinUI 3 动效强调即时响应、克制与指向明确：
 | `MotionDuration::Faster` | `ControlFasterAnimationDuration` | `83 ms` | 按下/释放的填充与描边变化、焦点过渡 |
 | `MotionDuration::Fast` | `ControlFastAnimationDuration` | `167 ms` | `ToggleSwitch` 滑块移动、`CheckBox`/`RadioButton` 勾选、`ToolTip`/`Flyout` 显现、`NavigationView` 指示器滑动 |
 | `MotionDuration::Normal` | `ControlNormalAnimationDuration` | `250 ms` | `Expander` 展开、`NavigationView` 面板开合、`ContentDialog` 缩放淡入、页面切换 |
+| `MotionDuration::Slow` | `ControlSlowAnimationDuration` | `367 ms` | 连通动画与较长距离的点对点过渡 |
+| `MotionDuration::Slower` | `ThemeTransitionSlowDuration` | `500 ms` | 主视觉或全视图强调过渡 |
 
 | `EasingCurve` | 三次贝塞尔曲线 | 用途 |
 | --- | --- | --- |
-| `FastOutSlowIn`（入场 / 减速） | `cubic-bezier(0.0, 0.0, 0.0, 1.0)` | 浮层出现、面板展开、指示器滑动、页面进入 |
-| `SlowOutFastIn`（退场 / 加速） | `cubic-bezier(1.0, 0.0, 1.0, 1.0)` | 浮层关闭、对话框退场、内容收起 |
+| `FastOutSlowIn`（`DECELERATE`） | `cubic-bezier(0.0, 0.0, 0.0, 1.0)` | 浮层出现、面板展开、页面进入 |
+| `SlowOutFastIn`（`ACCELERATE`） | `cubic-bezier(1.0, 0.0, 1.0, 1.0)` | 浮层关闭、对话框退场、内容收起 |
+| `PointToPoint` | `cubic-bezier(0.55, 0.55, 0.0, 1.0)` | 已有元素平滑位移（选中胶囊、列表重排） |
+| `Gravity` | `cubic-bezier(0.5, 0.0, 1.0, 1.0)` | 重力连通动画起飞曲线 |
 | `Linear`（线性） | `cubic-bezier(0.0, 0.0, 1.0, 1.0)` | 透明度渐隐与连续循环进度动画 |
 
-页面切换建模 WinUI 3 的四种语义过渡（`DrillIn`、`Entrance`、`Slide`、`Suppress`）。启用 `ReduceMotionPreference` 时，所有状态与布局过渡均立即落位到目标终态。
+页面切换建模 WinUI 3 的四种语义过渡（`DrillIn`、`Entrance`、`Slide`、`Suppress`），`ThemeTransitionKind` 建模五种 XAML 主题过渡（`Entrance`、`Content`、`Popup`、`Reposition`、`AddDelete`）。`SpringSpec` 提供纯值阻尼弹簧参数（`stiffness`、`damping`、`mass`）及 `SNAPPY`、`DEFAULT`、`GENTLE` 预设，支持物理微交互。启用 `ReduceMotionPreference` 时，所有状态、主题与页面过渡均立即落位到目标终态。
 
 <a id="layout-and-density"></a>
 
@@ -155,10 +160,18 @@ WinUI 3 动效强调即时响应、克制与指向明确：
 
 WinUI 3 提供两种官方尺寸密度：
 
-- **`Density::Standard`**（默认）：Windows 11 兼顾触控与键鼠的均衡尺寸（例如标准 `Button`/`TextBox`/`ComboBox` 高 32 epx，`NavigationView`/`ListView` 行高 40 epx，项间距 8 epx）。
-- **`Density::Compact`**：对应 WinUI `DensityStyles/Compact.xaml`，面向高信息密度的键鼠桌面工具（例如输入/按钮高 24–28 epx，列表/导航行高 32 epx，在紧凑纵向留白的同时保持清晰可读的正文与焦点框）。
+- **`Density::Standard`**（默认）：Windows 11 兼顾触控与键鼠的均衡尺寸（标准 `Button`/`TextBox`/`ComboBox` 高 32 epx、最小宽 64 epx，`NavigationView`/`ListView` 行高 40 epx，`TreeView` 行高 32 epx，菜单项高 36 epx，展开面板标题高 48 epx，复选框/单选框/滑块拇指 20 epx，开关轨道 40×20 epx，项间距 8 epx）。
+- **`Density::Compact`**：对应 WinUI `DensityStyles/Compact.xaml`，面向高信息密度的键鼠桌面工具（输入/按钮/树节点高 24 epx、最小宽 48 epx，列表/导航行高 32 epx，菜单项高 28 epx，展开面板标题高 36 epx，复选框/单选框/滑块拇指 16 epx，开关轨道 36×18 epx，项间距 4 epx，收紧纵向留白的同时保持 14 epx 正文可读性与焦点框清晰度）。
 
 `Density` 可在 `WinUiTheme` 上全局设置，也可通过 `ThemeScope::density` 针对局部子树覆盖。
+
+<a id="sound-policy"></a>
+
+## 声音策略
+
+WinUI 3 定义了 `ElementSoundPlayer`（`ElementSoundPlayerState`：`Off`、`Auto`、`On`；`ElementSpatialAudioMode`：`Off`、`Auto`、`On`；`ElementSoundKind`：`Focus`、`Invoke`、`Show`、`Hide`、`MovePrevious`、`MoveNext`、`GoBack`）用于可选交互音效与 Xbox/10 英尺空间音频。
+
+在 `gpui-winui-theme` 中，`SoundSettings` 将这些纯值策略挂载于 `WinUiTheme::sound`，并携带归一化音量 `volume`（`0.0..=1.0`，默认 `1.0`）。**跨平台桌面适配：** 遵循 WinUI 3 的 Windows PC 规范（键鼠桌面默认静音，空间音频仅面向客厅 10 英尺场景），`SoundSettings::default()` 默认将 `state` 设为 `ElementSoundPlayerState::Off`、`spatial_audio_mode` 设为 `ElementSpatialAudioMode::Off`。在桌面端 `Off` 与 `Auto` 均保持静音，除非应用显式切换为 `ElementSoundPlayerState::On` 并在渲染/应用层接入音频后端。
 
 <a id="token-data"></a>
 
