@@ -64,3 +64,6 @@ gpui-winui-extras = { workspace = true, optional = true }
 gpui-winui-foundation.workspace = true
 gpui-winui-icons.workspace = true
 gpui-winui-theme.workspace = true
+
+[dev-dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.15", features = ["test-support"] }
