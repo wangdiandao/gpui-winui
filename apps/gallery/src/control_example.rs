@@ -16,9 +16,10 @@ use gpui::{
 };
 use gpui_base::{LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui::{
-    Button, Card, ColorRole, ColorScheme, Divider, Expander, HyperlinkButton, Icon, IconName,
-    StackPanel, Surface, TextBlock, ThemeMode, ThemeScope, TypeRole, WinUiTheme, WrapPanel,
-    current_winui_theme, foundation::mono_text_style, resolve_color_role,
+    Button, Card, ColorRole, ColorScheme, CornerRadiusRole, Divider, Expander, HyperlinkButton,
+    Icon, IconName, MaterialSurface, StackPanel, Surface, TextBlock, ThemeMode, ThemeScope,
+    TypeRole, WinUiTheme, WrapPanel, current_winui_theme, foundation::mono_text_style,
+    resolve_color_role,
 };
 
 type RelatedClickHandler = Rc<dyn Fn(&str, &mut Window, &mut App)>;
@@ -422,7 +423,9 @@ impl RenderOnce for ControlExample {
                             .test_support()
                             .w_full()
                             .p(px(12.0))
-                            .rounded(px(4.0))
+                            .rounded(MaterialSurface::corner_radius_pixels(
+                                CornerRadiusRole::Control,
+                            ))
                             .bg(code_bg)
                             .border_1()
                             .border_color(divider_color)
