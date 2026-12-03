@@ -292,21 +292,35 @@ impl RenderOnce for TimePicker {
                 }
 
                 if !disabled {
-                    let state = state.clone();
-                    btn = btn
-                        .track_focus(&trigger_focus)
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(hover.background))
-                        .active(move |s| s.bg(press.background))
-                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    let set_open = Rc::new({
+                        let state = state.clone();
+                        move |next: bool, window: &mut Window, cx: &mut App| {
                             state.update(cx, |s, cx| {
-                                s.open = !expanded;
+                                s.open = next;
                                 if s.open {
                                     s.pending = default_time;
                                 }
                                 cx.notify();
                             });
                             window.refresh();
+                        }
+                    });
+                    let set_click = set_open.clone();
+                    let set_expand = set_open.clone();
+                    let set_collapse = set_open;
+                    btn = btn
+                        .track_focus(&trigger_focus)
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(hover.background))
+                        .active(move |s| s.bg(press.background))
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            set_click(!expanded, window, cx);
+                        })
+                        .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                            set_expand(true, window, cx);
+                        })
+                        .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                            set_collapse(false, window, cx);
                         });
                 }
 

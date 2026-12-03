@@ -1,10 +1,14 @@
 //! Internal date/time math, formatting, and WinUI 3 Fluent chrome helpers for `date_time`.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::{
+    rc::Rc,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use gpui::{
-    AnyElement, App, Corners, ElementId, InteractiveElement, IntoElement, ParentElement, Pixels,
-    Role, SharedString, StatefulInteractiveElement, Styled, Window, canvas, div, px,
+    AccessibleAction, AnyElement, App, Corners, ElementId, InteractiveElement, IntoElement,
+    ParentElement, Pixels, Role, SharedString, StatefulInteractiveElement, Styled, Window, canvas,
+    div, px,
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_components::display::Icon;
@@ -250,6 +254,10 @@ pub(crate) fn picker_action_bar(
 
     let accept_label = SharedString::from(format!("{label_prefix} Accept"));
     let dismiss_label = SharedString::from(format!("{label_prefix} Dismiss"));
+    let on_accept = Rc::new(on_accept);
+    let on_accept_a11y = on_accept.clone();
+    let on_dismiss = Rc::new(on_dismiss);
+    let on_dismiss_a11y = on_dismiss.clone();
 
     let mut accept_btn = div()
         .id((id_prefix.clone(), "accept"))
@@ -269,6 +277,9 @@ pub(crate) fn picker_action_bar(
         .on_click(move |_, window, cx| {
             cx.stop_propagation();
             on_accept(window, cx);
+        })
+        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+            on_accept_a11y(window, cx);
         })
         .child(Icon::new(IconName::Checkmark).size(px(14.0)));
 
@@ -294,6 +305,9 @@ pub(crate) fn picker_action_bar(
         .on_click(move |_, window, cx| {
             cx.stop_propagation();
             on_dismiss(window, cx);
+        })
+        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+            on_dismiss_a11y(window, cx);
         })
         .child(Icon::new(IconName::Dismiss).size(px(14.0)));
 
@@ -339,8 +353,10 @@ pub(crate) fn picker_looping_column(
     let row_h = px(theme.layout.metrics().control_height.max(32.0));
 
     let step_prev = on_step.clone();
+    let step_prev_a11y = on_step.clone();
     let step_prev_row = on_step.clone();
     let step_next = on_step.clone();
+    let step_next_a11y = on_step.clone();
     let step_next_row = on_step.clone();
 
     let mut up_btn = div()
@@ -363,6 +379,9 @@ pub(crate) fn picker_looping_column(
             cx.stop_propagation();
             step_prev(-1, window, cx);
         })
+        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+            step_prev_a11y(-1, window, cx);
+        })
         .child(Icon::new(IconName::ChevronUp).size(px(12.0)));
 
     let mut down_btn = div()
@@ -384,6 +403,9 @@ pub(crate) fn picker_looping_column(
         .on_click(move |_, window, cx| {
             cx.stop_propagation();
             step_next(1, window, cx);
+        })
+        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+            step_next_a11y(1, window, cx);
         })
         .child(Icon::new(IconName::ChevronDown).size(px(12.0)));
 

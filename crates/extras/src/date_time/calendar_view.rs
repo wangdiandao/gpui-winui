@@ -4,8 +4,8 @@ use std::rc::Rc;
 
 use gpui::{
     AccessibleAction, App, Corners, ElementId, InteractiveElement, IntoElement, ParentElement,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, canvas, div, px,
-    transparent_black,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, canvas,
+    div, px, transparent_black,
 };
 use gpui_base::{A11yDisabledExt as _, LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui_components::display::Icon;
@@ -593,7 +593,11 @@ impl RenderOnce for CalendarView {
                             .relative()
                             .role(Role::Button)
                             .aria_label(day_label)
-                            .aria_selected(is_selected)
+                            .aria_toggled(if is_selected {
+                                Toggled::True
+                            } else {
+                                Toggled::False
+                            })
                             .size(cell_size)
                             .rounded_full()
                             .bg(cell_bg)
@@ -641,6 +645,7 @@ impl RenderOnce for CalendarView {
                                     }
                                     cb(&next, window, cx);
                                 }
+                                window.refresh();
                             });
                             let click_h = handler.clone();
                             let a11y_h = handler;

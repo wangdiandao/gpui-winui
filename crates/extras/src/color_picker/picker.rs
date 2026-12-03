@@ -726,13 +726,16 @@ impl RenderOnce for ColorPicker {
                     control_stroke,
                     BorderStyle::Solid,
                 ));
-                // Selection indicator circle
+                // Selection indicator circle (inset by outer radius + 1px border so it never clips at 0%/100%)
                 let ix = if is_rtl { 1.0 - hsv.s } else { hsv.s };
                 let iy = 1.0 - hsv.v;
-                let cx_pt = bounds.origin.x + bounds.size.width * ix;
-                let cy_pt = bounds.origin.y + bounds.size.height * iy;
                 let outer_r = px(8.0);
                 let inner_r = px(6.0);
+                let thumb_inset = outer_r + px(1.0);
+                let usable_w = (bounds.size.width - thumb_inset * 2.0).max(px(0.0));
+                let usable_h = (bounds.size.height - thumb_inset * 2.0).max(px(0.0));
+                let cx_pt = bounds.origin.x + thumb_inset + usable_w * ix;
+                let cy_pt = bounds.origin.y + thumb_inset + usable_h * iy;
                 window.paint_quad(quad(
                     Bounds::new(
                         point(cx_pt - outer_r, cy_pt - outer_r),
@@ -1174,7 +1177,7 @@ impl RenderOnce for ColorPicker {
                             SharedString::from(format!("mode-{suffix}")),
                         ))
                         .test_support()
-                        .role(Role::Button)
+                        .role(Role::Tab)
                         .aria_label(SharedString::from(format!("{label_prefix} {text} Mode")))
                         .aria_selected(active)
                         .h(px(theme.layout.metrics().control_height))
@@ -1203,6 +1206,7 @@ impl RenderOnce for ColorPicker {
                                     s.sync_widgets(window, cx);
                                     cx.notify();
                                 });
+                                window.refresh();
                             })
                             .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
                                 st_a11y.update(cx, |s, cx| {
@@ -1210,6 +1214,7 @@ impl RenderOnce for ColorPicker {
                                     s.sync_widgets(window, cx);
                                     cx.notify();
                                 });
+                                window.refresh();
                             });
                     }
                     btn.child(text_style(div(), TypeRole::Body, window, cx).child(text))

@@ -1,10 +1,12 @@
 //! Interactive Gallery story showcasing WinUI 3 collection controls (`ListView`, `GridView`,
 //! `TreeView`, `DataGrid`, `FlipView`, `PipsPager`, `SwipeControl`, and `RefreshContainer`).
 
+use std::rc::Rc;
+
 use gpui::{
-    AnyView, App, AppContext as _, Context, Entity, InteractiveElement, IntoElement,
-    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled,
-    Window, div, px,
+    AccessibleAction, AnyView, App, AppContext as _, Context, Entity, InteractiveElement,
+    IntoElement, ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement,
+    Styled, Toggled, Window, div, px,
 };
 use gpui_winui::{
     ColorRole, ControlColors, DataGrid, DataGridColumn, DataGridRow, FlipView, GridView,
@@ -90,8 +92,10 @@ impl CollectionsStory {
         text: &'static str,
         active: bool,
         theme: &WinUiTheme,
-        on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+        on_activate: impl Fn(&mut Window, &mut App) + 'static,
     ) -> impl IntoElement {
+        let on_activate = Rc::new(on_activate);
+        let on_a11y = on_activate.clone();
         let colors = if active {
             ControlColors::accent(theme, false, false, false)
         } else {
@@ -125,7 +129,14 @@ impl CollectionsStory {
             .flex()
             .items_center()
             .justify_center()
-            .on_click(on_click)
+            .on_click(move |_, window, cx| {
+                on_activate(window, cx);
+                window.refresh();
+            })
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                on_a11y(window, cx);
+                window.refresh();
+            })
             .child(text)
     }
 
@@ -247,403 +258,438 @@ impl Render for CollectionsStory {
         ];
         let slide_count = slides.len();
 
+        let entity_single = cx.entity().downgrade();
+        let entity_multi = cx.entity().downgrade();
+        let entity_refresh_done = cx.entity().downgrade();
+
+        let list_card = Surface::card().padding(px(12.0)).child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(8.0))
+                        .child(TextBlock::subtitle("ListView"))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(6.0))
+                                .child(Self::mode_button(
+                                    "list-mode-single",
+                                    "gallery.collections.listview.mode.single",
+                                    "ListView Single Selection Mode",
+                                    "Single",
+                                    self.list_mode == ListSelectionMode::Single,
+                                    &theme,
+                                    move |_, cx| {
+                                        let _ = entity_single.update(cx, |this, cx| {
+                                            this.list_mode = ListSelectionMode::Single;
+                                            this.list_selected.truncate(1);
+                                            cx.notify();
+                                        });
+                                    },
+                                ))
+                                .child(Self::mode_button(
+                                    "list-mode-multiple",
+                                    "gallery.collections.listview.mode.multiple",
+                                    "ListView Multiple Selection Mode",
+                                    "Multiple",
+                                    self.list_mode == ListSelectionMode::Multiple,
+                                    &theme,
+                                    move |_, cx| {
+                                        let _ = entity_multi.update(cx, |this, cx| {
+                                            this.list_mode = ListSelectionMode::Multiple;
+                                            cx.notify();
+                                        });
+                                    },
+                                )),
+                        ),
+                )
+                .child(TextBlock::caption(format!(
+                    "Selected ({:?}): {list_summary}",
+                    self.list_mode
+                )))
+                .child(
+                    ListView::new("story-listview")
+                        .selection_mode(self.list_mode)
+                        .selected_ids(self.list_selected.clone())
+                        .accessibility_label("Messages ListView")
+                        .accessibility_id("gallery.collections.listview")
+                        .items([
+                            ListViewItem::new("inbox", "Design Review Notes")
+                                .subtitle("Updated 5 minutes ago by Fluent Team")
+                                .icon(IconName::Mail)
+                                .trailing_text("10:24")
+                                .accessibility_label("List item Design Review Notes")
+                                .accessibility_id("gallery.collections.listview.inbox"),
+                            ListViewItem::new("release", "WinUI 3 Token Sync")
+                                .subtitle("Verified Light, Dark, and High Contrast tokens")
+                                .icon(IconName::Sparkle)
+                                .trailing_text("09:10")
+                                .accessibility_label("List item WinUI 3 Token Sync")
+                                .accessibility_id("gallery.collections.listview.release"),
+                            ListViewItem::new("a11y", "Accessibility Audit")
+                                .subtitle("Keyboard focus rings and UIA AutomationIds")
+                                .icon(IconName::CheckmarkCircle)
+                                .trailing_text("Yesterday")
+                                .accessibility_label("List item Accessibility Audit")
+                                .accessibility_id("gallery.collections.listview.a11y"),
+                            ListViewItem::new("archived", "Legacy Archive (Disabled)")
+                                .subtitle("Read-only archived snapshot")
+                                .icon(IconName::Lock)
+                                .disabled(true)
+                                .accessibility_label("List item Legacy Archive Disabled")
+                                .accessibility_id("gallery.collections.listview.archived"),
+                        ])
+                        .on_selection_change(cx.listener(|this, ids: &[SharedString], _, cx| {
+                            this.list_selected = ids.to_vec();
+                            cx.notify();
+                        })),
+                ),
+        );
+
+        let grid_card = Surface::card().padding(px(12.0)).child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .child(TextBlock::subtitle("GridView"))
+                .child(TextBlock::caption(format!("Selected tile: {grid_summary}")))
+                .child(
+                    GridView::new("story-gridview")
+                        .selection_mode(ListSelectionMode::Single)
+                        .selected_ids(self.grid_selected.clone())
+                        .tile_width(px(148.0))
+                        .tile_min_height(px(76.0))
+                        .accessibility_label("Material Templates GridView")
+                        .accessibility_id("gallery.collections.gridview")
+                        .items([
+                            GridViewItem::new("fluent-mica", "Mica Surface")
+                                .subtitle("Primary window chrome")
+                                .icon(IconName::Home)
+                                .accessibility_label("Grid tile Mica Surface")
+                                .accessibility_id("gallery.collections.gridview.mica"),
+                            GridViewItem::new("fluent-acrylic", "Acrylic Overlay")
+                                .subtitle("Transient flyout menus")
+                                .icon(IconName::Sparkle)
+                                .accessibility_label("Grid tile Acrylic Overlay")
+                                .accessibility_id("gallery.collections.gridview.acrylic"),
+                            GridViewItem::new("fluent-card", "Settings Card")
+                                .subtitle("Grouped configuration")
+                                .icon(IconName::Settings)
+                                .accessibility_label("Grid tile Settings Card")
+                                .accessibility_id("gallery.collections.gridview.card"),
+                            GridViewItem::new("fluent-code", "Fluent Icons")
+                                .subtitle("Regular and Filled SVGs")
+                                .icon(IconName::Code)
+                                .accessibility_label("Grid tile Fluent Icons")
+                                .accessibility_id("gallery.collections.gridview.icons"),
+                        ])
+                        .on_selection_change(cx.listener(|this, ids: &[SharedString], _, cx| {
+                            this.grid_selected = ids.to_vec();
+                            cx.notify();
+                        })),
+                ),
+        );
+
+        let tree_card = Surface::card().padding(px(12.0)).child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .child(TextBlock::subtitle("TreeView"))
+                .child(TextBlock::caption(format!(
+                    "Selected tree node: {tree_summary}"
+                )))
+                .child(
+                    TreeView::new("story-treeview", &self.tree_state)
+                        .selection_mode(TreeSelectionMode::Single)
+                        .height(px(184.0))
+                        .accessibility_label("Project Explorer TreeView")
+                        .accessibility_id("gallery.collections.treeview")
+                        .item_accessibility_id_prefix("gallery.collections.treeview")
+                        .on_select(cx.listener(|this, id: &SharedString, _, cx| {
+                            this.tree_selected = Some(id.clone());
+                            cx.notify();
+                        })),
+                ),
+        );
+
+        let datagrid_card = Surface::card().padding(px(12.0)).child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .child(TextBlock::subtitle("DataGrid"))
+                .child(TextBlock::caption(format!(
+                    "Sorted by {} ({sort_dir_label}) · Selected row: {dg_selected_label}",
+                    self.sort_col
+                )))
+                .child(
+                    DataGrid::new("story-datagrid")
+                        .accessibility_label("Workspace Packages DataGrid")
+                        .accessibility_id("gallery.collections.datagrid")
+                        .sort(self.sort_col.clone(), self.sort_dir)
+                        .selected_row_id(self.grid_row_selected.clone())
+                        .columns([
+                            DataGridColumn::new("name", "Crate")
+                                .accessibility_label("Sort DataGrid by Crate")
+                                .accessibility_id("gallery.collections.datagrid.col.name"),
+                            DataGridColumn::new("category", "Layer")
+                                .width(px(84.0))
+                                .accessibility_label("Sort DataGrid by Layer")
+                                .accessibility_id("gallery.collections.datagrid.col.category"),
+                            DataGridColumn::new("items", "Items")
+                                .width(px(64.0))
+                                .align_end(true)
+                                .accessibility_label("Sort DataGrid by Items")
+                                .accessibility_id("gallery.collections.datagrid.col.items"),
+                            DataGridColumn::new("status", "Status")
+                                .width(px(72.0))
+                                .accessibility_label("Sort DataGrid by Status")
+                                .accessibility_id("gallery.collections.datagrid.col.status"),
+                        ])
+                        .rows(self.sorted_rows())
+                        .on_sort(cx.listener(
+                            |this, (col, dir): &(SharedString, SortDirection), _, cx| {
+                                this.sort_col = col.clone();
+                                this.sort_dir = *dir;
+                                cx.notify();
+                            },
+                        ))
+                        .on_select(cx.listener(|this, row_id: &SharedString, _, cx| {
+                            this.grid_row_selected = Some(row_id.clone());
+                            cx.notify();
+                        })),
+                ),
+        );
+
+        let flip_card = Surface::card().padding(px(12.0)).child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .child(TextBlock::subtitle("FlipView & PipsPager"))
+                .child(TextBlock::caption(format!(
+                    "Active slide: {} of {slide_count} ({})",
+                    self.flip_page + 1,
+                    slides[self.flip_page].0
+                )))
+                .child(
+                    FlipView::new("story-flipview")
+                        .height(px(120.0))
+                        .selected_index(self.flip_page)
+                        .accessibility_label("Feature Highlights FlipView")
+                        .accessibility_id("gallery.collections.flipview")
+                        .pages(slides.into_iter().map(|(title, desc, icon)| {
+                            div()
+                                .w_full()
+                                .h_full()
+                                .rounded(px(4.0))
+                                .bg(subtle_bg)
+                                .p(px(12.0))
+                                .flex()
+                                .flex_col()
+                                .items_center()
+                                .justify_center()
+                                .gap(px(4.0))
+                                .child(
+                                    Icon::new(icon)
+                                        .size(px(24.0))
+                                        .color_spec(ColorRole::AccentTextFillPrimary),
+                                )
+                                .child(TextBlock::new(title).type_role(TypeRole::BodyLargeStrong))
+                                .child(TextBlock::caption(desc))
+                                .into_any_element()
+                        }))
+                        .on_selection_change(cx.listener(|this, ix: &usize, _, cx| {
+                            this.flip_page = *ix;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    div().w_full().flex().justify_center().child(
+                        PipsPager::new("story-pips", slide_count)
+                            .selected_page_index(self.flip_page)
+                            .max_visible_pips(5)
+                            .show_navigation_buttons(true)
+                            .accessibility_label("Feature Slides PipsPager")
+                            .accessibility_id("gallery.collections.pips")
+                            .on_selected_index_changed(cx.listener(|this, ix: &usize, _, cx| {
+                                this.flip_page = *ix;
+                                cx.notify();
+                            })),
+                    ),
+                ),
+        );
+
+        let swipe_card = Surface::card().padding(px(12.0)).child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .child(TextBlock::subtitle("SwipeControl"))
+                .child(TextBlock::caption(format!(
+                    "Swipe actions revealed: {} · Last invoked: {}",
+                    self.swipe_revealed, self.swipe_last_action
+                )))
+                .child(
+                    SwipeControl::new(
+                        "story-swipe",
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.0))
+                            .child(TextBlock::body_strong("Quarterly Architecture Spec"))
+                            .child(TextBlock::caption(
+                                "Drag horizontally or activate the trailing actions button to reveal commands.",
+                            )),
+                    )
+                    .revealed(self.swipe_revealed)
+                    .accessibility_label("Architecture Spec SwipeControl")
+                    .accessibility_id("gallery.collections.swipe")
+                    .on_revealed_change(cx.listener(|this, revealed: &bool, _, cx| {
+                        this.swipe_revealed = *revealed;
+                        cx.notify();
+                    }))
+                    .left_item(
+                        SwipeItem::new("pin", "Pin")
+                            .icon(IconName::Pin)
+                            .accent(true)
+                            .accessibility_label("Swipe Pin Document")
+                            .accessibility_id("gallery.collections.swipe.pin")
+                            .on_invoke(cx.listener(|this, _, _, cx| {
+                                this.swipe_last_action = SharedString::from("Pinned");
+                                cx.notify();
+                            })),
+                    )
+                    .right_item(
+                        SwipeItem::new("delete", "Delete")
+                            .icon(IconName::Delete)
+                            .destructive(true)
+                            .accessibility_label("Swipe Delete Document")
+                            .accessibility_id("gallery.collections.swipe.delete")
+                            .on_invoke(cx.listener(|this, _, _, cx| {
+                                this.swipe_last_action = SharedString::from("Deleted");
+                                cx.notify();
+                            })),
+                    ),
+                ),
+        );
+
+        let refresh_card = Surface::card().padding(px(12.0)).child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(TextBlock::subtitle("RefreshContainer"))
+                        .child(Self::mode_button(
+                            "refresh-complete-btn",
+                            "gallery.collections.refresh.complete",
+                            "Complete Active Refresh",
+                            if self.refreshing {
+                                "Finish Refresh"
+                            } else {
+                                "Idle"
+                            },
+                            self.refreshing,
+                            &theme,
+                            move |_, cx| {
+                                let _ = entity_refresh_done.update(cx, |this, cx| {
+                                    if this.refreshing {
+                                        this.refreshing = false;
+                                        cx.notify();
+                                    }
+                                });
+                            },
+                        )),
+                )
+                .child(
+                    RefreshContainer::new("story-refresh")
+                        .refreshing(self.refreshing)
+                        .status_text(if self.refreshing {
+                            format!("Refreshing feed (request #{})...", self.refresh_count)
+                        } else {
+                            format!("Feed up to date · Refreshes completed: {}", self.refresh_count)
+                        })
+                        .refresh_button_label("Refresh Feed")
+                        .accessibility_label("Activity Feed RefreshContainer")
+                        .accessibility_id("gallery.collections.refresh")
+                        .on_refresh_requested(cx.listener(|this, _, _, cx| {
+                            this.refreshing = true;
+                            this.refresh_count += 1;
+                            cx.notify();
+                        }))
+                        .content(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(2.0))
+                                .p(px(4.0))
+                                .child(TextBlock::body(format!(
+                                    "Latest sync cycle: #{}",
+                                    self.refresh_count
+                                )))
+                                .child(TextBlock::caption(
+                                    "Use Refresh Feed, pull down via wheel, or press F5 to trigger a controlled refresh.",
+                                )),
+                        ),
+                ),
+        );
+
         div()
             .flex()
             .flex_col()
-            .gap(px(16.0))
+            .gap(px(12.0))
             .w_full()
-            // 1. ListView
+            // Row 1: ListView | GridView
             .child(
-                Surface::card().padding(px(16.0)).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(10.0))
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .justify_between()
-                                .gap(px(8.0))
-                                .child(TextBlock::subtitle("ListView"))
-                                .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap(px(6.0))
-                                        .child(Self::mode_button(
-                                            "list-mode-single",
-                                            "gallery.collections.listview.mode.single",
-                                            "ListView Single Selection Mode",
-                                            "Single",
-                                            self.list_mode == ListSelectionMode::Single,
-                                            &theme,
-                                            cx.listener(|this, _, _, cx| {
-                                                this.list_mode = ListSelectionMode::Single;
-                                                this.list_selected.truncate(1);
-                                                cx.notify();
-                                            }),
-                                        ))
-                                        .child(Self::mode_button(
-                                            "list-mode-multiple",
-                                            "gallery.collections.listview.mode.multiple",
-                                            "ListView Multiple Selection Mode",
-                                            "Multiple",
-                                            self.list_mode == ListSelectionMode::Multiple,
-                                            &theme,
-                                            cx.listener(|this, _, _, cx| {
-                                                this.list_mode = ListSelectionMode::Multiple;
-                                                cx.notify();
-                                            }),
-                                        )),
-                                ),
-                        )
-                        .child(TextBlock::caption(format!(
-                            "Selected ({:?}): {list_summary}",
-                            self.list_mode
-                        )))
-                        .child(
-                            ListView::new("story-listview")
-                                .selection_mode(self.list_mode)
-                                .selected_ids(self.list_selected.clone())
-                                .accessibility_label("Messages ListView")
-                                .accessibility_id("gallery.collections.listview")
-                                .items([
-                                    ListViewItem::new("inbox", "Design Review Notes")
-                                        .subtitle("Updated 5 minutes ago by Fluent Team")
-                                        .icon(IconName::Mail)
-                                        .trailing_text("10:24")
-                                        .accessibility_label("List item Design Review Notes")
-                                        .accessibility_id("gallery.collections.listview.inbox"),
-                                    ListViewItem::new("release", "WinUI 3 Token Sync")
-                                        .subtitle("Verified Light, Dark, and High Contrast tokens")
-                                        .icon(IconName::Sparkle)
-                                        .trailing_text("09:10")
-                                        .accessibility_label("List item WinUI 3 Token Sync")
-                                        .accessibility_id("gallery.collections.listview.release"),
-                                    ListViewItem::new("a11y", "Accessibility Audit")
-                                        .subtitle("Keyboard focus rings and UIA AutomationIds")
-                                        .icon(IconName::CheckmarkCircle)
-                                        .trailing_text("Yesterday")
-                                        .accessibility_label("List item Accessibility Audit")
-                                        .accessibility_id("gallery.collections.listview.a11y"),
-                                    ListViewItem::new("archived", "Legacy Archive (Disabled)")
-                                        .subtitle("Read-only archived snapshot")
-                                        .icon(IconName::Lock)
-                                        .disabled(true)
-                                        .accessibility_label("List item Legacy Archive Disabled")
-                                        .accessibility_id("gallery.collections.listview.archived"),
-                                ])
-                                .on_selection_change(cx.listener(|this, ids: &[SharedString], _, cx| {
-                                    this.list_selected = ids.to_vec();
-                                    cx.notify();
-                                })),
-                        ),
-                ),
+                div()
+                    .w_full()
+                    .flex()
+                    .gap(px(12.0))
+                    .items_start()
+                    .child(div().flex_1().min_w_0().child(list_card))
+                    .child(div().flex_1().min_w_0().child(grid_card)),
             )
-            // 2. GridView
+            // Row 2: TreeView | DataGrid
             .child(
-                Surface::card().padding(px(16.0)).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(10.0))
-                        .child(TextBlock::subtitle("GridView"))
-                        .child(TextBlock::caption(format!("Selected tile: {grid_summary}")))
-                        .child(
-                            GridView::new("story-gridview")
-                                .selection_mode(ListSelectionMode::Single)
-                                .selected_ids(self.grid_selected.clone())
-                                .accessibility_label("Material Templates GridView")
-                                .accessibility_id("gallery.collections.gridview")
-                                .items([
-                                    GridViewItem::new("fluent-mica", "Mica Surface")
-                                        .subtitle("Primary window chrome")
-                                        .icon(IconName::Home)
-                                        .accessibility_label("Grid tile Mica Surface")
-                                        .accessibility_id("gallery.collections.gridview.mica"),
-                                    GridViewItem::new("fluent-acrylic", "Acrylic Overlay")
-                                        .subtitle("Transient flyout menus")
-                                        .icon(IconName::Sparkle)
-                                        .accessibility_label("Grid tile Acrylic Overlay")
-                                        .accessibility_id("gallery.collections.gridview.acrylic"),
-                                    GridViewItem::new("fluent-card", "Settings Card")
-                                        .subtitle("Grouped configuration")
-                                        .icon(IconName::Settings)
-                                        .accessibility_label("Grid tile Settings Card")
-                                        .accessibility_id("gallery.collections.gridview.card"),
-                                    GridViewItem::new("fluent-code", "Fluent Icons")
-                                        .subtitle("Regular and Filled SVGs")
-                                        .icon(IconName::Code)
-                                        .accessibility_label("Grid tile Fluent Icons")
-                                        .accessibility_id("gallery.collections.gridview.icons"),
-                                ])
-                                .on_selection_change(cx.listener(|this, ids: &[SharedString], _, cx| {
-                                    this.grid_selected = ids.to_vec();
-                                    cx.notify();
-                                })),
-                        ),
-                ),
+                div()
+                    .w_full()
+                    .flex()
+                    .gap(px(12.0))
+                    .items_start()
+                    .child(div().flex_1().min_w_0().child(tree_card))
+                    .child(div().flex_1().min_w_0().child(datagrid_card)),
             )
-            // 3. TreeView
+            // Row 3: FlipView + PipsPager | SwipeControl + RefreshContainer
             .child(
-                Surface::card().padding(px(16.0)).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(10.0))
-                        .child(TextBlock::subtitle("TreeView"))
-                        .child(TextBlock::caption(format!("Selected tree node: {tree_summary}")))
-                        .child(
-                            TreeView::new("story-treeview", &self.tree_state)
-                                .selection_mode(TreeSelectionMode::Single)
-                                .height(px(210.0))
-                                .accessibility_label("Project Explorer TreeView")
-                                .accessibility_id("gallery.collections.treeview")
-                                .item_accessibility_id_prefix("gallery.collections.treeview")
-                                .on_select(cx.listener(|this, id: &SharedString, _, cx| {
-                                    this.tree_selected = Some(id.clone());
-                                    cx.notify();
-                                })),
-                        ),
-                ),
-            )
-            // 4. DataGrid
-            .child(
-                Surface::card().padding(px(16.0)).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(10.0))
-                        .child(TextBlock::subtitle("DataGrid"))
-                        .child(TextBlock::caption(format!(
-                            "Sorted by {} ({sort_dir_label}) · Selected row: {dg_selected_label}",
-                            self.sort_col
-                        )))
-                        .child(
-                            DataGrid::new("story-datagrid")
-                                .accessibility_label("Workspace Packages DataGrid")
-                                .accessibility_id("gallery.collections.datagrid")
-                                .sort(self.sort_col.clone(), self.sort_dir)
-                                .selected_row_id(self.grid_row_selected.clone())
-                                .columns([
-                                    DataGridColumn::new("name", "Crate")
-                                        .accessibility_label("Sort DataGrid by Crate")
-                                        .accessibility_id("gallery.collections.datagrid.col.name"),
-                                    DataGridColumn::new("category", "Layer")
-                                        .width(px(120.0))
-                                        .accessibility_label("Sort DataGrid by Layer")
-                                        .accessibility_id(
-                                            "gallery.collections.datagrid.col.category",
-                                        ),
-                                    DataGridColumn::new("items", "Items")
-                                        .width(px(90.0))
-                                        .align_end(true)
-                                        .accessibility_label("Sort DataGrid by Items")
-                                        .accessibility_id("gallery.collections.datagrid.col.items"),
-                                    DataGridColumn::new("status", "Status")
-                                        .width(px(100.0))
-                                        .accessibility_label("Sort DataGrid by Status")
-                                        .accessibility_id("gallery.collections.datagrid.col.status"),
-                                ])
-                                .rows(self.sorted_rows())
-                                .on_sort(cx.listener(
-                                    |this, (col, dir): &(SharedString, SortDirection), _, cx| {
-                                        this.sort_col = col.clone();
-                                        this.sort_dir = *dir;
-                                        cx.notify();
-                                    },
-                                ))
-                                .on_select(cx.listener(|this, row_id: &SharedString, _, cx| {
-                                    this.grid_row_selected = Some(row_id.clone());
-                                    cx.notify();
-                                })),
-                        ),
-                ),
-            )
-            // 5. FlipView + PipsPager
-            .child(
-                Surface::card().padding(px(16.0)).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(10.0))
-                        .child(TextBlock::subtitle("FlipView & PipsPager"))
-                        .child(TextBlock::caption(format!(
-                            "Active slide: {} of {slide_count} ({})",
-                            self.flip_page + 1,
-                            slides[self.flip_page].0
-                        )))
-                        .child(
-                            FlipView::new("story-flipview")
-                                .height(px(140.0))
-                                .selected_index(self.flip_page)
-                                .accessibility_label("Feature Highlights FlipView")
-                                .accessibility_id("gallery.collections.flipview")
-                                .pages(slides.into_iter().map(|(title, desc, icon)| {
-                                    div()
-                                        .w_full()
-                                        .h_full()
-                                        .rounded(px(4.0))
-                                        .bg(subtle_bg)
-                                        .p(px(16.0))
-                                        .flex()
-                                        .flex_col()
-                                        .items_center()
-                                        .justify_center()
-                                        .gap(px(6.0))
-                                        .child(
-                                            Icon::new(icon)
-                                                .size(px(28.0))
-                                                .color_spec(ColorRole::AccentTextFillPrimary),
-                                        )
-                                        .child(TextBlock::new(title).type_role(TypeRole::BodyLargeStrong))
-                                        .child(TextBlock::caption(desc))
-                                        .into_any_element()
-                                }))
-                                .on_selection_change(cx.listener(|this, ix: &usize, _, cx| {
-                                    this.flip_page = *ix;
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            div().w_full().flex().justify_center().child(
-                                PipsPager::new("story-pips", slide_count)
-                                    .selected_page_index(self.flip_page)
-                                    .max_visible_pips(5)
-                                    .show_navigation_buttons(true)
-                                    .accessibility_label("Feature Slides PipsPager")
-                                    .accessibility_id("gallery.collections.pips")
-                                    .on_selected_index_changed(cx.listener(
-                                        |this, ix: &usize, _, cx| {
-                                            this.flip_page = *ix;
-                                            cx.notify();
-                                        },
-                                    )),
-                            ),
-                        ),
-                ),
-            )
-            // 6. SwipeControl
-            .child(
-                Surface::card().padding(px(16.0)).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(10.0))
-                        .child(TextBlock::subtitle("SwipeControl"))
-                        .child(TextBlock::caption(format!(
-                            "Swipe actions revealed: {} · Last invoked: {}",
-                            self.swipe_revealed, self.swipe_last_action
-                        )))
-                        .child(
-                            SwipeControl::new(
-                                "story-swipe",
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap(px(2.0))
-                                    .child(TextBlock::body_strong("Quarterly Architecture Spec"))
-                                    .child(TextBlock::caption(
-                                        "Drag horizontally or activate the trailing actions button to reveal commands.",
-                                    )),
-                            )
-                            .revealed(self.swipe_revealed)
-                            .accessibility_label("Architecture Spec SwipeControl")
-                            .accessibility_id("gallery.collections.swipe")
-                            .on_revealed_change(cx.listener(|this, revealed: &bool, _, cx| {
-                                this.swipe_revealed = *revealed;
-                                cx.notify();
-                            }))
-                            .left_item(
-                                SwipeItem::new("pin", "Pin")
-                                    .icon(IconName::Pin)
-                                    .accent(true)
-                                    .accessibility_label("Swipe Pin Document")
-                                    .accessibility_id("gallery.collections.swipe.pin")
-                                    .on_invoke(cx.listener(|this, _, _, cx| {
-                                        this.swipe_last_action = SharedString::from("Pinned");
-                                        cx.notify();
-                                    })),
-                            )
-                            .right_item(
-                                SwipeItem::new("delete", "Delete")
-                                    .icon(IconName::Delete)
-                                    .destructive(true)
-                                    .accessibility_label("Swipe Delete Document")
-                                    .accessibility_id("gallery.collections.swipe.delete")
-                                    .on_invoke(cx.listener(|this, _, _, cx| {
-                                        this.swipe_last_action = SharedString::from("Deleted");
-                                        cx.notify();
-                                    })),
-                            ),
-                        ),
-                ),
-            )
-            // 7. RefreshContainer
-            .child(
-                Surface::card().padding(px(16.0)).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(10.0))
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .justify_between()
-                                .child(TextBlock::subtitle("RefreshContainer"))
-                                .child(Self::mode_button(
-                                    "refresh-complete-btn",
-                                    "gallery.collections.refresh.complete",
-                                    "Complete Active Refresh",
-                                    if self.refreshing {
-                                        "Finish Refresh"
-                                    } else {
-                                        "Idle"
-                                    },
-                                    self.refreshing,
-                                    &theme,
-                                    cx.listener(|this, _, _, cx| {
-                                        if this.refreshing {
-                                            this.refreshing = false;
-                                            cx.notify();
-                                        }
-                                    }),
-                                )),
-                        )
-                        .child(
-                            RefreshContainer::new("story-refresh")
-                                .refreshing(self.refreshing)
-                                .status_text(if self.refreshing {
-                                    format!("Refreshing feed (request #{})...", self.refresh_count)
-                                } else {
-                                    format!("Feed up to date · Refreshes completed: {}", self.refresh_count)
-                                })
-                                .refresh_button_label("Refresh Feed")
-                                .accessibility_label("Activity Feed RefreshContainer")
-                                .accessibility_id("gallery.collections.refresh")
-                                .on_refresh_requested(cx.listener(|this, _, _, cx| {
-                                    this.refreshing = true;
-                                    this.refresh_count += 1;
-                                    cx.notify();
-                                }))
-                                .content(
-                                    div()
-                                        .flex()
-                                        .flex_col()
-                                        .gap(px(4.0))
-                                        .p(px(6.0))
-                                        .child(TextBlock::body(format!(
-                                            "Latest sync cycle: #{}",
-                                            self.refresh_count
-                                        )))
-                                        .child(TextBlock::caption(
-                                            "Use Refresh Feed, pull down via wheel, or press F5 to trigger a controlled refresh.",
-                                        )),
-                                ),
-                        ),
-                ),
+                div()
+                    .w_full()
+                    .flex()
+                    .gap(px(12.0))
+                    .items_start()
+                    .child(div().flex_1().min_w_0().child(flip_card))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .gap(px(12.0))
+                            .child(swipe_card)
+                            .child(refresh_card),
+                    ),
             )
     }
 }

@@ -4,9 +4,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, div,
-    px,
+    AccessibleAction, AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement,
+    KeyDownEvent, ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement,
+    Styled, Window, div, px,
 };
 use gpui_base::{Collapsible, TestSupportExt as _};
 use gpui_winui_components::display::{Icon, TextBlock};
@@ -22,7 +22,7 @@ use crate::support::{
 
 type ExpandedChangeHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 type ClickHandler = Rc<dyn Fn(&(), &mut Window, &mut App)>;
-type WindowCallback = Rc<dyn Fn(&mut Window, &mut App)>;
+type BoolSetter = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
 /// One nested settings row stacked inside an expanded [`SettingsExpander`].
 pub struct SettingsExpanderItem {
@@ -273,11 +273,10 @@ impl RenderOnce for SettingsExpander {
         });
         let focus_visible = !self.disabled && is_keyboard_focused(&focus_handle, window);
 
-        let toggle: WindowCallback = {
+        let set_expanded: BoolSetter = {
             let internal_state = internal_state.clone();
             let on_change = self.on_expanded_change.clone();
-            Rc::new(move |window, cx| {
-                let next = !is_expanded;
+            Rc::new(move |next, window, cx| {
                 if !controlled {
                     internal_state.update(cx, |s, cx| {
                         *s = next;
@@ -324,19 +323,31 @@ impl RenderOnce for SettingsExpander {
         header_trigger = row_for_direction(header_trigger, direction);
 
         if !self.disabled {
-            let toggle_click = toggle.clone();
-            let toggle_key = toggle;
+            let set_click = set_expanded.clone();
+            let set_a11y = set_expanded.clone();
+            let set_expand = set_expanded.clone();
+            let set_collapse = set_expanded.clone();
+            let set_key = set_expanded;
             header_trigger = header_trigger
                 .track_focus(&focus_handle)
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover_bg))
                 .active(move |s| s.bg(active_bg))
                 .on_click(move |_, window, cx| {
-                    toggle_click(window, cx);
+                    set_click(!is_expanded, window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    set_a11y(!is_expanded, window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                    set_expand(true, window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                    set_collapse(false, window, cx);
                 })
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
                     if is_activation_key(event.keystroke.key.as_str()) {
-                        toggle_key(window, cx);
+                        set_key(!is_expanded, window, cx);
                         cx.stop_propagation();
                     }
                 });
@@ -459,6 +470,7 @@ impl RenderOnce for SettingsExpander {
 
             if item.clickable && !item_disabled {
                 let on_click = item.on_click.clone();
+                let on_a11y = item.on_click.clone();
                 let on_key = item.on_click;
                 row = row
                     .focusable()
@@ -469,12 +481,20 @@ impl RenderOnce for SettingsExpander {
                         if let Some(cb) = on_click.as_ref() {
                             cb(&(), window, cx);
                         }
+                        window.refresh();
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        if let Some(cb) = on_a11y.as_ref() {
+                            cb(&(), window, cx);
+                        }
+                        window.refresh();
                     })
                     .on_key_down(move |event: &KeyDownEvent, window, cx| {
                         if is_activation_key(event.keystroke.key.as_str()) {
                             if let Some(cb) = on_key.as_ref() {
                                 cb(&(), window, cx);
                             }
+                            window.refresh();
                             cx.stop_propagation();
                         }
                     });

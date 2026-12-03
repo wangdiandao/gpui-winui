@@ -4,9 +4,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
-    RenderOnce, Role, ScrollEvent, SharedString, StatefulInteractiveElement, Styled, Window, div,
-    px,
+    AccessibleAction, AnyElement, App, ElementId, InteractiveElement, IntoElement, KeyDownEvent,
+    ParentElement, RenderOnce, Role, ScrollEvent, SharedString, StatefulInteractiveElement, Styled,
+    Window, div, px,
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_components::display::{Icon, TextBlock};
@@ -185,6 +185,7 @@ impl RenderOnce for RefreshContainer {
 
         if !btn_disabled {
             let on_refresh = self.on_refresh_requested.clone();
+            let on_refresh_a11y = on_refresh.clone();
             let on_refresh_key = on_refresh.clone();
             refresh_btn = refresh_btn
                 .track_focus(&btn_focus)
@@ -195,12 +196,20 @@ impl RenderOnce for RefreshContainer {
                     if let Some(cb) = on_refresh.as_ref() {
                         cb(&(), window, cx);
                     }
+                    window.refresh();
+                })
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    if let Some(cb) = on_refresh_a11y.as_ref() {
+                        cb(&(), window, cx);
+                    }
+                    window.refresh();
                 })
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
                     if is_activation_key(event.keystroke.key.as_str()) {
                         if let Some(cb) = on_refresh_key.as_ref() {
                             cb(&(), window, cx);
                         }
+                        window.refresh();
                         cx.stop_propagation();
                     }
                 });

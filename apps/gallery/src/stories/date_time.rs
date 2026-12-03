@@ -2,8 +2,9 @@
 //! `CalendarView`, `CalendarDatePicker`, `DatePicker`, and `TimePicker` (12h & 24h).
 
 use gpui::{
-    AnyView, App, AppContext as _, Context, InteractiveElement, IntoElement, ParentElement as _,
-    Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div, px,
+    AccessibleAction, AnyView, App, AppContext as _, Context, InteractiveElement, IntoElement,
+    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled,
+    Window, div, px,
 };
 use gpui_base::LogicalStyledExt as _;
 use gpui_winui::{
@@ -154,7 +155,7 @@ impl Render for DateTimeStory {
                                             .hover(move |s| s.bg(mode_hover.background))
                                             .flex()
                                             .items_center()
-                                            .on_click(cx.listener(|this, _, _, cx| {
+                                            .on_click(cx.listener(|this, _, window, cx| {
                                                 this.calendar_multi = !this.calendar_multi;
                                                 if !this.calendar_multi
                                                     && this.calendar_dates.len() > 1
@@ -162,7 +163,23 @@ impl Render for DateTimeStory {
                                                     this.calendar_dates.truncate(1);
                                                 }
                                                 cx.notify();
+                                                window.refresh();
                                             }))
+                                            .on_a11y_action(AccessibleAction::Click, {
+                                                let entity = cx.entity().downgrade();
+                                                move |_, window, cx| {
+                                                    let _ = entity.update(cx, |this, cx| {
+                                                        this.calendar_multi = !this.calendar_multi;
+                                                        if !this.calendar_multi
+                                                            && this.calendar_dates.len() > 1
+                                                        {
+                                                            this.calendar_dates.truncate(1);
+                                                        }
+                                                        cx.notify();
+                                                    });
+                                                    window.refresh();
+                                                }
+                                            })
                                             .child(if multi {
                                                 "Selection: Multiple"
                                             } else {

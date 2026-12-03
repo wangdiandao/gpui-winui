@@ -3,9 +3,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Axis, ElementId, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled,
-    Window, div, px,
+    AccessibleAction, AnyElement, App, Axis, ElementId, FocusHandle, InteractiveElement,
+    IntoElement, KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement, Styled, Window, div, px,
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_components::display::Icon;
@@ -218,6 +218,7 @@ impl RenderOnce for PipsPager {
             .child(Icon::new(icon).size(px(12.0)));
 
             if can_step {
+                let on_change_a11y = on_change.clone();
                 btn = btn
                     .focusable()
                     .cursor_pointer()
@@ -226,6 +227,13 @@ impl RenderOnce for PipsPager {
                         if let Some(cb) = on_change.as_ref() {
                             cb(&target, window, cx);
                         }
+                        window.refresh();
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        if let Some(cb) = on_change_a11y.as_ref() {
+                            cb(&target, window, cx);
+                        }
+                        window.refresh();
                     });
             }
             btn.a11y_disabled(!can_step)
@@ -302,6 +310,7 @@ impl RenderOnce for PipsPager {
 
             if !self.disabled {
                 let on_change = self.on_selected_index_changed.clone();
+                let on_change_a11y = on_change.clone();
                 let on_change_key = on_change.clone();
                 let handles_clone = focus_handles.clone();
                 let flags_clone = enabled_flags.clone();
@@ -316,6 +325,13 @@ impl RenderOnce for PipsPager {
                         if let Some(cb) = on_change.as_ref() {
                             cb(&page_ix, window, cx);
                         }
+                        window.refresh();
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        if let Some(cb) = on_change_a11y.as_ref() {
+                            cb(&page_ix, window, cx);
+                        }
+                        window.refresh();
                     })
                     .on_key_down(move |event: &KeyDownEvent, window, cx| {
                         let key = event.keystroke.key.as_str();
@@ -534,6 +550,7 @@ impl RenderOnce for FlipView {
             .child(Icon::new(icon).size(px(14.0)));
 
             if enabled {
+                let on_change_a11y = on_change.clone();
                 let on_change_key = on_change.clone();
                 btn = btn
                     .focusable()
@@ -544,12 +561,20 @@ impl RenderOnce for FlipView {
                         if let Some(cb) = on_change.as_ref() {
                             cb(&target, window, cx);
                         }
+                        window.refresh();
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        if let Some(cb) = on_change_a11y.as_ref() {
+                            cb(&target, window, cx);
+                        }
+                        window.refresh();
                     })
                     .on_key_down(move |event: &KeyDownEvent, window, cx| {
                         if is_activation_key(event.keystroke.key.as_str()) {
                             if let Some(cb) = on_change_key.as_ref() {
                                 cb(&target, window, cx);
                             }
+                            window.refresh();
                             cx.stop_propagation();
                         }
                     });

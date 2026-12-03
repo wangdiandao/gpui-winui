@@ -1,9 +1,12 @@
 //! Interactive Gallery story showcasing WinUI 3 `MenuBar`, `CommandBar`, `CommandBarFlyout`,
 //! `AppBarButton`, `AppBarToggleButton`, and `AppBarSeparator`.
 
+use std::rc::Rc;
+
 use gpui::{
-    AnyView, App, AppContext as _, Context, InteractiveElement, IntoElement, ParentElement as _,
-    Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div, px,
+    AccessibleAction, AnyView, App, AppContext as _, Context, InteractiveElement, IntoElement,
+    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled,
+    Window, div, px,
 };
 use gpui_winui::{
     AppBarButton, AppBarSeparator, AppBarToggleButton, ColorRole, CommandBar, CommandBarButtonItem,
@@ -58,8 +61,10 @@ impl MenusToolbarsStory {
         text: &'static str,
         active: bool,
         theme: &WinUiTheme,
-        on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+        on_activate: impl Fn(&mut Window, &mut App) + 'static,
     ) -> impl IntoElement {
+        let on_activate = Rc::new(on_activate);
+        let on_a11y = on_activate.clone();
         let colors = if active {
             ControlColors::accent(theme, false, false, false)
         } else {
@@ -93,7 +98,14 @@ impl MenusToolbarsStory {
             .flex()
             .items_center()
             .justify_center()
-            .on_click(on_click)
+            .on_click(move |_, window, cx| {
+                on_activate(window, cx);
+                window.refresh();
+            })
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                on_a11y(window, cx);
+                window.refresh();
+            })
             .child(text)
     }
 }
@@ -298,10 +310,16 @@ impl Render for MenusToolbarsStory {
                                             "Bottom",
                                             self.label_position == DefaultLabelPosition::Bottom,
                                             &theme,
-                                            cx.listener(|this, _, _, cx| {
-                                                this.label_position = DefaultLabelPosition::Bottom;
-                                                cx.notify();
-                                            }),
+                                            {
+                                                let entity = cx.entity().downgrade();
+                                                move |_, cx| {
+                                                    let _ = entity.update(cx, |this, cx| {
+                                                        this.label_position =
+                                                            DefaultLabelPosition::Bottom;
+                                                        cx.notify();
+                                                    });
+                                                }
+                                            },
                                         ))
                                         .child(Self::pill_button(
                                             "cb-pos-right",
@@ -310,10 +328,16 @@ impl Render for MenusToolbarsStory {
                                             "Right",
                                             self.label_position == DefaultLabelPosition::Right,
                                             &theme,
-                                            cx.listener(|this, _, _, cx| {
-                                                this.label_position = DefaultLabelPosition::Right;
-                                                cx.notify();
-                                            }),
+                                            {
+                                                let entity = cx.entity().downgrade();
+                                                move |_, cx| {
+                                                    let _ = entity.update(cx, |this, cx| {
+                                                        this.label_position =
+                                                            DefaultLabelPosition::Right;
+                                                        cx.notify();
+                                                    });
+                                                }
+                                            },
                                         ))
                                         .child(Self::pill_button(
                                             "cb-pos-collapsed",
@@ -322,11 +346,16 @@ impl Render for MenusToolbarsStory {
                                             "Collapsed",
                                             self.label_position == DefaultLabelPosition::Collapsed,
                                             &theme,
-                                            cx.listener(|this, _, _, cx| {
-                                                this.label_position =
-                                                    DefaultLabelPosition::Collapsed;
-                                                cx.notify();
-                                            }),
+                                            {
+                                                let entity = cx.entity().downgrade();
+                                                move |_, cx| {
+                                                    let _ = entity.update(cx, |this, cx| {
+                                                        this.label_position =
+                                                            DefaultLabelPosition::Collapsed;
+                                                        cx.notify();
+                                                    });
+                                                }
+                                            },
                                         )),
                                 ),
                         )
@@ -509,10 +538,15 @@ impl Render for MenusToolbarsStory {
                                             },
                                             self.flyout_open,
                                             &theme,
-                                            cx.listener(|this, _, _, cx| {
-                                                this.flyout_open = !this.flyout_open;
-                                                cx.notify();
-                                            }),
+                                            {
+                                                let entity = cx.entity().downgrade();
+                                                move |_, cx| {
+                                                    let _ = entity.update(cx, |this, cx| {
+                                                        this.flyout_open = !this.flyout_open;
+                                                        cx.notify();
+                                                    });
+                                                }
+                                            },
                                         ))
                                         .primary_commands([
                                             CommandBarItem::button(

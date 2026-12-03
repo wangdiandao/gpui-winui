@@ -4,14 +4,15 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Axis, ElementId, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, Pixels, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window,
-    div, px,
+    AccessibleAction, App, Axis, ElementId, FocusHandle, InteractiveElement, IntoElement,
+    KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement, Styled, Window, div, px,
 };
-use gpui_base::{Table, TableBody, TableCell, TableHead, TableHeader, TableRow};
+use gpui_base::{Table, TableBody, TableHead, TableHeader, TestSupportExt as _};
 use gpui_winui_components::display::{Icon, TextBlock};
 use gpui_winui_foundation::{
-    ColorRole, TypeRole, current_winui_theme, move_roving_focus, resolve_color_role,
+    A11yDisabledExt as _, ColorRole, TypeRole, current_winui_theme, move_roving_focus,
+    resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
@@ -318,17 +319,16 @@ impl RenderOnce for DataGrid {
             (s.header_handles.clone(), s.row_handles.clone())
         };
 
-        // Header row
-        let mut header_row =
-            TableRow::new(ElementId::Name(format!("{}-hdr-row", self.id).into()), 1)
-                .w_full()
-                .min_h(header_height)
-                .px(px(8.0))
-                .bg(alt_bg)
-                .border_b_1()
-                .border_color(divider)
-                .items_center()
-                .gap(px(8.0));
+        // Header row (plain layout row so only named column headers and data rows appear in UIA)
+        let mut header_row = div()
+            .w_full()
+            .min_h(header_height)
+            .px(px(8.0))
+            .bg(alt_bg)
+            .border_b_1()
+            .border_color(divider)
+            .items_center()
+            .gap(px(8.0));
         header_row = row_for_direction(header_row, direction);
         // Reserve leading pill width so headers align with data cells
         header_row = header_row.child(div().w(px(3.0)).flex_shrink_0());
@@ -381,6 +381,8 @@ impl RenderOnce for DataGrid {
             if sortable {
                 let key = col.key.clone();
                 let on_sort = self.on_sort.clone();
+                let on_sort_a11y = on_sort.clone();
+                let key_for_a11y = key.clone();
                 let on_sort_key = on_sort.clone();
                 let key_for_key = key.clone();
                 head = head
@@ -392,12 +394,20 @@ impl RenderOnce for DataGrid {
                         if let Some(cb) = on_sort.as_ref() {
                             cb(&(key.clone(), next_dir), window, cx);
                         }
+                        window.refresh();
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        if let Some(cb) = on_sort_a11y.as_ref() {
+                            cb(&(key_for_a11y.clone(), next_dir), window, cx);
+                        }
+                        window.refresh();
                     })
                     .on_key_down(move |event: &KeyDownEvent, window, cx| {
                         if is_activation_key(event.keystroke.key.as_str()) {
                             if let Some(cb) = on_sort_key.as_ref() {
                                 cb(&(key_for_key.clone(), next_dir), window, cx);
                             }
+                            window.refresh();
                             cx.stop_propagation();
                         }
                     });
@@ -476,25 +486,31 @@ impl RenderOnce for DataGrid {
                 .accessibility_label
                 .unwrap_or_else(|| SharedString::from(row_data.cells.join(", ")));
 
-            let mut row = TableRow::new(
-                ElementId::Name(format!("{}-row-{}", self.id, row_data.id).into()),
-                row_ix + 2,
-            )
-            .aria_label(row_label)
-            .aria_selected(selected)
-            .relative()
-            .w_full()
-            .min_h(row_height)
-            .px(px(8.0))
-            .bg(base_bg)
-            .border_b_1()
-            .border_color(if selected {
-                subtle_selected_border(true, &theme)
-            } else {
-                divider
-            })
-            .items_center()
-            .gap(px(8.0));
+            // Use `Role::GridCell` so Windows UIA exposes `DataItem` (`row`) with
+            // `SelectionItemPattern` (`Select` + `IsSelected`), avoiding the `Role::Row` +
+            // `aria_selected` AccessKit pattern dead zone.
+            let mut row = div()
+                .id(ElementId::Name(
+                    format!("{}-row-{}", self.id, row_data.id).into(),
+                ))
+                .test_support()
+                .role(Role::GridCell)
+                .aria_row_index(row_ix + 2)
+                .aria_label(row_label)
+                .aria_selected(selected)
+                .relative()
+                .w_full()
+                .min_h(row_height)
+                .px(px(8.0))
+                .bg(base_bg)
+                .border_b_1()
+                .border_color(if selected {
+                    subtle_selected_border(true, &theme)
+                } else {
+                    divider
+                })
+                .items_center()
+                .gap(px(8.0));
 
             row = row_for_direction(row, direction);
             if let Some(a11y_id) = row_data.accessibility_id {
@@ -504,6 +520,8 @@ impl RenderOnce for DataGrid {
             if !disabled {
                 let row_id = row_data.id.clone();
                 let on_select = self.on_select.clone();
+                let on_select_a11y = on_select.clone();
+                let row_id_a11y = row_id.clone();
                 let on_select_key = on_select.clone();
                 let row_id_key = row_id.clone();
                 let row_handles = row_handles.clone();
@@ -518,6 +536,13 @@ impl RenderOnce for DataGrid {
                         if let Some(cb) = on_select.as_ref() {
                             cb(&row_id, window, cx);
                         }
+                        window.refresh();
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        if let Some(cb) = on_select_a11y.as_ref() {
+                            cb(&row_id_a11y, window, cx);
+                        }
+                        window.refresh();
                     })
                     .on_key_down(move |event: &KeyDownEvent, window, cx| {
                         let key = event.keystroke.key.as_str();
@@ -525,6 +550,7 @@ impl RenderOnce for DataGrid {
                             if let Some(cb) = on_select_key.as_ref() {
                                 cb(&row_id_key, window, cx);
                             }
+                            window.refresh();
                             cx.stop_propagation();
                             return;
                         }
@@ -544,14 +570,7 @@ impl RenderOnce for DataGrid {
 
             for (col_ix, col) in self.columns.iter().enumerate() {
                 let text = row_data.cells.get(col_ix).cloned().unwrap_or_default();
-                let mut cell = TableCell::new(
-                    ElementId::Name(format!("{}-cell-{}-{}", self.id, row_data.id, col.key).into()),
-                    col_ix + 1,
-                )
-                .min_w_0()
-                .px(px(6.0))
-                .flex()
-                .items_center();
+                let mut cell = div().min_w_0().px(px(6.0)).flex().items_center();
 
                 if col.align_end {
                     cell = cell.justify_end();
@@ -575,7 +594,7 @@ impl RenderOnce for DataGrid {
                 row = row.child(overlay);
             }
 
-            body = body.child(row);
+            body = body.child(row.a11y_disabled(disabled));
         }
 
         let mut table = Table::new(self.id)

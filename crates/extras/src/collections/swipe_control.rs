@@ -4,9 +4,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseUpEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement, Styled, Window, div, px,
+    AccessibleAction, AnyElement, App, ElementId, InteractiveElement, IntoElement, KeyDownEvent,
+    MouseButton, MouseDownEvent, MouseUpEvent, ParentElement, Pixels, RenderOnce, Role,
+    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_components::display::{Icon, TextBlock};
@@ -278,6 +278,7 @@ impl RenderOnce for SwipeControl {
                 if let Some(cb) = on_change.as_ref() {
                     cb(&next, window, cx);
                 }
+                window.refresh();
             })
         };
 
@@ -349,6 +350,8 @@ impl RenderOnce for SwipeControl {
             if !disabled {
                 let on_invoke = item.on_invoke;
                 let set_rev = set_revealed.clone();
+                let on_invoke_a11y = on_invoke.clone();
+                let set_rev_a11y = set_rev.clone();
                 let on_invoke_key = on_invoke.clone();
                 let set_rev_key = set_rev.clone();
                 btn = btn
@@ -361,6 +364,12 @@ impl RenderOnce for SwipeControl {
                             cb(&(), window, cx);
                         }
                         set_rev(false, window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        if let Some(cb) = on_invoke_a11y.as_ref() {
+                            cb(&(), window, cx);
+                        }
+                        set_rev_a11y(false, window, cx);
                     })
                     .on_key_down(move |event: &KeyDownEvent, window, cx| {
                         if is_activation_key(event.keystroke.key.as_str()) {
@@ -427,6 +436,9 @@ impl RenderOnce for SwipeControl {
 
         if !self.disabled {
             let set_rev = set_revealed.clone();
+            let set_rev_a11y = set_revealed.clone();
+            let set_rev_expand = set_revealed.clone();
+            let set_rev_collapse = set_revealed.clone();
             let set_rev_key = set_revealed.clone();
             reveal_toggle = reveal_toggle
                 .focusable()
@@ -435,6 +447,15 @@ impl RenderOnce for SwipeControl {
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
                     set_rev(!is_revealed, window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    set_rev_a11y(!is_revealed, window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                    set_rev_expand(true, window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                    set_rev_collapse(false, window, cx);
                 })
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
                     if is_activation_key(event.keystroke.key.as_str()) {

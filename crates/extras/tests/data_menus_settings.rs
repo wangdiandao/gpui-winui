@@ -8,7 +8,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    AppContext as _, Context, ElementId, Entity, IntoElement, ParentElement as _, Render,
+    AppContext as _, Context, ElementId, Entity, IntoElement, ParentElement as _, Render, Role,
     SharedString, Styled, TestAppContext, Window, WindowOptions, div, px,
 };
 use gpui_winui_extras::{
@@ -219,7 +219,10 @@ fn grid_view_and_tree_view_interactions(cx: &mut TestAppContext) {
         window.click(ElementId::Name("test-grid-tile-t3".into()), cx);
         assert_eq!(view.read(cx).grid_selected, vec![SharedString::from("t2")]);
 
-        // TreeView folder starts collapsed (child hidden), click expands and selects it.
+        // TreeView folder starts collapsed (child hidden), exposes Role::TreeItem, click expands and selects it.
+        let src_before = window.find(ElementId::Name("test-tree-node-src".into()));
+        assert_eq!(src_before.role(), Some(Role::TreeItem));
+        assert_eq!(src_before.expanded(), Some(false));
         assert!(
             window
                 .try_find(ElementId::Name("test-tree-node-lib".into()))
@@ -227,15 +230,24 @@ fn grid_view_and_tree_view_interactions(cx: &mut TestAppContext) {
         );
         window.click(ElementId::Name("test-tree-node-src".into()), cx);
         assert_eq!(view.read(cx).tree_selected, Some(SharedString::from("src")));
+        assert_eq!(
+            window
+                .find(ElementId::Name("test-tree-node-src".into()))
+                .expanded(),
+            Some(true)
+        );
         assert!(
             window
                 .try_find(ElementId::Name("test-tree-node-lib".into()))
                 .is_some()
         );
 
-        // Clicking revealed leaf selects it.
+        // Clicking revealed leaf selects it and exposes Role::TreeItem + selected state.
         window.click(ElementId::Name("test-tree-node-lib".into()), cx);
         assert_eq!(view.read(cx).tree_selected, Some(SharedString::from("lib")));
+        let lib_after = window.find(ElementId::Name("test-tree-node-lib".into()));
+        assert_eq!(lib_after.role(), Some(Role::TreeItem));
+        assert_eq!(lib_after.selected(), Some(true));
     })
     .unwrap();
 }
@@ -365,11 +377,18 @@ fn data_grid_flip_pips_swipe_and_refresh_interactions(cx: &mut TestAppContext) {
         window.render_frame(cx);
         let view = view_slot.borrow().clone().unwrap();
 
+        // DataGrid exposes no unnamed duplicate Row/Cell nodes; only named GridCell rows and ColumnHeaders.
+        assert!(window.find_all_by_role(Role::Row).is_empty());
+        assert!(window.find_all_by_role(Role::Cell).is_empty());
+
         // DataGrid sort toggle & row select
         window.click(ElementId::Name("test-dg-col-name".into()), cx);
         assert_eq!(view.read(cx).sort_dir, SortDirection::Descending);
         window.click(ElementId::Name("test-dg-row-r2".into()), cx);
         assert_eq!(view.read(cx).selected_row, Some(SharedString::from("r2")));
+        let row2 = window.find(ElementId::Name("test-dg-row-r2".into()));
+        assert_eq!(row2.role(), Some(Role::GridCell));
+        assert_eq!(row2.selected(), Some(true));
 
         // FlipView Next button advances to page 1; PipsPager pip 2 jumps to page 2.
         window.click(ElementId::Name("test-flip-next".into()), cx);
