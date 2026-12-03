@@ -6,20 +6,29 @@ use std::{
 };
 
 use gpui::{
-    AccessibleAction, AnyElement, App, Corners, ElementId, InteractiveElement, IntoElement,
-    ParentElement, Pixels, Role, SharedString, StatefulInteractiveElement, Styled, Window, canvas,
-    div, px,
+    AccessibleAction, AnyElement, App, Corners, ElementId, FocusHandle, InteractiveElement,
+    IntoElement, KeyDownEvent, ParentElement, Pixels, Role, SharedString,
+    StatefulInteractiveElement, Styled, Window, canvas, div, px,
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_components::display::Icon;
 use gpui_winui_foundation::{
-    ColorRole, ControlColors, ElevationBorder, FocusVisual, TypeRole, WinUiTheme,
-    resolve_color_role, text_style,
+    ColorRole, ControlColors, Direction, ElevationBorder, FocusVisual, TypeRole, WinUiStrings,
+    WinUiTheme, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 use jiff::civil::{Date, Time, Weekday};
 
 use super::ClockIdentifier;
+
+/// Applies logical horizontal flex direction (`flex_row` in LTR, `flex_row_reverse` in RTL)
+/// honoring local `ThemeScope::direction` overrides.
+pub(crate) fn row_for_direction<E: Styled>(el: E, direction: Direction) -> E {
+    match direction {
+        Direction::Ltr => el.flex().flex_row(),
+        Direction::Rtl => el.flex().flex_row_reverse(),
+    }
+}
 
 /// Returns the current UTC civil date derived from `SystemTime::now()` without requiring TZ data.
 pub(crate) fn today_utc() -> Date {
@@ -29,6 +38,28 @@ pub(crate) fn today_utc() -> Date {
         .unwrap_or(0);
     let days = secs.div_euclid(86_400);
     civil_from_days(days).unwrap_or_else(|| Date::constant(2026, 1, 1))
+}
+
+/// Howard Hinnant's days-from-civil algorithm (inverse of [`civil_from_days`]).
+fn days_from_civil(date: Date) -> i64 {
+    let y = i64::from(date.year()) - i64::from(date.month() <= 2);
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = (y - era * 400) as u64; // [0, 399]
+    let m = i64::from(date.month());
+    let d = i64::from(date.day()) as u64;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) as u64 + 2) / 5 + d - 1; // [0, 365]
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy; // [0, 146096]
+    era * 146_097 + (doe as i64) - 719_468
+}
+
+/// Shifts `date` by `delta_days`, clamping the result into the supported Gregorian year range
+/// (`1900-01-01`..=`2200-12-31`).
+pub(crate) fn add_days(date: Date, delta_days: i32) -> Date {
+    let target = days_from_civil(date) + i64::from(delta_days);
+    let min_date = Date::constant(1900, 1, 1);
+    let max_date = Date::constant(2200, 12, 31);
+    let clamped = target.clamp(days_from_civil(min_date), days_from_civil(max_date));
+    civil_from_days(clamped).unwrap_or(date)
 }
 
 /// Howard Hinnant's civil-from-days algorithm (epoch 1970-01-01 = day 0).
@@ -79,55 +110,30 @@ pub(crate) fn add_months(date: Date, delta_months: i32) -> Date {
     clamp_date(year, month, date.day())
 }
 
-/// Full English month name for `1..=12`.
-pub(crate) const fn month_name(month: i8) -> &'static str {
-    match month {
-        1 => "January",
-        2 => "February",
-        3 => "March",
-        4 => "April",
-        5 => "May",
-        6 => "June",
-        7 => "July",
-        8 => "August",
-        9 => "September",
-        10 => "October",
-        11 => "November",
-        12 => "December",
-        _ => "January",
-    }
+/// Localized full month name for `1..=12` from [`WinUiStrings`].
+pub(crate) fn month_name(month: i8, strings: &WinUiStrings) -> SharedString {
+    let idx = (month.clamp(1, 12) - 1) as usize;
+    SharedString::from(strings.month_names[idx].as_ref().to_owned())
 }
 
-/// Three-letter English month abbreviation for `1..=12`.
-pub(crate) const fn month_short_name(month: i8) -> &'static str {
-    match month {
-        1 => "Jan",
-        2 => "Feb",
-        3 => "Mar",
-        4 => "Apr",
-        5 => "May",
-        6 => "Jun",
-        7 => "Jul",
-        8 => "Aug",
-        9 => "Sep",
-        10 => "Oct",
-        11 => "Nov",
-        12 => "Dec",
-        _ => "Jan",
-    }
+/// Localized short month abbreviation for `1..=12` from [`WinUiStrings`].
+pub(crate) fn month_short_name(month: i8, strings: &WinUiStrings) -> SharedString {
+    let idx = (month.clamp(1, 12) - 1) as usize;
+    SharedString::from(strings.month_short_names[idx].as_ref().to_owned())
 }
 
-/// Two-letter weekday abbreviation matching WinUI 3 `CalendarView`.
-pub(crate) const fn weekday_short_name(day: Weekday) -> &'static str {
-    match day {
-        Weekday::Sunday => "Su",
-        Weekday::Monday => "Mo",
-        Weekday::Tuesday => "Tu",
-        Weekday::Wednesday => "We",
-        Weekday::Thursday => "Th",
-        Weekday::Friday => "Fr",
-        Weekday::Saturday => "Sa",
-    }
+/// Localized short weekday abbreviation from [`WinUiStrings`] (index 0 = Sunday .. 6 = Saturday).
+pub(crate) fn weekday_short_name(day: Weekday, strings: &WinUiStrings) -> SharedString {
+    let idx = match day {
+        Weekday::Sunday => 0,
+        Weekday::Monday => 1,
+        Weekday::Tuesday => 2,
+        Weekday::Wednesday => 3,
+        Weekday::Thursday => 4,
+        Weekday::Friday => 5,
+        Weekday::Saturday => 6,
+    };
+    SharedString::from(strings.weekday_short_names[idx].as_ref().to_owned())
 }
 
 /// Returns the 7 weekdays starting at `first`.
@@ -160,21 +166,31 @@ pub(crate) fn format_date_short(date: Date) -> String {
     format!("{}/{}/{}", date.month(), date.day(), date.year())
 }
 
-/// Formats `date` in human-readable form (`March 15, 2026`).
-pub(crate) fn format_date_long(date: Date) -> String {
+/// Formats `date` in human-readable localized form (e.g., `March 15, 2026`).
+pub(crate) fn format_date_long(date: Date, strings: &WinUiStrings) -> String {
     format!(
         "{} {}, {}",
-        month_name(date.month()),
+        month_name(date.month(), strings),
         date.day(),
         date.year()
     )
 }
 
-/// Formats `time` according to `clock`.
-pub(crate) fn format_time(time: Time, clock: ClockIdentifier) -> String {
+/// Localized AM / PM label from [`WinUiStrings`].
+pub(crate) fn meridiem_label(is_pm: bool, strings: &WinUiStrings) -> SharedString {
+    if is_pm {
+        SharedString::from(strings.pm.as_ref().to_owned())
+    } else {
+        SharedString::from(strings.am.as_ref().to_owned())
+    }
+}
+
+/// Formats `time` according to `clock` using localized AM/PM labels from [`WinUiStrings`].
+pub(crate) fn format_time(time: Time, clock: ClockIdentifier, strings: &WinUiStrings) -> String {
     match clock {
         ClockIdentifier::TwelveHour => {
-            let (hour12, meridiem) = to_12_hour(time.hour());
+            let (hour12, is_pm) = to_12_hour(time.hour());
+            let meridiem = meridiem_label(is_pm, strings);
             format!("{hour12}:{:02} {meridiem}", time.minute())
         }
         ClockIdentifier::TwentyFourHour => {
@@ -183,13 +199,13 @@ pub(crate) fn format_time(time: Time, clock: ClockIdentifier) -> String {
     }
 }
 
-/// Converts 24-hour (`0..=23`) into `(1..=12, "AM" | "PM")`.
-pub(crate) const fn to_12_hour(hour24: i8) -> (i8, &'static str) {
+/// Converts 24-hour (`0..=23`) into `(1..=12, is_pm)`.
+pub(crate) const fn to_12_hour(hour24: i8) -> (i8, bool) {
     match hour24 {
-        0 => (12, "AM"),
-        1..=11 => (hour24, "AM"),
-        12 => (12, "PM"),
-        _ => (hour24 - 12, "PM"),
+        0 => (12, false),
+        1..=11 => (hour24, false),
+        12 => (12, true),
+        _ => (hour24 - 12, true),
     }
 }
 
@@ -241,6 +257,7 @@ pub(crate) fn picker_action_bar(
     label_prefix: &str,
     a11y_id_prefix: Option<&str>,
     theme: &WinUiTheme,
+    strings: &WinUiStrings,
     on_accept: impl Fn(&mut Window, &mut App) + 'static,
     on_dismiss: impl Fn(&mut Window, &mut App) + 'static,
     window: &mut Window,
@@ -252,12 +269,14 @@ pub(crate) fn picker_action_bar(
     let fg = resolve_color_role(ColorRole::TextFillPrimary, theme);
     let row_h = px(theme.layout.metrics().control_height.max(36.0));
 
-    let accept_label = SharedString::from(format!("{label_prefix} Accept"));
-    let dismiss_label = SharedString::from(format!("{label_prefix} Dismiss"));
+    let accept_label = SharedString::from(format!("{label_prefix} {}", strings.confirm));
+    let dismiss_label = SharedString::from(format!("{label_prefix} {}", strings.dismiss));
     let on_accept = Rc::new(on_accept);
     let on_accept_a11y = on_accept.clone();
+    let on_accept_key = on_accept.clone();
     let on_dismiss = Rc::new(on_dismiss);
     let on_dismiss_a11y = on_dismiss.clone();
+    let on_dismiss_key = on_dismiss.clone();
 
     let mut accept_btn = div()
         .id((id_prefix.clone(), "accept"))
@@ -280,6 +299,14 @@ pub(crate) fn picker_action_bar(
         })
         .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
             on_accept_a11y(window, cx);
+        })
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            if !event.keystroke.modifiers.modified()
+                && matches!(event.keystroke.key.as_str(), "enter" | "space")
+            {
+                cx.stop_propagation();
+                on_accept_key(window, cx);
+            }
         })
         .child(Icon::new(IconName::Checkmark).size(px(14.0)));
 
@@ -309,6 +336,14 @@ pub(crate) fn picker_action_bar(
         .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
             on_dismiss_a11y(window, cx);
         })
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            if !event.keystroke.modifiers.modified()
+                && matches!(event.keystroke.key.as_str(), "enter" | "space")
+            {
+                cx.stop_propagation();
+                on_dismiss_key(window, cx);
+            }
+        })
         .child(Icon::new(IconName::Dismiss).size(px(14.0)));
 
     if let Some(prefix) = a11y_id_prefix {
@@ -316,20 +351,23 @@ pub(crate) fn picker_action_bar(
     }
 
     let _ = (window, cx);
-    div()
-        .w_full()
-        .border_t_1()
-        .border_color(divider)
-        .flex()
-        .items_center()
-        .child(accept_btn)
-        .child(div().w(px(1.0)).h(row_h).bg(divider))
-        .child(dismiss_btn)
-        .into_any_element()
+    row_for_direction(
+        div()
+            .w_full()
+            .border_t_1()
+            .border_color(divider)
+            .items_center(),
+        theme.layout.direction,
+    )
+    .child(accept_btn)
+    .child(div().w(px(1.0)).h(row_h).bg(divider))
+    .child(dismiss_btn)
+    .into_any_element()
 }
 
-/// Renders one looping selector column (previous row, accent-highlighted selected row, next row,
-/// plus up/down step buttons) used by WinUI 3 [`super::DatePicker`] and [`super::TimePicker`].
+/// Renders one keyboard-accessible looping selector column (previous row, accent-highlighted
+/// selected row, next row, plus up/down step buttons) used by WinUI 3 [`super::DatePicker`] and
+/// [`super::TimePicker`].
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn picker_looping_column(
     id: ElementId,
@@ -340,6 +378,7 @@ pub(crate) fn picker_looping_column(
     next_label: SharedString,
     width: Pixels,
     theme: &WinUiTheme,
+    focus_handle: Option<FocusHandle>,
     on_step: impl Fn(isize, &mut Window, &mut App) + 'static,
     window: &mut Window,
     cx: &mut App,
@@ -350,7 +389,16 @@ pub(crate) fn picker_looping_column(
     let muted_fg = resolve_color_role(ColorRole::TextFillSecondary, theme);
     let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, theme);
     let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, theme);
+    let focus_visual = FocusVisual::from_theme(theme);
     let row_h = px(theme.layout.metrics().control_height.max(32.0));
+
+    let col_focus = focus_handle.unwrap_or_else(|| {
+        window
+            .use_keyed_state((id.clone(), "col-focus"), cx, |_, cx| cx.focus_handle())
+            .read(cx)
+            .clone()
+    });
+    let focus_visible = col_focus.is_focused(window) && window.last_input_was_keyboard();
 
     let step_prev = on_step.clone();
     let step_prev_a11y = on_step.clone();
@@ -358,6 +406,7 @@ pub(crate) fn picker_looping_column(
     let step_next = on_step.clone();
     let step_next_a11y = on_step.clone();
     let step_next_row = on_step.clone();
+    let step_key = on_step.clone();
 
     let mut up_btn = div()
         .id((id.clone(), "up"))
@@ -446,7 +495,7 @@ pub(crate) fn picker_looping_column(
         .child(
             text_style(div().truncate(), TypeRole::BodyStrong, window, cx)
                 .text_color(accent_fg)
-                .child(current_label),
+                .child(current_label.clone()),
         );
 
     let next_row = div()
@@ -470,9 +519,16 @@ pub(crate) fn picker_looping_column(
         );
 
     let on_scroll = on_step;
-    div()
+    let mut col = div()
         .id(id)
+        .test_support()
+        .relative()
+        .role(Role::SpinButton)
+        .aria_label(SharedString::from(column_name.to_owned()))
+        .aria_value(current_label)
+        .track_focus(&col_focus)
         .w(width)
+        .rounded(px(4.0))
         .flex()
         .flex_col()
         .gap(px(2.0))
@@ -486,12 +542,43 @@ pub(crate) fn picker_looping_column(
                 on_scroll(1, window, cx);
             }
         })
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            if event.keystroke.modifiers.modified() {
+                return;
+            }
+            match event.keystroke.key.as_str() {
+                "up" => {
+                    cx.stop_propagation();
+                    step_key(-1, window, cx);
+                }
+                "down" | "space" => {
+                    cx.stop_propagation();
+                    step_key(1, window, cx);
+                }
+                _ => {}
+            }
+        })
         .child(up_btn)
         .child(prev_row)
         .child(current_row)
         .child(next_row)
-        .child(down_btn)
-        .into_any_element()
+        .child(down_btn);
+
+    if let Some(prefix) = a11y_id_prefix {
+        col = col.accessibility_id(SharedString::from(prefix.to_owned()));
+    }
+    if focus_visible {
+        col = col.child(
+            canvas(
+                move |b, _, _| b,
+                move |b, _, w, _| focus_visual.paint(b, Corners::all(px(4.0)), w),
+            )
+            .absolute()
+            .inset_0(),
+        );
+    }
+
+    col.into_any_element()
 }
 
 /// Renders an optional WinUI control header label (`Body` typography) above a picker control.

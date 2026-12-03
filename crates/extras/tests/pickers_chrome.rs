@@ -1,15 +1,21 @@
 //! Headless UI integration tests for `date_time`, `color_picker`, `rich_text`, and `window_chrome`.
 
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use gpui::{
-    AppContext as _, Context, ElementId, IntoElement, ParentElement as _, Render, Role, Styled,
-    TestAppContext, Window, WindowBackgroundAppearance, WindowDecorations, WindowOptions, div,
-    point, px,
+    AppContext as _, Context, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Role, StatefulInteractiveElement as _, Styled, TestAppContext,
+    Window, WindowBackgroundAppearance, WindowDecorations, WindowOptions, div, point, px,
 };
+use gpui_base::TestSupportExt as _;
 use gpui_winui_extras::{
-    CaptionButtonAction, CaptionButtons, ColorPicker, MarkdownView, RichParagraph, RichSpan,
-    RichTextBlock, TitleBar, TitleBarHeight,
+    AppBarButton, AppBarElementContainer, CaptionButtonAction, CaptionButtons, ColorPicker,
+    ColorSpectrumShape, CommandBar, CommandBarButtonItem, CommandBarItem, DefaultLabelPosition,
+    MarkdownView, RichParagraph, RichSpan, RichTextBlock, StandardUICommand, StandardUICommandKind,
+    TitleBar, TitleBarHeight, XamlUICommand,
     color_picker::{argb_to_hsv, format_hex, hsv_to_argb, parse_hex},
     date_time::{
         CalendarDatePicker, CalendarSelectionMode, CalendarView, ClockIdentifier, Date, DatePicker,
@@ -19,8 +25,8 @@ use gpui_winui_extras::{
     title_bar_window_options,
 };
 use gpui_winui_foundation::{
-    Argb, ColorRole, Direction, MaterialBackdrop, ThemeMode, TypeRole, WinUiRoot, WinUiTheme,
-    resolve_color_role, set_winui_theme,
+    Argb, ColorRole, Direction, MaterialBackdrop, ThemeMode, TypeRole, WinUiRoot, WinUiStrings,
+    WinUiTheme, resolve_color_role, set_winui_strings, set_winui_theme,
     test::{TestQueryExt as _, TestWindowExt as _},
 };
 use gpui_winui_icons::IconName;
@@ -726,4 +732,902 @@ fn title_bar_heights_back_button_and_caption_actions(cx: &mut TestAppContext) {
         );
     })
     .expect("chrome assertions");
+}
+
+// ---------------------------------------------------------------------------
+// 8. StandardUICommand & XamlUICommand: all 19 kinds, localization, can_execute, binding
+// ---------------------------------------------------------------------------
+
+struct CommandBindingHarness {
+    can_save: bool,
+    save_runs: Rc<Cell<usize>>,
+    custom_runs: Rc<Cell<usize>>,
+}
+
+impl Render for CommandBindingHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let can_save = self.can_save;
+        let save_runs = self.save_runs.clone();
+        let save_cmd = StandardUICommand::new(StandardUICommandKind::Save)
+            .can_execute(can_save)
+            .on_execute(move |_, _, _| {
+                save_runs.set(save_runs.get() + 1);
+            });
+
+        let custom_runs = self.custom_runs.clone();
+        let custom_cmd = XamlUICommand::new("Export PDF")
+            .icon(IconName::Print)
+            .description("Exports document to PDF")
+            .keyboard_accelerator("Ctrl+E")
+            .can_execute_fn(move |_| can_save)
+            .on_execute(move |_, _, _| {
+                custom_runs.set(custom_runs.get() + 1);
+            });
+
+        div()
+            .size_full()
+            .p(px(16.0))
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(AppBarButton::from_standard_command(
+                "abb-std-save",
+                save_cmd.clone(),
+            ))
+            .child(AppBarButton::from_command(
+                "abb-xaml-export",
+                custom_cmd.clone(),
+            ))
+            .child(
+                CommandBar::new("cmd-bar-bound")
+                    .primary_command(CommandBarItem::standard_command("cb-save", save_cmd))
+                    .primary_command(CommandBarItem::command("cb-export", custom_cmd)),
+            )
+    }
+}
+
+#[test]
+fn standard_ui_command_covers_all_19_kinds_with_icons_and_strings() {
+    assert_eq!(StandardUICommandKind::ALL.len(), 19);
+    let strings = WinUiStrings {
+        save: "Guardar".into(),
+        print: "Imprimir".into(),
+        ..WinUiStrings::default()
+    };
+
+    for &kind in StandardUICommandKind::ALL {
+        let lbl = kind.default_label(&strings);
+        assert!(!lbl.is_empty(), "empty label for {kind:?}");
+        // Verify SVG icon resolves for every StandardUICommandKind.
+        assert!(!kind.default_icon().svg_bytes(false).is_empty());
+    }
+
+    assert_eq!(
+        StandardUICommandKind::Save.default_label(&strings).as_ref(),
+        "Guardar"
+    );
+    assert_eq!(
+        StandardUICommandKind::Print
+            .default_label(&strings)
+            .as_ref(),
+        "Imprimir"
+    );
+    assert_eq!(StandardUICommandKind::Print.default_icon(), IconName::Print);
+    assert_eq!(StandardUICommandKind::Stop.default_icon(), IconName::Stop);
+    assert_eq!(
+        StandardUICommandKind::SelectAll.default_icon(),
+        IconName::SelectAll
+    );
+    assert_eq!(
+        StandardUICommandKind::Copy.default_keyboard_accelerator(),
+        Some("Ctrl+C")
+    );
+    assert_eq!(
+        StandardUICommandKind::Refresh.default_keyboard_accelerator(),
+        Some("F5")
+    );
+}
+
+#[gpui::test]
+fn xaml_and_standard_ui_commands_bind_to_app_bar_and_command_bar(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        WinUiRoot::init(WinUiTheme::light(), cx);
+        let localized = WinUiStrings {
+            save: "Guardar".into(),
+            ..WinUiStrings::default()
+        };
+        set_winui_strings(localized, cx);
+    });
+
+    let save_runs = Rc::new(Cell::new(0usize));
+    let custom_runs = Rc::new(Cell::new(0usize));
+    let slot = Rc::new(RefCell::new(None));
+    let capture = slot.clone();
+    let sr = save_runs.clone();
+    let cr = custom_runs.clone();
+
+    let window = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, move |_w, cx| {
+                let entity = cx.new(|_| CommandBindingHarness {
+                    can_save: false,
+                    save_runs: sr.clone(),
+                    custom_runs: cr.clone(),
+                });
+                *capture.borrow_mut() = Some(entity.clone());
+                entity
+            })
+        })
+        .expect("open command window");
+
+    let entity = slot.borrow().clone().unwrap();
+
+    cx.update_window(window.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        // Localized WinUiStrings label ("Guardar") propagates to StandardUICommand.
+        let std_btn = window.find("abb-std-save");
+        assert_eq!(std_btn.label(), Some("Guardar"));
+        assert_eq!(std_btn.disabled(), Some(true));
+        assert_eq!(window.find("abb-xaml-export").disabled(), Some(true));
+        assert_eq!(
+            window
+                .find(ElementId::Name("cmd-bar-bound-btn-cb-save".into()))
+                .disabled(),
+            Some(true)
+        );
+
+        // Disabled commands do not execute on click.
+        window.click("abb-std-save", cx);
+        window.click("abb-xaml-export", cx);
+        assert_eq!(save_runs.get(), 0);
+        assert_eq!(custom_runs.get(), 0);
+
+        // Enable commands and invoke via both AppBarButton and CommandBar.
+        entity.update(cx, |h, cx| {
+            h.can_save = true;
+            cx.notify();
+        });
+        window.render_frame(cx);
+
+        assert_ne!(window.find("abb-std-save").disabled(), Some(true));
+        window.click("abb-std-save", cx);
+        window.click("abb-xaml-export", cx);
+        window.click(ElementId::Name("cmd-bar-bound-btn-cb-save".into()), cx);
+        window.click(ElementId::Name("cmd-bar-bound-btn-cb-export".into()), cx);
+
+        assert_eq!(save_runs.get(), 2);
+        assert_eq!(custom_runs.get(), 2);
+    })
+    .expect("command binding assertions");
+}
+
+// ---------------------------------------------------------------------------
+// 9. CommandBar: AppBarElementContainer, responsive width overflow, and is_open
+// ---------------------------------------------------------------------------
+
+struct CommandBarResponsiveHarness {
+    bar_width: f32,
+    is_open: bool,
+    open_changes: Vec<bool>,
+    custom_clicks: usize,
+    overflow_clicks: usize,
+    secondary_clicks: usize,
+}
+
+impl Render for CommandBarResponsiveHarness {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let custom_click = cx.listener(|this, _, _, cx| {
+            this.custom_clicks += 1;
+            cx.notify();
+        });
+
+        let custom_control = AppBarElementContainer::new(
+            "custom-badge-host",
+            div()
+                .id("custom-badge-btn")
+                .test_support()
+                .role(Role::Button)
+                .aria_label("Custom Status Chip")
+                .px(px(8.0))
+                .h(px(28.0))
+                .flex()
+                .items_center()
+                .cursor_pointer()
+                .on_click(custom_click)
+                .child("LIVE"),
+        )
+        .min_width(px(64.0));
+
+        div().size_full().p(px(12.0)).child(
+            div().w(px(self.bar_width)).child(
+                CommandBar::new("dyn-cb")
+                    .default_label_position(DefaultLabelPosition::Collapsed)
+                    .is_open(self.is_open)
+                    .on_is_open_change(cx.listener(|this, &open: &bool, _, cx| {
+                        this.is_open = open;
+                        this.open_changes.push(open);
+                        cx.notify();
+                    }))
+                    .primary_command(CommandBarItem::element(custom_control))
+                    .primary_command(CommandBarItem::Button(
+                        CommandBarButtonItem::new("p1", "Alpha").icon(IconName::Add),
+                    ))
+                    .primary_command(CommandBarItem::Button(
+                        CommandBarButtonItem::new("p2", "Beta").icon(IconName::Edit),
+                    ))
+                    .primary_command(CommandBarItem::Button(
+                        CommandBarButtonItem::new("p3", "Gamma").icon(IconName::Share),
+                    ))
+                    .primary_command(CommandBarItem::Button(
+                        CommandBarButtonItem::new("p4", "Delta")
+                            .icon(IconName::Delete)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.overflow_clicks += 1;
+                                cx.notify();
+                            })),
+                    ))
+                    .secondary_command(CommandBarItem::Button(
+                        CommandBarButtonItem::new("sec-settings", "Settings")
+                            .icon(IconName::Settings)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.secondary_clicks += 1;
+                                cx.notify();
+                            })),
+                    )),
+            ),
+        )
+    }
+}
+
+#[gpui::test]
+fn command_bar_element_container_dynamic_overflow_and_is_open(cx: &mut TestAppContext) {
+    cx.update(|cx| WinUiRoot::init(WinUiTheme::light(), cx));
+
+    let slot = Rc::new(RefCell::new(None));
+    let capture = slot.clone();
+    let window = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, move |_w, cx| {
+                let entity = cx.new(|_| CommandBarResponsiveHarness {
+                    bar_width: 210.0,
+                    is_open: false,
+                    open_changes: Vec::new(),
+                    custom_clicks: 0,
+                    overflow_clicks: 0,
+                    secondary_clicks: 0,
+                });
+                *capture.borrow_mut() = Some(entity.clone());
+                entity
+            })
+        })
+        .expect("open command bar window");
+
+    let entity = slot.borrow().clone().unwrap();
+
+    cx.update_window(window.into(), |_, window, cx| {
+        // First frame measures bar width (210 epx); second frame applies dynamic overflow.
+        window.render_frame(cx);
+        window.render_frame(cx);
+
+        // AppBarElementContainer renders interactive custom child inline.
+        assert!(window.try_find("custom-badge-btn").is_some());
+        window.click("custom-badge-btn", cx);
+        assert_eq!(entity.read(cx).custom_clicks, 1);
+
+        // At 210 epx width without `max_visible_primary`, trailing primary `p4` ("Delta")
+        // overflows into the `...` button.
+        assert!(
+            window
+                .try_find(ElementId::Name("dyn-cb-btn-p4".into()))
+                .is_none(),
+            "p4 should dynamically overflow at 210 epx width"
+        );
+        let more_btn = window.find(ElementId::Name("dyn-cb-more-btn".into()));
+        assert_eq!(more_btn.expanded(), Some(false));
+        let closed_btn_h = window
+            .find(ElementId::Name("dyn-cb-btn-p1".into()))
+            .bounds()
+            .size
+            .height;
+
+        // Clicking `...` toggles `is_open = true`, expands Collapsed primary labels, and reveals
+        // both overflowed primary ("Delta") and secondary ("Settings") items.
+        window.click(ElementId::Name("dyn-cb-more-btn".into()), cx);
+        window.render_frame(cx);
+        assert!(entity.read(cx).is_open);
+        assert_eq!(entity.read(cx).open_changes, vec![true]);
+        let open_btn_h = window
+            .find(ElementId::Name("dyn-cb-btn-p1".into()))
+            .bounds()
+            .size
+            .height;
+        assert!(
+            open_btn_h > closed_btn_h,
+            "is_open=true must expand Collapsed primary button labels (closed={closed_btn_h:?}, open={open_btn_h:?})"
+        );
+        assert!(
+            window
+                .try_find(ElementId::Name("dyn-cb-ovf-sec-p4".into()))
+                .is_some(),
+            "overflowed primary p4 must appear inside More menu"
+        );
+        assert!(
+            window
+                .try_find(ElementId::Name("dyn-cb-ovf-sec-sec-settings".into()))
+                .is_some(),
+            "secondary item must appear inside More menu"
+        );
+
+        // Invoke overflowed primary item -> fires callback & closes is_open.
+        window.click(ElementId::Name("dyn-cb-ovf-sec-p4".into()), cx);
+        assert_eq!(entity.read(cx).overflow_clicks, 1);
+        assert!(!entity.read(cx).is_open);
+
+        // Widen bar to 640 epx -> all primary items fit inline with no overflow.
+        entity.update(cx, |h, cx| {
+            h.bar_width = 640.0;
+            cx.notify();
+        });
+        window.render_frame(cx);
+        window.render_frame(cx);
+        assert!(
+            window
+                .try_find(ElementId::Name("dyn-cb-btn-p4".into()))
+                .is_some(),
+            "p4 should fit inline once bar widens to 640 epx"
+        );
+    })
+    .expect("command bar responsive assertions");
+}
+
+// ---------------------------------------------------------------------------
+// 10. ColorPicker: ColorSpectrumShape::Ring & is_more_button_visible details toggle
+// ---------------------------------------------------------------------------
+
+struct RingColorPickerHarness {
+    color: Argb,
+    changes: usize,
+}
+
+impl Render for RingColorPickerHarness {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().p(px(16.0)).child(
+            ColorPicker::new("ring-cp")
+                .color(self.color)
+                .color_spectrum_shape(ColorSpectrumShape::Ring)
+                .is_more_button_visible(true)
+                .is_alpha_enabled(true)
+                .accessibility_label("Ring ColorPicker")
+                .accessibility_id("test.ringcp")
+                .on_change(cx.listener(|this, argb: &Argb, _, cx| {
+                    this.color = *argb;
+                    this.changes += 1;
+                    cx.notify();
+                })),
+        )
+    }
+}
+
+#[gpui::test]
+fn color_picker_ring_spectrum_and_more_button_toggle(cx: &mut TestAppContext) {
+    cx.update(|cx| WinUiRoot::init(WinUiTheme::light(), cx));
+
+    let slot = Rc::new(RefCell::new(None));
+    let capture = slot.clone();
+    let window = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, move |_w, cx| {
+                let entity = cx.new(|_| RingColorPickerHarness {
+                    color: Argb::from_rgba(0x00, 0x78, 0xD4, 0xFF),
+                    changes: 0,
+                });
+                *capture.borrow_mut() = Some(entity.clone());
+                entity
+            })
+        })
+        .expect("open ring cp window");
+
+    let entity = slot.borrow().clone().unwrap();
+
+    cx.update_window(window.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        // With `is_more_button_visible(true)`, RGB/HSV/Hex inputs start collapsed.
+        let more = window.find(eid("ring-cp", "more-button"));
+        assert_eq!(more.role(), Some(Role::Button));
+        assert_eq!(more.expanded(), Some(false));
+        assert!(window.try_find(eid("ring-cp", "mode-rgb")).is_none());
+        assert!(window.try_find(eid("ring-cp", "mode-hsv")).is_none());
+
+        // Clicking `more-button` expands the RGB/HSV/Hex details section.
+        window.click(eid("ring-cp", "more-button"), cx);
+        assert_eq!(
+            window.find(eid("ring-cp", "more-button")).expanded(),
+            Some(true)
+        );
+        assert!(window.try_find(eid("ring-cp", "mode-rgb")).is_some());
+        assert!(window.try_find(eid("ring-cp", "mode-hsv")).is_some());
+
+        // Clicking center of the Ring spectrum selects low-saturation white-ish color.
+        let spec_bounds = window.find(eid("ring-cp", "spectrum")).bounds();
+        window.click_at(
+            eid("ring-cp", "spectrum"),
+            point(spec_bounds.size.width / 2.0, spec_bounds.size.height / 2.0),
+            cx,
+        );
+        let center_hsv = argb_to_hsv(entity.read(cx).color);
+        assert!(
+            center_hsv.s < 0.15,
+            "ring center should have low saturation, got {}",
+            center_hsv.s
+        );
+
+        // Clicking near right rim of the Ring spectrum selects high saturation.
+        window.click_at(
+            eid("ring-cp", "spectrum"),
+            point(
+                spec_bounds.size.width - px(4.0),
+                spec_bounds.size.height / 2.0,
+            ),
+            cx,
+        );
+        let rim_hsv = argb_to_hsv(entity.read(cx).color);
+        assert!(
+            rim_hsv.s > 0.75,
+            "ring rim should have high saturation, got {}",
+            rim_hsv.s
+        );
+
+        // Value slider in Ring mode reduces brightness cleanly.
+        assert!(window.try_find(eid("ring-cp", "value-slider")).is_some());
+        window.click_at(
+            eid("ring-cp", "value-slider"),
+            point(px(20.0), px(10.0)),
+            cx,
+        );
+        let dark_hsv = argb_to_hsv(entity.read(cx).color);
+        assert!(
+            dark_hsv.v < 0.35,
+            "left side of value-slider should produce low value, got {}",
+            dark_hsv.v
+        );
+
+        // Collapse details again via `more-button`.
+        window.click(eid("ring-cp", "more-button"), cx);
+        assert_eq!(
+            window.find(eid("ring-cp", "more-button")).expanded(),
+            Some(false)
+        );
+        assert!(window.try_find(eid("ring-cp", "mode-hsv")).is_none());
+    })
+    .expect("ring cp assertions");
+}
+
+// ---------------------------------------------------------------------------
+// 11. CalendarView: full keyboard grid navigation (LTR + RTL) & WinUiStrings
+// ---------------------------------------------------------------------------
+
+struct CalendarKeyboardHarness {
+    focus: FocusHandle,
+    selected: Option<Date>,
+}
+
+impl Render for CalendarKeyboardHarness {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().p(px(16.0)).child(
+            CalendarView::new("kb-cal")
+                .track_focus(&self.focus)
+                .selection_mode(CalendarSelectionMode::Single)
+                .selected_date(self.selected)
+                .display_date(Date::constant(2026, 4, 15))
+                .today(Date::constant(2026, 4, 15))
+                .on_select(cx.listener(|this, date: &Date, _, cx| {
+                    this.selected = Some(*date);
+                    cx.notify();
+                })),
+        )
+    }
+}
+
+#[gpui::test]
+fn calendar_view_keyboard_grid_nav_rtl_and_localized_strings(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        WinUiRoot::init(WinUiTheme::light(), cx);
+        let mut strings = WinUiStrings::default();
+        let months = std::sync::Arc::make_mut(&mut strings.month_names);
+        months[3] = "Abril".into();
+        months[4] = "Mayo".into();
+        set_winui_strings(strings, cx);
+    });
+
+    let slot = Rc::new(RefCell::new(None));
+    let capture = slot.clone();
+    let window = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, move |_w, cx| {
+                let focus = cx.focus_handle();
+                let entity = cx.new(|_| CalendarKeyboardHarness {
+                    focus,
+                    selected: Some(Date::constant(2026, 4, 15)),
+                });
+                *capture.borrow_mut() = Some(entity.clone());
+                entity
+            })
+        })
+        .expect("open kb cal window");
+
+    let entity = slot.borrow().clone().unwrap();
+
+    cx.update_window(window.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        // Localized month name ("Abril 2026") renders in header button accessible label.
+        let header_label = window
+            .find(eid("kb-cal", "header-zoom"))
+            .label()
+            .unwrap_or_default()
+            .to_owned();
+        assert!(
+            header_label.contains("Abril 2026"),
+            "expected localized header containing 'Abril 2026', got '{header_label}'"
+        );
+
+        // Focus calendar grid (starts on 2026-04-15, Wednesday).
+        let focus = entity.read(cx).focus.clone();
+        focus.focus(window, cx);
+        window.render_frame(cx);
+
+        // Right (+1 -> Apr 16), Down (+7 -> Apr 23), Left (-1 -> Apr 22), Enter -> selects Apr 22.
+        window.press("right", cx);
+        window.press("down", cx);
+        window.press("left", cx);
+        window.press("enter", cx);
+        assert_eq!(entity.read(cx).selected, Some(Date::constant(2026, 4, 22)));
+
+        // Up (-7 -> Apr 15), Home (first day of month: Apr 1), Space -> selects Apr 1.
+        window.press("up", cx);
+        window.press("home", cx);
+        window.press("space", cx);
+        assert_eq!(entity.read(cx).selected, Some(Date::constant(2026, 4, 1)));
+
+        // End (last day of month: Apr 30), PageDown (May 30), Enter -> selects 2026-05-30.
+        window.press("end", cx);
+        window.press("pagedown", cx);
+        window.press("enter", cx);
+        assert_eq!(entity.read(cx).selected, Some(Date::constant(2026, 5, 30)));
+
+        // Switch to RTL: Left moves +1 day (May 31), PageUp moves back a month (Apr 30).
+        set_winui_theme(WinUiTheme::light().direction(Direction::Rtl), cx);
+        window.render_frame(cx);
+        window.press("left", cx);
+        window.press("pageup", cx);
+        window.press("enter", cx);
+        assert_eq!(entity.read(cx).selected, Some(Date::constant(2026, 4, 30)));
+    })
+    .expect("calendar keyboard assertions");
+}
+
+// ---------------------------------------------------------------------------
+// 12. CalendarDatePicker, DatePicker & TimePicker: keyboard nav + WinUiStrings
+// ---------------------------------------------------------------------------
+
+struct PickersKeyboardHarness {
+    cdp_date: Option<Date>,
+    dp_date: Option<Date>,
+    tp_time: Option<Time>,
+}
+
+impl Render for PickersKeyboardHarness {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .p(px(20.0))
+            .flex()
+            .flex_col()
+            .gap(px(16.0))
+            .child(
+                CalendarDatePicker::new("kb-cdp")
+                    .date(self.cdp_date)
+                    .today(Date::constant(2026, 6, 10))
+                    .on_change(cx.listener(|this, d: &Date, _, cx| {
+                        this.cdp_date = Some(*d);
+                        cx.notify();
+                    })),
+            )
+            .child(
+                DatePicker::new("kb-dp")
+                    .date(self.dp_date)
+                    .min_year(2020)
+                    .max_year(2030)
+                    .on_change(cx.listener(|this, d: &Date, _, cx| {
+                        this.dp_date = Some(*d);
+                        cx.notify();
+                    })),
+            )
+            .child(
+                TimePicker::new("kb-tp")
+                    .clock_identifier(ClockIdentifier::TwelveHour)
+                    .minute_increment(15)
+                    .time(self.tp_time)
+                    .on_change(cx.listener(|this, t: &Time, _, cx| {
+                        this.tp_time = Some(*t);
+                        cx.notify();
+                    })),
+            )
+    }
+}
+
+#[gpui::test]
+fn pickers_keyboard_navigation_and_localized_strings(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        WinUiRoot::init(WinUiTheme::light(), cx);
+        let strings = WinUiStrings {
+            select_date: "Elegir fecha".into(),
+            select_time: "Elegir hora".into(),
+            am: "a.m.".into(),
+            pm: "p.m.".into(),
+            ..WinUiStrings::default()
+        };
+        set_winui_strings(strings, cx);
+    });
+
+    let slot = Rc::new(RefCell::new(None));
+    let capture = slot.clone();
+    let window = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, move |_w, cx| {
+                let entity = cx.new(|_| PickersKeyboardHarness {
+                    cdp_date: None,
+                    dp_date: Some(Date::constant(2026, 6, 10)),
+                    tp_time: Some(Time::constant(14, 30, 0, 0)), // 2:30 p.m.
+                });
+                *capture.borrow_mut() = Some(entity.clone());
+                entity
+            })
+        })
+        .expect("open kb pickers window");
+
+    let entity = slot.borrow().clone().unwrap();
+
+    cx.update_window(window.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        // Localized placeholder & AM/PM strings appear in accessible values.
+        assert_eq!(window.find("kb-cdp").value(), Some("Elegir fecha"));
+        assert_eq!(window.find("kb-tp").value(), Some("2:30 p.m."));
+
+        // CalendarDatePicker keyboard flow: click trigger to focus/open, Escape closes,
+        // Down re-opens & focuses grid, Right (+1 day from today 2026-06-10 -> 2026-06-11), Enter selects.
+        window.click("kb-cdp", cx);
+        assert_eq!(window.find("kb-cdp").expanded(), Some(true));
+        window.press("escape", cx);
+        assert_eq!(window.find("kb-cdp").expanded(), Some(false));
+        assert_eq!(entity.read(cx).cdp_date, None);
+
+        window.press("down", cx);
+        assert_eq!(window.find("kb-cdp").expanded(), Some(true));
+        window.press("right", cx);
+        window.press("enter", cx);
+        assert_eq!(entity.read(cx).cdp_date, Some(Date::constant(2026, 6, 11)));
+        assert_eq!(window.find("kb-cdp").expanded(), Some(false));
+
+        // DatePicker keyboard flow: open -> Escape restores focus -> Down opens & focuses Month ->
+        // Down (July), Right (Day), Down (11), Enter commits 2026-07-11.
+        window.click("kb-dp", cx);
+        window.press("escape", cx);
+        window.press("down", cx);
+        window.press("down", cx);
+        window.press("right", cx);
+        window.press("down", cx);
+        window.press("enter", cx);
+        assert_eq!(entity.read(cx).dp_date, Some(Date::constant(2026, 7, 11)));
+
+        // Re-open with Space, step month, Escape dismisses without changing date.
+        window.press("space", cx);
+        window.press("down", cx);
+        window.press("escape", cx);
+        assert_eq!(entity.read(cx).dp_date, Some(Date::constant(2026, 7, 11)));
+
+        // TimePicker keyboard flow: click/escape to focus trigger -> Enter opens & focuses Hour ->
+        // Down (+1h -> 3 PM), Right (Minute), Down (+15m -> 45), Right (Period), Down (a.m.), Enter -> 03:45.
+        window.click("kb-tp", cx);
+        assert_eq!(
+            window.find("kb-tp").expanded(),
+            Some(true),
+            "tp should open on click"
+        );
+        window.press("escape", cx);
+        assert_eq!(
+            window.find("kb-tp").expanded(),
+            Some(false),
+            "tp should close on escape"
+        );
+        window.press("enter", cx);
+        assert_eq!(
+            window.find("kb-tp").expanded(),
+            Some(true),
+            "tp should open on enter"
+        );
+        assert!(
+            window.try_find(eid("kb-tp", "col-hour")).is_some(),
+            "col-hour should exist when tp is open"
+        );
+        window.press("down", cx);
+        assert_eq!(
+            window.find(eid("kb-tp", "col-hour")).value(),
+            Some("3"),
+            "down should step hour from 2 to 3"
+        );
+        window.press("right", cx);
+        window.press("down", cx);
+        window.press("right", cx);
+        window.press("down", cx);
+        window.press("enter", cx);
+        assert_eq!(
+            window.find("kb-tp").expanded(),
+            Some(false),
+            "enter should close tp"
+        );
+        assert_eq!(entity.read(cx).tp_time, Some(Time::constant(3, 45, 0, 0)));
+        assert_eq!(window.find("kb-tp").value(), Some("3:45 a.m."));
+    })
+    .expect("picker keyboard assertions");
+}
+
+// ---------------------------------------------------------------------------
+// 13. TitleBar: pane toggle button, left/right headers, and TabView chrome integration
+// ---------------------------------------------------------------------------
+
+struct ExtendedTitleBarHarness {
+    pane_open: bool,
+    pane_toggles: usize,
+    left_clicks: usize,
+    right_clicks: usize,
+    tab_clicks: usize,
+}
+
+impl Render for ExtendedTitleBarHarness {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(
+                TitleBar::new("tb-ext")
+                    .height(TitleBarHeight::Standard)
+                    .show_back_button(true)
+                    .is_pane_toggle_button_visible(true)
+                    .is_pane_open(self.pane_open)
+                    .pane_toggle_accessibility_id("test.tb.pane")
+                    .on_pane_toggle_requested(cx.listener(|this, _, _, cx| {
+                        this.pane_open = !this.pane_open;
+                        this.pane_toggles += 1;
+                        cx.notify();
+                    }))
+                    .left_header(
+                        div()
+                            .id("tb-left-btn")
+                            .test_support()
+                            .role(Role::Button)
+                            .aria_label("Left Action")
+                            .px(px(6.0))
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.left_clicks += 1;
+                                cx.notify();
+                            }))
+                            .child("Left"),
+                    )
+                    .title("App Workspace")
+                    .right_header(
+                        div()
+                            .id("tb-right-btn")
+                            .test_support()
+                            .role(Role::Button)
+                            .aria_label("Account Menu")
+                            .px(px(6.0))
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.right_clicks += 1;
+                                cx.notify();
+                            }))
+                            .child("User"),
+                    )
+                    .drag_region(false)
+                    .show_caption_buttons(true)
+                    .preview_caption_buttons(true),
+            )
+            .child(
+                TitleBar::new("tb-tabs")
+                    .height(TitleBarHeight::Standard)
+                    .tab_strip(
+                        div()
+                            .id("tb-tab-1")
+                            .test_support()
+                            .role(Role::Tab)
+                            .aria_label("Tab 1")
+                            .px(px(12.0))
+                            .h(px(36.0))
+                            .flex()
+                            .items_center()
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.tab_clicks += 1;
+                                cx.notify();
+                            }))
+                            .child("Document 1"),
+                    )
+                    .drag_region(false)
+                    .show_caption_buttons(true)
+                    .preview_caption_buttons(true),
+            )
+    }
+}
+
+#[gpui::test]
+fn title_bar_pane_toggle_header_slots_and_tab_view_integration(cx: &mut TestAppContext) {
+    cx.update(|cx| WinUiRoot::init(WinUiTheme::light(), cx));
+
+    let slot = Rc::new(RefCell::new(None));
+    let capture = slot.clone();
+    let window = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, move |_w, cx| {
+                let entity = cx.new(|_| ExtendedTitleBarHarness {
+                    pane_open: false,
+                    pane_toggles: 0,
+                    left_clicks: 0,
+                    right_clicks: 0,
+                    tab_clicks: 0,
+                });
+                *capture.borrow_mut() = Some(entity.clone());
+                entity
+            })
+        })
+        .expect("open extended title bar window");
+
+    let entity = slot.borrow().clone().unwrap();
+
+    cx.update_window(window.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        // Pane toggle button reports Role::Button, aria_expanded=false, and toggles via click.
+        let pane_btn = window.find(eid("tb-ext", "pane-toggle"));
+        assert_eq!(pane_btn.role(), Some(Role::Button));
+        assert_eq!(pane_btn.expanded(), Some(false));
+        assert_eq!(pane_btn.label(), Some("Open navigation"));
+
+        window.click(eid("tb-ext", "pane-toggle"), cx);
+        assert_eq!(entity.read(cx).pane_toggles, 1);
+        assert!(entity.read(cx).pane_open);
+        assert_eq!(
+            window.find(eid("tb-ext", "pane-toggle")).expanded(),
+            Some(true)
+        );
+        assert_eq!(
+            window.find(eid("tb-ext", "pane-toggle")).label(),
+            Some("Close navigation")
+        );
+
+        // LeftHeader and RightHeader interactive custom slots render & handle clicks.
+        assert!(window.try_find(eid("tb-ext", "left-header")).is_some());
+        assert!(window.try_find(eid("tb-ext", "right-header")).is_some());
+        window.click("tb-left-btn", cx);
+        window.click("tb-right-btn", cx);
+        assert_eq!(entity.read(cx).left_clicks, 1);
+        assert_eq!(entity.read(cx).right_clicks, 1);
+
+        // TabView chrome integration mode hosts tab strip bottom-flush and preserves >= 48 epx drag strip.
+        assert!(window.try_find(eid("tb-tabs", "tab-strip-host")).is_some());
+        let drag_strip = window.find(eid("tb-tabs", "tab-drag-strip"));
+        assert!(
+            drag_strip.bounds().size.width >= px(48.0),
+            "TabView integration must reserve >= 48 epx drag strip"
+        );
+        window.click("tb-tab-1", cx);
+        assert_eq!(entity.read(cx).tab_clicks, 1);
+    })
+    .expect("extended title bar assertions");
 }
