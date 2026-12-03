@@ -768,9 +768,7 @@ pub fn build_category_page(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyView {
-    let embedded_story = category
-        .default_story_id()
-        .map(|story_id| (stories::find_story(Some(story_id)).build)(window, cx));
+    let embedded_story = Some(stories::build_category_story(category, window, cx));
     cx.new(|_| CategoryShowcasePage {
         category,
         page_ctx,
@@ -787,9 +785,7 @@ pub fn build_control_page(
     cx: &mut App,
 ) -> AnyView {
     let item = find_catalog_item(control_id);
-    let embedded_story = item
-        .and_then(|entry| entry.story_id)
-        .map(|story_id| (stories::find_story(Some(story_id)).build)(window, cx));
+    let embedded_story = item.map(|entry| stories::build_control_story(entry, window, cx));
     cx.new(|_| ControlDetailPage {
         item,
         page_ctx,

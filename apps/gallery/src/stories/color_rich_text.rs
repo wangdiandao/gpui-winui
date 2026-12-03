@@ -1,403 +1,369 @@
-//! Gallery story showcasing WinUI 3 `ColorPicker`, `RichTextBlock`, and `MarkdownView`.
+//! Interactive Gallery story showcasing WinUI 3 `ColorPicker` (with Box vs Ring spectrum
+//! shape & `is_more_button_visible`), `RichEditBox`, `RichTextBlock`, and `MarkdownView`
+//! wrapped in [`ControlExample`] cards.
 
 use gpui::{
-    AccessibleAction, AnyView, App, AppContext as _, Context, InteractiveElement, IntoElement,
-    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled,
-    Window, div, px,
+    AnyView, App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render,
+    SharedString, Styled, Window, div, px,
 };
-use gpui_base::LogicalStyledExt as _;
 use gpui_winui::{
-    Argb, ColorPicker, ColorRole, ControlColors, IconName, MarkdownView, RichParagraph, RichSpan,
-    RichTextBlock, Surface, TextBlock, TypeRole, argb_to_hsla, current_winui_theme,
-    resolve_color_role,
+    Argb, Border, Button, ColorPicker, ColorRole, ColorSpectrumShape, CornerRadiusRole, IconName,
+    MarkdownView, RichEditBox, RichEditBoxState, RichEditDocument, RichEditSpan, RichParagraph,
+    RichSpan, RichTextBlock, RichTextFormat, StackPanel, TextBlock, TypeRole, WrapPanel,
+    argb_to_hsla,
 };
 
-use crate::{StoryEntry, StoryMeta};
+use crate::{
+    ControlExample, StoryEntry, StoryMeta,
+    stories::helpers::{
+        option_checkbox, option_choice_button, option_choice_group, story_container,
+    },
+};
 
 /// Metadata and constructor for the Color & Rich Text story.
 pub const ENTRY: StoryEntry = StoryEntry {
     meta: StoryMeta {
         id: "color-rich-text",
         title: "Color & Rich Text",
-        category: "Color & Text",
+        category: "Color & Rich Text",
         icon: IconName::Color,
-        description: "WinUI 3 ColorPicker (2D spectrum, Hue/Alpha sliders, RGB/HSV/Hex), RichTextBlock, and MarkdownView.",
+        description: "WinUI 3 ColorPicker (Box/Ring spectrum, alpha slider, More details toggle), RichEditBox, RichTextBlock, and MarkdownView.",
     },
     build: build_view,
 };
 
+const SAMPLE_MARKDOWN: &str = "\
+## WinUI 3 MarkdownView
+
+Fluent typography and semantic color roles power **bold**, *italic*, and `inline code` blocks.
+
+- Adapts automatically to Light, Dark, and High Contrast themes
+- Clickable links: [WinUI 3 Docs](https://learn.microsoft.com/en-us/windows/apps/winui/winui3/)
+- Styled blockquotes and fenced Rust snippets
+";
+
 fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| ColorRichTextStory::new()).into()
+    cx.new(ColorRichTextStory::new).into()
 }
 
-const SAMPLE_MARKDOWN: &str = r#"# Fluent Markdown Document
-
-WinUI 3 **MarkdownView** maps Markdown headings onto the official *Windows Type Ramp* and renders links in `AccentTextFillPrimary`, such as [WinUI 3 Documentation](https://learn.microsoft.com/en-us/windows/apps/winui/winui3/).
-
-> Fluent Design layers calm typography, clear borders, and purposeful accent signals so desktop content remains scannable in Light, Dark, and High Contrast themes.
-
-## Key Features
-
-- Full Windows Type Ramp (`Title`, `Subtitle`, `BodyStrong`, `Body`, `Caption`)
-- Styled fenced code blocks and inline `ColorRole` spans
-- Responsive bordered tables with hover row feedback
-
-```rust
-let picker = ColorPicker::new("accent-picker")
-    .color(Argb::from_rgb(0x00, 0x78, 0xD4))
-    .is_alpha_enabled(true);
-```
-
-| Token | Role | Value |
-| --- | --- | --- |
-| `ControlCornerRadius` | Controls | `4 epx` |
-| `OverlayCornerRadius` | Flyouts & Cards | `8 epx` |
-| `AccentFillDefault` | Primary Actions | `#0078D4` |
-"#;
-
-/// Interactive showcase of `ColorPicker`, `RichTextBlock`, and `MarkdownView`.
+/// Interactive showcase for `ColorPicker`, `RichEditBox`, `RichTextBlock`, and `MarkdownView`.
 pub struct ColorRichTextStory {
     selected_color: Argb,
+    spectrum_shape: ColorSpectrumShape,
     alpha_enabled: bool,
+    more_button_visible: bool,
+    more_expanded: bool,
+    hex_visible: bool,
+    rich_edit_state: Entity<RichEditBoxState>,
+    rich_show_toolbar: bool,
     last_clicked_link: Option<SharedString>,
 }
 
 impl ColorRichTextStory {
-    fn new() -> Self {
+    fn new(cx: &mut Context<Self>) -> Self {
+        let doc = RichEditDocument::from_spans([
+            RichEditSpan::new("Style text with "),
+            RichEditSpan::formatted("Bold", RichTextFormat::new().with_bold(true)),
+            RichEditSpan::new(", "),
+            RichEditSpan::formatted("Italic", RichTextFormat::new().with_italic(true)),
+            RichEditSpan::new(", "),
+            RichEditSpan::formatted("Underline", RichTextFormat::new().with_underline(true)),
+            RichEditSpan::new(", or "),
+            RichEditSpan::formatted(
+                "Accent Foreground",
+                RichTextFormat::new().with_foreground(ColorRole::AccentTextFillPrimary),
+            ),
+            RichEditSpan::new("."),
+        ]);
+        let rich_edit_state = cx.new(|cx| RichEditBoxState::with_document(doc, cx));
+
         Self {
-            selected_color: Argb::from_rgba(0x00, 0x78, 0xD4, 0xFF),
+            selected_color: Argb::from_rgb(0x00, 0x78, 0xD4),
+            spectrum_shape: ColorSpectrumShape::Box,
             alpha_enabled: true,
+            more_button_visible: true,
+            more_expanded: true,
+            hex_visible: true,
+            rich_edit_state,
+            rich_show_toolbar: true,
             last_clicked_link: None,
         }
     }
 }
 
 impl Render for ColorRichTextStory {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = (*current_winui_theme(window, cx)).clone();
-        let border = resolve_color_role(ColorRole::ControlStrokeDefault, &theme);
-        let alpha_enabled = self.alpha_enabled;
-
-        let alpha_colors = if alpha_enabled {
-            ControlColors::accent(&theme, false, false, false)
-        } else {
-            ControlColors::standard(&theme, false, false, false)
-        };
-        let alpha_hover = if alpha_enabled {
-            ControlColors::accent(&theme, true, false, false)
-        } else {
-            ControlColors::standard(&theme, true, false, false)
-        };
-
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity().clone();
         let c = self.selected_color;
-        let hex_readout = format!(
-            "Hex: #{:02X}{:02X}{:02X}{:02X} · RGBA({}, {}, {}, {})",
-            c.alpha(),
-            c.red(),
-            c.green(),
-            c.blue(),
-            c.red(),
-            c.green(),
-            c.blue(),
-            c.alpha()
-        );
+        let hex_readout = if self.alpha_enabled {
+            format!(
+                "#{:02X}{:02X}{:02X}{:02X} · RGBA({}, {}, {}, {})",
+                c.alpha(),
+                c.red(),
+                c.green(),
+                c.blue(),
+                c.red(),
+                c.green(),
+                c.blue(),
+                c.alpha()
+            )
+        } else {
+            format!(
+                "#{:02X}{:02X}{:02X} · RGB({}, {}, {})",
+                c.red(),
+                c.green(),
+                c.blue(),
+                c.red(),
+                c.green(),
+                c.blue()
+            )
+        };
 
         let presets = [
-            (
-                "Preset Windows Blue",
-                "preset-blue",
-                "Windows Blue",
-                Argb::from_rgb(0x00, 0x78, 0xD4),
-            ),
-            (
-                "Preset Fluent Teal",
-                "preset-teal",
-                "Fluent Teal",
-                Argb::from_rgb(0x00, 0x82, 0x72),
-            ),
-            (
-                "Preset Orchid Plum",
-                "preset-plum",
-                "Orchid Plum",
-                Argb::from_rgb(0x88, 0x17, 0x98),
-            ),
-            (
-                "Preset Crimson Alert",
-                "preset-crimson",
-                "Crimson",
-                Argb::from_rgba(0xC4, 0x2B, 0x1C, 0xCC),
-            ),
+            ("Fluent Blue", "blue", Argb::from_rgb(0x00, 0x78, 0xD4)),
+            ("Emerald", "green", Argb::from_rgb(0x10, 0x7C, 0x10)),
+            ("Crimson", "red", Argb::from_rgb(0xD1, 0x34, 0x38)),
+            ("Amber", "amber", Argb::from_rgb(0xCA, 0x50, 0x10)),
+            ("Plum", "plum", Argb::from_rgb(0x88, 0x17, 0x98)),
         ];
 
-        let link_status = self.last_clicked_link.as_ref().map_or_else(
-            || SharedString::new_static("Click a link in MarkdownView to capture its URL."),
-            |url| SharedString::from(format!("Last clicked link: {url}")),
-        );
-
-        let entity = cx.entity().downgrade();
-
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(16.0))
-            .w_full()
-            .child(
-                Surface::card()
-                    .padding(px(16.0))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(12.0))
-                            .child(
-                                div()
-                                    .flex_row_dir(cx)
-                                    .items_center()
-                                    .justify_between()
-                                    .child(TextBlock::subtitle("ColorPicker"))
-                                    .child(
-                                        div()
-                                            .id("crt-alpha-toggle")
-                                            .role(Role::Button)
-                                            .aria_label("Toggle ColorPicker Alpha Channel")
-                                            .accessibility_id(
-                                                "gallery.color-rich-text.alpha-toggle",
-                                            )
-                                            .aria_toggled(if alpha_enabled {
-                                                Toggled::True
-                                            } else {
-                                                Toggled::False
-                                            })
-                                            .focusable()
-                                            .cursor_pointer()
-                                            .h(px(theme.layout.metrics().control_height))
-                                            .px(px(12.0))
-                                            .rounded(px(4.0))
-                                            .bg(alpha_colors.background)
-                                            .text_color(alpha_colors.foreground)
-                                            .border(alpha_colors.border.stroke_width)
-                                            .border_color(alpha_colors.border.top)
-                                            .hover(move |s| s.bg(alpha_hover.background))
-                                            .flex()
-                                            .items_center()
-                                            .on_click(cx.listener(|this, _, window, cx| {
-                                                this.alpha_enabled = !this.alpha_enabled;
-                                                cx.notify();
-                                                window.refresh();
-                                            }))
-                                            .on_a11y_action(AccessibleAction::Click, {
-                                                let entity = cx.entity().downgrade();
-                                                move |_, window, cx| {
-                                                    let _ = entity.update(cx, |this, cx| {
-                                                        this.alpha_enabled = !this.alpha_enabled;
-                                                        cx.notify();
-                                                    });
-                                                    window.refresh();
-                                                }
-                                            })
-                                            .child(if alpha_enabled {
-                                                "Alpha: Enabled"
-                                            } else {
-                                                "Alpha: Disabled"
-                                            }),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .flex_row_dir(cx)
-                                    .flex_wrap()
-                                    .items_start()
-                                    .gap(px(20.0))
-                                    .child(
-                                        ColorPicker::new("crt-color-picker")
-                                            .color(self.selected_color)
-                                            .is_alpha_enabled(alpha_enabled)
-                                            .accessibility_label("Showcase ColorPicker")
-                                            .accessibility_id(
-                                                "gallery.color-rich-text.color-picker",
-                                            )
-                                            .on_change(cx.listener(|this, color: &Argb, _, cx| {
-                                                this.selected_color = *color;
-                                                cx.notify();
-                                            })),
-                                    )
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .flex_col()
-                                            .gap(px(10.0))
-                                            .child(TextBlock::body_strong("Live Readout & Presets"))
-                                            .child(
-                                                div()
-                                                    .flex_row_dir(cx)
-                                                    .items_center()
-                                                    .gap(px(8.0))
-                                                    .child(
-                                                        div()
-                                                            .size(px(28.0))
-                                                            .rounded(px(4.0))
-                                                            .bg(argb_to_hsla(self.selected_color))
-                                                            .border_1()
-                                                            .border_color(border),
-                                                    )
-                                                    .child(TextBlock::body(hex_readout)),
-                                            )
-                                            .child(
-                                                div()
-                                                    .flex_row_dir(cx)
-                                                    .flex_wrap()
-                                                    .gap(px(8.0))
-                                                    .children(presets.into_iter().map(
-                                                        |(a11y_label, slug, title, argb)| {
-                                                            let btn_colors =
-                                                                ControlColors::standard(
-                                                                    &theme, false, false, false,
-                                                                );
-                                                            let btn_hover =
-                                                                ControlColors::standard(
-                                                                    &theme, true, false, false,
-                                                                );
-                                                            div()
-                                                                .id(slug)
-                                                                .role(Role::Button)
-                                                                .aria_label(a11y_label)
-                                                                .accessibility_id(SharedString::from(
-                                                                    format!(
-                                                                        "gallery.color-rich-text.{slug}"
-                                                                    ),
-                                                                ))
-                                                                .focusable()
-                                                                .cursor_pointer()
-                                                                .h(px(theme
-                                                                    .layout
-                                                                    .metrics()
-                                                                    .control_height))
-                                                                .px(px(10.0))
-                                                                .rounded(px(4.0))
-                                                                .bg(btn_colors.background)
-                                                                .text_color(btn_colors.foreground)
-                                                                .border(
-                                                                    btn_colors.border.stroke_width,
-                                                                )
-                                                                .border_color(btn_colors.border.top)
-                                                                .hover(move |s| {
-                                                                    s.bg(btn_hover.background)
-                                                                })
-                                                                .flex_row_dir(cx)
-                                                                .items_center()
-                                                                .gap(px(6.0))
-                                                                .on_click(cx.listener(
-                                                                    move |this, _, window, cx| {
-                                                                        this.selected_color = argb;
-                                                                        cx.notify();
-                                                                        window.refresh();
-                                                                    },
-                                                                ))
-                                                                .on_a11y_action(
-                                                                    AccessibleAction::Click,
-                                                                    {
-                                                                        let entity =
-                                                                            cx.entity().downgrade();
-                                                                        move |_, window, cx| {
-                                                                            let _ = entity.update(
-                                                                                cx,
-                                                                                |this, cx| {
-                                                                                    this.selected_color =
-                                                                                        argb;
-                                                                                    cx.notify();
-                                                                                },
-                                                                            );
-                                                                            window.refresh();
-                                                                        }
-                                                                    },
-                                                                )
-                                                                .child(
-                                                                    div()
-                                                                        .size(px(14.0))
-                                                                        .rounded(px(3.0))
-                                                                        .bg(argb_to_hsla(argb))
-                                                                        .border_1()
-                                                                        .border_color(border),
-                                                                )
-                                                                .child(title)
-                                                        },
-                                                    )),
-                                            ),
-                                    ),
-                            ),
-                    ),
-            )
-            .child(
-                Surface::card()
-                    .padding(px(16.0))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(10.0))
-                            .child(TextBlock::subtitle("RichTextBlock"))
-                            .child(
-                                RichTextBlock::new("crt-rich-text-block")
-                                    .accessibility_label("Showcase RichTextBlock")
-                                    .accessibility_id("gallery.color-rich-text.rich-text-block")
-                                    .paragraph(RichParagraph::heading(
-                                        TypeRole::BodyLargeStrong,
-                                        "Selectable Multi-Paragraph Rich Text",
-                                    ))
-                                    .paragraph(
-                                        RichParagraph::new()
-                                            .span(RichSpan::new("WinUI 3 "))
-                                            .span(RichSpan::bold("RichTextBlock"))
-                                            .span(RichSpan::new(" supports "))
-                                            .span(RichSpan::italic("italic emphasis"))
-                                            .span(RichSpan::new(", "))
-                                            .span(RichSpan::accent("accented references"))
-                                            .span(RichSpan::new(", "))
-                                            .span(RichSpan::code("inline code tokens"))
-                                            .span(RichSpan::new(", and "))
-                                            .span(
-                                                RichSpan::new("strikethrough")
-                                                    .with_strikethrough(true)
-                                                    .with_color(ColorRole::TextFillSecondary),
-                                            )
-                                            .span(RichSpan::new(" across selectable runs.")),
-                                    )
-                                    .paragraph(
-                                        RichParagraph::new()
-                                            .type_role(TypeRole::Caption)
-                                            .span(
-                                                RichSpan::new(
-                                                    "Tip: Drag across paragraphs and press Ctrl+C to copy formatted plain text.",
-                                                )
-                                                .with_color(ColorRole::TextFillSecondary),
-                                            ),
-                                    ),
-                            ),
-                    ),
-            )
-            .child(
-                Surface::card()
-                    .padding(px(16.0))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(10.0))
-                            .child(TextBlock::subtitle("MarkdownView"))
-                            .child(TextBlock::caption(link_status))
-                            .child(
-                                MarkdownView::new("crt-markdown-view", SAMPLE_MARKDOWN)
-                                    .accessibility_label("Showcase MarkdownView")
-                                    .accessibility_id("gallery.color-rich-text.markdown-view")
-                                    .on_link_click(move |url, _event, _window, cx| {
-                                        let url = url.clone();
-                                        let _ = entity.update(cx, |this, cx| {
-                                            this.last_clicked_link = Some(url);
+        // 1. ColorPicker (Box vs Ring + is_more_button_visible)
+        let color_picker_example =
+            ControlExample::new("ex-color-picker", "ColorPicker (Box vs Ring & More Details)")
+                .description(
+                    "Interactive 2D HSV ColorPicker supporting rectangular Box and circular Ring spectra, Hue/Value & Alpha sliders, and collapsible RGB/HSV/Hex inputs.",
+                )
+                .doc_url("https://learn.microsoft.com/en-us/windows/apps/design/controls/color-picker")
+                .source_code(
+                    "ColorPicker::new(\"accent\")\n\
+                     \x20   .color(selected)\n\
+                     \x20   .color_spectrum_shape(ColorSpectrumShape::Ring)\n\
+                     \x20   .is_alpha_enabled(true)\n\
+                     \x20   .is_more_button_visible(true)\n\
+                     \x20   .on_change(|argb, _, _| { /* update color */ });",
+                )
+                .preview(
+                    StackPanel::vertical()
+                        .spacing(px(14.0))
+                        .child(
+                            ColorPicker::new("crt-color-picker")
+                                .color(self.selected_color)
+                                .color_spectrum_shape(self.spectrum_shape)
+                                .is_alpha_enabled(self.alpha_enabled)
+                                .is_hex_input_visible(self.hex_visible)
+                                .is_more_button_visible(self.more_button_visible)
+                                .is_more_expanded(self.more_expanded)
+                                .accessibility_label("Showcase ColorPicker")
+                                .accessibility_id("gallery.color-rich-text.color-picker")
+                                .on_change(cx.listener(|this, color: &Argb, _, cx| {
+                                    this.selected_color = *color;
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            StackPanel::horizontal()
+                                .spacing(px(10.0))
+                                .child(
+                                    Border::new()
+                                        .background_hsla(argb_to_hsla(self.selected_color))
+                                        .border_color_spec(ColorRole::ControlStrokeDefault)
+                                        .border_thickness(px(1.0))
+                                        .corner_radius(CornerRadiusRole::Control)
+                                        .child(div().size(px(24.0))),
+                                )
+                                .child(TextBlock::body_strong(hex_readout)),
+                        )
+                        .child(
+                            WrapPanel::new()
+                                .horizontal_spacing(px(8.0))
+                                .vertical_spacing(px(6.0))
+                                .children(presets.into_iter().map(|(label, slug, argb)| {
+                                    Button::new(SharedString::from(format!("crt-preset-{slug}")))
+                                        .label(label)
+                                        .accessibility_id(format!(
+                                            "gallery.color-rich-text.preset.{slug}"
+                                        ))
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.selected_color = argb;
                                             cx.notify();
-                                        });
-                                    }),
-                            ),
-                    ),
+                                        }))
+                                })),
+                        ),
+                )
+                .option(option_choice_group(
+                    "ColorSpectrumShape",
+                    [
+                        ("Box", ColorSpectrumShape::Box, "box"),
+                        ("Ring", ColorSpectrumShape::Ring, "ring"),
+                    ]
+                    .into_iter()
+                    .map(|(label, shape, slug)| {
+                        let entity = entity.clone();
+                        option_choice_button(
+                            SharedString::from(format!("opt-cp-shape-{slug}")),
+                            format!("gallery.color-rich-text.opt.shape-{slug}"),
+                            label,
+                            self.spectrum_shape == shape,
+                            move |_, cx| {
+                                entity.update(cx, |this, cx| {
+                                    this.spectrum_shape = shape;
+                                    cx.notify();
+                                });
+                            },
+                        )
+                    }),
+                ))
+                .option(option_checkbox(
+                    "opt-cp-alpha",
+                    "gallery.color-rich-text.opt.alpha",
+                    "IsAlphaEnabled",
+                    self.alpha_enabled,
+                    {
+                        let entity = entity.clone();
+                        move |checked, _, cx| {
+                            entity.update(cx, |this, cx| {
+                                this.alpha_enabled = checked;
+                                cx.notify();
+                            });
+                        }
+                    },
+                ))
+                .option(option_checkbox(
+                    "opt-cp-more-btn",
+                    "gallery.color-rich-text.opt.more-btn",
+                    "IsMoreButtonVisible",
+                    self.more_button_visible,
+                    {
+                        let entity = entity.clone();
+                        move |checked, _, cx| {
+                            entity.update(cx, |this, cx| {
+                                this.more_button_visible = checked;
+                                cx.notify();
+                            });
+                        }
+                    },
+                ))
+                .option(option_checkbox(
+                    "opt-cp-more-exp",
+                    "gallery.color-rich-text.opt.more-exp",
+                    "More details expanded",
+                    self.more_expanded,
+                    {
+                        let entity = entity.clone();
+                        move |checked, _, cx| {
+                            entity.update(cx, |this, cx| {
+                                this.more_expanded = checked;
+                                cx.notify();
+                            });
+                        }
+                    },
+                ))
+                .option(option_checkbox(
+                    "opt-cp-hex",
+                    "gallery.color-rich-text.opt.hex",
+                    "IsHexInputVisible",
+                    self.hex_visible,
+                    {
+                        let entity = entity.clone();
+                        move |checked, _, cx| {
+                            entity.update(cx, |this, cx| {
+                                this.hex_visible = checked;
+                                cx.notify();
+                            });
+                        }
+                    },
+                ));
+
+        // 2. RichEditBox
+        let rich_edit_example = ControlExample::new("ex-crt-rich-edit", "RichEditBox")
+            .description("Attributed rich-text editor with live formatting toolbar and Undo/Redo.")
+            .doc_url("https://learn.microsoft.com/en-us/windows/apps/design/controls/rich-edit-box")
+            .source_code(
+                "RichEditBox::new(\"notes\", &rich_state)\n\
+                 \x20   .header(\"Rich Notes\")\n\
+                 \x20   .show_toolbar(true)\n\
+                 \x20   .min_height(px(110.0));",
             )
+            .preview(
+                RichEditBox::new("crt-rich-edit-box", &self.rich_edit_state)
+                    .header("Rich Text Editor")
+                    .show_toolbar(self.rich_show_toolbar)
+                    .min_height(px(110.0))
+                    .accessibility_label("Color Story RichEditBox")
+                    .accessibility_id("gallery.color-rich-text.rich-edit-box"),
+            )
+            .option(option_checkbox(
+                "opt-crt-rich-toolbar",
+                "gallery.color-rich-text.opt.rich-toolbar",
+                "Show toolbar",
+                self.rich_show_toolbar,
+                {
+                    let entity = entity.clone();
+                    move |checked, _, cx| {
+                        entity.update(cx, |this, cx| {
+                            this.rich_show_toolbar = checked;
+                            cx.notify();
+                        });
+                    }
+                },
+            ));
+
+        // 3. RichTextBlock & MarkdownView
+        let rich_text_example = ControlExample::new("ex-crt-rich-markdown", "RichTextBlock & MarkdownView")
+            .description("Selectable multi-paragraph RichTextBlock and CommonMark MarkdownView.")
+            .doc_url("https://learn.microsoft.com/en-us/windows/apps/design/controls/rich-text-block")
+            .source_code(
+                "RichTextBlock::new(\"rtb\").paragraph(RichParagraph::new().span(RichSpan::accent(\"Fluent\")));\n\
+                 MarkdownView::new(\"md\", SAMPLE_MARKDOWN);",
+            )
+            .preview(
+                StackPanel::vertical()
+                    .spacing(px(14.0))
+                    .child(
+                        RichTextBlock::new("crt-rich-text-block")
+                            .accessibility_label("Showcase RichTextBlock")
+                            .accessibility_id("gallery.color-rich-text.rich-text-block")
+                            .paragraph(RichParagraph::heading(
+                                TypeRole::BodyLargeStrong,
+                                "Selectable Multi-Paragraph Rich Text",
+                            ))
+                            .paragraph(
+                                RichParagraph::new()
+                                    .span(RichSpan::new("WinUI 3 "))
+                                    .span(RichSpan::bold("RichTextBlock"))
+                                    .span(RichSpan::new(" supports "))
+                                    .span(RichSpan::italic("italic emphasis"))
+                                    .span(RichSpan::new(", "))
+                                    .span(RichSpan::accent("accented references"))
+                                    .span(RichSpan::new(", and "))
+                                    .span(RichSpan::code("inline code tokens"))
+                                    .span(RichSpan::new(".")),
+                            ),
+                    )
+                    .child(
+                        MarkdownView::new("crt-markdown-view", SAMPLE_MARKDOWN)
+                            .accessibility_label("Showcase MarkdownView")
+                            .accessibility_id("gallery.color-rich-text.markdown-view")
+                            .on_link_click({
+                                let entity = entity.clone();
+                                move |url, _, _, cx| {
+                                    let url = url.clone();
+                                    entity.update(cx, |this, cx| {
+                                        this.last_clicked_link = Some(url);
+                                        cx.notify();
+                                    });
+                                }
+                            }),
+                    )
+                    .child(TextBlock::caption(format!(
+                        "Last clicked link: {}",
+                        self.last_clicked_link.as_deref().unwrap_or("none")
+                    ))),
+            );
+
+        story_container()
+            .child(color_picker_example)
+            .child(rich_edit_example)
+            .child(rich_text_example)
     }
 }
