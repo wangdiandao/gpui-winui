@@ -1,528 +1,536 @@
-//! WinUI 3 Gallery application shell with Mica backdrop, sidebar navigation, and theme toolbar.
+//! WinUI 3 Gallery application shell with live [`TitleBar`] chrome, hierarchical
+//! [`NavigationView`], [`AutoSuggestBox`] live search, back stack, [`BreadcrumbBar`],
+//! and [`PageTransitionContainer`].
 //!
 //! Every interactive control in the shell carries both a unique accessible label (`aria_label`)
 //! and a unique Windows UIA `AutomationId` (`gallery.shell.<id>`) so `agent-desktop` never hits
 //! `AMBIGUOUS_TARGET`.
 
+use std::rc::Rc;
+
 use gpui::{
-    AnyView, Context, InteractiveElement, IntoElement, ParentElement as _, Render, Role,
-    ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div, point,
-    px,
+    AnyView, App, AppContext as _, Context, Entity, InteractiveElement, IntoElement,
+    ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement, Styled,
+    Subscription, Window, div, point, px,
 };
-use gpui_base::LogicalStyledExt as _;
+use gpui_base::{LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui::{
-    AccentPalette, Argb, ColorRole, ControlColors, Density, Direction, Icon, IconName,
-    MaterialBackdrop, ScrollBar, Surface, TextBlock, ThemeMode, WinUiTheme, current_winui_theme,
-    resolve_color_role, set_winui_theme,
+    AutoSuggestBox, AutoSuggestItem, BreadcrumbBar, BreadcrumbItem, Button, ColorRole,
+    HyperlinkButton, IconName, NavigationView, NavigationViewItem, NavigationViewPaneDisplayMode,
+    PageTransition, PageTransitionContainer, PageTransitionKind, ScrollBar, Surface, TextBlock,
+    TextBoxEvent, TextBoxState, ThemeMode, TitleBar, TitleBarHeight, TypeRole, current_winui_theme,
+    foundation::text_style, resolve_color_role,
 };
 
-use crate::{StoryEntry, stories};
+use crate::{
+    catalog::{
+        CatalogItem, DesignTopic, GalleryCategory, control_count, find_catalog_item, search_catalog,
+    },
+    pages::{self, GalleryAppState, GalleryRoute, PageContext},
+};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum AccentPreset {
-    Blue,
-    Teal,
-    Plum,
-}
-
-impl AccentPreset {
-    fn palette(self) -> AccentPalette {
-        match self {
-            Self::Blue => AccentPalette::DEFAULT,
-            Self::Teal => AccentPalette::from_seed(Argb::from_rgb(0x00, 0x82, 0x72)),
-            Self::Plum => AccentPalette::from_seed(Argb::from_rgb(0x88, 0x17, 0x98)),
-        }
-    }
-}
-
-/// Top-level WinUI 3 Gallery shell view.
+/// Top-level WinUI 3 Gallery application shell view.
 pub struct GalleryShell {
-    active_story: StoryEntry,
+    app_state: Entity<GalleryAppState>,
+    active_route: GalleryRoute,
     active_view: AnyView,
-    sidebar_scroll: ScrollHandle,
-    story_scroll: ScrollHandle,
-    mode: ThemeMode,
-    density: Density,
-    direction: Direction,
-    backdrop: MaterialBackdrop,
-    accent: AccentPreset,
+    history: Vec<GalleryRoute>,
+    last_transition_kind: PageTransitionKind,
+    transition_seq: u64,
+    search_state: Entity<TextBoxState>,
+    content_scroll: ScrollHandle,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl GalleryShell {
-    /// Creates a new Gallery shell opened directly to `initial_story_id` (or `overview`).
+    /// Creates a new Gallery shell opened directly to `initial_route_key` (or [`GalleryRoute::Home`]).
     pub fn new(
-        initial_story_id: Option<&str>,
+        initial_route_key: Option<&str>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let active_story = stories::find_story(initial_story_id);
-        let active_view = (active_story.build)(window, cx);
-        let current = current_winui_theme(window, cx);
+        let app_state = cx.new(|cx| GalleryAppState::from_current_theme(window, cx));
+        let search_state =
+            cx.new(|cx| TextBoxState::new(window, cx).placeholder("Search controls & guidance..."));
+
+        let mut subscriptions = Vec::new();
+        subscriptions.push(cx.observe(&app_state, |_, _, cx| {
+            cx.notify();
+        }));
+        subscriptions.push(cx.subscribe(
+            &search_state,
+            |_this, _state, event: &TextBoxEvent, cx| {
+                if matches!(
+                    event,
+                    TextBoxEvent::Change | TextBoxEvent::Focus | TextBoxEvent::Blur
+                ) {
+                    cx.notify();
+                }
+            },
+        ));
+
+        let active_route = initial_route_key
+            .and_then(GalleryRoute::from_key)
+            .unwrap_or(GalleryRoute::Home);
+
+        let page_ctx = Self::make_page_context(cx.entity().clone(), app_state.clone());
+        let active_view = pages::build_page(active_route, page_ctx, window, cx);
+
         Self {
-            active_story,
+            app_state,
+            active_route,
             active_view,
-            sidebar_scroll: ScrollHandle::new(),
-            story_scroll: ScrollHandle::new(),
-            mode: current.mode(),
-            density: current.layout.density,
-            direction: current.layout.direction,
-            backdrop: current.backdrop,
-            accent: AccentPreset::Blue,
+            history: Vec::new(),
+            last_transition_kind: PageTransitionKind::Entrance,
+            transition_seq: 0,
+            search_state,
+            content_scroll: ScrollHandle::new(),
+            _subscriptions: subscriptions,
         }
     }
 
-    fn apply_theme(&self, cx: &mut Context<Self>) {
-        let theme = WinUiTheme::with_accent(self.mode, self.accent.palette())
-            .backdrop(self.backdrop)
-            .density(self.density)
-            .direction(self.direction);
-        set_winui_theme(theme, cx);
-        cx.notify();
+    fn make_page_context(shell: Entity<Self>, app_state: Entity<GalleryAppState>) -> PageContext {
+        let navigate = Rc::new(
+            move |route: GalleryRoute, window: &mut Window, cx: &mut App| {
+                shell.update(cx, |this, cx| {
+                    this.navigate_to(route, window, cx);
+                });
+            },
+        );
+        PageContext {
+            app_state,
+            navigate,
+        }
     }
 
-    fn select_story(&mut self, entry: StoryEntry, window: &mut Window, cx: &mut Context<Self>) {
-        if self.active_story.meta.id == entry.meta.id {
+    /// Returns the currently active [`GalleryRoute`].
+    pub const fn active_route(&self) -> GalleryRoute {
+        self.active_route
+    }
+
+    /// Returns the navigation back-stack history (oldest to most recent).
+    pub fn history(&self) -> &[GalleryRoute] {
+        &self.history
+    }
+
+    /// Returns `true` when at least one previous route exists on the back stack.
+    pub fn can_go_back(&self) -> bool {
+        !self.history.is_empty()
+    }
+
+    /// Returns the live [`GalleryAppState`] entity shared across Settings and Design Guidance pages.
+    pub const fn app_state(&self) -> &Entity<GalleryAppState> {
+        &self.app_state
+    }
+
+    /// Returns the [`TextBoxState`] driving the NavigationView `AutoSuggestBox` search field.
+    pub const fn search_state(&self) -> &Entity<TextBoxState> {
+        &self.search_state
+    }
+
+    /// Returns the filtered catalog items matching the current search input text.
+    pub fn search_results(&self, cx: &App) -> Vec<&'static CatalogItem> {
+        let query = self.search_state.read(cx).value();
+        search_catalog(query.as_ref())
+    }
+
+    /// Navigates to `route`, pushing the current route onto the back stack and selecting an
+    /// appropriate WinUI 3 [`PageTransitionKind`].
+    pub fn navigate_to(
+        &mut self,
+        route: GalleryRoute,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.active_route == route {
             return;
         }
-        self.active_story = entry;
-        self.active_view = (entry.build)(window, cx);
-        self.story_scroll.set_offset(point(px(0.0), px(0.0)));
+        let previous = self.active_route;
+        self.history.push(previous);
+        let preferred = self.app_state.read(cx).page_transition;
+        let transition_kind = if preferred == PageTransitionKind::Suppress {
+            PageTransitionKind::Suppress
+        } else if route.is_drill_in_from(previous) {
+            PageTransitionKind::DrillIn
+        } else {
+            PageTransitionKind::Entrance
+        };
+        self.swap_route(route, transition_kind, window, cx);
+    }
+
+    /// Pops the most recent route from the navigation back stack and navigates back to it.
+    pub fn go_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(previous) = self.history.pop() else {
+            return;
+        };
+        let preferred = self.app_state.read(cx).page_transition;
+        let transition_kind = if preferred == PageTransitionKind::Suppress {
+            PageTransitionKind::Suppress
+        } else {
+            PageTransitionKind::Entrance
+        };
+        self.swap_route(previous, transition_kind, window, cx);
+    }
+
+    fn swap_route(
+        &mut self,
+        route: GalleryRoute,
+        transition_kind: PageTransitionKind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let page_ctx = Self::make_page_context(cx.entity().clone(), self.app_state.clone());
+        self.active_route = route;
+        self.active_view = pages::build_page(route, page_ctx, window, cx);
+        self.last_transition_kind = transition_kind;
+        self.transition_seq = self.transition_seq.wrapping_add(1);
+        self.content_scroll.set_offset(point(px(0.0), px(0.0)));
         cx.notify();
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn toolbar_button(
-        id: &'static str,
-        a11y_id: &'static str,
-        a11y_label: &'static str,
-        visible_text: &'static str,
-        active: bool,
-        theme: &WinUiTheme,
-        on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> impl IntoElement {
-        let colors = if active {
-            ControlColors::accent(theme, false, false, false)
-        } else {
-            ControlColors::standard(theme, false, false, false)
-        };
-        let hover_colors = if active {
-            ControlColors::accent(theme, true, false, false)
-        } else {
-            ControlColors::standard(theme, true, false, false)
-        };
-        let height = px(theme.layout.metrics().control_height);
-
-        div()
-            .id(id)
-            .role(Role::Button)
-            .aria_label(a11y_label)
-            .accessibility_id(a11y_id)
-            .aria_toggled(if active {
-                Toggled::True
-            } else {
-                Toggled::False
-            })
-            .focusable()
-            .cursor_pointer()
-            .h(height)
-            .px(px(10.0))
-            .rounded(px(4.0))
-            .bg(colors.background)
-            .text_color(colors.foreground)
-            .border(colors.border.stroke_width)
-            .border_color(colors.border.top)
-            .hover(move |s| {
-                s.bg(hover_colors.background)
-                    .text_color(hover_colors.foreground)
-            })
-            .flex()
-            .items_center()
-            .justify_center()
-            .on_click(on_click)
-            .child(visible_text)
+    fn toggle_quick_theme(&mut self, cx: &mut Context<Self>) {
+        self.app_state.update(cx, |state, cx| {
+            let next_mode = match state.mode {
+                ThemeMode::Dark => ThemeMode::Light,
+                ThemeMode::Light | ThemeMode::HighContrast => ThemeMode::Dark,
+            };
+            state.set_mode(next_mode);
+            state.apply(cx);
+            cx.notify();
+        });
     }
 
-    fn action_button(
-        id: &'static str,
-        a11y_id: &'static str,
-        a11y_label: &'static str,
-        visible_text: &'static str,
-        theme: &WinUiTheme,
-        on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> impl IntoElement {
-        let colors = ControlColors::standard(theme, false, false, false);
-        let hover_colors = ControlColors::standard(theme, true, false, false);
-        let height = px(theme.layout.metrics().control_height);
+    fn build_title_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> TitleBar {
+        let theme = (*current_winui_theme(window, cx)).clone();
+        let accent_bg = resolve_color_role(ColorRole::AccentFillDefault, &theme);
+        let accent_fg = resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme);
+        let current_mode = self.app_state.read(cx).mode;
+        let (theme_icon, theme_label) = match current_mode {
+            ThemeMode::Dark => (IconName::LightTheme, "Switch to Light theme"),
+            ThemeMode::Light | ThemeMode::HighContrast => {
+                (IconName::DarkTheme, "Switch to Dark theme")
+            }
+        };
+
+        let badge = div()
+            .id("gallery-titlebar-badge")
+            .px(px(7.0))
+            .py(px(1.0))
+            .rounded_full()
+            .bg(accent_bg)
+            .flex_shrink_0()
+            .child(
+                text_style(div(), TypeRole::Caption, window, cx)
+                    .text_color(accent_fg)
+                    .child("GPUI"),
+            );
+
+        let quick_theme_btn = Button::new("gallery-titlebar-theme-toggle")
+            .subtle()
+            .leading_icon(theme_icon)
+            .accessibility_label(theme_label)
+            .accessibility_id("gallery.shell.titlebar.theme-toggle")
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.toggle_quick_theme(cx);
+            }));
+
+        let titlebar_content = div()
+            .w_full()
+            .flex_row_dir(cx)
+            .items_center()
+            .justify_between()
+            .gap(px(8.0))
+            .child(badge)
+            .child(quick_theme_btn);
+
+        TitleBar::new("gallery-titlebar")
+            .height(TitleBarHeight::Standard)
+            .icon(IconName::AllApps)
+            .title("WinUI 3 Gallery")
+            .show_back_button(true)
+            .back_disabled(!self.can_go_back())
+            .back_accessibility_label("Navigate Back")
+            .back_accessibility_id("gallery.shell.titlebar.back")
+            .on_back(cx.listener(|this, _, window, cx| {
+                this.go_back(window, cx);
+            }))
+            .content(titlebar_content)
+            .caption_accessibility_id("gallery.shell.caption")
+            .accessibility_label("WinUI 3 Gallery Title Bar")
+            .accessibility_id("gallery.shell.titlebar")
+    }
+
+    fn build_search_box(&self, cx: &mut Context<Self>) -> AutoSuggestBox {
+        let query = self.search_state.read(cx).value();
+        let suggestions: Vec<AutoSuggestItem> = search_catalog(query.as_ref())
+            .into_iter()
+            .take(12)
+            .map(|item| {
+                AutoSuggestItem::new(item.id, item.title)
+                    .detail(item.category.title())
+                    .icon(item.icon)
+            })
+            .collect();
+
+        let shell = cx.entity().clone();
+        AutoSuggestBox::new("gallery-search", &self.search_state)
+            .placeholder("Search controls & guidance...")
+            .suggestions(suggestions)
+            .show_no_results(true)
+            .accessibility_label("Search WinUI 3 Gallery")
+            .accessibility_id("gallery.shell.search")
+            .on_suggestion_chosen(
+                cx.listener(move |this, item: &AutoSuggestItem, window, cx| {
+                    if let Some(found) = find_catalog_item(item.id.as_ref()) {
+                        this.navigate_to(found.route, window, cx);
+                    }
+                }),
+            )
+            .on_query_submitted(
+                move |query: SharedString, chosen: Option<&AutoSuggestItem>, window, cx| {
+                    let target = if let Some(item) = chosen {
+                        find_catalog_item(item.id.as_ref()).map(|found| found.route)
+                    } else {
+                        let trimmed = query.trim();
+                        if trimmed.is_empty() {
+                            Some(GalleryRoute::AllControls)
+                        } else {
+                            search_catalog(trimmed)
+                                .into_iter()
+                                .next()
+                                .map(|found| found.route)
+                        }
+                    };
+                    if let Some(route) = target {
+                        shell.update(cx, |this, cx| {
+                            this.navigate_to(route, window, cx);
+                        });
+                    }
+                },
+            )
+    }
+
+    fn build_page_header(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = (*current_winui_theme(window, cx)).clone();
+        let accent_bg = resolve_color_role(ColorRole::AccentFillDefault, &theme);
+        let accent_fg = resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme);
+        let breadcrumbs = self.active_route.breadcrumbs();
+        let header_info = self.active_route.header_info();
+
+        let shell_for_bc = cx.entity().clone();
+        let mut breadcrumb_bar = BreadcrumbBar::new("gallery-breadcrumb")
+            .accessibility_label("Gallery Location")
+            .accessibility_id("gallery.shell.breadcrumb")
+            .on_item_click(move |_idx, key: &SharedString, window, cx| {
+                if let Some(route) = GalleryRoute::from_key(key.as_ref()) {
+                    shell_for_bc.update(cx, |this, cx| {
+                        this.navigate_to(route, window, cx);
+                    });
+                }
+            });
+
+        for entry in breadcrumbs {
+            let key = entry.route.route_key();
+            let mut item = BreadcrumbItem::new(
+                match entry.route {
+                    GalleryRoute::Control(id) => SharedString::new_static(id),
+                    _ => key.clone(),
+                },
+                entry.label,
+            )
+            .accessibility_id(format!("gallery.shell.breadcrumb.{key}"));
+            if let Some(icon) = entry.icon {
+                item = item.icon(icon);
+            }
+            breadcrumb_bar = breadcrumb_bar.item(item);
+        }
+
+        let mut title_cluster = div()
+            .flex_1()
+            .min_w_0()
+            .flex_row_dir(cx)
+            .flex_wrap()
+            .items_center()
+            .gap(px(10.0))
+            .child(TextBlock::title(header_info.title));
+
+        if let Some(badge_label) = header_info.badge {
+            title_cluster = title_cluster.child(
+                div()
+                    .px(px(8.0))
+                    .py(px(2.0))
+                    .rounded_full()
+                    .bg(accent_bg)
+                    .child(
+                        text_style(div(), TypeRole::Caption, window, cx)
+                            .text_color(accent_fg)
+                            .child(badge_label),
+                    ),
+            );
+        }
+
+        let doc_link = header_info.doc_url.map(|url| {
+            HyperlinkButton::new("gallery-page-doc-link", "WinUI 3 Docs")
+                .href(url)
+                .leading_icon(IconName::Book)
+                .trailing_icon(IconName::OpenInNew)
+                .accessibility_label(format!(
+                    "Open WinUI 3 documentation for {}",
+                    header_info.title
+                ))
+                .accessibility_id("gallery.shell.header.docs")
+                .open_with(|href, _, _, cx| {
+                    cx.open_url(href);
+                })
+        });
 
         div()
-            .id(id)
-            .role(Role::Button)
-            .aria_label(a11y_label)
-            .accessibility_id(a11y_id)
-            .focusable()
-            .cursor_pointer()
-            .h(height)
-            .px(px(10.0))
-            .rounded(px(4.0))
-            .bg(colors.background)
-            .text_color(colors.foreground)
-            .border(colors.border.stroke_width)
-            .border_color(colors.border.top)
-            .hover(move |s| {
-                s.bg(hover_colors.background)
-                    .text_color(hover_colors.foreground)
-            })
+            .id("gallery-page-header")
+            .test_support()
+            .w_full()
             .flex()
-            .items_center()
-            .justify_center()
-            .on_click(on_click)
-            .child(visible_text)
+            .flex_col()
+            .gap(px(6.0))
+            .child(breadcrumb_bar)
+            .child(
+                div()
+                    .w_full()
+                    .flex_row_dir(cx)
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.0))
+                    .child(title_cluster)
+                    .children(doc_link),
+            )
+            .child(TextBlock::caption(header_info.subtitle).wrap(true))
+    }
+
+    fn build_navigation_view(&self, window: &mut Window, cx: &mut Context<Self>) -> NavigationView {
+        let design_children = DesignTopic::ALL.iter().copied().map(|topic| {
+            NavigationViewItem::new(topic.id(), topic.title())
+                .icon(topic.icon())
+                .accessibility_id(format!("gallery.shell.nav.{}", topic.id()))
+        });
+
+        let design_group = NavigationViewItem::new("design-guidance", "Design guidance")
+            .icon(IconName::Design)
+            .accessibility_id("gallery.shell.nav.design-guidance")
+            .children(design_children);
+
+        let mut nav = NavigationView::new("gallery-nav-view")
+            .pane_display_mode(NavigationViewPaneDisplayMode::Auto)
+            .open_pane_length(px(280.0))
+            .is_back_button_visible(false)
+            .is_pane_toggle_visible(true)
+            .pane_toggle_accessibility_label("Toggle Navigation Pane")
+            .pane_toggle_accessibility_id("gallery.shell.nav.pane-toggle")
+            .accessibility_label("WinUI 3 Gallery Navigation")
+            .accessibility_id("gallery.shell.nav")
+            .selected_key(self.active_route.nav_selection_key())
+            .search_box(self.build_search_box(cx))
+            .item(
+                NavigationViewItem::new("home", "Home")
+                    .icon(IconName::Home)
+                    .accessibility_id("gallery.shell.nav.home"),
+            )
+            .item(design_group)
+            .item(
+                NavigationViewItem::new("all-controls", "All controls")
+                    .icon(IconName::AllApps)
+                    .info_badge_count(control_count() as i32)
+                    .accessibility_id("gallery.shell.nav.all-controls"),
+            )
+            .item_separator()
+            .item_header("Controls");
+
+        for &category in GalleryCategory::CONTROL_CATEGORIES {
+            nav = nav.item(
+                NavigationViewItem::new(category.id(), category.title())
+                    .icon(category.icon())
+                    .accessibility_id(format!("gallery.shell.nav.{}", category.id())),
+            );
+        }
+
+        let transition_kind = if self.app_state.read(cx).is_reduced_motion() {
+            PageTransitionKind::Suppress
+        } else {
+            self.last_transition_kind
+        };
+        let transition_key = SharedString::from(format!(
+            "{}#{}",
+            self.active_route.route_key(),
+            self.transition_seq
+        ));
+
+        let body = div()
+            .relative()
+            .size_full()
+            .min_h_0()
+            .child(
+                div()
+                    .id("gallery-content-scroll")
+                    .size_full()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.content_scroll)
+                    .pe(px(12.0), cx)
+                    .pb(px(24.0))
+                    .child(
+                        PageTransitionContainer::new(
+                            "gallery-page-transition",
+                            transition_key,
+                            PageTransition::from_kind(transition_kind),
+                            self.active_view.clone(),
+                        )
+                        .animate_on_mount(false)
+                        .w_full(),
+                    ),
+            )
+            .child(ScrollBar::vertical(&self.content_scroll).id("gallery-content-scrollbar"));
+
+        nav.footer_item(
+            NavigationViewItem::new("settings", "Settings")
+                .icon(IconName::Settings)
+                .accessibility_id("gallery.shell.nav.settings"),
+        )
+        .header(self.build_page_header(window, cx))
+        .content(body)
+        .on_select(cx.listener(|this, key: &SharedString, window, cx| {
+            if let Some(route) = GalleryRoute::from_key(key.as_ref()) {
+                this.navigate_to(route, window, cx);
+            }
+        }))
     }
 }
 
 impl Render for GalleryShell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = (*current_winui_theme(window, cx)).clone();
-        let divider = resolve_color_role(ColorRole::DividerStrokeDefault, &theme);
-        let accent_pill = resolve_color_role(ColorRole::AccentFillDefault, &theme);
-        let nav_height = px(theme.layout.metrics().nav_item_height);
-        let active_id = self.active_story.meta.id;
-
-        let sidebar = div()
-            .relative()
-            .w(px(248.0))
-            .h_full()
-            .flex_shrink_0()
-            .border_e(px(1.0), cx)
-            .border_color(divider)
-            .child(
-                div()
-                    .id("gallery-sidebar")
-                    .role(Role::TabList)
-                    .aria_label("Gallery Stories")
-                    .accessibility_id("gallery.shell.sidebar")
-                    .size_full()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.sidebar_scroll)
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.0))
-                    .p(px(12.0))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .flex_shrink_0()
-                            .gap(px(8.0))
-                            .px(px(8.0))
-                            .py(px(6.0))
-                            .child(
-                                Icon::new(IconName::Home)
-                                    .size(px(20.0))
-                                    .color_spec(ColorRole::AccentTextFillPrimary),
-                            )
-                            .child(TextBlock::body_strong("WinUI 3 Gallery")),
-                    )
-                    .children(stories::all_stories().iter().copied().map(|entry| {
-                        let is_selected = entry.meta.id == active_id;
-                        let is_hc = theme.mode() == ThemeMode::HighContrast;
-                        let bg = if is_selected {
-                            resolve_color_role(ColorRole::SubtleFillSecondary, &theme)
-                        } else {
-                            resolve_color_role(ColorRole::SubtleFillTransparent, &theme)
-                        };
-                        let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
-                        let fg_role = if is_selected && is_hc {
-                            ColorRole::TextOnAccentFillPrimary
-                        } else {
-                            ColorRole::TextFillPrimary
-                        };
-                        let fg = resolve_color_role(fg_role, &theme);
-                        let hover_fg = resolve_color_role(
-                            if is_hc {
-                                ColorRole::TextOnAccentFillPrimary
-                            } else {
-                                ColorRole::TextFillPrimary
-                            },
-                            &theme,
-                        );
-                        let pill_color = if is_selected {
-                            if is_hc {
-                                resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme)
-                            } else {
-                                accent_pill
-                            }
-                        } else {
-                            gpui::transparent_black()
-                        };
-                        let border_color = if is_hc && is_selected {
-                            resolve_color_role(ColorRole::ControlStrokeDefault, &theme)
-                        } else {
-                            gpui::transparent_black()
-                        };
-                        let nav_id = SharedString::from(format!("gallery-nav-{}", entry.meta.id));
-                        let nav_a11y_id =
-                            SharedString::from(format!("gallery.shell.nav.{}", entry.meta.id));
-                        let nav_label =
-                            SharedString::from(format!("Navigate: {}", entry.meta.title));
-
-                        div()
-                            .id(nav_id)
-                            .role(Role::Tab)
-                            .aria_label(nav_label)
-                            .accessibility_id(nav_a11y_id)
-                            .aria_selected(is_selected)
-                            .focusable()
-                            .cursor_pointer()
-                            .flex_shrink_0()
-                            .h(nav_height)
-                            .px(px(8.0))
-                            .rounded(px(4.0))
-                            .border_1()
-                            .border_color(border_color)
-                            .bg(bg)
-                            .hover(move |s| s.bg(hover_bg).text_color(hover_fg))
-                            .flex_row_dir(cx)
-                            .items_center()
-                            .gap(px(10.0))
-                            .text_color(fg)
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.select_story(entry, window, cx);
-                            }))
-                            .child(div().w(px(3.0)).h(px(16.0)).rounded(px(2.0)).bg(pill_color))
-                            .child(
-                                Icon::new(entry.meta.icon)
-                                    .filled(is_selected)
-                                    .size(px(16.0))
-                                    .color_spec(fg_role),
-                            )
-                            .child(TextBlock::body(entry.meta.title).color(fg_role))
-                    })),
-            )
-            .child(ScrollBar::vertical(&self.sidebar_scroll).id("gallery-sidebar-scrollbar"));
-
-        let toolbar = div()
-            .id("gallery-toolbar")
-            .w_full()
-            .flex_row_dir(cx)
-            .flex_wrap()
-            .items_center()
-            .gap(px(8.0))
-            .px(px(20.0))
-            .py(px(10.0))
-            .border_b_1()
-            .border_color(divider)
-            .child(Self::toolbar_button(
-                "shell-theme-light",
-                "gallery.shell.theme.light",
-                "Theme Light",
-                "Light",
-                self.mode == ThemeMode::Light,
-                &theme,
-                cx.listener(|this, _, _, cx| {
-                    this.mode = ThemeMode::Light;
-                    this.apply_theme(cx);
-                }),
-            ))
-            .child(Self::toolbar_button(
-                "shell-theme-dark",
-                "gallery.shell.theme.dark",
-                "Theme Dark",
-                "Dark",
-                self.mode == ThemeMode::Dark,
-                &theme,
-                cx.listener(|this, _, _, cx| {
-                    this.mode = ThemeMode::Dark;
-                    this.apply_theme(cx);
-                }),
-            ))
-            .child(Self::toolbar_button(
-                "shell-theme-hc",
-                "gallery.shell.theme.high-contrast",
-                "Theme High Contrast",
-                "High Contrast",
-                self.mode == ThemeMode::HighContrast,
-                &theme,
-                cx.listener(|this, _, _, cx| {
-                    this.mode = ThemeMode::HighContrast;
-                    this.apply_theme(cx);
-                }),
-            ))
-            .child(Self::toolbar_button(
-                "shell-density",
-                "gallery.shell.density",
-                "Toggle Compact Density",
-                if self.density == Density::Compact {
-                    "Compact"
-                } else {
-                    "Standard"
-                },
-                self.density == Density::Compact,
-                &theme,
-                cx.listener(|this, _, _, cx| {
-                    this.density = match this.density {
-                        Density::Standard => Density::Compact,
-                        Density::Compact => Density::Standard,
-                    };
-                    this.apply_theme(cx);
-                }),
-            ))
-            .child(Self::toolbar_button(
-                "shell-direction",
-                "gallery.shell.direction",
-                "Toggle Right to Left",
-                if self.direction == Direction::Rtl {
-                    "RTL"
-                } else {
-                    "LTR"
-                },
-                self.direction == Direction::Rtl,
-                &theme,
-                cx.listener(|this, _, _, cx| {
-                    this.direction = match this.direction {
-                        Direction::Ltr => Direction::Rtl,
-                        Direction::Rtl => Direction::Ltr,
-                    };
-                    this.apply_theme(cx);
-                }),
-            ))
-            .child(Self::toolbar_button(
-                "shell-backdrop",
-                "gallery.shell.backdrop",
-                "Toggle Mica Backdrop",
-                if self.backdrop == MaterialBackdrop::Mica {
-                    "Mica"
-                } else {
-                    "Solid"
-                },
-                self.backdrop == MaterialBackdrop::Mica,
-                &theme,
-                cx.listener(|this, _, _, cx| {
-                    this.backdrop = match this.backdrop {
-                        MaterialBackdrop::Mica => MaterialBackdrop::Solid,
-                        _ => MaterialBackdrop::Mica,
-                    };
-                    this.apply_theme(cx);
-                }),
-            ))
-            .child(Self::toolbar_button(
-                "shell-accent-blue",
-                "gallery.shell.accent.blue",
-                "Accent Blue",
-                "Blue",
-                self.accent == AccentPreset::Blue,
-                &theme,
-                cx.listener(|this, _, _, cx| {
-                    this.accent = AccentPreset::Blue;
-                    this.apply_theme(cx);
-                }),
-            ))
-            .child(Self::toolbar_button(
-                "shell-accent-teal",
-                "gallery.shell.accent.teal",
-                "Accent Teal",
-                "Teal",
-                self.accent == AccentPreset::Teal,
-                &theme,
-                cx.listener(|this, _, _, cx| {
-                    this.accent = AccentPreset::Teal;
-                    this.apply_theme(cx);
-                }),
-            ))
-            .child(Self::toolbar_button(
-                "shell-accent-plum",
-                "gallery.shell.accent.plum",
-                "Accent Plum",
-                "Plum",
-                self.accent == AccentPreset::Plum,
-                &theme,
-                cx.listener(|this, _, _, cx| {
-                    this.accent = AccentPreset::Plum;
-                    this.apply_theme(cx);
-                }),
-            ))
-            .child(Self::action_button(
-                "shell-scroll-down",
-                "gallery.shell.scroll-down",
-                "Scroll Down",
-                "Scroll Down",
-                &theme,
-                cx.listener(|this, _, _, cx| {
-                    let current = this.story_scroll.offset();
-                    let max_y = this.story_scroll.max_offset().y.max(px(0.0));
-                    let next_y = (current.y - px(420.0)).max(-max_y).min(px(0.0));
-                    this.story_scroll.set_offset(point(current.x, next_y));
-                    cx.notify();
-                }),
-            ))
-            .child(Self::action_button(
-                "shell-scroll-top",
-                "gallery.shell.scroll-top",
-                "Scroll Top",
-                "Scroll Top",
-                &theme,
-                cx.listener(|this, _, _, cx| {
-                    this.story_scroll.set_offset(point(px(0.0), px(0.0)));
-                    cx.notify();
-                }),
-            ));
-
-        let main_pane = div()
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .flex()
-            .flex_col()
-            .child(toolbar)
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .child(
-                        div()
-                            .id("gallery-story-scroll")
-                            .size_full()
-                            .min_h_0()
-                            .overflow_y_scroll()
-                            .track_scroll(&self.story_scroll)
-                            .p(px(24.0))
-                            .child(
-                                Surface::layer().padding(px(24.0)).child(
-                                    div()
-                                        .flex()
-                                        .flex_col()
-                                        .gap(px(16.0))
-                                        .child(
-                                            div()
-                                                .flex()
-                                                .flex_col()
-                                                .gap(px(4.0))
-                                                .child(TextBlock::title(
-                                                    self.active_story.meta.title,
-                                                ))
-                                                .child(
-                                                    TextBlock::caption(
-                                                        self.active_story.meta.description,
-                                                    )
-                                                    .wrap(true),
-                                                ),
-                                        )
-                                        .child(self.active_view.clone()),
-                                ),
-                            ),
-                    )
-                    .child(ScrollBar::vertical(&self.story_scroll).id("gallery-story-scrollbar")),
-            );
+        let title_bar = self.build_title_bar(window, cx);
+        let nav_view = self.build_navigation_view(window, cx);
 
         Surface::window_backdrop().child(
             div()
+                .id("gallery-shell-root")
+                .test_support()
+                .accessibility_id("gallery.shell.root")
                 .size_full()
-                .flex_row_dir(cx)
-                .child(sidebar)
-                .child(main_pane),
+                .flex()
+                .flex_col()
+                .overflow_hidden()
+                .child(title_bar)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .w_full()
+                        .px(px(8.0))
+                        .pb(px(8.0))
+                        .flex()
+                        .flex_row()
+                        .items_stretch()
+                        .overflow_hidden()
+                        .child(nav_view),
+                ),
         )
     }
 }
