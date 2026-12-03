@@ -56,6 +56,24 @@ pub use gpui_winui_icons::{IconCategory, IconName, IconVariant, SegoeGlyph};
 #[cfg(feature = "display")]
 pub use gpui_winui_components::display::{Icon, Surface, SurfaceKind, TextBlock};
 
+#[cfg(feature = "color-picker")]
+pub use gpui_winui_extras::color_picker::{ColorChannelMode, ColorPicker, Hsv};
+#[cfg(feature = "date-time")]
+pub use gpui_winui_extras::date_time::{
+    CalendarDatePicker, CalendarSelectionMode, CalendarView, CalendarZoomMode, ClockIdentifier,
+    Date, DatePicker, Time, TimePicker, Weekday,
+};
+#[cfg(feature = "rich-text")]
+pub use gpui_winui_extras::rich_text::{
+    MarkdownView, RichParagraph, RichSpan, RichTextBlock, winui_markdown_style,
+};
+#[cfg(feature = "window-chrome")]
+pub use gpui_winui_extras::window_chrome::{
+    CAPTION_BUTTON_WIDTH, CaptionButtonAction, CaptionButtons, MACOS_TRAFFIC_LIGHT_INSET,
+    TITLE_BAR_COMPACT_HEIGHT, TITLE_BAR_STANDARD_HEIGHT, TitleBar, TitleBarHeight,
+    title_bar_window_options,
+};
+
 /// Initializes `gpui-base`, WinUI 3 theming, installed font caches, and key bindings
 /// for all enabled component families.
 pub fn init(theme: WinUiTheme, cx: &mut gpui::App) {
