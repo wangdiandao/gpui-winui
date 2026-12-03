@@ -1,0 +1,289 @@
+//! Headless GPUI integration tests covering all 9 WinUI 3 Design Guidance pages
+//! (`color`, `typography`, `icons`, `geometry`, `spacing`, `materials`, `motion`,
+//! `elevation`, and `accessibility`) plus the Design Guidance overview page.
+
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::rc::Rc;
+
+use gpui::{
+    AppContext as _, Bounds, Entity, TestAppContext, WindowBounds, WindowOptions, px, size,
+};
+use gpui_winui::{
+    ColorRole, IconCategory, IconName, MaterialBackdrop, Symbol, ThemeMode, WinUiRoot, WinUiTheme,
+    test::TestWindowExt as _, title_bar_window_options,
+};
+use gpui_winui_story::{
+    DesignTopic, GalleryRoute, GalleryShell,
+    pages::design::{
+        color::COLOR_GROUPS,
+        icons::{filter_icons, symbol_for_icon},
+    },
+};
+
+fn gallery_window_options_with_height(height: f32) -> WindowOptions {
+    title_bar_window_options(
+        Some("WinUI 3 Gallery — Design Guidance Tests"),
+        MaterialBackdrop::Mica,
+        WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                gpui::point(px(0.0), px(0.0)),
+                size(px(1360.0), px(height)),
+            ))),
+            ..WindowOptions::default()
+        },
+    )
+}
+
+fn gallery_window_options() -> WindowOptions {
+    gallery_window_options_with_height(920.0)
+}
+
+#[test]
+fn color_groups_partition_all_96_color_roles_without_duplicates() {
+    let mut seen = HashSet::new();
+    for group in COLOR_GROUPS {
+        assert!(
+            !group.roles.is_empty(),
+            "color group {} must not be empty",
+            group.id
+        );
+        for &role in group.roles {
+            assert!(
+                seen.insert(role),
+                "duplicate ColorRole {:?} in group {}",
+                role,
+                group.id
+            );
+        }
+    }
+
+    assert_eq!(
+        seen.len(),
+        ColorRole::ALL.len(),
+        "COLOR_GROUPS must cover every ColorRole in ColorRole::ALL"
+    );
+    for &role in &ColorRole::ALL {
+        assert!(
+            seen.contains(&role),
+            "ColorRole::{role:?} missing from COLOR_GROUPS"
+        );
+    }
+}
+
+#[test]
+fn icons_filter_covers_all_builtin_icons_symbols_and_codepoints() {
+    let all = filter_icons("", None);
+    assert_eq!(all.len(), IconName::ALL.len());
+    assert!(all.len() >= 145);
+
+    let nav_only = filter_icons("", Some(IconCategory::Navigation));
+    assert!(!nav_only.is_empty());
+    assert!(
+        nav_only
+            .iter()
+            .all(|i| i.category() == IconCategory::Navigation)
+    );
+
+    // Search by kebab-case name, Symbol name, and SegoeGlyph hex codepoint.
+    let back_hits = filter_icons("back", None);
+    assert!(back_hits.contains(&IconName::Back));
+
+    let setting_hits = filter_icons("Setting", None);
+    assert!(setting_hits.contains(&IconName::Settings));
+    assert_eq!(symbol_for_icon(IconName::Settings), Some(Symbol::Setting));
+
+    // E80F is SegoeGlyph::HOME.
+    let codepoint_hits = filter_icons("e80f", None);
+    assert!(codepoint_hits.contains(&IconName::Home));
+}
+
+#[gpui::test]
+fn all_nine_design_guidance_pages_and_overview_render_cleanly(cx: &mut TestAppContext) {
+    cx.update(|cx| gpui_winui::init(WinUiTheme::dark(), cx));
+
+    let shell_slot: Rc<RefCell<Option<Entity<GalleryShell>>>> = Rc::new(RefCell::new(None));
+    let shell_init = shell_slot.clone();
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(gallery_window_options(), cx, move |window, cx| {
+                let entity = cx.new(|cx| GalleryShell::new(Some("design-guidance"), window, cx));
+                *shell_init.borrow_mut() = Some(entity.clone());
+                entity
+            })
+        })
+        .expect("open GalleryShell on DesignGuidance");
+
+    let shell = shell_slot
+        .borrow()
+        .clone()
+        .expect("GalleryShell entity captured");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert_eq!(shell.read(cx).active_route(), GalleryRoute::DesignGuidance);
+        assert!(window.try_find("design-overview-infobar").is_some());
+
+        let expected_landmarks: &[(DesignTopic, &str)] = &[
+            (DesignTopic::Color, "design-color-token-browser"),
+            (DesignTopic::Typography, "design-typography-ramp"),
+            (DesignTopic::Icons, "design-icons-browser"),
+            (DesignTopic::Geometry, "design-geometry-nested"),
+            (DesignTopic::Spacing, "design-spacing-density"),
+            (DesignTopic::Materials, "design-materials-themes"),
+            (DesignTopic::Motion, "design-motion-curves"),
+            (DesignTopic::Elevation, "design-elevation-borders"),
+            (DesignTopic::Accessibility, "design-a11y-high-contrast"),
+        ];
+
+        for &(topic, landmark_id) in expected_landmarks {
+            shell.update(cx, |s, cx| {
+                s.navigate_to(GalleryRoute::DesignTopic(topic), window, cx);
+            });
+            window.render_frame(cx);
+            assert_eq!(
+                shell.read(cx).active_route(),
+                GalleryRoute::DesignTopic(topic)
+            );
+            assert!(
+                window.try_find(landmark_id).is_some(),
+                "expected landmark `{landmark_id}` on DesignTopic::{topic:?} page"
+            );
+        }
+
+        // Re-render Accessibility and Spacing under Light and HighContrast modes cleanly.
+        let app_state = shell.read(cx).app_state().clone();
+        for mode in [ThemeMode::Light, ThemeMode::HighContrast] {
+            app_state.update(cx, |s, cx| {
+                s.set_mode(mode);
+                s.apply(cx);
+                cx.notify();
+            });
+            for topic in [DesignTopic::Spacing, DesignTopic::Accessibility] {
+                shell.update(cx, |s, cx| {
+                    s.navigate_to(GalleryRoute::DesignTopic(topic), window, cx);
+                });
+                window.render_frame(cx);
+            }
+        }
+    })
+    .expect("render all 9 Design Guidance pages");
+}
+
+#[gpui::test]
+fn design_icons_search_toggle_inspect_and_copy_work(cx: &mut TestAppContext) {
+    cx.update(|cx| gpui_winui::init(WinUiTheme::light(), cx));
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(gallery_window_options(), cx, |window, cx| {
+                cx.new(|cx| GalleryShell::new(Some("design-icons"), window, cx))
+            })
+        })
+        .expect("open Icons Design Guidance page");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        assert!(window.try_find("design-icons-browser").is_some());
+        assert!(window.try_find("design-icon-tile-home").is_some());
+
+        // Toggle Filled and RTL mirror switches without panicking.
+        window.click("design-icons-filled-toggle", cx);
+        window.render_frame(cx);
+        window.click("design-icons-rtl-toggle", cx);
+        window.render_frame(cx);
+
+        // Select the Home icon tile and copy its Rust snippet to the clipboard.
+        window.click("design-icon-tile-home", cx);
+        window.render_frame(cx);
+        window.click("design-icons-copy-snippet", cx);
+        window.render_frame(cx);
+
+        let copied = cx
+            .read_from_clipboard()
+            .and_then(|item| item.text())
+            .expect("clipboard should contain copied icon snippet");
+        assert!(
+            copied.contains("IconName::Home"),
+            "expected IconName::Home in copied snippet, got: {copied}"
+        );
+        assert!(
+            copied.contains(".filled(true)"),
+            "expected .filled(true) in copied snippet, got: {copied}"
+        );
+    })
+    .expect("exercise Icons page interactions");
+}
+
+#[gpui::test]
+fn design_motion_triggers_and_color_token_copy_work(cx: &mut TestAppContext) {
+    cx.update(|cx| gpui_winui::init(WinUiTheme::dark(), cx));
+
+    let shell_slot: Rc<RefCell<Option<Entity<GalleryShell>>>> = Rc::new(RefCell::new(None));
+    let shell_init = shell_slot.clone();
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(
+                gallery_window_options_with_height(3200.0),
+                cx,
+                move |window, cx| {
+                    let entity = cx.new(|cx| GalleryShell::new(Some("design-motion"), window, cx));
+                    *shell_init.borrow_mut() = Some(entity.clone());
+                    entity
+                },
+            )
+        })
+        .expect("open Motion Design Guidance page");
+
+    let shell = shell_slot
+        .borrow()
+        .clone()
+        .expect("GalleryShell entity captured");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        // Trigger Motion playground animations (curves, spring, page transition, theme transitions,
+        // connected animation, and ReduceMotion comparison).
+        for trigger_id in [
+            "design-motion-trigger-curves",
+            "design-motion-spring-trigger",
+            "motion-page-kind-slide",
+            "motion-tt-entrance",
+            "motion-tt-content",
+            "motion-tt-popup",
+            "motion-tt-reposition",
+            "motion-tt-add",
+            "design-motion-connected-trigger",
+            "design-motion-compare-trigger",
+        ] {
+            assert!(
+                window.try_find(trigger_id).is_some(),
+                "expected Motion control `{trigger_id}`"
+            );
+            window.click(trigger_id, cx);
+            window.render_frame(cx);
+        }
+
+        // Navigate to Color page and copy a semantic token name.
+        shell.update(cx, |s, cx| {
+            s.navigate_to(GalleryRoute::DesignTopic(DesignTopic::Color), window, cx);
+        });
+        window.render_frame(cx);
+
+        let copy_id = "copy-role-winui.sys.color.text-fill-primary";
+        assert!(window.try_find(copy_id).is_some());
+        window.click(copy_id, cx);
+        window.render_frame(cx);
+
+        let copied = cx
+            .read_from_clipboard()
+            .and_then(|item| item.text())
+            .expect("clipboard should contain copied color token name");
+        assert_eq!(copied, ColorRole::TextFillPrimary.name());
+    })
+    .expect("exercise Motion triggers and Color token copy");
+}
