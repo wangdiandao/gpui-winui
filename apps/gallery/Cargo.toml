@@ -20,3 +20,7 @@ gpui.workspace = true
 gpui-base.workspace = true
 gpui-winui = { workspace = true, features = ["full", "extras"] }
 gpui_platform.workspace = true
+
+[dev-dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.15", features = ["test-support"] }
+gpui-winui = { path = "../../crates/winui", features = ["full", "extras", "test-support"] }

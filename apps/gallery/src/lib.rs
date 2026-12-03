@@ -1,12 +1,21 @@
-//! Reusable WinUI 3 Gallery story registry and shell harness (`gpui_winui_story`).
+//! Reusable WinUI 3 Gallery application shell, control catalog, `ControlExample` showcase card,
+//! page router, and story registry (`gpui_winui_story`).
 #![warn(missing_docs)]
 #![deny(rustdoc::broken_intra_doc_links)]
 
+pub mod catalog;
+pub mod control_example;
+pub mod pages;
 pub mod shell;
 pub mod stories;
 
 use gpui::{AnyView, App, Window};
 use gpui_winui::IconName;
+
+pub use catalog::{CatalogItem, DesignTopic, GalleryCategory};
+pub use control_example::{ControlExample, RelatedControl};
+pub use pages::{AccentPreset, AppThemePreference, GalleryAppState, GalleryRoute, PageContext};
+pub use shell::GalleryShell;
 
 /// Static metadata describing one interactive Gallery story.
 #[derive(Clone, Copy, Debug)]
