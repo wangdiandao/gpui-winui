@@ -46,9 +46,9 @@ When references disagree or leave desktop details implicit, resolve them in the 
 | WinUI Control Templates | VisualStateManager transitions, pointer/focus/disabled states, and part measurements per control. | [`microsoft/microsoft-ui-xaml` · `controls/dev/`](https://github.com/microsoft/microsoft-ui-xaml/tree/main/controls/dev) |
 | WinUI 3 Gallery | Interactive control catalog, Windows 11 layout idioms, and live visual verification reference. | [`microsoft/WinUI-Gallery`](https://github.com/microsoft/WinUI-Gallery) |
 | Windows Community Toolkit | `SettingsCard` and `SettingsExpander` desktop settings control patterns. | [`CommunityToolkit/Windows`](https://github.com/CommunityToolkit/Windows) |
-| Fluent UI System Icons | MIT-licensed Regular and Filled SVG icons for cross-platform icon rendering without redistributing Windows system fonts. | [`microsoft/fluentui-system-icons`](https://github.com/microsoft/fluentui-system-icons) |
+| Fluent UI System Icons | Fluent 20×20 Regular/Filled design language reference; `crates/icons` embeds clean-room Rust SVG paths (Apache-2.0) plus official `Segoe Fluent Icons` / WinUI 3 `Symbol` codepoint mappings without redistributing proprietary Windows fonts. | [`microsoft/fluentui-system-icons`](https://github.com/microsoft/fluentui-system-icons) |
 
-When adopting numeric tables into `tokens/winui.json` or bundling icon SVGs, record the exact commit SHA and file checksums in the token data file and asset manifests.
+When adopting numeric tables into `tokens/winui.json` or vendoring external icon SVGs verbatim, record the exact commit SHA and file checksums in the token data file and asset manifests. Clean-room geometric SVGs authored directly in `crates/icons/src/svg/` do not copy upstream SVG binaries and carry their provenance directly in `crates/icons/src/lib.rs`.
 
 <a id="gpui-与-base"></a>
 

@@ -51,7 +51,7 @@ pub use gpui_winui_foundation::{
     sync_system_reduce_motion, system_accent_palette, system_high_contrast, system_theme_mode,
     window_winui_theme, winui_strings, winui_theme,
 };
-pub use gpui_winui_icons::{IconCategory, IconName, IconVariant, SegoeGlyph};
+pub use gpui_winui_icons::{IconCategory, IconName, IconVariant, SegoeGlyph, Symbol};
 
 #[cfg(feature = "actions")]
 pub use gpui_winui_components::actions::{
@@ -61,7 +61,7 @@ pub use gpui_winui_components::actions::{
 
 #[cfg(feature = "display")]
 pub use gpui_winui_components::display::{
-    FontIcon, Icon, PathIcon, Surface, SurfaceKind, TextBlock, TextTrimming,
+    BitmapIcon, FontIcon, Icon, PathIcon, Surface, SurfaceKind, SymbolIcon, TextBlock, TextTrimming,
 };
 
 #[cfg(feature = "selection")]

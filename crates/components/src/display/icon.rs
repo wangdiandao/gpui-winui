@@ -1,15 +1,16 @@
 use std::{rc::Rc, sync::Arc};
 
 use gpui::{
-    App, Bounds, ElementId, Font, FontFallbacks, Hsla, InteractiveElement, IntoElement,
-    ParentElement, Path, PathBuilder, Pixels, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement, Styled, Transformation, Window, canvas, div, point, px, size, svg,
+    AnyElement, App, Bounds, ElementId, Font, FontFallbacks, Hsla, ImageSource, InteractiveElement,
+    IntoElement, ObjectFit, ParentElement, Path, PathBuilder, Pixels, RenderOnce, Role,
+    SharedString, StatefulInteractiveElement, Styled, StyledImage as _, Transformation, Window,
+    canvas, div, img, point, px, size, svg,
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_foundation::{
     ColorRole, ColorSpec, Direction, current_winui_theme, resolve_color_role, resolve_color_spec,
 };
-use gpui_winui_icons::{IconName, IconVariant, SegoeGlyph};
+use gpui_winui_icons::{IconName, IconVariant, SegoeGlyph, Symbol};
 
 /// Renders a Fluent UI System Icon SVG or custom embedded SVG bytes.
 ///
@@ -163,6 +164,21 @@ impl RenderOnce for Icon {
 ///
 /// Use [`SegoeGlyph`] constants for official Windows 11 symbol codepoints, or pass any Unicode
 /// `char` with a custom `.font_family(...)`. Decorative unless `.label(id, name)` is set.
+///
+/// # RTL Mirroring
+///
+/// When `.mirror_in_rtl(true)` is enabled in an RTL window:
+/// 1. If the glyph has an official mirrored `Segoe Fluent Icons` counterpart in
+///    [`SegoeGlyph::mirrored_rtl`] (for example, `Back` ↔ `Forward`, `ChevronLeft` ↔
+///    `ChevronRight`, `BulletList` ↔ `BulletedListMirrored`, `Send` ↔ `SendMirrored`),
+///    that mirrored glyph codepoint is rendered natively.
+/// 2. Otherwise, for `Segoe Fluent Icons` / `Segoe MDL2 Assets` glyphs that map to a built-in
+///    [`IconName`] via [`IconName::from_segoe_glyph`], `FontIcon` renders the horizontally
+///    mirrored Fluent SVG (`Transformation::scale(size(-1.0, 1.0))`) so directional icons
+///    such as `Volume` or `Share` still mirror accurately.
+/// 3. For custom third-party glyph fonts without a mirrored codepoint mapping, GPUI's
+///    `Window::paint_glyph` does not currently accept an arbitrary horizontal transform matrix,
+///    so the original glyph is rendered directly.
 #[derive(IntoElement)]
 pub struct FontIcon {
     glyph: SharedString,
@@ -247,36 +263,333 @@ impl FontIcon {
         self.accessibility_id = Some(id.into());
         self
     }
+
+    /// Resolves the glyph string that will be rendered for the given layout [`Direction`],
+    /// applying official [`SegoeGlyph::mirrored_rtl`] substitution when [`Self::mirror_in_rtl`]
+    /// is enabled in RTL.
+    #[must_use]
+    pub fn resolved_glyph(&self, direction: Direction) -> SharedString {
+        if self.mirror_in_rtl
+            && direction == Direction::Rtl
+            && let Some(single) = self.single_char()
+            && let Some(mirrored) = SegoeGlyph::mirrored_rtl(single)
+        {
+            return SharedString::from(mirrored.to_string());
+        }
+        self.glyph.clone()
+    }
+
+    fn single_char(&self) -> Option<char> {
+        let mut chars = self.glyph.chars();
+        let first = chars.next()?;
+        chars.next().is_none().then_some(first)
+    }
+
+    fn is_segoe_symbol_font(&self) -> bool {
+        self.font_family.as_ref() == SegoeGlyph::FONT_FAMILY
+            || self.font_family.as_ref() == SegoeGlyph::FALLBACK_FONT_FAMILY
+    }
 }
 
 impl RenderOnce for FontIcon {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
-        let font = Font {
-            family: self.font_family,
-            features: Default::default(),
-            fallbacks: Some(FontFallbacks::from_fonts(vec![
-                SegoeGlyph::FALLBACK_FONT_FAMILY.to_owned(),
-            ])),
-            weight: Default::default(),
-            style: Default::default(),
+        let direction = theme.layout.direction;
+        let should_mirror = self.mirror_in_rtl && direction == Direction::Rtl;
+
+        let graphic: AnyElement = if should_mirror
+            && let Some(single) = self.single_char()
+            && SegoeGlyph::mirrored_rtl(single).is_none()
+            && self.is_segoe_symbol_font()
+            && let Some(icon_name) = IconName::from_segoe_glyph(single)
+        {
+            let color = self
+                .custom_color
+                .or_else(|| self.color.map(|spec| resolve_color_spec(spec, &theme)))
+                .unwrap_or_else(|| resolve_color_role(ColorRole::TextFillPrimary, &theme));
+            svg()
+                .data(icon_name.svg_bytes(false))
+                .size(self.size)
+                .flex_shrink_0()
+                .text_color(color)
+                .with_transformation(Transformation::scale(size(-1.0, 1.0)))
+                .into_any_element()
+        } else {
+            let rendered_glyph = self.resolved_glyph(direction);
+            let font = Font {
+                family: self.font_family,
+                features: Default::default(),
+                fallbacks: Some(FontFallbacks::from_fonts(vec![
+                    SegoeGlyph::FALLBACK_FONT_FAMILY.to_owned(),
+                ])),
+                weight: Default::default(),
+                style: Default::default(),
+            };
+
+            let mut glyph_el = div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .flex_shrink_0()
+                .size(self.size)
+                .font(font)
+                .text_size(self.size)
+                .line_height(self.size)
+                .child(rendered_glyph);
+
+            if let Some(color) = self.custom_color {
+                glyph_el = glyph_el.text_color(color);
+            } else if let Some(spec) = self.color {
+                glyph_el = glyph_el.text_color(resolve_color_spec(spec, &theme));
+            }
+            glyph_el.into_any_element()
         };
 
-        let mut glyph_el = div()
-            .flex()
-            .items_center()
-            .justify_center()
-            .flex_shrink_0()
-            .size(self.size)
-            .font(font)
-            .text_size(self.size)
-            .line_height(self.size)
-            .child(self.glyph);
+        if let Some((id, label)) = self.label {
+            let mut host = div()
+                .id(id)
+                .test_support()
+                .role(Role::Image)
+                .aria_label(label)
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(self.size)
+                .child(graphic);
+            if let Some(a11y_id) = self.accessibility_id {
+                host = host.accessibility_id(a11y_id);
+            }
+            host.into_any_element()
+        } else {
+            graphic
+        }
+    }
+}
 
-        if let Some(color) = self.custom_color {
-            glyph_el = glyph_el.text_color(color);
-        } else if let Some(spec) = self.color {
-            glyph_el = glyph_el.text_color(resolve_color_spec(spec, &theme));
+/// Renders a standard WinUI 3 [`Symbol`] icon (`Microsoft.UI.Xaml.Controls.SymbolIcon`).
+///
+/// By default, `SymbolIcon` renders the corresponding cross-platform Fluent SVG via [`Icon`]
+/// so it displays consistently on Windows, macOS, and Linux without bundling proprietary fonts.
+/// Call `.use_system_font(true)` to render via [`FontIcon`] against the Windows
+/// `Segoe Fluent Icons` system font instead. Automatically mirrors directional symbols in RTL
+/// layouts unless explicitly overridden via `.mirror_in_rtl(...)`.
+#[derive(IntoElement)]
+pub struct SymbolIcon {
+    symbol: Symbol,
+    variant: IconVariant,
+    size: Pixels,
+    color: Option<ColorSpec>,
+    custom_color: Option<Hsla>,
+    use_system_font: bool,
+    mirror_in_rtl: Option<bool>,
+    label: Option<(ElementId, SharedString)>,
+    accessibility_id: Option<SharedString>,
+}
+
+impl SymbolIcon {
+    /// Creates a [`SymbolIcon`] from a standard WinUI 3 [`Symbol`].
+    pub fn new(symbol: Symbol) -> Self {
+        Self {
+            symbol,
+            variant: IconVariant::Regular,
+            size: px(16.0),
+            color: None,
+            custom_color: None,
+            use_system_font: false,
+            mirror_in_rtl: None,
+            label: None,
+            accessibility_id: None,
+        }
+    }
+
+    /// Selects the Filled (`true`) or Regular (`false`) Fluent SVG variant (ignored when
+    /// [`Self::use_system_font`] is `true`).
+    pub fn filled(mut self, filled: bool) -> Self {
+        self.variant = if filled {
+            IconVariant::Filled
+        } else {
+            IconVariant::Regular
+        };
+        self
+    }
+
+    /// Sets the square logical icon size in effective pixels (defaults to `16 epx`).
+    pub fn size(mut self, size: impl Into<Pixels>) -> Self {
+        self.size = size.into();
+        self
+    }
+
+    /// Sets a semantic [`ColorRole`] or [`ColorSpec`] tint for this symbol.
+    pub fn color_spec(mut self, color: impl Into<ColorSpec>) -> Self {
+        self.color = Some(color.into());
+        self.custom_color = None;
+        self
+    }
+
+    /// Sets an explicit GPUI [`Hsla`] tint color for this symbol.
+    pub fn color(mut self, color: impl Into<Hsla>) -> Self {
+        self.custom_color = Some(color.into());
+        self.color = None;
+        self
+    }
+
+    /// When `true`, renders the symbol through [`FontIcon`] using `Segoe Fluent Icons`
+    /// instead of the embedded cross-platform Fluent SVG catalog (defaults to `false`).
+    pub fn use_system_font(mut self, use_system_font: bool) -> Self {
+        self.use_system_font = use_system_font;
+        self
+    }
+
+    /// Explicitly enables or disables horizontal mirroring in RTL layouts.
+    pub fn mirror_in_rtl(mut self, mirror: bool) -> Self {
+        self.mirror_in_rtl = Some(mirror);
+        self
+    }
+
+    /// Promotes this symbol icon from decorative to a semantic `Role::Image` accessibility node.
+    pub fn label(mut self, id: impl Into<ElementId>, name: impl Into<SharedString>) -> Self {
+        self.label = Some((id.into(), name.into()));
+        self
+    }
+
+    /// Sets the Windows UIA `AutomationId` when [`Self::label`] is also configured.
+    pub fn accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
+        self.accessibility_id = Some(id.into());
+        self
+    }
+}
+
+impl RenderOnce for SymbolIcon {
+    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+        let mirror = self
+            .mirror_in_rtl
+            .unwrap_or_else(|| self.symbol.default_mirror_in_rtl());
+
+        if self.use_system_font {
+            let mut icon = FontIcon::new(self.symbol.segoe_glyph())
+                .size(self.size)
+                .mirror_in_rtl(mirror);
+            if let Some(color) = self.custom_color {
+                icon = icon.color(color);
+            } else if let Some(spec) = self.color {
+                icon = icon.color_spec(spec);
+            }
+            if let Some((id, label)) = self.label {
+                icon = icon.label(id, label);
+            }
+            if let Some(a11y_id) = self.accessibility_id {
+                icon = icon.accessibility_id(a11y_id);
+            }
+            icon.into_any_element()
+        } else {
+            let mut icon = Icon::new(self.symbol.icon_name())
+                .filled(self.variant.is_filled())
+                .size(self.size)
+                .mirror_in_rtl(mirror);
+            if let Some(color) = self.custom_color {
+                icon = icon.color(color);
+            } else if let Some(spec) = self.color {
+                icon = icon.color_spec(spec);
+            }
+            if let Some((id, label)) = self.label {
+                icon = icon.label(id, label);
+            }
+            if let Some(a11y_id) = self.accessibility_id {
+                icon = icon.accessibility_id(a11y_id);
+            }
+            icon.into_any_element()
+        }
+    }
+}
+
+type FallbackFactory = Box<dyn Fn() -> AnyElement + 'static>;
+
+/// Renders a raster bitmap icon (`Microsoft.UI.Xaml.Controls.BitmapIcon`) from any GPUI
+/// [`ImageSource`] (URI, file path, embedded [`gpui::Image`], or [`gpui::RenderImage`]).
+///
+/// Matches WinUI 3's `ShowAsMonochrome` default (`true`): when `show_as_monochrome` is `true`,
+/// renders the bitmap in monochrome via GPUI's `StyledImage::grayscale(true)` shader path;
+/// when `false`, renders the bitmap in full original color. Decorative unless `.label(id, name)`
+/// is set.
+///
+/// # GPUI Adaptation
+///
+/// GPUI's `PolychromeSprite` pipeline supports grayscale desaturation (`grayscale(true)`) rather
+/// than arbitrary foreground alpha-mask recoloring of raster bitmaps. For vector icons that need
+/// exact theme foreground color tinting, prefer [`Icon`] or [`SymbolIcon`].
+#[derive(IntoElement)]
+pub struct BitmapIcon {
+    source: ImageSource,
+    show_as_monochrome: bool,
+    size: Pixels,
+    object_fit: ObjectFit,
+    fallback: Option<FallbackFactory>,
+    label: Option<(ElementId, SharedString)>,
+    accessibility_id: Option<SharedString>,
+}
+
+impl BitmapIcon {
+    /// Creates a [`BitmapIcon`] from any GPUI [`ImageSource`] with `show_as_monochrome` enabled
+    /// by default (matching WinUI 3 `BitmapIcon.ShowAsMonochrome`).
+    pub fn new(source: impl Into<ImageSource>) -> Self {
+        Self {
+            source: source.into(),
+            show_as_monochrome: true,
+            size: px(16.0),
+            object_fit: ObjectFit::Contain,
+            fallback: None,
+            label: None,
+            accessibility_id: None,
+        }
+    }
+
+    /// Controls whether the bitmap renders as monochrome (`true`, default) or full color (`false`).
+    pub fn show_as_monochrome(mut self, monochrome: bool) -> Self {
+        self.show_as_monochrome = monochrome;
+        self
+    }
+
+    /// Sets the square logical icon size in effective pixels (defaults to `16 epx`).
+    pub fn size(mut self, size: impl Into<Pixels>) -> Self {
+        self.size = size.into();
+        self
+    }
+
+    /// Sets how the bitmap fits inside its icon box (defaults to [`ObjectFit::Contain`]).
+    pub fn object_fit(mut self, fit: ObjectFit) -> Self {
+        self.object_fit = fit;
+        self
+    }
+
+    /// Sets an optional fallback element rendered if the image source fails to load.
+    pub fn fallback(mut self, fallback: impl Fn() -> AnyElement + 'static) -> Self {
+        self.fallback = Some(Box::new(fallback));
+        self
+    }
+
+    /// Promotes this bitmap icon from decorative to a semantic `Role::Image` accessibility node.
+    pub fn label(mut self, id: impl Into<ElementId>, name: impl Into<SharedString>) -> Self {
+        self.label = Some((id.into(), name.into()));
+        self
+    }
+
+    /// Sets the Windows UIA `AutomationId` when [`Self::label`] is also configured.
+    pub fn accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
+        self.accessibility_id = Some(id.into());
+        self
+    }
+}
+
+impl RenderOnce for BitmapIcon {
+    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+        let mut graphic = img(self.source)
+            .size(self.size)
+            .flex_shrink_0()
+            .object_fit(self.object_fit)
+            .grayscale(self.show_as_monochrome);
+
+        if let Some(fallback) = self.fallback {
+            graphic = graphic.with_fallback(fallback);
         }
 
         if let Some((id, label)) = self.label {
@@ -289,13 +602,13 @@ impl RenderOnce for FontIcon {
                 .items_center()
                 .justify_center()
                 .size(self.size)
-                .child(glyph_el);
+                .child(graphic);
             if let Some(a11y_id) = self.accessibility_id {
                 host = host.accessibility_id(a11y_id);
             }
             host.into_any_element()
         } else {
-            glyph_el.into_any_element()
+            graphic.into_any_element()
         }
     }
 }
