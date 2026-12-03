@@ -72,6 +72,56 @@ fn elevation_borders_and_backdrop_fallback_rules() {
     );
     assert!(!hc_mica.uses_native_dwm);
     assert!(hc_mica.border.is_some());
+
+    // High Contrast hovered/pressed standard & subtle controls pair Highlight with HighlightText.
+    let hc_subtle_hover = gpui_winui_foundation::ControlColors::subtle(&hc, true, false, false);
+    assert_eq!(
+        hsla_to_argb(hc_subtle_hover.background),
+        hc.color(ColorRole::SubtleFillSecondary)
+    );
+    assert_eq!(
+        hsla_to_argb(hc_subtle_hover.foreground),
+        hc.color(ColorRole::TextOnAccentFillPrimary)
+    );
+    assert!(
+        hsla_to_argb(hc_subtle_hover.foreground)
+            .contrast_ratio(hsla_to_argb(hc_subtle_hover.background))
+            >= 7.0
+    );
+
+    let hc_std_hover = gpui_winui_foundation::ControlColors::standard(&hc, true, false, false);
+    assert_eq!(
+        hsla_to_argb(hc_std_hover.foreground),
+        hc.color(ColorRole::TextOnAccentFillPrimary)
+    );
+}
+
+#[gpui::test]
+fn dark_theme_on_light_os_window_uses_opaque_dark_backdrop_fallback(cx: &mut TestAppContext) {
+    cx.update(|cx| WinUiRoot::init(WinUiTheme::dark(), cx));
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, |_, cx| {
+                cx.new(|_| ScopeProbe {
+                    outer: Rc::new(RefCell::new(None)),
+                    inner: Rc::new(RefCell::new(None)),
+                })
+            })
+        })
+        .expect("open window");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        let dark = WinUiTheme::dark().backdrop(MaterialBackdrop::Mica);
+        let resolved = Backdrop::resolve_window(&dark, window);
+        // Test window defaults to Light appearance; Dark theme must NOT stay transparent over Light DWM.
+        assert!(!resolved.uses_native_dwm);
+        assert_eq!(
+            hsla_to_argb(resolved.fill),
+            dark.color(ColorRole::SolidBackgroundFillBase)
+        );
+        let _ = cx;
+    })
+    .unwrap();
 }
 
 #[test]

@@ -8,7 +8,7 @@ use gpui_winui_theme::{
     WinUiTheme,
 };
 
-use crate::root::default_material_context;
+use crate::root::{default_material_context, window_material_context};
 
 /// WinUI 3 outer keyboard focus stroke width (`2 epx`).
 pub const FOCUS_STROKE_OUTER_WIDTH: Pixels = px(2.0);
@@ -350,6 +350,8 @@ pub struct ControlColors {
 impl ControlColors {
     /// Standard WinUI control colors (`ControlFill*`, `TextFill*`, `ControlElevationBorder`) for rest/hover/press/disabled.
     pub fn standard(theme: &WinUiTheme, hovered: bool, pressed: bool, disabled: bool) -> Self {
+        let hc_active =
+            theme.mode() == ThemeMode::HighContrast && (hovered || pressed) && !disabled;
         let (bg, fg, sec, flattened) = if disabled {
             (
                 ColorRole::ControlFillDisabled,
@@ -360,15 +362,31 @@ impl ControlColors {
         } else if pressed {
             (
                 ColorRole::ControlFillTertiary,
-                ColorRole::TextFillSecondary,
-                ColorRole::TextFillTertiary,
+                if hc_active {
+                    ColorRole::TextOnAccentFillPrimary
+                } else {
+                    ColorRole::TextFillSecondary
+                },
+                if hc_active {
+                    ColorRole::TextOnAccentFillPrimary
+                } else {
+                    ColorRole::TextFillTertiary
+                },
                 true,
             )
         } else if hovered {
             (
                 ColorRole::ControlFillSecondary,
-                ColorRole::TextFillPrimary,
-                ColorRole::TextFillSecondary,
+                if hc_active {
+                    ColorRole::TextOnAccentFillPrimary
+                } else {
+                    ColorRole::TextFillPrimary
+                },
+                if hc_active {
+                    ColorRole::TextOnAccentFillPrimary
+                } else {
+                    ColorRole::TextFillSecondary
+                },
                 false,
             )
         } else {
@@ -428,6 +446,8 @@ impl ControlColors {
 
     /// Subtle/borderless WinUI control colors (`SubtleFill*`).
     pub fn subtle(theme: &WinUiTheme, hovered: bool, pressed: bool, disabled: bool) -> Self {
+        let hc_active =
+            theme.mode() == ThemeMode::HighContrast && (hovered || pressed) && !disabled;
         let (bg, fg, sec) = if disabled {
             (
                 ColorRole::SubtleFillDisabled,
@@ -437,14 +457,30 @@ impl ControlColors {
         } else if pressed {
             (
                 ColorRole::SubtleFillTertiary,
-                ColorRole::TextFillSecondary,
-                ColorRole::TextFillTertiary,
+                if hc_active {
+                    ColorRole::TextOnAccentFillPrimary
+                } else {
+                    ColorRole::TextFillSecondary
+                },
+                if hc_active {
+                    ColorRole::TextOnAccentFillPrimary
+                } else {
+                    ColorRole::TextFillTertiary
+                },
             )
         } else if hovered {
             (
                 ColorRole::SubtleFillSecondary,
-                ColorRole::TextFillPrimary,
-                ColorRole::TextFillSecondary,
+                if hc_active {
+                    ColorRole::TextOnAccentFillPrimary
+                } else {
+                    ColorRole::TextFillPrimary
+                },
+                if hc_active {
+                    ColorRole::TextOnAccentFillPrimary
+                } else {
+                    ColorRole::TextFillSecondary
+                },
             )
         } else {
             (
@@ -525,7 +561,7 @@ impl Backdrop {
     /// tokens (`SolidBackgroundFillBase` / `BaseAlt` / `SystemColorWindow`) when inactive,
     /// in High Contrast, when transparency is disabled, or on non-Windows platforms.
     pub fn resolve_window(theme: &WinUiTheme, window: &Window) -> ResolvedBackdrop {
-        let context = default_material_context(window.is_window_active());
+        let context = window_material_context(theme, window);
         Self::resolve(theme.backdrop, theme, context)
     }
 

@@ -69,8 +69,10 @@ impl WinUiRoot {
         }
         let active_theme = cx.global::<ActiveWinUiTheme>().0.clone();
         if options.window_background == WindowBackgroundAppearance::Opaque {
-            options.window_background =
-                preferred_window_background(&active_theme, default_material_context(true));
+            let mut ctx = default_material_context(true);
+            ctx.native_backdrop_supported = ctx.native_backdrop_supported
+                && appearance_matches_theme_polarity(&active_theme, cx.window_appearance());
+            options.window_background = preferred_window_background(&active_theme, ctx);
         }
 
         cx.open_window(options, move |window, cx| {
@@ -98,6 +100,42 @@ impl WinUiRoot {
         build_theme: impl FnMut(ThemeMode) -> WinUiTheme + 'static,
     ) -> Subscription {
         observe_window_system_theme(window, cx, build_theme)
+    }
+}
+
+pub(crate) fn appearance_matches_theme_polarity(
+    theme: &WinUiTheme,
+    appearance: gpui::WindowAppearance,
+) -> bool {
+    matches!(
+        (theme.mode(), appearance),
+        (
+            ThemeMode::Light,
+            gpui::WindowAppearance::Light | gpui::WindowAppearance::VibrantLight,
+        ) | (
+            ThemeMode::Dark,
+            gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark,
+        )
+    )
+}
+
+/// Returns whether `theme.mode()` matches the OS light/dark polarity reported by `window.appearance()`.
+///
+/// When an application overrides Light↔Dark independently of the OS setting (for example,
+/// selecting Dark mode while Windows is in Light mode), native Windows DWM Mica may retain
+/// the OS light wallpaper tint; falling back to WinUI's official tinted solid backdrop
+/// (`SolidBackgroundFillBase` / `BaseAlt`) guarantees full text legibility in every mode.
+pub(crate) fn window_matches_theme_polarity(theme: &WinUiTheme, window: &Window) -> bool {
+    appearance_matches_theme_polarity(theme, window.appearance())
+}
+
+/// Computes the runtime [`MaterialContext`] for `window` and `theme`.
+pub(crate) fn window_material_context(theme: &WinUiTheme, window: &Window) -> MaterialContext {
+    MaterialContext {
+        active_window: window.is_window_active(),
+        transparency_enabled: system_transparency_enabled(),
+        native_backdrop_supported: cfg!(target_os = "windows")
+            && window_matches_theme_polarity(theme, window),
     }
 }
 
@@ -136,7 +174,7 @@ pub(crate) fn preferred_window_background(
 /// resets `DWMWA_SYSTEMBACKDROP_TYPE` to `DWMSBT_NONE` when falling back to `Opaque`, and syncs
 /// `DWMWA_USE_IMMERSIVE_DARK_MODE` to match `theme.mode()`.
 pub fn apply_window_backdrop(theme: &WinUiTheme, window: &Window) {
-    let context = default_material_context(window.is_window_active());
+    let context = window_material_context(theme, window);
     let appearance = preferred_window_background(theme, context);
     window.set_background_appearance(appearance);
 
@@ -268,17 +306,23 @@ fn apply_winui_theme(theme: WinUiTheme, project_metrics: bool, cx: &mut App) {
     refresh_inherited_windows(&theme_rc, cx);
 }
 
-fn refresh_inherited_windows(theme: &WinUiTheme, cx: &mut App) {
+fn refresh_inherited_windows(theme: &Rc<WinUiTheme>, cx: &mut App) {
     let overridden: Vec<WindowId> = cx
         .try_global::<WindowWinUiThemes>()
         .map(|themes| themes.0.keys().copied().collect())
         .unwrap_or_default();
-    for handle in cx.windows() {
-        if !overridden.contains(&handle.window_id()) {
-            let _ = handle.update(cx, |_, window, _| {
-                apply_window_backdrop(theme, window);
-                window.refresh();
-            });
+    let theme = theme.clone();
+    // Defer window updates so calling `set_winui_theme` inside a window event handler
+    // does not fail on a reentrant window borrow before syncing DWM backdrop/dark mode.
+    cx.defer(move |cx| {
+        for handle in cx.windows() {
+            if !overridden.contains(&handle.window_id()) {
+                let _ = handle.update(cx, |_, window, _| {
+                    apply_window_backdrop(&theme, window);
+                    window.refresh();
+                });
+            }
         }
-    }
+    });
+    cx.refresh_windows();
 }

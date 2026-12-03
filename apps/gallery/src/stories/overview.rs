@@ -134,6 +134,14 @@ impl Render for OverviewStory {
                                     .flex_wrap()
                                     .gap(px(12.0))
                                     .children(preview_icons.into_iter().map(|(name, icon)| {
+                                        let chip_bg = resolve_color_role(
+                                            ColorRole::CardBackgroundFillSecondary,
+                                            &theme,
+                                        );
+                                        let chip_border = resolve_color_role(
+                                            ColorRole::ControlStrokeDefault,
+                                            &theme,
+                                        );
                                         div()
                                             .flex()
                                             .items_center()
@@ -141,10 +149,9 @@ impl Render for OverviewStory {
                                             .px(px(8.0))
                                             .py(px(6.0))
                                             .rounded(px(4.0))
-                                            .bg(resolve_color_role(
-                                                ColorRole::SubtleFillSecondary,
-                                                &theme,
-                                            ))
+                                            .border_1()
+                                            .border_color(chip_border)
+                                            .bg(chip_bg)
                                             .child(Icon::new(icon).size(px(18.0)))
                                             .child(Icon::new(icon).filled(true).size(px(18.0)))
                                             .child(TextBlock::caption(name))

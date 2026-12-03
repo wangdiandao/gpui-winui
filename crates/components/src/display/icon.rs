@@ -124,12 +124,15 @@ impl RenderOnce for Icon {
         let should_mirror = theme.layout.direction == Direction::Rtl
             && self.mirror_in_rtl.unwrap_or(default_mirror);
 
-        let mut graphic = svg().data(bytes).size(self.size).flex_shrink_0();
-        if let Some(color) = self.custom_color {
-            graphic = graphic.text_color(color);
-        } else if let Some(spec) = self.color {
-            graphic = graphic.text_color(resolve_color_spec(spec, &theme));
-        }
+        let color = self
+            .custom_color
+            .or_else(|| self.color.map(|spec| resolve_color_spec(spec, &theme)))
+            .unwrap_or_else(|| resolve_color_role(ColorRole::TextFillPrimary, &theme));
+        let mut graphic = svg()
+            .data(bytes)
+            .size(self.size)
+            .flex_shrink_0()
+            .text_color(color);
         if should_mirror {
             graphic = graphic.with_transformation(Transformation::scale(size(-1.0, 1.0)));
         }

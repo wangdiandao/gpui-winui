@@ -131,7 +131,47 @@ impl GalleryShell {
             .text_color(colors.foreground)
             .border(colors.border.stroke_width)
             .border_color(colors.border.top)
-            .hover(move |s| s.bg(hover_colors.background))
+            .hover(move |s| {
+                s.bg(hover_colors.background)
+                    .text_color(hover_colors.foreground)
+            })
+            .flex()
+            .items_center()
+            .justify_center()
+            .on_click(on_click)
+            .child(visible_text)
+    }
+
+    fn action_button(
+        id: &'static str,
+        a11y_id: &'static str,
+        a11y_label: &'static str,
+        visible_text: &'static str,
+        theme: &WinUiTheme,
+        on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
+    ) -> impl IntoElement {
+        let colors = ControlColors::standard(theme, false, false, false);
+        let hover_colors = ControlColors::standard(theme, true, false, false);
+        let height = px(theme.layout.metrics().control_height);
+
+        div()
+            .id(id)
+            .role(Role::Button)
+            .aria_label(a11y_label)
+            .accessibility_id(a11y_id)
+            .focusable()
+            .cursor_pointer()
+            .h(height)
+            .px(px(10.0))
+            .rounded(px(4.0))
+            .bg(colors.background)
+            .text_color(colors.foreground)
+            .border(colors.border.stroke_width)
+            .border_color(colors.border.top)
+            .hover(move |s| {
+                s.bg(hover_colors.background)
+                    .text_color(hover_colors.foreground)
+            })
             .flex()
             .items_center()
             .justify_center()
@@ -186,13 +226,41 @@ impl Render for GalleryShell {
                     )
                     .children(stories::all_stories().iter().copied().map(|entry| {
                         let is_selected = entry.meta.id == active_id;
+                        let is_hc = theme.mode() == ThemeMode::HighContrast;
                         let bg = if is_selected {
                             resolve_color_role(ColorRole::SubtleFillSecondary, &theme)
                         } else {
                             resolve_color_role(ColorRole::SubtleFillTransparent, &theme)
                         };
                         let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
-                        let fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
+                        let fg_role = if is_selected && is_hc {
+                            ColorRole::TextOnAccentFillPrimary
+                        } else {
+                            ColorRole::TextFillPrimary
+                        };
+                        let fg = resolve_color_role(fg_role, &theme);
+                        let hover_fg = resolve_color_role(
+                            if is_hc {
+                                ColorRole::TextOnAccentFillPrimary
+                            } else {
+                                ColorRole::TextFillPrimary
+                            },
+                            &theme,
+                        );
+                        let pill_color = if is_selected {
+                            if is_hc {
+                                resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme)
+                            } else {
+                                accent_pill
+                            }
+                        } else {
+                            gpui::transparent_black()
+                        };
+                        let border_color = if is_hc && is_selected {
+                            resolve_color_role(ColorRole::ControlStrokeDefault, &theme)
+                        } else {
+                            gpui::transparent_black()
+                        };
                         let nav_id = SharedString::from(format!("gallery-nav-{}", entry.meta.id));
                         let nav_a11y_id =
                             SharedString::from(format!("gallery.shell.nav.{}", entry.meta.id));
@@ -211,8 +279,10 @@ impl Render for GalleryShell {
                             .h(nav_height)
                             .px(px(8.0))
                             .rounded(px(4.0))
+                            .border_1()
+                            .border_color(border_color)
                             .bg(bg)
-                            .hover(move |s| s.bg(hover_bg))
+                            .hover(move |s| s.bg(hover_bg).text_color(hover_fg))
                             .flex_row_dir(cx)
                             .items_center()
                             .gap(px(10.0))
@@ -220,19 +290,14 @@ impl Render for GalleryShell {
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.select_story(entry, window, cx);
                             }))
-                            .child(div().w(px(3.0)).h(px(16.0)).rounded(px(2.0)).bg(
-                                if is_selected {
-                                    accent_pill
-                                } else {
-                                    gpui::transparent_black()
-                                },
-                            ))
+                            .child(div().w(px(3.0)).h(px(16.0)).rounded(px(2.0)).bg(pill_color))
                             .child(
                                 Icon::new(entry.meta.icon)
                                     .filled(is_selected)
-                                    .size(px(16.0)),
+                                    .size(px(16.0))
+                                    .color_spec(fg_role),
                             )
-                            .child(TextBlock::body(entry.meta.title))
+                            .child(TextBlock::body(entry.meta.title).color(fg_role))
                     })),
             )
             .child(ScrollBar::vertical(&self.sidebar_scroll).id("gallery-sidebar-scrollbar"));
@@ -375,6 +440,31 @@ impl Render for GalleryShell {
                 cx.listener(|this, _, _, cx| {
                     this.accent = AccentPreset::Plum;
                     this.apply_theme(cx);
+                }),
+            ))
+            .child(Self::action_button(
+                "shell-scroll-down",
+                "gallery.shell.scroll-down",
+                "Scroll Down",
+                "Scroll Down",
+                &theme,
+                cx.listener(|this, _, _, cx| {
+                    let current = this.story_scroll.offset();
+                    let max_y = this.story_scroll.max_offset().y.max(px(0.0));
+                    let next_y = (current.y - px(420.0)).max(-max_y).min(px(0.0));
+                    this.story_scroll.set_offset(point(current.x, next_y));
+                    cx.notify();
+                }),
+            ))
+            .child(Self::action_button(
+                "shell-scroll-top",
+                "gallery.shell.scroll-top",
+                "Scroll Top",
+                "Scroll Top",
+                &theme,
+                cx.listener(|this, _, _, cx| {
+                    this.story_scroll.set_offset(point(px(0.0), px(0.0)));
+                    cx.notify();
                 }),
             ));
 
