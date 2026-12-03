@@ -90,6 +90,21 @@ pub use gpui_winui_components::feedback::{
     ProgressBar, ProgressRing, ProgressState, ToolTip,
 };
 
+#[cfg(feature = "overlays")]
+pub use gpui_winui_components::overlays::{
+    ContentDialog, ContentDialogButton, Flyout, FlyoutPlacement, MenuFlyout, MenuFlyoutEntry,
+    MenuFlyoutItem, MenuFlyoutSeparator, MenuFlyoutSubItem, RadioMenuFlyoutItem, TeachingTip,
+    TeachingTipPlacement, ToggleMenuFlyoutItem,
+};
+
+#[cfg(feature = "navigation")]
+pub use gpui_winui_components::navigation::{
+    BreadcrumbBar, BreadcrumbItem, NavigationView, NavigationViewBadge, NavigationViewEntry,
+    NavigationViewItem, NavigationViewItemHeader, NavigationViewItemSeparator,
+    NavigationViewPaneDisplayMode, Pivot, PivotItem, SelectorBar, SelectorBarItem, TabView,
+    TabViewItem, TabWidthMode,
+};
+
 /// Initializes `gpui-base`, WinUI 3 theming, installed font caches, and key bindings
 /// for all enabled component families.
 pub fn init(theme: WinUiTheme, cx: &mut gpui::App) {
