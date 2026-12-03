@@ -1,0 +1,86 @@
+//! WinUI 3 (Fluent Design System) desktop component library for GPUI.
+//!
+//! Call [`init`] once at application startup before opening windows with [`WinUiRoot::open_window`].
+#![warn(missing_docs)]
+#![deny(rustdoc::broken_intra_doc_links)]
+
+pub use gpui_winui_foundation as foundation;
+pub use gpui_winui_icons as icons;
+pub use gpui_winui_theme as theme;
+
+#[cfg(any(
+    feature = "display",
+    feature = "actions",
+    feature = "selection",
+    feature = "inputs",
+    feature = "surfaces",
+    feature = "feedback",
+    feature = "overlays",
+    feature = "navigation",
+))]
+pub use gpui_winui_components as components;
+
+#[cfg(any(
+    feature = "collections",
+    feature = "menus-toolbars",
+    feature = "settings",
+    feature = "date-time",
+    feature = "color-picker",
+    feature = "rich-text",
+    feature = "window-chrome",
+))]
+pub use gpui_winui_extras as extras;
+
+#[cfg(feature = "test-support")]
+pub use gpui_winui_foundation::test;
+
+pub use gpui_winui_foundation::{
+    AccentPalette, Argb, Backdrop, CheckboxState, ColorRole, ColorScheme, ColorSpec, ControlBorder,
+    ControlColors, ControlElevations, CornerRadiusRole, CornerShape, CubicBezier, Density,
+    DensityMetrics, Direction, DragCapture, EasingCurve, ElevationBorder, ElevationBorderRole,
+    ElevationBorderSpec, ElevationLevel, FocusVisual, HighContrastPalette, InteractionSource,
+    InteractionState, LayoutPolicy, LogicalEdges, LoopClock, MaterialBackdrop, MaterialContext,
+    MaterialFallback, MaterialSurface, MotionDuration, MotionPolicy, MotionSample, MotionSpec,
+    MotionStatus, PageTransitionKind, ReduceMotionPreference, RetargetTransition, Scrim,
+    ShadowLayerSpec, TextStyleSpec, ThemeMode, ThemeScope, TooltipPlacement, TypeRole, Typography,
+    WinUiRoot, WinUiStrings, WinUiTheme, WindowWidthClass, animate, animate_with_status,
+    apply_window_backdrop, argb_to_hsla, current_base_theme, current_winui_strings,
+    current_winui_theme, elevation_shadows, hsla_to_argb, observe_system_theme,
+    observe_window_system_theme, project_base_theme, resolve_color_role, resolve_color_spec,
+    set_reduce_motion_preference, set_window_winui_theme, set_winui_strings, set_winui_theme,
+    sync_system_reduce_motion, system_accent_palette, system_high_contrast, system_theme_mode,
+    window_winui_theme, winui_strings, winui_theme,
+};
+pub use gpui_winui_icons::{IconCategory, IconName, IconVariant, SegoeGlyph};
+
+#[cfg(feature = "display")]
+pub use gpui_winui_components::display::{Icon, Surface, SurfaceKind, TextBlock};
+
+/// Initializes `gpui-base`, WinUI 3 theming, installed font caches, and key bindings
+/// for all enabled component families.
+pub fn init(theme: WinUiTheme, cx: &mut gpui::App) {
+    WinUiRoot::init(theme, cx);
+
+    #[cfg(any(
+        feature = "display",
+        feature = "actions",
+        feature = "selection",
+        feature = "inputs",
+        feature = "surfaces",
+        feature = "feedback",
+        feature = "overlays",
+        feature = "navigation",
+    ))]
+    gpui_winui_components::init(cx);
+
+    #[cfg(any(
+        feature = "collections",
+        feature = "menus-toolbars",
+        feature = "settings",
+        feature = "date-time",
+        feature = "color-picker",
+        feature = "rich-text",
+        feature = "window-chrome",
+    ))]
+    gpui_winui_extras::init(cx);
+}

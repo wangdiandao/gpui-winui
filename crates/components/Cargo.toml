@@ -1,0 +1,41 @@
+[package]
+name = "gpui-winui-components"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Core WinUI 3 (Fluent Design System) control families for GPUI."
+
+[features]
+default = ["full"]
+full = [
+    "display",
+    "actions",
+    "selection",
+    "inputs",
+    "surfaces",
+    "feedback",
+    "overlays",
+    "navigation",
+]
+display = []
+actions = ["display"]
+selection = ["display"]
+inputs = ["display", "surfaces"]
+surfaces = ["display"]
+feedback = ["display"]
+overlays = ["display", "surfaces"]
+navigation = ["display", "surfaces", "overlays"]
+test-support = ["gpui-winui-foundation/test-support"]
+
+[dependencies]
+gpui.workspace = true
+gpui-base.workspace = true
+gpui-winui-foundation.workspace = true
+gpui-winui-icons.workspace = true
+gpui-winui-theme.workspace = true
+
+[dev-dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.15", features = ["test-support"] }
+gpui-winui-foundation = { path = "../foundation", features = ["test-support"] }

@@ -1,0 +1,60 @@
+[package]
+name = "gpui-winui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "WinUI 3 (Fluent Design System) desktop component library for GPUI."
+
+[features]
+default = ["full"]
+full = [
+    "display",
+    "actions",
+    "selection",
+    "inputs",
+    "surfaces",
+    "feedback",
+    "overlays",
+    "navigation",
+]
+display = ["dep:gpui-winui-components", "gpui-winui-components/display"]
+actions = ["dep:gpui-winui-components", "gpui-winui-components/actions"]
+selection = ["dep:gpui-winui-components", "gpui-winui-components/selection"]
+inputs = ["dep:gpui-winui-components", "gpui-winui-components/inputs"]
+surfaces = ["dep:gpui-winui-components", "gpui-winui-components/surfaces"]
+feedback = ["dep:gpui-winui-components", "gpui-winui-components/feedback"]
+overlays = ["dep:gpui-winui-components", "gpui-winui-components/overlays"]
+navigation = ["dep:gpui-winui-components", "gpui-winui-components/navigation"]
+collections = ["dep:gpui-winui-extras", "gpui-winui-extras/collections"]
+menus-toolbars = ["dep:gpui-winui-extras", "gpui-winui-extras/menus-toolbars"]
+settings = ["dep:gpui-winui-extras", "gpui-winui-extras/settings"]
+date-time = ["dep:gpui-winui-extras", "gpui-winui-extras/date-time"]
+color-picker = ["dep:gpui-winui-extras", "gpui-winui-extras/color-picker"]
+rich-text = ["dep:gpui-winui-extras", "gpui-winui-extras/rich-text"]
+window-chrome = ["dep:gpui-winui-extras", "gpui-winui-extras/window-chrome"]
+extras = [
+    "collections",
+    "menus-toolbars",
+    "settings",
+    "date-time",
+    "color-picker",
+    "rich-text",
+    "window-chrome",
+]
+system-accent = ["gpui-winui-theme/system-accent"]
+serde = ["gpui-winui-theme/serde"]
+test-support = [
+    "gpui-winui-foundation/test-support",
+    "gpui-winui-components?/test-support",
+    "gpui-winui-extras?/test-support",
+]
+
+[dependencies]
+gpui.workspace = true
+gpui-winui-components = { workspace = true, optional = true }
+gpui-winui-extras = { workspace = true, optional = true }
+gpui-winui-foundation.workspace = true
+gpui-winui-icons.workspace = true
+gpui-winui-theme.workspace = true

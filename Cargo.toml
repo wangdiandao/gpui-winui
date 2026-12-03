@@ -1,6 +1,15 @@
 [workspace]
-members = ["crates/theme", "xtask"]
-default-members = ["crates/theme", "xtask"]
+members = [
+    "apps/gallery",
+    "crates/components",
+    "crates/extras",
+    "crates/foundation",
+    "crates/icons",
+    "crates/theme",
+    "crates/winui",
+    "xtask",
+]
+default-members = ["crates/theme", "crates/icons", "xtask"]
 resolver = "3"
 
 [workspace.package]
@@ -16,6 +25,11 @@ publish = false
 [workspace.dependencies]
 gpui = { package = "gpui-pre", version = "=0.3.15" }
 gpui-base = "=0.12.0"
+gpui-winui = { version = "=0.1.0", path = "crates/winui", default-features = false }
+gpui-winui-components = { version = "=0.1.0", path = "crates/components", default-features = false }
+gpui-winui-extras = { version = "=0.1.0", path = "crates/extras", default-features = false }
+gpui-winui-foundation = { version = "=0.1.0", path = "crates/foundation" }
+gpui-winui-icons = { version = "=0.1.0", path = "crates/icons" }
 gpui-winui-theme = { version = "=0.1.0", path = "crates/theme" }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.15", features = [
     "font-kit",

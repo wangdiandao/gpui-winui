@@ -1,11 +1,11 @@
 [package]
 name = "gpui-winui-icons"
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.85"
-license = "Apache-2.0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "Fluent UI System Icons SVG catalog and Segoe Fluent Icons codepoints for GPUI WinUI."
-repository = "https://github.com/wangdiandao/gpui-winui"
 keywords = ["gpui", "winui", "fluent", "icons", "svg"]
 categories = ["gui"]
 
