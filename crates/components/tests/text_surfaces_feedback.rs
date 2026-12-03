@@ -299,14 +299,28 @@ fn passwordbox_masks_and_never_exposes_secret_to_a11y(cx: &mut TestAppContext) {
         assert!(!visible.read(cx).presentation().is_masked());
         assert!(window.try_find(child_id("pw-hidden", "reveal")).is_none());
 
-        // Reveal toggle exposes checked state and flips cleanly on activation.
-        assert_eq!(
-            window.find(child_id("pw-peek", "reveal")).checked(),
-            Some(false)
-        );
+        // WinUI 3 PasswordRevealMode::Peek uses press-and-hold: pointer-down reveals, pointer-up re-masks.
+        let reveal_btn = window.find(child_id("pw-peek", "reveal"));
+        assert_eq!(reveal_btn.checked(), Some(false));
+        let reveal_center = reveal_btn.bounds().center();
+
         peek.update(cx, |s, cx| s.focus(window, cx));
         window.render_frame(cx);
-        window.click(child_id("pw-peek", "reveal"), cx);
+        {
+            use gpui::InputEvent as _;
+            window.dispatch_event(
+                gpui::MouseDownEvent {
+                    button: gpui::MouseButton::Left,
+                    position: reveal_center,
+                    modifiers: gpui::Modifiers::default(),
+                    click_count: 1,
+                    first_mouse: false,
+                }
+                .to_platform_input(),
+                cx,
+            );
+            window.render_frame(cx);
+        }
         assert!(!peek.read(cx).presentation().is_masked());
         assert_eq!(
             window.find(child_id("pw-peek", "reveal")).checked(),
@@ -317,8 +331,21 @@ fn passwordbox_masks_and_never_exposes_secret_to_a11y(cx: &mut TestAppContext) {
         let snap_revealed = window.find("pw-peek");
         assert_eq!(snap_revealed.value(), None);
 
-        // Click reveal again to re-mask.
-        window.click(child_id("pw-peek", "reveal"), cx);
+        // Releasing pointer immediately re-masks the password.
+        {
+            use gpui::InputEvent as _;
+            window.dispatch_event(
+                gpui::MouseUpEvent {
+                    button: gpui::MouseButton::Left,
+                    position: reveal_center,
+                    modifiers: gpui::Modifiers::default(),
+                    click_count: 1,
+                }
+                .to_platform_input(),
+                cx,
+            );
+            window.render_frame(cx);
+        }
         assert!(peek.read(cx).presentation().is_masked());
         assert_eq!(
             window.find(child_id("pw-peek", "reveal")).checked(),

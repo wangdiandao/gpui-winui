@@ -6,17 +6,20 @@ use gpui::{
     ScrollEvent, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 use gpui_base::{
-    LogicalStyledExt as _,
+    TestSupportExt as _,
     input::{Input, InputBase, InputState},
 };
 use gpui_winui_foundation::{
-    ColorRole, TypeRole, current_winui_strings, current_winui_theme, resolve_color_role, text_style,
+    A11yDisabledExt as _, ColorRole, Density, Direction, TypeRole, current_winui_strings,
+    current_winui_theme, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
 use crate::inputs::chrome::{
-    derived_child_a11y_id, derived_child_label, inline_icon_button, input_surface_fills,
-    text_control_border, text_control_border_overlay, wrap_field_chrome,
+    animated_text_control_border, apply_logical_row, derived_child_a11y_id, derived_child_label,
+    inline_icon_button, input_corner_radius, input_min_height, input_min_width,
+    input_shell_padding, input_slot_gap, input_surface_fills, nested_input_corner_radius,
+    text_control_border_overlay, wrap_field_chrome,
 };
 
 /// Placement of increment/decrement spin buttons on a WinUI 3 [`NumberBox`].
@@ -267,6 +270,7 @@ impl RenderOnce for NumberBox {
         let theme = current_winui_theme(window, cx);
         let strings = current_winui_strings(window, cx);
         let metrics = theme.layout.metrics();
+        let direction = theme.layout.direction;
         let disabled = self.disabled;
         let effective_label = self
             .accessibility_label
@@ -351,9 +355,21 @@ impl RenderOnce for NumberBox {
             },
             &theme,
         );
-        let border = text_control_border(&theme, is_focused, disabled, self.error.is_some());
-        let radius = px(4.0);
-        let min_height = px(metrics.control_height);
+        let border = animated_text_control_border(
+            &self.id,
+            &theme,
+            is_focused,
+            disabled,
+            self.error.is_some(),
+            window,
+            cx,
+        );
+        let radius = input_corner_radius();
+        let nested_radius = nested_input_corner_radius(1.0);
+        let min_height = input_min_height(&theme, false);
+        let min_width = input_min_width(&theme);
+        let (pad_x, pad_y) = input_shell_padding(&theme, false);
+        let slot_gap = input_slot_gap(&theme);
 
         let inc_label = derived_child_label(effective_label.as_ref(), strings.increment.as_ref());
         let dec_label = derived_child_label(effective_label.as_ref(), strings.decrement.as_ref());
@@ -368,8 +384,7 @@ impl RenderOnce for NumberBox {
                 let step_inc = step_by.clone();
                 let step_dec = step_by.clone();
                 Some(
-                    div()
-                        .flex_row_dir(cx)
+                    apply_logical_row(div(), direction)
                         .items_center()
                         .gap(px(2.0))
                         .flex_shrink_0()
@@ -416,18 +431,23 @@ impl RenderOnce for NumberBox {
                     },
                     &theme,
                 );
-                let half_h = px((metrics.control_height * 0.5 - 2.0).max(10.0));
+                let spin_w = match theme.layout.density {
+                    Density::Compact => px(18.0),
+                    Density::Standard => px(22.0),
+                };
+                let half_h = px(((metrics.control_height - 2.0) * 0.5).max(10.0));
 
                 let mut up_btn = div()
                     .id((self.id.clone(), "inc"))
+                    .test_support()
                     .role(Role::Button)
                     .aria_label(inc_label)
                     .flex()
                     .items_center()
                     .justify_center()
-                    .w(px(22.0))
+                    .w(spin_w)
                     .h(half_h)
-                    .rounded_t(px(3.0))
+                    .rounded_t(nested_radius)
                     .text_color(fg)
                     .child(crate::display::Icon::new(IconName::ChevronUp).size(px(10.0)));
                 if let Some(id) = inc_a11y_id {
@@ -454,14 +474,15 @@ impl RenderOnce for NumberBox {
 
                 let mut down_btn = div()
                     .id((self.id.clone(), "dec"))
+                    .test_support()
                     .role(Role::Button)
                     .aria_label(dec_label)
                     .flex()
                     .items_center()
                     .justify_center()
-                    .w(px(22.0))
+                    .w(spin_w)
                     .h(half_h)
-                    .rounded_b(px(3.0))
+                    .rounded_b(nested_radius)
                     .text_color(fg)
                     .child(crate::display::Icon::new(IconName::ChevronDown).size(px(10.0)));
                 if let Some(id) = dec_a11y_id {
@@ -486,37 +507,43 @@ impl RenderOnce for NumberBox {
                         });
                 }
 
+                let cluster = div()
+                    .flex()
+                    .flex_col()
+                    .flex_shrink_0()
+                    .border_color(divider);
+                let cluster = match direction {
+                    Direction::Ltr => cluster.border_l(px(1.0)).pl(px(2.0)),
+                    Direction::Rtl => cluster.border_r(px(1.0)).pr(px(2.0)),
+                };
+
                 Some(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_shrink_0()
-                        .border_s(px(1.0), cx)
-                        .border_color(divider)
-                        .ps(px(2.0), cx)
-                        .child(up_btn)
-                        .child(down_btn)
+                    cluster
+                        .child(up_btn.a11y_disabled(disabled))
+                        .child(down_btn.a11y_disabled(disabled))
                         .into_any_element(),
                 )
             }
         };
 
-        let mut frame = InputBase::new(self.id)
-            .role(Role::SpinButton)
-            .focused(is_focused)
-            .disabled(disabled)
-            .relative()
-            .w_full()
-            .min_w_0()
-            .min_h(min_height)
-            .px(px(metrics.padding_horizontal.max(8.0)))
-            .py(px(metrics.padding_vertical.min(4.0)))
-            .rounded(radius)
-            .bg(rest_fill)
-            .text_color(text_color)
-            .flex_row_dir(cx)
-            .items_center()
-            .gap(px(4.0));
+        let mut frame = apply_logical_row(
+            InputBase::new(self.id)
+                .role(Role::SpinButton)
+                .focused(is_focused)
+                .disabled(disabled)
+                .relative()
+                .w_full()
+                .min_w(min_width)
+                .min_h(min_height)
+                .px(pad_x)
+                .py(pad_y)
+                .rounded(radius)
+                .bg(rest_fill)
+                .text_color(text_color),
+            direction,
+        )
+        .items_center()
+        .gap(slot_gap);
 
         if let Some(label) = effective_label {
             frame = frame.accessibility_label(label);
@@ -548,6 +575,7 @@ impl RenderOnce for NumberBox {
             let step_a11y_inc = step_by.clone();
             let step_a11y_dec = step_by.clone();
             let apply_a11y_set = apply_value.clone();
+            let parser_a11y = parser.clone();
             let min = self.min;
             let max = self.max;
             let state_wheel = self.state.clone();
@@ -605,7 +633,10 @@ impl RenderOnce for NumberBox {
                 .on_a11y_action(AccessibleAction::SetValue, move |data, window, cx| {
                     let parsed = match data {
                         Some(gpui::accesskit::ActionData::NumericValue(v)) => Some(*v),
-                        Some(gpui::accesskit::ActionData::Value(s)) => default_parse_number(s),
+                        Some(gpui::accesskit::ActionData::Value(s)) => match &parser_a11y {
+                            Some(p) => p(s),
+                            None => default_parse_number(s),
+                        },
                         _ => None,
                     };
                     if let Some(mut v) = parsed {
@@ -635,6 +666,7 @@ impl RenderOnce for NumberBox {
             self.description,
             self.error,
             disabled,
+            &theme,
             frame.into_any_element(),
         )
     }
