@@ -15,6 +15,7 @@ full = [
     "selection",
     "inputs",
     "layout",
+    "media",
     "surfaces",
     "feedback",
     "overlays",
@@ -25,6 +26,7 @@ actions = ["dep:gpui-winui-components", "gpui-winui-components/actions"]
 selection = ["dep:gpui-winui-components", "gpui-winui-components/selection"]
 inputs = ["dep:gpui-winui-components", "gpui-winui-components/inputs"]
 layout = ["dep:gpui-winui-components", "gpui-winui-components/layout"]
+media = ["dep:gpui-winui-components", "gpui-winui-components/media"]
 surfaces = ["dep:gpui-winui-components", "gpui-winui-components/surfaces"]
 feedback = ["dep:gpui-winui-components", "gpui-winui-components/feedback"]
 overlays = ["dep:gpui-winui-components", "gpui-winui-components/overlays"]
@@ -35,6 +37,7 @@ settings = ["dep:gpui-winui-extras", "gpui-winui-extras/settings"]
 date-time = ["dep:gpui-winui-extras", "gpui-winui-extras/date-time"]
 color-picker = ["dep:gpui-winui-extras", "gpui-winui-extras/color-picker"]
 rich-text = ["dep:gpui-winui-extras", "gpui-winui-extras/rich-text"]
+media-controls = ["dep:gpui-winui-extras", "gpui-winui-extras/media"]
 window-chrome = ["dep:gpui-winui-extras", "gpui-winui-extras/window-chrome"]
 extras = [
     "collections",
@@ -43,6 +46,7 @@ extras = [
     "date-time",
     "color-picker",
     "rich-text",
+    "media-controls",
     "window-chrome",
 ]
 system-accent = ["gpui-winui-theme/system-accent"]

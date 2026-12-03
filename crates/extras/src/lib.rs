@@ -4,6 +4,7 @@
 
 #[cfg(any(
     feature = "collections",
+    feature = "media",
     feature = "menus-toolbars",
     feature = "settings",
 ))]
@@ -15,6 +16,8 @@ pub mod collections;
 pub mod color_picker;
 #[cfg(feature = "date-time")]
 pub mod date_time;
+#[cfg(feature = "media")]
+pub mod media;
 #[cfg(feature = "menus-toolbars")]
 pub mod menus_toolbars;
 #[cfg(feature = "rich-text")]
@@ -54,6 +57,11 @@ pub use date_time::{
     Date, DatePicker, Time, TimePicker, Weekday,
 };
 
+#[cfg(feature = "media")]
+pub use media::{
+    MediaTransportControls, format_media_time, format_playback_rate, format_remaining_time,
+};
+
 #[cfg(feature = "rich-text")]
 pub use rich_text::{
     MarkdownView, RichEditBox, RichEditBoxState, RichEditDocument, RichEditSpan, RichParagraph,
@@ -73,6 +81,7 @@ pub use window_chrome::{
     feature = "settings",
     feature = "date-time",
     feature = "color-picker",
+    feature = "media",
     feature = "rich-text",
 ))]
 #[allow(unused_imports)]

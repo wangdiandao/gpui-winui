@@ -16,6 +16,7 @@ full = [
     "date-time",
     "color-picker",
     "rich-text",
+    "media",
     "window-chrome",
 ]
 collections = ["dep:gpui-winui-components", "gpui-winui-components/display", "gpui-winui-components/surfaces"]
@@ -24,6 +25,7 @@ settings = ["dep:gpui-winui-components", "gpui-winui-components/surfaces"]
 date-time = ["dep:jiff", "dep:gpui-winui-components", "gpui-winui-components/inputs", "gpui-winui-components/overlays"]
 color-picker = ["dep:gpui-winui-components", "gpui-winui-components/selection", "gpui-winui-components/inputs"]
 rich-text = ["dep:gpui-winui-components", "gpui-winui-components/display"]
+media = ["dep:gpui-winui-components", "gpui-winui-components/actions", "gpui-winui-components/selection", "gpui-winui-components/overlays"]
 window-chrome = []
 test-support = ["gpui-winui-foundation/test-support", "gpui-winui-components?/test-support"]
 
