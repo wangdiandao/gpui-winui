@@ -2,6 +2,8 @@
 
 pub mod basic_input;
 pub mod collections;
+pub mod color_rich_text;
+pub mod date_time;
 pub mod menus_toolbars;
 pub mod navigation;
 pub mod overlays;
@@ -9,6 +11,7 @@ pub mod overview;
 pub mod settings;
 pub mod surfaces_feedback;
 pub mod text_inputs;
+pub mod window_chrome;
 
 use crate::StoryEntry;
 
@@ -24,6 +27,9 @@ pub fn all_stories() -> &'static [StoryEntry] {
         collections::ENTRY,
         menus_toolbars::ENTRY,
         settings::ENTRY,
+        date_time::ENTRY,
+        color_rich_text::ENTRY,
+        window_chrome::ENTRY,
     ]
 }
 

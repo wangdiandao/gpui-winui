@@ -1,0 +1,579 @@
+//! WinUI 3 custom `TitleBar` control (`48 epx` Standard / `32 epx` Compact).
+
+use std::rc::Rc;
+
+use gpui::{
+    AccessibleAction, AnyElement, App, Corners, Decorations, ElementId, InteractiveElement,
+    IntoElement, MouseButton, ParentElement, Pixels, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement, Styled, Transformation, Window, WindowControlArea, canvas, div, px,
+    size, svg, transparent_black,
+};
+use gpui_base::{A11yDisabledExt as _, LogicalStyledExt as _, TestSupportExt as _};
+use gpui_winui_foundation::{
+    Backdrop, ColorRole, Direction, FocusVisual, ThemeMode, TypeRole, current_winui_strings,
+    current_winui_theme, resolve_color_role, text_style,
+};
+use gpui_winui_icons::IconName;
+
+use super::{CaptionButtonAction, CaptionButtons, platform};
+
+/// Standard WinUI 3 tall title bar height (`48 epx`, recommended when hosting search/tabs).
+pub const TITLE_BAR_STANDARD_HEIGHT: f32 = 48.0;
+/// Compact WinUI 3 title bar height (`32 epx`).
+pub const TITLE_BAR_COMPACT_HEIGHT: f32 = 32.0;
+/// Default macOS traffic-light leading inset (`78 epx`).
+pub const MACOS_TRAFFIC_LIGHT_INSET: f32 = 78.0;
+
+/// Preset height mode for a WinUI 3 [`TitleBar`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TitleBarHeight {
+    /// Tall `48 epx` WinUI 3 title bar (hosts search box, tabs, or back button comfortably).
+    #[default]
+    Standard,
+    /// Compact `32 epx` WinUI 3 title bar for simple or dense windows.
+    Compact,
+}
+
+impl TitleBarHeight {
+    /// Returns the logical height in effective pixels (`48.0` or `32.0`).
+    pub const fn pixels(self) -> Pixels {
+        match self {
+            Self::Standard => px(TITLE_BAR_STANDARD_HEIGHT),
+            Self::Compact => px(TITLE_BAR_COMPACT_HEIGHT),
+        }
+    }
+}
+
+type BackCallback = Rc<dyn Fn(&(), &mut Window, &mut App)>;
+type CaptionActionCallback = Rc<dyn Fn(&CaptionButtonAction, &mut Window, &mut App)>;
+
+/// WinUI 3 custom window title bar integrating with Mica/MicaAlt backdrops, drag regions,
+/// optional back button, app icon, title (`Caption`), subtitle, custom content slot,
+/// platform caption buttons, macOS traffic-light insets, and Linux CSD/SSD routing.
+///
+/// Compiles cleanly with zero dependency on `gpui-winui-components`.
+#[derive(IntoElement)]
+pub struct TitleBar {
+    id: ElementId,
+    height: TitleBarHeight,
+    title: Option<SharedString>,
+    subtitle: Option<SharedString>,
+    icon: Option<IconName>,
+    custom_icon: Option<AnyElement>,
+    content: Option<AnyElement>,
+    center_content: bool,
+    show_back_button: bool,
+    back_disabled: bool,
+    on_back: Option<BackCallback>,
+    back_accessibility_label: Option<SharedString>,
+    back_accessibility_id: Option<SharedString>,
+    show_caption_buttons: Option<bool>,
+    preview_caption_buttons: bool,
+    maximized_override: Option<bool>,
+    on_caption_action: Option<CaptionActionCallback>,
+    caption_label_prefix: Option<SharedString>,
+    caption_id_prefix: Option<SharedString>,
+    traffic_light_inset: Option<Pixels>,
+    enable_drag_region: bool,
+    disabled: bool,
+    accessibility_label: Option<SharedString>,
+    accessibility_id: Option<SharedString>,
+}
+
+impl TitleBar {
+    /// Creates a new WinUI 3 [`TitleBar`] with default `Standard` (`48 epx`) height.
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self {
+            id: id.into(),
+            height: TitleBarHeight::Standard,
+            title: None,
+            subtitle: None,
+            icon: None,
+            custom_icon: None,
+            content: None,
+            center_content: false,
+            show_back_button: false,
+            back_disabled: false,
+            on_back: None,
+            back_accessibility_label: None,
+            back_accessibility_id: None,
+            show_caption_buttons: None,
+            preview_caption_buttons: false,
+            maximized_override: None,
+            on_caption_action: None,
+            caption_label_prefix: None,
+            caption_id_prefix: None,
+            traffic_light_inset: None,
+            enable_drag_region: true,
+            disabled: false,
+            accessibility_label: None,
+            accessibility_id: None,
+        }
+    }
+
+    /// Selects [`TitleBarHeight::Standard`] (`48 epx`) or [`TitleBarHeight::Compact`] (`32 epx`).
+    pub fn height(mut self, height: TitleBarHeight) -> Self {
+        self.height = height;
+        self
+    }
+
+    /// Shorthand for `.height(TitleBarHeight::Compact)` (`32 epx`).
+    pub fn compact(mut self) -> Self {
+        self.height = TitleBarHeight::Compact;
+        self
+    }
+
+    /// Sets the window title text rendered in WinUI `Caption` typography (`12/16`).
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// Sets an optional secondary subtitle beside the title in `TextFillSecondary`.
+    pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
+        self.subtitle = Some(subtitle.into());
+        self
+    }
+
+    /// Sets a built-in Fluent [`IconName`] as the `16 × 16 epx` application icon.
+    pub fn icon(mut self, icon: IconName) -> Self {
+        self.icon = Some(icon);
+        self.custom_icon = None;
+        self
+    }
+
+    /// Sets a custom element as the application icon slot.
+    pub fn icon_element(mut self, icon: impl IntoElement) -> Self {
+        self.custom_icon = Some(icon.into_any_element());
+        self.icon = None;
+        self
+    }
+
+    /// Hosts custom interactive content (e.g. a search box or tab strip) inside the title bar.
+    pub fn content(mut self, content: impl IntoElement) -> Self {
+        self.content = Some(content.into_any_element());
+        self
+    }
+
+    /// Centers the custom content slot horizontally within the title bar (default: inline start).
+    pub fn center_content(mut self, centered: bool) -> Self {
+        self.center_content = centered;
+        self
+    }
+
+    /// Shows or hides the leading navigation Back button.
+    pub fn show_back_button(mut self, show: bool) -> Self {
+        self.show_back_button = show;
+        self
+    }
+
+    /// Sets whether the leading Back button is disabled.
+    pub fn back_disabled(mut self, disabled: bool) -> Self {
+        self.back_disabled = disabled;
+        self
+    }
+
+    /// Callback invoked when the leading Back button is clicked or activated via keyboard.
+    pub fn on_back(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_back = Some(Rc::new(handler));
+        self
+    }
+
+    /// Sets a custom Windows UIA accessible name for the leading Back button.
+    pub fn back_accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.back_accessibility_label = Some(label.into());
+        self
+    }
+
+    /// Sets a custom Windows UIA `AutomationId` for the leading Back button.
+    pub fn back_accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
+        self.back_accessibility_id = Some(id.into());
+        self
+    }
+
+    /// Explicitly shows or hides the trailing [`CaptionButtons`] cluster.
+    ///
+    /// When unset, automatically follows the platform (`true` on Windows, `false` on macOS,
+    /// and `Decorations::Client` on Linux CSD vs `Decorations::Server` on Linux SSD).
+    pub fn show_caption_buttons(mut self, show: bool) -> Self {
+        self.show_caption_buttons = Some(show);
+        self
+    }
+
+    /// Enables safe non-destructive caption button preview mode (for Gallery demos).
+    pub fn preview_caption_buttons(mut self, preview: bool) -> Self {
+        self.preview_caption_buttons = preview;
+        self
+    }
+
+    /// Overrides the maximized icon state displayed in [`CaptionButtons`].
+    pub fn maximized(mut self, maximized: bool) -> Self {
+        self.maximized_override = Some(maximized);
+        self
+    }
+
+    /// Intercepts caption button clicks with a custom [`CaptionButtonAction`] handler.
+    pub fn on_caption_action(
+        mut self,
+        handler: impl Fn(&CaptionButtonAction, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_caption_action = Some(Rc::new(handler));
+        self
+    }
+
+    /// Sets the accessible name prefix for embedded [`CaptionButtons`].
+    pub fn caption_accessibility_label(mut self, prefix: impl Into<SharedString>) -> Self {
+        self.caption_label_prefix = Some(prefix.into());
+        self
+    }
+
+    /// Sets the Windows UIA `AutomationId` prefix for embedded [`CaptionButtons`].
+    pub fn caption_accessibility_id(mut self, prefix: impl Into<SharedString>) -> Self {
+        self.caption_id_prefix = Some(prefix.into());
+        self
+    }
+
+    /// Overrides the leading macOS traffic-light spacer width (defaults to `78 epx` on macOS when
+    /// not fullscreen, and `0 epx` on Windows/Linux).
+    pub fn traffic_light_inset(mut self, inset: impl Into<Pixels>) -> Self {
+        self.traffic_light_inset = Some(inset.into());
+        self
+    }
+
+    /// Enables or disables native `WindowControlArea::Drag` window dragging (disable for embedded previews).
+    pub fn drag_region(mut self, enabled: bool) -> Self {
+        self.enable_drag_region = enabled;
+        self
+    }
+
+    /// Marks the title bar controls disabled.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Sets the accessible label on the title bar landmark container.
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.accessibility_label = Some(label.into());
+        self
+    }
+
+    /// Sets the Windows UIA `AutomationId` on the title bar container.
+    pub fn accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
+        self.accessibility_id = Some(id.into());
+        self
+    }
+}
+
+fn should_show_caption_buttons(window: &Window) -> bool {
+    if cfg!(target_os = "macos") {
+        return false;
+    }
+    if cfg!(target_os = "windows") {
+        return true;
+    }
+    matches!(window.window_decorations(), Decorations::Client { .. })
+}
+
+fn default_traffic_light_inset(window: &Window) -> Pixels {
+    if cfg!(target_os = "macos") && !window.is_fullscreen() {
+        px(MACOS_TRAFFIC_LIGHT_INSET)
+    } else {
+        px(0.0)
+    }
+}
+
+impl RenderOnce for TitleBar {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = current_winui_theme(window, cx);
+        let strings = current_winui_strings(window, cx);
+        let height = self.height.pixels();
+        let is_active = window.is_window_active();
+        let is_rtl = theme.layout.direction == Direction::Rtl;
+        let is_hc = theme.mode() == ThemeMode::HighContrast;
+
+        let backdrop = Backdrop::resolve_window(&theme, window);
+        let bg = if backdrop.uses_native_dwm {
+            transparent_black()
+        } else {
+            backdrop.fill
+        };
+
+        let title_fg = if !is_active {
+            resolve_color_role(ColorRole::TextFillTertiary, &theme)
+        } else {
+            resolve_color_role(ColorRole::TextFillPrimary, &theme)
+        };
+        let subtitle_fg = if !is_active {
+            resolve_color_role(ColorRole::TextFillDisabled, &theme)
+        } else {
+            resolve_color_role(ColorRole::TextFillSecondary, &theme)
+        };
+
+        let resolved_title = self
+            .title
+            .or_else(|| platform::read_native_window_title(window));
+
+        let traffic_inset = self
+            .traffic_light_inset
+            .unwrap_or_else(|| default_traffic_light_inset(window));
+
+        let show_captions = self
+            .show_caption_buttons
+            .unwrap_or_else(|| should_show_caption_buttons(window));
+
+        let back_focus = window
+            .use_keyed_state((self.id.clone(), "titlebar-back-focus"), cx, |_, cx| {
+                cx.focus_handle()
+            })
+            .read(cx)
+            .clone();
+
+        let mut root = div()
+            .id(self.id.clone())
+            .test_support()
+            .w_full()
+            .h(height)
+            .flex_row_dir(cx)
+            .items_center()
+            .bg(bg)
+            .text_color(title_fg)
+            .flex_shrink_0();
+
+        if is_hc {
+            root = root
+                .border_b_1()
+                .border_color(resolve_color_role(ColorRole::ControlStrokeDefault, &theme));
+        }
+
+        if let Some(label) = self.accessibility_label {
+            root = root.role(Role::Group).aria_label(label);
+        }
+        if let Some(a11y_id) = self.accessibility_id {
+            root = root.accessibility_id(a11y_id);
+        }
+
+        // macOS traffic-light spacer when applicable.
+        if traffic_inset > px(0.0) {
+            root = root.child(div().w(traffic_inset).h_full().flex_shrink_0());
+        }
+
+        // Leading back button.
+        if self.show_back_button {
+            let back_disabled = self.disabled || self.back_disabled;
+            let focus_visual = FocusVisual::from_theme(&theme);
+            let focus_visible =
+                !back_disabled && back_focus.is_focused(window) && window.last_input_was_keyboard();
+            let btn_w = if self.height == TitleBarHeight::Compact {
+                px(36.0)
+            } else {
+                px(40.0)
+            };
+            let btn_h = if self.height == TitleBarHeight::Compact {
+                px(28.0)
+            } else {
+                px(36.0)
+            };
+            let rest_fg = if back_disabled {
+                resolve_color_role(ColorRole::TextFillDisabled, &theme)
+            } else {
+                resolve_color_role(ColorRole::TextFillPrimary, &theme)
+            };
+            let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
+            let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
+
+            let back_label = self
+                .back_accessibility_label
+                .unwrap_or_else(|| SharedString::from(strings.back.as_ref().to_owned()));
+
+            let mut back_icon = svg()
+                .data(IconName::Back.svg_bytes(false))
+                .size(px(14.0))
+                .flex_shrink_0();
+            if is_rtl {
+                back_icon = back_icon.with_transformation(Transformation::scale(size(-1.0, 1.0)));
+            }
+
+            let mut back_btn = div()
+                .id((self.id.clone(), "back"))
+                .test_support()
+                .relative()
+                .role(Role::Button)
+                .aria_label(back_label)
+                .ms(px(4.0), cx)
+                .w(btn_w)
+                .h(btn_h)
+                .rounded(px(4.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_color(rest_fg)
+                .flex_shrink_0();
+
+            if let Some(id) = self.back_accessibility_id {
+                back_btn = back_btn.accessibility_id(id);
+            }
+
+            if !back_disabled {
+                let on_back_click = self.on_back.clone();
+                let on_back_a11y = self.on_back.clone();
+                let on_back_key = self.on_back;
+                back_btn = back_btn
+                    .track_focus(&back_focus)
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(hover_bg))
+                    .active(move |s| s.bg(active_bg))
+                    .on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        if let Some(ref cb) = on_back_click {
+                            cb(&(), window, cx);
+                        }
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        if let Some(ref cb) = on_back_a11y {
+                            cb(&(), window, cx);
+                        }
+                    })
+                    .on_key_down(move |event, window, cx| {
+                        if !event.keystroke.modifiers.modified()
+                            && matches!(event.keystroke.key.as_str(), "enter" | "space")
+                        {
+                            cx.stop_propagation();
+                            if let Some(ref cb) = on_back_key {
+                                cb(&(), window, cx);
+                            }
+                        }
+                    });
+            }
+
+            back_btn = back_btn.child(back_icon);
+
+            if focus_visible {
+                back_btn = back_btn.child(
+                    canvas(
+                        move |bounds, _window, _cx| bounds,
+                        move |bounds, _, window, _cx| {
+                            focus_visual.paint(bounds, Corners::all(px(4.0)), window);
+                        },
+                    )
+                    .absolute()
+                    .inset_0(),
+                );
+            }
+
+            root = root.child(back_btn.a11y_disabled(back_disabled));
+        }
+
+        // Leading icon + title + subtitle cluster (participates in drag region when enabled).
+        let mut identity_cluster = div()
+            .id((self.id.clone(), "identity"))
+            .flex_row_dir(cx)
+            .items_center()
+            .gap(px(8.0))
+            .ps(px(if self.show_back_button { 8.0 } else { 16.0 }), cx)
+            .pe(px(12.0), cx)
+            .h_full()
+            .flex_shrink_0();
+
+        if self.enable_drag_region {
+            identity_cluster = identity_cluster.window_control_area(WindowControlArea::Drag);
+        }
+
+        if let Some(custom) = self.custom_icon {
+            identity_cluster = identity_cluster.child(custom);
+        } else if let Some(icon_name) = self.icon {
+            let mut graphic = svg()
+                .data(icon_name.svg_bytes(false))
+                .size(px(16.0))
+                .flex_shrink_0()
+                .text_color(title_fg);
+            if is_rtl && icon_name.default_mirror_in_rtl() {
+                graphic = graphic.with_transformation(Transformation::scale(size(-1.0, 1.0)));
+            }
+            identity_cluster = identity_cluster.child(graphic);
+        }
+
+        if let Some(title) = resolved_title {
+            identity_cluster = identity_cluster.child(
+                text_style(div().truncate(), TypeRole::Caption, window, cx)
+                    .text_color(title_fg)
+                    .child(title),
+            );
+        }
+
+        if let Some(subtitle) = self.subtitle {
+            identity_cluster = identity_cluster.child(
+                text_style(div().truncate(), TypeRole::Caption, window, cx)
+                    .text_color(subtitle_fg)
+                    .child(subtitle),
+            );
+        }
+
+        root = root.child(identity_cluster);
+
+        // Middle drag spacer + optional custom content slot.
+        let mut middle = div()
+            .id((self.id.clone(), "drag-region"))
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex_row_dir(cx)
+            .items_center()
+            .px(px(8.0));
+
+        if self.center_content {
+            middle = middle.justify_center();
+        }
+
+        if self.enable_drag_region {
+            middle = middle
+                .window_control_area(WindowControlArea::Drag)
+                .on_mouse_down(MouseButton::Left, |event, window, _cx| {
+                    if event.click_count >= 2 {
+                        platform::toggle_maximize_or_restore(window);
+                    } else if cfg!(target_os = "linux") {
+                        window.start_window_move();
+                    }
+                })
+                .on_mouse_down(MouseButton::Right, |event, window, _cx| {
+                    window.show_window_menu(event.position);
+                });
+        }
+
+        if let Some(content) = self.content {
+            middle = middle.child(content);
+        }
+
+        root = root.child(middle);
+
+        // Trailing caption buttons (Windows / Linux CSD / explicit override).
+        if show_captions {
+            let controls = window.window_controls();
+            let mut captions = CaptionButtons::new((self.id.clone(), "caption-buttons"))
+                .height(height)
+                .show_minimize(self.preview_caption_buttons || controls.minimize)
+                .show_maximize(self.preview_caption_buttons || controls.maximize)
+                .show_close(true)
+                .disabled(self.disabled)
+                .preview_mode(self.preview_caption_buttons);
+
+            if let Some(max) = self.maximized_override {
+                captions = captions.maximized(max);
+            }
+            if let Some(handler) = self.on_caption_action {
+                captions =
+                    captions.on_action(move |action, window, cx| handler(action, window, cx));
+            }
+            if let Some(prefix) = self.caption_label_prefix {
+                captions = captions.accessibility_label(prefix);
+            }
+            if let Some(prefix) = self.caption_id_prefix {
+                captions = captions.accessibility_id(prefix);
+            }
+
+            root = root.child(captions);
+        }
+
+        root.a11y_disabled(self.disabled)
+    }
+}

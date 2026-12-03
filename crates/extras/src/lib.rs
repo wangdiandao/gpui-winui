@@ -42,6 +42,25 @@ pub use menus_toolbars::{
 #[cfg(feature = "settings")]
 pub use settings::{SettingsCard, SettingsExpander, SettingsExpanderItem};
 
+#[cfg(feature = "color-picker")]
+pub use color_picker::{ColorChannelMode, ColorPicker, Hsv};
+
+#[cfg(feature = "date-time")]
+pub use date_time::{
+    CalendarDatePicker, CalendarSelectionMode, CalendarView, CalendarZoomMode, ClockIdentifier,
+    Date, DatePicker, Time, TimePicker, Weekday,
+};
+
+#[cfg(feature = "rich-text")]
+pub use rich_text::{MarkdownView, RichParagraph, RichSpan, RichTextBlock, winui_markdown_style};
+
+#[cfg(feature = "window-chrome")]
+pub use window_chrome::{
+    CAPTION_BUTTON_WIDTH, CaptionButtonAction, CaptionButtons, MACOS_TRAFFIC_LIGHT_INSET,
+    TITLE_BAR_COMPACT_HEIGHT, TITLE_BAR_STANDARD_HEIGHT, TitleBar, TitleBarHeight,
+    title_bar_window_options,
+};
+
 #[cfg(any(
     feature = "collections",
     feature = "menus-toolbars",
