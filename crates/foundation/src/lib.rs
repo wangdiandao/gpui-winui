@@ -9,9 +9,11 @@ mod motion;
 mod overlay;
 mod range;
 mod root;
+mod sound;
 mod strings;
 mod surface;
 mod theme_scope;
+mod transitions;
 mod typography;
 
 #[cfg(feature = "test-support")]
@@ -21,11 +23,13 @@ pub use a11y::{A11yDisabledExt, apply_control_a11y, apply_role_and_label};
 pub use gpui_base::{Root, Theme as BaseTheme};
 pub use gpui_winui_theme::{
     AccentPalette, Argb, ColorRole, ColorScheme, ColorSpec, CornerRadiusRole, CornerShape,
-    CubicBezier, Density, DensityMetrics, Direction, EasingCurve, ElevationBorderRole,
-    ElevationBorderSpec, ElevationLevel, FontFamilies, HighContrastPalette, LayoutPolicy,
-    LogicalEdges, MaterialBackdrop, MaterialContext, MaterialFallback, MotionDuration,
-    MotionPolicy, MotionSpec, OpticalRamp, PageTransitionKind, ShadowLayerSpec, TextStyleSpec,
-    ThemeMode, TypeRole, Typography, WinUiStrings, WinUiTheme, WindowWidthClass,
+    CubicBezier, Density, DensityMetrics, Direction, EasingCurve, ElementSoundKind,
+    ElementSoundPlayerState, ElementSpatialAudioMode, ElevationBorderRole, ElevationBorderSpec,
+    ElevationLevel, FontFamilies, HighContrastPalette, LayoutPolicy, LogicalEdges,
+    MaterialBackdrop, MaterialContext, MaterialFallback, MotionDuration, MotionPolicy, MotionSpec,
+    OpticalRamp, PageTransitionKind, ShadowLayerSpec, SoundSettings, SpringSpec, TextStyleSpec,
+    ThemeMode, ThemeTransitionKind, TypeRole, Typography, WinUiStrings, WinUiTheme,
+    WindowWidthClass,
 };
 pub use input::{DragCapture, has_pointer_capture, move_roving_focus};
 pub use interaction::{
@@ -33,8 +37,9 @@ pub use interaction::{
     TooltipPlacement,
 };
 pub use motion::{
-    LoopClock, MotionSample, MotionStatus, RetargetTransition, animate, animate_with_status,
-    is_bounds_visible,
+    KeyframeTrack, LoopClock, MotionKeyframe, MotionSample, MotionStatus, RetargetTransition,
+    SpringTransition, animate, animate_spring, animate_spring_with_status, animate_with_status,
+    is_bounds_visible, sample_easing,
 };
 pub use overlay::{Scrim, isolated_scroll, logical_anchor};
 pub use range::{RangeThumb, range_semantics, value_label};
@@ -47,6 +52,7 @@ pub use root::{
     system_high_contrast_palette, system_text_scale, system_theme, system_theme_mode,
     system_transparency_enabled, theme_prefers_dark_chrome, window_winui_theme, winui_theme,
 };
+pub use sound::{ElementSoundPlayer, SoundPlaybackEvent, SoundSink};
 pub use strings::{set_winui_strings, winui_strings};
 pub use surface::{
     Backdrop, ControlBorder, ControlColors, ControlElevations, ElevationBorder,
@@ -56,6 +62,16 @@ pub use surface::{
     scrim_color,
 };
 pub use theme_scope::{ThemeScope, current_base_theme, current_winui_strings, current_winui_theme};
+pub use transitions::{
+    AddDeleteKind, AddDeleteThemeTransition, AddDeleteTransitionElement, ConnectedAnimationConfig,
+    ConnectedAnimationFrame, ConnectedAnimationService, ContentThemeTransition,
+    ContentTransitionElement, EntranceThemeTransition, EntranceTransitionElement, PageTransition,
+    PageTransitionContainer, PageTransitionFrame, PopupThemeTransition, PopupTransitionElement,
+    RepositionThemeTransition, RepositionTransitionElement, RepositionTransitionState,
+    ThemeTransitionFrame, sample_page_transition, sample_reposition_transition,
+    with_add_delete_transition, with_content_transition, with_entrance_transition,
+    with_page_transition, with_popup_transition, with_reposition_transition,
+};
 #[doc(hidden)]
 pub use typography::font_cache_revision;
 pub use typography::{
