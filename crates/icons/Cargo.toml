@@ -1,0 +1,19 @@
+[package]
+name = "gpui-winui-icons"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+description = "Fluent UI System Icons SVG catalog and Segoe Fluent Icons codepoints for GPUI WinUI."
+repository = "https://github.com/wangdiandao/gpui-winui"
+keywords = ["gpui", "winui", "fluent", "icons", "svg"]
+categories = ["gui"]
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
