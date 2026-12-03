@@ -26,10 +26,13 @@ pub mod window_chrome;
 
 #[cfg(feature = "collections")]
 pub use collections::{
-    DataGrid, DataGridColumn, DataGridRow, FlipView, GridView, GridViewItem, ListSelectionMode,
-    ListView, ListViewItem, PipsPager, RefreshContainer, SortDirection, SwipeControl, SwipeItem,
+    DataGrid, DataGridColumn, DataGridRow, FlipView, GridView, GridViewItem, ItemsRepeater,
+    ItemsRepeaterLayout, ItemsView, ItemsViewItem, ItemsViewSelectionMode, LinedFlowLayout,
+    ListBox, ListBoxItem, ListBoxSelectionMode, ListSelectionMode, ListView, ListViewItem,
+    PipsPager, PullDirection, RefreshContainer, RefreshVisualizer, RefreshVisualizerState,
+    SemanticZoom, SemanticZoomGroup, SortDirection, StackLayout, SwipeControl, SwipeItem,
     SwipeMode, TreeEntry, TreeEntryState, TreeEvent, TreeItem, TreeSelectionMode, TreeState,
-    TreeView,
+    TreeView, UniformGridLayout,
 };
 
 #[cfg(feature = "menus-toolbars")]

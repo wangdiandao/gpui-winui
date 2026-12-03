@@ -17,10 +17,13 @@ use gpui_winui_foundation::{
 };
 use gpui_winui_icons::IconName;
 
-use crate::support::{
-    accent_selection_pill, apply_a11y, focus_visual_overlay, is_activation_key,
-    is_keyboard_focused, is_primary_shortcut_modifier, row_for_direction,
-    selection_checkbox_indicator, subtle_selected_border,
+use crate::{
+    collections::helpers::control_radius,
+    support::{
+        accent_selection_pill, apply_a11y, focus_visual_overlay, is_activation_key,
+        is_keyboard_focused, is_primary_shortcut_modifier, row_for_direction,
+        selection_checkbox_indicator, subtle_selected_border,
+    },
 };
 
 type SelectionChangeHandler = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>;
@@ -259,7 +262,7 @@ fn render_list_row(
     .min_h(ctx.row_height)
     .px(px(8.0))
     .py(px(6.0))
-    .rounded(px(4.0))
+    .rounded(control_radius())
     .bg(bg)
     .border_1()
     .border_color(border_color)
@@ -315,6 +318,9 @@ fn render_list_row(
         let activate_a11y = activate.clone();
         row = row
             .on_click(move |event, window, cx| {
+                if matches!(event, gpui::ClickEvent::Keyboard(_)) {
+                    return;
+                }
                 let modifiers = event.modifiers();
                 let ctrl = is_primary_shortcut_modifier(modifiers, cx);
                 activate_click(ctrl, modifiers.shift, window, cx);
@@ -402,7 +408,7 @@ fn render_list_row(
         row = row.child(trailing(window, cx));
     }
 
-    if let Some(overlay) = focus_visual_overlay(focus_visible, px(4.0), &ctx.theme) {
+    if let Some(overlay) = focus_visual_overlay(focus_visible, control_radius(), &ctx.theme) {
         row = row.child(overlay);
     }
 
@@ -577,7 +583,7 @@ impl RenderOnce for ListView {
             self.accessibility_id,
         )
         .w_full()
-        .rounded(px(4.0))
+        .rounded(control_radius())
         .bg(bg)
         .border_1()
         .border_color(border)

@@ -5,7 +5,7 @@
     feature = "test-support"
 ))]
 
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use gpui::{
     AppContext as _, Context, ElementId, Entity, IntoElement, ParentElement as _, Render, Role,
@@ -732,6 +732,16 @@ fn settings_card_and_expander_interactions_in_high_contrast_compact_rtl(cx: &mut
         window.click(trigger_id.clone(), cx);
         assert!(view.read(cx).expanded);
         assert_eq!(window.find(trigger_id).expanded(), Some(true));
+    })
+    .unwrap();
+
+    // Advance past the 250 ms Collapsible::reveal height animation so nested items are fully revealed.
+    cx.background_executor
+        .advance_clock(Duration::from_millis(300));
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let view = view_slot.borrow().clone().unwrap();
         assert!(window.try_find_by_label("Update History").is_some());
 
         window.click(ElementId::Name("se-item-history".into()), cx);
