@@ -15,8 +15,9 @@ use gpui_winui_icons::IconName;
 
 use crate::{
     chrome::{
-        PointerState, attach_pointer_tracking, control_corners, interaction_state,
-        is_keyboard_focus_visible, paint_control_chrome, record_interaction, resolve_focus_handle,
+        PointerState, animated_control_colors, attach_pointer_tracking, control_corners,
+        control_radius, interaction_state, is_keyboard_focus_visible, paint_control_chrome,
+        record_interaction, resolve_focus_handle,
     },
     display::Icon,
 };
@@ -49,6 +50,34 @@ impl ButtonStyle {
             Self::Accent => ControlColors::accent(theme, hovered, pressed, disabled),
             Self::Subtle => ControlColors::subtle(theme, hovered, pressed, disabled),
         }
+    }
+
+    /// Resolves WinUI 3 fill, foreground, and directional elevation border colors with
+    /// `83 ms` (`MotionDuration::Faster`) hover/press micro-interaction interpolation.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn animated_colors(
+        self,
+        id: &ElementId,
+        theme: &gpui_winui_foundation::WinUiTheme,
+        hovered: bool,
+        pressed: bool,
+        disabled: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> ControlColors {
+        animated_control_colors(
+            id,
+            self.colors(theme, false, false, false),
+            self.colors(theme, true, false, false),
+            self.colors(theme, true, true, false),
+            self.colors(theme, false, false, true),
+            hovered,
+            pressed,
+            disabled,
+            theme,
+            window,
+            cx,
+        )
     }
 
     /// Returns whether this style paints a directional elevation border.
@@ -218,9 +247,15 @@ impl RenderOnce for Button {
             cx,
         );
 
-        let colors = self
-            .style_variant
-            .colors(&theme, hovered, pressed, effective_disabled);
+        let colors = self.style_variant.animated_colors(
+            &self.id,
+            &theme,
+            hovered,
+            pressed,
+            effective_disabled,
+            window,
+            cx,
+        );
         let border = self
             .style_variant
             .paints_border(&theme, hovered, pressed)
@@ -229,8 +264,13 @@ impl RenderOnce for Button {
 
         let a11y_label = self.accessibility_label.or_else(|| self.label.clone());
         let is_rtl = theme.layout.direction == Direction::Rtl;
+        let content_gap = px(metrics.item_spacing.min(6.0));
 
-        let mut inner = div().flex().items_center().justify_center().gap(px(6.0));
+        let mut inner = div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(content_gap);
         if is_rtl {
             inner = inner.flex_row_reverse();
         } else {
@@ -265,7 +305,7 @@ impl RenderOnce for Button {
             .min_h(px(metrics.control_height))
             .px(px(metrics.padding_horizontal))
             .py(px(metrics.padding_vertical))
-            .rounded(px(4.0))
+            .rounded(control_radius())
             .bg(colors.background)
             .text_color(colors.foreground)
             .cursor(if effective_disabled {

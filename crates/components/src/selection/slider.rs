@@ -12,14 +12,15 @@ use gpui_base::{
     slider::{SliderIndicator, SliderState, SliderThumb, SliderTrack, SliderValue},
 };
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, Direction, ElevationLevel, FocusVisual, InteractionSource,
-    RangeThumb, TypeRole, current_winui_theme, elevation_shadows, range_semantics,
-    resolve_color_role, text_style,
+    A11yDisabledExt as _, ColorRole, Direction, ElevationBorder, ElevationBorderRole,
+    ElevationLevel, FocusVisual, InteractionSource, MotionSpec, RangeThumb, TypeRole, animate,
+    current_winui_theme, elevation_shadows, range_semantics, resolve_color_role, text_style,
 };
 
 use crate::chrome::{
-    PointerState, attach_pointer_tracking, control_corners, interaction_state,
-    is_keyboard_focus_visible, paint_control_chrome, record_interaction, resolve_focus_handle,
+    PointerState, attach_pointer_tracking, control_corners, control_radius, fast_motion_spec,
+    faster_motion_spec, interaction_state, is_keyboard_focus_visible, lerp_elevation_border,
+    lerp_hsla, paint_control_chrome, pill_corners, record_interaction, resolve_focus_handle,
 };
 
 type ValueFormatter = Rc<dyn Fn(f32) -> SharedString>;
@@ -189,7 +190,14 @@ fn parse_leading_f64(raw: &str) -> Option<f64> {
 impl RenderOnce for Slider {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
+        let metrics = theme.layout.metrics();
         let is_rtl = theme.layout.direction == Direction::Rtl;
+        let thumb_size = metrics.slider_thumb_size;
+        let track_thickness = metrics.slider_track_thickness;
+        let scale = thumb_size / 20.0;
+        let cross_offset = -(thumb_size - track_thickness) * 0.5;
+        let half_thumb = -thumb_size * 0.5;
+        let track_cross_slot = (thumb_size + 4.0).max(20.0);
         let pointer_state = PointerState::use_state(&self.id, window, cx);
         let drag_revert =
             window.use_keyed_state((self.id.clone(), "winui-slider-drag"), cx, |_, _| {
@@ -218,6 +226,40 @@ impl RenderOnce for Slider {
             .as_ref()
             .map_or_else(|| format_default_value(current_val), |fmt| fmt(current_val));
 
+        let fast_spec = if self.disabled {
+            MotionSpec::Instant
+        } else {
+            fast_motion_spec(&theme)
+        };
+        let faster_spec = if self.disabled {
+            MotionSpec::Instant
+        } else {
+            faster_motion_spec(&theme)
+        };
+
+        let hover_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "hover-mix".into()),
+            if !self.disabled && (hovered || is_dragging) {
+                1.0
+            } else {
+                0.0
+            },
+            faster_spec,
+            window,
+            cx,
+        );
+        let press_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "press-mix".into()),
+            if !self.disabled && is_dragging {
+                1.0
+            } else {
+                0.0
+            },
+            faster_spec,
+            window,
+            cx,
+        );
+
         let rail_color = resolve_color_role(
             if self.disabled {
                 ColorRole::ControlStrongFillDisabled
@@ -226,18 +268,19 @@ impl RenderOnce for Slider {
             },
             &theme,
         );
-        let fill_color = resolve_color_role(
-            if self.disabled {
-                ColorRole::AccentFillDisabled
-            } else if pressed {
-                ColorRole::AccentFillTertiary
-            } else if hovered {
-                ColorRole::AccentFillSecondary
-            } else {
-                ColorRole::AccentFillDefault
-            },
-            &theme,
-        );
+        let fill_color = if self.disabled {
+            resolve_color_role(ColorRole::AccentFillDisabled, &theme)
+        } else {
+            lerp_hsla(
+                lerp_hsla(
+                    resolve_color_role(ColorRole::AccentFillDefault, &theme),
+                    resolve_color_role(ColorRole::AccentFillSecondary, &theme),
+                    hover_t,
+                ),
+                resolve_color_role(ColorRole::AccentFillTertiary, &theme),
+                press_t,
+            )
+        };
         let thumb_outer_bg = resolve_color_role(
             if self.disabled {
                 ColorRole::ControlFillDisabled
@@ -246,16 +289,32 @@ impl RenderOnce for Slider {
             },
             &theme,
         );
-        let thumb_border = resolve_color_role(ColorRole::ControlStrokeDefault, &theme);
-        let inner_dot_size = if self.disabled {
-            px(10.0)
-        } else if pressed {
-            px(8.0)
-        } else if hovered {
-            px(12.0)
+        let thumb_circle_border = if self.disabled {
+            ElevationBorder::resolve(ElevationBorderRole::Circle, &theme, true)
         } else {
-            px(10.0)
+            lerp_elevation_border(
+                ElevationBorder::resolve(ElevationBorderRole::Circle, &theme, false),
+                ElevationBorder::resolve(ElevationBorderRole::Circle, &theme, true),
+                press_t,
+            )
         };
+
+        let target_dot_size = if self.disabled {
+            10.0 * scale
+        } else if is_dragging {
+            8.0 * scale
+        } else if hovered {
+            12.0 * scale
+        } else {
+            10.0 * scale
+        };
+        let inner_dot_size = animate(
+            ElementId::NamedChild(self.id.clone().into(), "thumb-dot-size".into()),
+            target_dot_size,
+            fast_spec,
+            window,
+            cx,
+        );
 
         let tick_positions: Vec<f32> = if let Some(freq) = self.tick_frequency
             && self.tick_placement != TickPlacement::None
@@ -302,48 +361,78 @@ impl RenderOnce for Slider {
             bar
         };
 
+        let dot_id = ElementId::NamedChild(self.id.clone().into(), "thumb-dot".into());
         let thumb_visual = div()
+            .relative()
             .flex()
             .items_center()
             .justify_center()
-            .size(px(20.0))
+            .size(px(thumb_size))
             .rounded_full()
             .bg(thumb_outer_bg)
-            .border_1()
-            .border_color(thumb_border)
             .shadow(elevation_shadows(ElevationLevel::Control, theme.mode()))
-            .child(div().size(inner_dot_size).rounded_full().bg(fill_color));
+            .child(
+                div()
+                    .id(dot_id)
+                    .test_support()
+                    .size(px(inner_dot_size))
+                    .rounded_full()
+                    .bg(fill_color),
+            )
+            .child(paint_control_chrome(
+                Some(thumb_circle_border),
+                pill_corners(),
+                None,
+            ));
 
         let show_tooltip =
-            self.show_value_tooltip && !self.disabled && (hovered || pressed || focus_visible);
+            self.show_value_tooltip && !self.disabled && (hovered || is_dragging || focus_visible);
+        let tooltip_opacity = animate(
+            ElementId::NamedChild(self.id.clone().into(), "tooltip-opacity".into()),
+            if show_tooltip { 1.0 } else { 0.0 },
+            faster_spec,
+            window,
+            cx,
+        );
         let tooltip_bg = resolve_color_role(ColorRole::SolidBackgroundFillTertiary, &theme);
         let tooltip_border = resolve_color_role(ColorRole::SurfaceStrokeFlyout, &theme);
         let tooltip_fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
+        let radius = control_radius();
 
-        let tooltip_el = show_tooltip.then(|| {
-            div()
+        let tooltip_el = (tooltip_opacity > 0.01).then(|| {
+            let tooltip_id = ElementId::NamedChild(self.id.clone().into(), "value-tooltip".into());
+            let mut tip = div()
+                .id(tooltip_id)
+                .test_support()
+                .aria_label(formatted_value.clone())
                 .absolute()
-                .top(px(-30.0))
-                .left(px(-6.0))
+                .whitespace_nowrap()
                 .px(px(8.0))
                 .py(px(3.0))
-                .rounded(px(4.0))
+                .rounded(radius)
                 .bg(tooltip_bg)
                 .border_1()
                 .border_color(tooltip_border)
+                .opacity(tooltip_opacity.clamp(0.0, 1.0))
                 .shadow(elevation_shadows(ElevationLevel::Tooltip, theme.mode()))
                 .child(
                     text_style(div(), TypeRole::Caption, window, cx)
                         .text_color(tooltip_fg)
                         .child(formatted_value.clone()),
-                )
+                );
+            tip = match self.axis {
+                Axis::Horizontal => tip.top(px(-(thumb_size + 12.0))).left(px(-6.0)),
+                Axis::Vertical if is_rtl => tip.top(px(-2.0)).right(px(thumb_size + 8.0)),
+                Axis::Vertical => tip.top(px(-2.0)).left(px(thumb_size + 8.0)),
+            };
+            tip
         });
 
         let thumb = SliderThumb::new(&self.state)
             .axis(self.axis)
             .disabled(self.disabled)
             .absolute()
-            .size(px(20.0))
+            .size(px(thumb_size))
             .child(thumb_visual);
         let thumb = if let Some(tip) = tooltip_el {
             thumb.child(tip)
@@ -354,9 +443,15 @@ impl RenderOnce for Slider {
         let track_content = match self.axis {
             Axis::Horizontal => {
                 let thumb = if is_rtl {
-                    thumb.top(px(-8.0)).right(relative(pct)).mr(px(-10.0))
+                    thumb
+                        .top(px(cross_offset))
+                        .right(relative(pct))
+                        .mr(px(half_thumb))
                 } else {
-                    thumb.top(px(-8.0)).left(relative(pct)).ml(px(-10.0))
+                    thumb
+                        .top(px(cross_offset))
+                        .left(relative(pct))
+                        .ml(px(half_thumb))
                 };
                 let active_bar = if is_rtl {
                     div()
@@ -380,7 +475,7 @@ impl RenderOnce for Slider {
                 let mut indicator = SliderIndicator::new(&self.state)
                     .relative()
                     .w_full()
-                    .h(px(4.0))
+                    .h(px(track_thickness))
                     .rounded_full()
                     .bg(rail_color)
                     .child(active_bar)
@@ -406,7 +501,7 @@ impl RenderOnce for Slider {
                     div()
                         .flex()
                         .items_center()
-                        .h(px(24.0))
+                        .h(px(track_cross_slot))
                         .w_full()
                         .child(indicator),
                 );
@@ -426,7 +521,10 @@ impl RenderOnce for Slider {
                     .child(stack)
             }
             Axis::Vertical => {
-                let thumb = thumb.left(px(-8.0)).bottom(relative(pct)).mb(px(-10.0));
+                let thumb = thumb
+                    .left(px(cross_offset))
+                    .bottom(relative(pct))
+                    .mb(px(half_thumb));
                 let active_bar = div()
                     .absolute()
                     .left_0()
@@ -438,7 +536,7 @@ impl RenderOnce for Slider {
                 let mut indicator = SliderIndicator::new(&self.state)
                     .relative()
                     .h_full()
-                    .w(px(4.0))
+                    .w(px(track_thickness))
                     .rounded_full()
                     .bg(rail_color)
                     .child(active_bar)
@@ -460,7 +558,7 @@ impl RenderOnce for Slider {
                     div()
                         .flex()
                         .justify_center()
-                        .w(px(24.0))
+                        .w(px(track_cross_slot))
                         .h_full()
                         .child(indicator),
                 );
@@ -487,7 +585,7 @@ impl RenderOnce for Slider {
         let mut host = div()
             .id(self.id)
             .relative()
-            .rounded(px(4.0))
+            .rounded(radius)
             .cursor(if self.disabled {
                 gpui::CursorStyle::Arrow
             } else {
@@ -516,6 +614,7 @@ impl RenderOnce for Slider {
             let release_out_revert = drag_revert.clone();
             let esc_state = self.state.clone();
             let esc_revert = drag_revert;
+            let esc_pointer = pointer_state.clone();
             let a11y_set_state = self.state.clone();
             let a11y_click_state = self.state.clone();
 
@@ -581,10 +680,12 @@ impl RenderOnce for Slider {
                         if let Some(prev) = initial {
                             window.release_pointer();
                             cx.stop_active_drag(window);
+                            esc_pointer.update(cx, |s, _| s.pressed = false);
                             esc_state.update(cx, |state, cx| {
                                 state.set_value(prev, window, cx);
                                 state.handle_release(cx);
                             });
+                            window.refresh();
                             cx.stop_propagation();
                         }
                     }

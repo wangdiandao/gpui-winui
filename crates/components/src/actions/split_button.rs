@@ -4,21 +4,25 @@ use std::rc::Rc;
 
 use gpui::{
     AccessibleAction, Anchor, AnyElement, App, ClickEvent, Context, Corners, ElementId, Entity,
-    FocusHandle, IntoElement, KeyboardClickEvent, ParentElement as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, div, px,
+    FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent, KeyboardClickEvent,
+    ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window,
+    div, px,
 };
 use gpui_base::PopoverState;
 use gpui_winui_foundation::{
-    ColorRole, ControlColors, Direction, FocusVisual, InteractionSource, MaterialSurface,
-    ThemeScope, TypeRole, current_winui_strings, current_winui_theme, logical_anchor,
-    resolve_color_role, text_style,
+    ColorRole, ControlColors, CornerShape, Direction, FocusVisual, InteractionSource,
+    MaterialSurface, MotionSpec, PopupThemeTransition, ThemeScope, TooltipPlacement, TypeRole,
+    animate, current_winui_strings, current_winui_theme, logical_anchor, resolve_color_role,
+    text_style,
 };
 use gpui_winui_icons::IconName;
 
 use crate::{
     chrome::{
-        PointerState, attach_pointer_tracking, control_corners, interaction_state,
-        is_keyboard_focus_visible, paint_control_chrome, record_interaction, resolve_focus_handle,
+        PointerState, animated_control_colors, attach_pointer_tracking, control_corners,
+        control_radius, directional_corners, faster_motion_spec, interaction_state,
+        is_keyboard_focus_visible, lerp_control_colors, lerp_hsla, paint_control_chrome,
+        record_interaction, resolve_focus_handle,
     },
     display::Icon,
 };
@@ -29,40 +33,14 @@ type OpenChangeHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type FlyoutBuilder =
     Box<dyn FnOnce(&mut PopoverState, &mut Window, &mut Context<PopoverState>) -> AnyElement>;
 
-fn primary_corners(is_rtl: bool) -> Corners<gpui::Pixels> {
-    if is_rtl {
-        Corners {
-            top_left: px(0.0),
-            top_right: px(4.0),
-            bottom_right: px(4.0),
-            bottom_left: px(0.0),
-        }
-    } else {
-        Corners {
-            top_left: px(4.0),
-            top_right: px(0.0),
-            bottom_right: px(0.0),
-            bottom_left: px(4.0),
-        }
-    }
+fn primary_corners(direction: Direction) -> Corners<gpui::Pixels> {
+    let radius = f32::from(control_radius());
+    directional_corners(CornerShape::start(radius), direction)
 }
 
-fn flyout_corners(is_rtl: bool) -> Corners<gpui::Pixels> {
-    if is_rtl {
-        Corners {
-            top_left: px(4.0),
-            top_right: px(0.0),
-            bottom_right: px(0.0),
-            bottom_left: px(4.0),
-        }
-    } else {
-        Corners {
-            top_left: px(0.0),
-            top_right: px(4.0),
-            bottom_right: px(4.0),
-            bottom_left: px(0.0),
-        }
-    }
+fn flyout_corners(direction: Direction) -> Corners<gpui::Pixels> {
+    let radius = f32::from(control_radius());
+    directional_corners(CornerShape::end(radius), direction)
 }
 
 /// WinUI 3 split button pairing a primary action segment, a 1 epx vertical divider, and a
@@ -480,6 +458,8 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
     let primary_id = cfg.id.clone();
     let secondary_id = ElementId::NamedChild(cfg.id.clone().into(), "flyout-trigger".into());
     let popover_id = ElementId::NamedChild(cfg.id.clone().into(), "popover".into());
+    let flyout_transition_id =
+        ElementId::NamedChild(cfg.id.clone().into(), "flyout-transition".into());
 
     let primary_pointer = PointerState::use_state(&primary_id, window, cx);
     let secondary_pointer = PointerState::use_state(&secondary_id, window, cx);
@@ -499,20 +479,114 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
         cx,
     );
 
-    let is_checked = matches!(cfg.primary_mode, PrimaryMode::Toggle { checked: true, .. });
-    let primary_colors = if is_checked {
-        ControlColors::accent(&theme, p_hover, p_press, cfg.disabled)
-    } else {
-        ControlColors::standard(&theme, p_hover, p_press, cfg.disabled)
-    };
-    let shell_border = primary_colors.border;
-    let divider_color = if is_checked {
-        resolve_color_role(ColorRole::ControlStrokeOnAccentDefault, &theme)
-    } else {
-        resolve_color_role(ColorRole::DividerStrokeDefault, &theme)
-    };
+    let disabled = cfg.disabled;
+    let open_state = window.use_keyed_state((cfg.id.clone(), "winui-split-open"), cx, |_, _| {
+        cfg.default_open
+    });
+    let controlled_open = cfg.open;
+    let effective_open = !disabled && controlled_open.unwrap_or_else(|| *open_state.read(cx));
+    if disabled && *open_state.read(cx) {
+        open_state.update(cx, |open, _| *open = false);
+    }
 
-    let mut primary_content = div().flex().items_center().justify_center().gap(px(6.0));
+    let is_checked = matches!(cfg.primary_mode, PrimaryMode::Toggle { checked: true, .. });
+    let faster_spec = if disabled {
+        MotionSpec::Instant
+    } else {
+        faster_motion_spec(&theme)
+    };
+    let checked_t = animate(
+        ElementId::NamedChild(cfg.id.clone().into(), "checked-mix".into()),
+        if is_checked { 1.0 } else { 0.0 },
+        faster_spec,
+        window,
+        cx,
+    );
+    let p_std = animated_control_colors(
+        &primary_id,
+        ControlColors::standard(&theme, false, false, false),
+        ControlColors::standard(&theme, true, false, false),
+        ControlColors::standard(&theme, true, true, false),
+        ControlColors::standard(&theme, false, false, true),
+        p_hover,
+        p_press,
+        disabled,
+        &theme,
+        window,
+        cx,
+    );
+    let p_acc = animated_control_colors(
+        &ElementId::NamedChild(primary_id.clone().into(), "accent".into()),
+        ControlColors::accent(&theme, false, false, false),
+        ControlColors::accent(&theme, true, false, false),
+        ControlColors::accent(&theme, true, true, false),
+        ControlColors::accent(&theme, false, false, true),
+        p_hover,
+        p_press,
+        disabled,
+        &theme,
+        window,
+        cx,
+    );
+    let primary_colors = lerp_control_colors(p_std, p_acc, checked_t);
+
+    let s_std = animated_control_colors(
+        &secondary_id,
+        ControlColors::standard(&theme, false, false, false),
+        ControlColors::standard(&theme, true, false, false),
+        ControlColors::standard(&theme, true, true, false),
+        ControlColors::standard(&theme, false, false, true),
+        s_hover,
+        s_press || effective_open,
+        disabled,
+        &theme,
+        window,
+        cx,
+    );
+    let s_acc = animated_control_colors(
+        &ElementId::NamedChild(secondary_id.clone().into(), "accent".into()),
+        ControlColors::accent(&theme, false, false, false),
+        ControlColors::accent(&theme, true, false, false),
+        ControlColors::accent(&theme, true, true, false),
+        ControlColors::accent(&theme, false, false, true),
+        s_hover,
+        s_press || effective_open,
+        disabled,
+        &theme,
+        window,
+        cx,
+    );
+    let secondary_colors = lerp_control_colors(s_std, s_acc, checked_t);
+    let chevron_offset_y = animate(
+        ElementId::NamedChild(secondary_id.clone().into(), "chevron-nudge".into()),
+        if !disabled && (s_press || effective_open) {
+            2.0
+        } else {
+            0.0
+        },
+        faster_spec,
+        window,
+        cx,
+    );
+
+    let shell_border = if s_press || effective_open {
+        secondary_colors.border
+    } else {
+        primary_colors.border
+    };
+    let divider_color = lerp_hsla(
+        resolve_color_role(ColorRole::DividerStrokeDefault, &theme),
+        resolve_color_role(ColorRole::ControlStrokeOnAccentDefault, &theme),
+        checked_t,
+    );
+
+    let radius = control_radius();
+    let content_gap = px(metrics.item_spacing.min(6.0));
+    let mut primary_content = div()
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap(content_gap);
     if is_rtl {
         primary_content = primary_content.flex_row_reverse();
     } else {
@@ -552,115 +626,6 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
             .map(|id| SharedString::from(format!("{id}.flyout")))
     });
 
-    let p_focus_visual = p_focus_visible.then(|| FocusVisual::from_theme(&theme));
-    let primary_segment: AnyElement = match cfg.primary_mode {
-        PrimaryMode::Action(on_click) => {
-            let mut btn = gpui_base::Button::new(primary_id)
-                .disabled(cfg.disabled)
-                .track_focus(&primary_focus)
-                .relative()
-                .min_h(px(metrics.control_height))
-                .px(px(metrics.padding_horizontal))
-                .py(px(metrics.padding_vertical))
-                .bg(primary_colors.background)
-                .text_color(primary_colors.foreground)
-                .cursor(if cfg.disabled {
-                    gpui::CursorStyle::Arrow
-                } else {
-                    gpui::CursorStyle::PointingHand
-                });
-            if is_rtl {
-                btn = btn.rounded_r(px(4.0));
-            } else {
-                btn = btn.rounded_l(px(4.0));
-            }
-            if let Some(label) = primary_a11y_label {
-                btn = btn.accessibility_label(label);
-            }
-            if let Some(a11y_id) = cfg.accessibility_id {
-                btn = btn.accessibility_id(a11y_id);
-            }
-            if let Some(on_click) = on_click {
-                let a11y_click = on_click.clone();
-                btn = btn.on_click(move |ev, window, cx| on_click(ev, window, cx));
-                if !cfg.disabled {
-                    btn = btn.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                        let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
-                        a11y_click(&ev, window, cx);
-                    });
-                }
-            }
-            btn = attach_pointer_tracking(btn, primary_pointer, cfg.disabled);
-            btn.child(primary_content)
-                .child(paint_control_chrome(
-                    None,
-                    primary_corners(is_rtl),
-                    p_focus_visual,
-                ))
-                .into_any_element()
-        }
-        PrimaryMode::Toggle { checked, on_change } => {
-            let mut toggle = gpui_base::Toggle::new(primary_id)
-                .pressed(checked)
-                .disabled(cfg.disabled)
-                .track_focus(&primary_focus)
-                .relative()
-                .min_h(px(metrics.control_height))
-                .px(px(metrics.padding_horizontal))
-                .py(px(metrics.padding_vertical))
-                .bg(primary_colors.background)
-                .text_color(primary_colors.foreground)
-                .cursor(if cfg.disabled {
-                    gpui::CursorStyle::Arrow
-                } else {
-                    gpui::CursorStyle::PointingHand
-                });
-            if is_rtl {
-                toggle = toggle.rounded_r(px(4.0));
-            } else {
-                toggle = toggle.rounded_l(px(4.0));
-            }
-            if let Some(label) = primary_a11y_label {
-                toggle = toggle.accessibility_label(label);
-            }
-            if let Some(a11y_id) = cfg.accessibility_id {
-                toggle = toggle.accessibility_id(a11y_id);
-            }
-            if let Some(on_change) = on_change {
-                let a11y_change = on_change.clone();
-                toggle = toggle.on_change(move |next, ev, window, cx| {
-                    on_change(next, ev, window, cx);
-                });
-                if !cfg.disabled {
-                    toggle =
-                        toggle.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                            let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
-                            a11y_change(!checked, &ev, window, cx);
-                        });
-                }
-            }
-            toggle = attach_pointer_tracking(toggle, primary_pointer, cfg.disabled);
-            toggle
-                .child(primary_content)
-                .child(paint_control_chrome(
-                    None,
-                    primary_corners(is_rtl),
-                    p_focus_visual,
-                ))
-                .into_any_element()
-        }
-    };
-
-    let disabled = cfg.disabled;
-    let open_state = window.use_keyed_state((cfg.id.clone(), "winui-split-open"), cx, |_, _| {
-        cfg.default_open
-    });
-    let controlled_open = cfg.open;
-    let effective_open = !disabled && controlled_open.unwrap_or_else(|| *open_state.read(cx));
-    if disabled && *open_state.read(cx) {
-        open_state.update(cx, |open, _| *open = false);
-    }
-
     let set_open: OpenChangeHandler = Rc::new({
         let open_state = open_state.clone();
         let on_open_change = cfg.on_open_change;
@@ -675,14 +640,139 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
         }
     });
 
+    let p_focus_visual = p_focus_visible.then(|| FocusVisual::from_theme(&theme));
+    let p_key_open = set_open.clone();
+    let primary_segment: AnyElement = match cfg.primary_mode {
+        PrimaryMode::Action(on_click) => {
+            let mut btn = gpui_base::Button::new(primary_id)
+                .disabled(disabled)
+                .track_focus(&primary_focus)
+                .relative()
+                .min_h(px(metrics.control_height))
+                .px(px(metrics.padding_horizontal))
+                .py(px(metrics.padding_vertical))
+                .bg(primary_colors.background)
+                .text_color(primary_colors.foreground)
+                .cursor(if disabled {
+                    gpui::CursorStyle::Arrow
+                } else {
+                    gpui::CursorStyle::PointingHand
+                });
+            if is_rtl {
+                btn = btn.rounded_r(radius);
+            } else {
+                btn = btn.rounded_l(radius);
+            }
+            if let Some(label) = primary_a11y_label {
+                btn = btn.accessibility_label(label);
+            }
+            if let Some(a11y_id) = cfg.accessibility_id {
+                btn = btn.accessibility_id(a11y_id);
+            }
+            if !disabled {
+                btn = btn.on_key_down(move |event: &KeyDownEvent, window, cx| {
+                    let key = event.keystroke.key.as_str();
+                    let open_shortcut = (key == "f4" && !event.keystroke.modifiers.modified())
+                        || (key == "down"
+                            && event.keystroke.modifiers.alt
+                            && !event.keystroke.modifiers.control
+                            && !event.keystroke.modifiers.shift);
+                    if open_shortcut {
+                        p_key_open(!effective_open, window, cx);
+                        cx.stop_propagation();
+                    }
+                });
+            }
+            if let Some(on_click) = on_click {
+                let a11y_click = on_click.clone();
+                btn = btn.on_click(move |ev, window, cx| on_click(ev, window, cx));
+                if !disabled {
+                    btn = btn.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                        a11y_click(&ev, window, cx);
+                    });
+                }
+            }
+            btn = attach_pointer_tracking(btn, primary_pointer, disabled);
+            btn.child(primary_content)
+                .child(paint_control_chrome(
+                    None,
+                    primary_corners(direction),
+                    p_focus_visual,
+                ))
+                .into_any_element()
+        }
+        PrimaryMode::Toggle { checked, on_change } => {
+            let mut toggle = gpui_base::Toggle::new(primary_id)
+                .pressed(checked)
+                .disabled(disabled)
+                .track_focus(&primary_focus)
+                .relative()
+                .min_h(px(metrics.control_height))
+                .px(px(metrics.padding_horizontal))
+                .py(px(metrics.padding_vertical))
+                .bg(primary_colors.background)
+                .text_color(primary_colors.foreground)
+                .cursor(if disabled {
+                    gpui::CursorStyle::Arrow
+                } else {
+                    gpui::CursorStyle::PointingHand
+                });
+            if is_rtl {
+                toggle = toggle.rounded_r(radius);
+            } else {
+                toggle = toggle.rounded_l(radius);
+            }
+            if let Some(label) = primary_a11y_label {
+                toggle = toggle.accessibility_label(label);
+            }
+            if let Some(a11y_id) = cfg.accessibility_id {
+                toggle = toggle.accessibility_id(a11y_id);
+            }
+            if !disabled {
+                toggle = toggle.on_key_down(move |event: &KeyDownEvent, window, cx| {
+                    let key = event.keystroke.key.as_str();
+                    let open_shortcut = (key == "f4" && !event.keystroke.modifiers.modified())
+                        || (key == "down"
+                            && event.keystroke.modifiers.alt
+                            && !event.keystroke.modifiers.control
+                            && !event.keystroke.modifiers.shift);
+                    if open_shortcut {
+                        p_key_open(!effective_open, window, cx);
+                        cx.stop_propagation();
+                    }
+                });
+            }
+            if let Some(on_change) = on_change {
+                let a11y_change = on_change.clone();
+                toggle = toggle.on_change(move |next, ev, window, cx| {
+                    on_change(next, ev, window, cx);
+                });
+                if !disabled {
+                    toggle =
+                        toggle.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                            a11y_change(!checked, &ev, window, cx);
+                        });
+                }
+            }
+            toggle = attach_pointer_tracking(toggle, primary_pointer, disabled);
+            toggle
+                .child(primary_content)
+                .child(paint_control_chrome(
+                    None,
+                    primary_corners(direction),
+                    p_focus_visual,
+                ))
+                .into_any_element()
+        }
+    };
+
     let a11y_set_open = set_open.clone();
+    let s_key_open = set_open.clone();
+    let chevron_w = px(metrics.control_height.min(30.0));
     let build_secondary = move |is_open: bool, window: &Window, cx: &App| {
         let theme = current_winui_theme(window, cx);
-        let secondary_colors = if is_checked {
-            ControlColors::accent(&theme, s_hover, s_press || is_open, disabled)
-        } else {
-            ControlColors::standard(&theme, s_hover, s_press || is_open, disabled)
-        };
         let s_focus_visual = s_focus_visible.then(|| FocusVisual::from_theme(&theme));
 
         let mut btn = gpui_base::Button::new(secondary_id)
@@ -693,7 +783,7 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
             .aria_expanded(is_open)
             .relative()
             .min_h(px(metrics.control_height))
-            .w(px(30.0))
+            .w(chevron_w)
             .bg(secondary_colors.background)
             .text_color(secondary_colors.foreground)
             .cursor(if disabled {
@@ -702,9 +792,9 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
                 gpui::CursorStyle::PointingHand
             });
         if is_rtl {
-            btn = btn.rounded_l(px(4.0));
+            btn = btn.rounded_l(radius);
         } else {
-            btn = btn.rounded_r(px(4.0));
+            btn = btn.rounded_r(radius);
         }
         if let Some(a11y_id) = flyout_a11y_id {
             btn = btn.accessibility_id(a11y_id);
@@ -714,6 +804,18 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
             let on_expand = a11y_set_open.clone();
             let on_collapse = a11y_set_open;
             btn = btn
+                .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                    let key = event.keystroke.key.as_str();
+                    let open_shortcut = (key == "f4" && !event.keystroke.modifiers.modified())
+                        || (key == "down"
+                            && event.keystroke.modifiers.alt
+                            && !event.keystroke.modifiers.control
+                            && !event.keystroke.modifiers.shift);
+                    if open_shortcut {
+                        s_key_open(!is_open, window, cx);
+                        cx.stop_propagation();
+                    }
+                })
                 .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
                     on_click(!is_open, window, cx);
                 })
@@ -730,17 +832,19 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
         }
         btn = attach_pointer_tracking(btn, secondary_pointer, disabled);
         btn.child(
-            Icon::new(IconName::ChevronDown)
-                .size(px(12.0))
-                .color(if is_checked {
-                    secondary_colors.foreground
-                } else {
-                    secondary_colors.secondary_foreground
-                }),
+            div().relative().top(px(chevron_offset_y)).child(
+                Icon::new(IconName::ChevronDown)
+                    .size(px(12.0))
+                    .color(if is_checked {
+                        secondary_colors.foreground
+                    } else {
+                        secondary_colors.secondary_foreground
+                    }),
+            ),
         )
         .child(paint_control_chrome(
             None,
-            flyout_corners(is_rtl),
+            flyout_corners(direction),
             s_focus_visual,
         ))
         .into_any_element()
@@ -772,7 +876,9 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
                     &theme,
                     window,
                 );
-                ThemeScope::inherit(surface, window, cx)
+                let animated = PopupThemeTransition::from_placement(TooltipPlacement::Bottom)
+                    .wrap(flyout_transition_id, surface);
+                ThemeScope::inherit(animated, window, cx)
             });
         }
         popover.into_any_element()
@@ -784,7 +890,7 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
         .bg(divider_color)
         .flex_shrink_0();
 
-    let mut shell = div().relative().flex().items_center().rounded(px(4.0));
+    let mut shell = div().relative().flex().items_center().rounded(radius);
     if is_rtl {
         shell = shell.flex_row_reverse();
     } else {

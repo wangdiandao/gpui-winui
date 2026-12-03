@@ -4,21 +4,23 @@ use std::rc::Rc;
 
 use gpui::{
     AccessibleAction, Anchor, AnyElement, App, Context, ElementId, Entity, FocusHandle,
-    IntoElement, ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _,
-    Styled, Window, div, px,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, RenderOnce,
+    SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_base::PopoverState;
 use gpui_winui_foundation::{
-    ColorRole, Direction, FocusVisual, InteractionSource, MaterialSurface, ThemeScope, TypeRole,
-    current_winui_strings, current_winui_theme, logical_anchor, resolve_color_role, text_style,
+    ColorRole, Direction, FocusVisual, InteractionSource, MaterialSurface, MotionSpec,
+    PopupThemeTransition, ThemeScope, TooltipPlacement, TypeRole, animate, current_winui_strings,
+    current_winui_theme, logical_anchor, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
 use crate::{
     actions::ButtonStyle,
     chrome::{
-        PointerState, attach_pointer_tracking, control_corners, interaction_state,
-        is_keyboard_focus_visible, paint_control_chrome, record_interaction, resolve_focus_handle,
+        PointerState, attach_pointer_tracking, control_corners, control_radius, faster_motion_spec,
+        interaction_state, is_keyboard_focus_visible, paint_control_chrome, record_interaction,
+        resolve_focus_handle,
     },
     display::Icon,
 };
@@ -187,6 +189,8 @@ impl RenderOnce for DropDownButton {
             .unwrap_or_else(|| SharedString::from(strings.open_options.as_ref().to_owned()));
         let trigger_id = self.id.clone();
         let popover_id = (self.id.clone(), "popover");
+        let flyout_transition_id =
+            ElementId::NamedChild(self.id.clone().into(), "flyout-transition".into());
         let open_state =
             window.use_keyed_state((self.id.clone(), "winui-dropdown-open"), cx, |_, _| {
                 self.default_open
@@ -198,6 +202,32 @@ impl RenderOnce for DropDownButton {
             open_state.update(cx, |open, _| *open = false);
         }
 
+        let colors = self.style_variant.animated_colors(
+            &self.id,
+            &theme,
+            hovered,
+            pressed || effective_open,
+            self.disabled,
+            window,
+            cx,
+        );
+        let chevron_spec = if self.disabled {
+            MotionSpec::Instant
+        } else {
+            faster_motion_spec(&theme)
+        };
+        let chevron_offset_y = animate(
+            ElementId::NamedChild(self.id.clone().into(), "chevron-nudge".into()),
+            if !self.disabled && (pressed || effective_open) {
+                2.0
+            } else {
+                0.0
+            },
+            chevron_spec,
+            window,
+            cx,
+        );
+
         let style_variant = self.style_variant;
         let disabled = self.disabled;
         let is_rtl = direction == Direction::Rtl;
@@ -206,6 +236,7 @@ impl RenderOnce for DropDownButton {
         let custom_content = self.content;
         let a11y_id = self.accessibility_id;
         let on_open_change = self.on_open_change;
+        let content_gap = px(metrics.item_spacing);
 
         let set_open: OpenChangeHandler = Rc::new({
             let open_state = open_state.clone();
@@ -222,15 +253,19 @@ impl RenderOnce for DropDownButton {
         });
 
         let a11y_set_open = set_open.clone();
+        let key_set_open = set_open.clone();
         let build_trigger = move |is_open: bool, window: &Window, cx: &App| {
             let theme = current_winui_theme(window, cx);
-            let colors = style_variant.colors(&theme, hovered, pressed || is_open, disabled);
             let border = style_variant
                 .paints_border(&theme, hovered, pressed || is_open)
                 .then_some(colors.border);
             let focus_visual = focus_visible.then(|| FocusVisual::from_theme(&theme));
 
-            let mut inner = div().flex().items_center().justify_center().gap(px(8.0));
+            let mut inner = div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(content_gap);
             if is_rtl {
                 inner = inner.flex_row_reverse();
             } else {
@@ -251,9 +286,11 @@ impl RenderOnce for DropDownButton {
                 }
             }
             inner = inner.child(
-                Icon::new(IconName::ChevronDown)
-                    .size(px(12.0))
-                    .color(colors.secondary_foreground),
+                div().relative().top(px(chevron_offset_y)).child(
+                    Icon::new(IconName::ChevronDown)
+                        .size(px(12.0))
+                        .color(colors.secondary_foreground),
+                ),
             );
 
             let mut button = gpui_base::Button::new(trigger_id)
@@ -266,7 +303,7 @@ impl RenderOnce for DropDownButton {
                 .min_h(px(metrics.control_height))
                 .px(px(metrics.padding_horizontal))
                 .py(px(metrics.padding_vertical))
-                .rounded(px(4.0))
+                .rounded(control_radius())
                 .bg(colors.background)
                 .text_color(colors.foreground)
                 .cursor(if disabled {
@@ -283,6 +320,18 @@ impl RenderOnce for DropDownButton {
                 let on_expand = a11y_set_open.clone();
                 let on_collapse = a11y_set_open;
                 button = button
+                    .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                        let key = event.keystroke.key.as_str();
+                        let open_shortcut = (key == "f4" && !event.keystroke.modifiers.modified())
+                            || (key == "down"
+                                && event.keystroke.modifiers.alt
+                                && !event.keystroke.modifiers.control
+                                && !event.keystroke.modifiers.shift);
+                        if open_shortcut {
+                            key_set_open(!is_open, window, cx);
+                            cx.stop_propagation();
+                        }
+                    })
                     .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
                         on_click(!is_open, window, cx);
                     })
@@ -335,7 +384,9 @@ impl RenderOnce for DropDownButton {
                     &theme,
                     window,
                 );
-                ThemeScope::inherit(surface, window, cx)
+                let animated = PopupThemeTransition::from_placement(TooltipPlacement::Bottom)
+                    .wrap(flyout_transition_id, surface);
+                ThemeScope::inherit(animated, window, cx)
             });
         }
 

@@ -7,14 +7,16 @@ use gpui::{
     InteractiveElement as _, IntoElement, KeyDownEvent, KeyboardClickEvent, ParentElement as _,
     RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
 };
+use gpui_base::TestSupportExt as _;
 use gpui_winui_foundation::{
-    ColorRole, Direction, FocusVisual, InteractionSource, TypeRole, current_winui_theme,
-    resolve_color_role, text_style,
+    ColorRole, Direction, ElevationBorder, ElevationBorderRole, FocusVisual, InteractionSource,
+    MotionSpec, TypeRole, animate, current_winui_theme, resolve_color_role, text_style,
 };
 
 use crate::chrome::{
-    PointerState, attach_pointer_tracking, control_corners, interaction_state,
-    is_keyboard_focus_visible, paint_control_chrome, record_interaction, resolve_focus_handle,
+    PointerState, attach_pointer_tracking, control_corners, control_radius, fast_motion_spec,
+    faster_motion_spec, interaction_state, is_keyboard_focus_visible, lerp_elevation_border,
+    lerp_hsla, paint_control_chrome, pill_corners, record_interaction, resolve_focus_handle,
 };
 
 type RadioChangeHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
@@ -128,63 +130,112 @@ impl RenderOnce for RadioButton {
             cx,
         );
 
-        let (outer_bg, outer_border, dot_color, dot_size) = if self.checked {
+        let radio_size = metrics.radio_size;
+        let scale = radio_size / 20.0;
+        let fast_spec = if self.disabled {
+            MotionSpec::Instant
+        } else {
+            fast_motion_spec(&theme)
+        };
+        let faster_spec = if self.disabled {
+            MotionSpec::Instant
+        } else {
+            faster_motion_spec(&theme)
+        };
+
+        let target_dot_size = if self.checked {
             if self.disabled {
-                (
-                    ColorRole::AccentFillDisabled,
-                    ColorRole::AccentFillDisabled,
-                    ColorRole::TextOnAccentFillDisabled,
-                    px(8.0),
-                )
+                8.0 * scale
             } else if pressed {
-                (
-                    ColorRole::AccentFillTertiary,
-                    ColorRole::AccentFillTertiary,
-                    ColorRole::TextOnAccentFillPrimary,
-                    px(6.0),
-                )
+                6.0 * scale
             } else if hovered {
+                10.0 * scale
+            } else {
+                8.0 * scale
+            }
+        } else if !self.disabled && pressed {
+            6.0 * scale
+        } else {
+            0.0
+        };
+
+        let dot_size = animate(
+            ElementId::NamedChild(self.id.clone().into(), "dot-size".into()),
+            target_dot_size,
+            fast_spec,
+            window,
+            cx,
+        );
+        let checked_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "checked-fill".into()),
+            if self.checked { 1.0 } else { 0.0 },
+            fast_spec,
+            window,
+            cx,
+        );
+        let hover_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "hover-mix".into()),
+            if !self.disabled && (hovered || pressed) {
+                1.0
+            } else {
+                0.0
+            },
+            faster_spec,
+            window,
+            cx,
+        );
+        let press_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "press-mix".into()),
+            if !self.disabled && pressed { 1.0 } else { 0.0 },
+            faster_spec,
+            window,
+            cx,
+        );
+
+        let (outer_bg, dot_color) = if self.disabled {
+            if self.checked {
                 (
-                    ColorRole::AccentFillSecondary,
-                    ColorRole::AccentFillSecondary,
-                    ColorRole::TextOnAccentFillPrimary,
-                    px(10.0),
+                    resolve_color_role(ColorRole::AccentFillDisabled, &theme),
+                    resolve_color_role(ColorRole::TextOnAccentFillDisabled, &theme),
                 )
             } else {
                 (
-                    ColorRole::AccentFillDefault,
-                    ColorRole::AccentFillDefault,
-                    ColorRole::TextOnAccentFillPrimary,
-                    px(8.0),
+                    resolve_color_role(ColorRole::ControlAltFillDisabled, &theme),
+                    resolve_color_role(ColorRole::TextFillDisabled, &theme),
                 )
             }
-        } else if self.disabled {
-            (
-                ColorRole::ControlAltFillDisabled,
-                ColorRole::ControlStrongStrokeDisabled,
-                ColorRole::TextFillDisabled,
-                px(0.0),
-            )
-        } else if pressed {
-            (
-                ColorRole::ControlAltFillQuarternary,
-                ColorRole::ControlStrongStrokeDefault,
-                ColorRole::TextOnAccentFillPrimary,
-                px(6.0),
-            )
-        } else if hovered {
-            (
-                ColorRole::ControlAltFillTertiary,
-                ColorRole::ControlStrongStrokeDefault,
-                ColorRole::TextOnAccentFillPrimary,
-                px(0.0),
-            )
         } else {
+            let unchecked_bg = lerp_hsla(
+                lerp_hsla(
+                    resolve_color_role(ColorRole::ControlAltFillSecondary, &theme),
+                    resolve_color_role(ColorRole::ControlAltFillTertiary, &theme),
+                    hover_t,
+                ),
+                resolve_color_role(ColorRole::ControlAltFillQuarternary, &theme),
+                press_t,
+            );
+            let checked_bg = lerp_hsla(
+                lerp_hsla(
+                    resolve_color_role(ColorRole::AccentFillDefault, &theme),
+                    resolve_color_role(ColorRole::AccentFillSecondary, &theme),
+                    hover_t,
+                ),
+                resolve_color_role(ColorRole::AccentFillTertiary, &theme),
+                press_t,
+            );
             (
-                ColorRole::ControlAltFillSecondary,
-                ColorRole::ControlStrongStrokeDefault,
-                ColorRole::TextOnAccentFillPrimary,
-                px(0.0),
+                lerp_hsla(unchecked_bg, checked_bg, checked_t),
+                resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme),
+            )
+        };
+
+        let circle_border = if self.disabled {
+            ElevationBorder::resolve(ElevationBorderRole::Circle, &theme, true)
+        } else {
+            lerp_elevation_border(
+                ElevationBorder::resolve(ElevationBorderRole::Circle, &theme, false),
+                ElevationBorder::resolve(ElevationBorderRole::Circle, &theme, true),
+                press_t,
             )
         };
 
@@ -197,25 +248,35 @@ impl RenderOnce for RadioButton {
             &theme,
         );
 
+        let ring_id = ElementId::NamedChild(self.id.clone().into(), "ring".into());
+        let dot_id = ElementId::NamedChild(self.id.clone().into(), "dot".into());
         let mut circle = div()
+            .id(ring_id)
+            .test_support()
+            .relative()
             .flex()
             .items_center()
             .justify_center()
             .flex_shrink_0()
-            .size(px(20.0))
+            .size(px(radio_size))
             .rounded_full()
-            .bg(resolve_color_role(outer_bg, &theme))
-            .border_1()
-            .border_color(resolve_color_role(outer_border, &theme));
+            .bg(outer_bg);
 
-        if self.checked || (pressed && !self.disabled) {
+        if dot_size > 0.25 {
             circle = circle.child(
                 div()
-                    .size(dot_size)
+                    .id(dot_id)
+                    .test_support()
+                    .size(px(dot_size))
                     .rounded_full()
-                    .bg(resolve_color_role(dot_color, &theme)),
+                    .bg(dot_color),
             );
         }
+        circle = circle.child(paint_control_chrome(
+            Some(circle_border),
+            pill_corners(),
+            None,
+        ));
 
         let focus_visual = focus_visible.then(|| FocusVisual::from_theme(&theme));
         let a11y_label = self.accessibility_label.or_else(|| self.label.clone());
@@ -229,10 +290,10 @@ impl RenderOnce for RadioButton {
             .relative()
             .flex()
             .items_center()
-            .gap(px(8.0))
+            .gap(px(metrics.item_spacing))
             .min_h(px(metrics.control_height))
             .px(px(2.0))
-            .rounded(px(4.0))
+            .rounded(control_radius())
             .cursor(if self.disabled {
                 gpui::CursorStyle::Arrow
             } else {

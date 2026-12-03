@@ -17,8 +17,8 @@ use gpui_winui_icons::IconName;
 use crate::{
     actions::ButtonStyle,
     chrome::{
-        PointerState, control_corners, interaction_state, is_keyboard_focus_visible,
-        paint_control_chrome, record_interaction, resolve_focus_handle,
+        PointerState, control_corners, control_radius, interaction_state,
+        is_keyboard_focus_visible, paint_control_chrome, record_interaction, resolve_focus_handle,
     },
     display::Icon,
 };
@@ -235,17 +235,28 @@ impl RenderOnce for RepeatButton {
             cx,
         );
 
-        let colors = self
-            .style_variant
-            .colors(&theme, hovered, visually_pressed, self.disabled);
+        let colors = self.style_variant.animated_colors(
+            &self.id,
+            &theme,
+            hovered,
+            visually_pressed,
+            self.disabled,
+            window,
+            cx,
+        );
         let border = self
             .style_variant
             .paints_border(&theme, hovered, visually_pressed)
             .then_some(colors.border);
         let focus_visual = focus_visible.then(|| FocusVisual::from_theme(&theme));
         let is_rtl = theme.layout.direction == Direction::Rtl;
+        let content_gap = px(metrics.item_spacing.min(6.0));
 
-        let mut inner = div().flex().items_center().justify_center().gap(px(6.0));
+        let mut inner = div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(content_gap);
         if is_rtl {
             inner = inner.flex_row_reverse();
         } else {
@@ -281,7 +292,7 @@ impl RenderOnce for RepeatButton {
             .min_h(px(metrics.control_height))
             .px(px(metrics.padding_horizontal))
             .py(px(metrics.padding_vertical))
-            .rounded(px(4.0))
+            .rounded(control_radius())
             .bg(colors.background)
             .text_color(colors.foreground)
             .cursor(if self.disabled {

@@ -14,9 +14,10 @@ use gpui_winui_components::{
     TickPlacement, ToggleButton, ToggleSplitButton, ToggleSwitch,
 };
 use gpui_winui_foundation::{
-    CheckboxState, Density, Direction, InteractionSource, ReduceMotionPreference, ThemeScope,
-    WinUiRoot, WinUiTheme, set_reduce_motion_preference,
-    test::{TestQueryExt as _, TestWindowExt as _},
+    CheckboxState, CornerRadiusRole, Density, Direction, ElevationBorder, ElevationBorderRole,
+    InteractionSource, MaterialSurface, ReduceMotionPreference, ThemeScope, WinUiRoot,
+    WinUiStrings, WinUiTheme, set_reduce_motion_preference, set_winui_strings,
+    test::{TestQueryExt as _, TestWindowExt as _, painted_quads},
 };
 use gpui_winui_icons::IconName;
 
@@ -1224,6 +1225,535 @@ fn theme_modes_compact_density_and_rtl_render_cleanly(cx: &mut TestAppContext) {
         assert_eq!(window.find("hc-cb").checked(), Some(true));
         assert_eq!(window.find("hc-sw").checked(), Some(true));
         assert_eq!(window.find("hc-slider").role(), Some(Role::Slider));
+    })
+    .unwrap();
+}
+
+// ---------------------------------------------------------------------------
+// 10. WinUiStrings localization (ToggleSwitch On/Off & RatingControl label)
+// ---------------------------------------------------------------------------
+
+struct LocalizedControlsView {
+    switch_on: bool,
+    scoped_on: bool,
+}
+
+impl Render for LocalizedControlsView {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let scoped_strings = WinUiStrings::default()
+            .toggle_on("Ein")
+            .toggle_off("Aus")
+            .rating("Bewertung");
+
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .p(px(12.0))
+            // Inherits global WinUiStrings
+            .child(ToggleSwitch::new("sw-global").checked(self.switch_on))
+            .child(RatingControl::new("rating-global").value(Some(3.0)))
+            // Explicit setter overrides WinUiStrings
+            .child(
+                ToggleSwitch::new("sw-override")
+                    .checked(true)
+                    .on_content("Custom On")
+                    .off_content("Custom Off"),
+            )
+            // Scoped ThemeScope::strings overrides global WinUiStrings
+            .child(
+                ThemeScope::new(
+                    div()
+                        .flex()
+                        .gap(px(8.0))
+                        .child(ToggleSwitch::new("sw-scoped").checked(self.scoped_on))
+                        .child(RatingControl::new("rating-scoped").value(Some(4.0))),
+                )
+                .strings(scoped_strings),
+            )
+    }
+}
+
+#[gpui::test]
+fn winui_strings_propagate_to_toggle_switch_and_rating_control(cx: &mut TestAppContext) {
+    init_winui(cx);
+    cx.update(|cx| {
+        set_winui_strings(
+            WinUiStrings::default()
+                .toggle_on("Activé")
+                .toggle_off("Désactivé")
+                .rating("Note"),
+            cx,
+        );
+    });
+
+    let view_slot: Rc<RefCell<Option<Entity<LocalizedControlsView>>>> = Rc::new(RefCell::new(None));
+    let slot_clone = view_slot.clone();
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, move |_, cx| {
+                let entity = cx.new(|_| LocalizedControlsView {
+                    switch_on: false,
+                    scoped_on: true,
+                });
+                *slot_clone.borrow_mut() = Some(entity.clone());
+                entity
+            })
+        })
+        .expect("open window");
+
+    let view = view_slot.borrow().clone().unwrap();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        // Global WinUiStrings apply to ToggleSwitch and RatingControl
+        assert_eq!(window.find("sw-global").label(), Some("Désactivé"));
+        assert_eq!(window.find("rating-global").label(), Some("Note"));
+
+        // Explicit setter takes precedence over WinUiStrings
+        assert_eq!(window.find("sw-override").label(), Some("Custom On"));
+
+        // Scoped ThemeScope::strings overrides global strings for its subtree
+        assert_eq!(window.find("sw-scoped").label(), Some("Ein"));
+        assert_eq!(window.find("rating-scoped").label(), Some("Bewertung"));
+
+        // Flip switches and verify localized On/Off text swaps accordingly
+        view.update(cx, |v, cx| {
+            v.switch_on = true;
+            v.scoped_on = false;
+            cx.notify();
+        });
+        window.render_frame(cx);
+        assert_eq!(window.find("sw-global").label(), Some("Activé"));
+        assert_eq!(window.find("sw-scoped").label(), Some("Aus"));
+    })
+    .unwrap();
+}
+
+// ---------------------------------------------------------------------------
+// 11. Motion transitions (167ms morph/dot/reveal + 83ms hover/press) vs reduced_motion
+// ---------------------------------------------------------------------------
+
+struct MotionSelectionView {
+    checked: bool,
+    cb_state: CheckboxState,
+    radio_checked: bool,
+    slider: Entity<SliderState>,
+    combo_open: bool,
+    reduced_scope: bool,
+}
+
+impl Render for MotionSelectionView {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let content = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap(px(16.0))
+            .p(px(24.0))
+            .child(Button::new("motion-btn").label("Hover Me"))
+            .child(
+                CheckBox::new("motion-cb")
+                    .label("Animated Check")
+                    .state(self.cb_state),
+            )
+            .child(
+                RadioButton::new("motion-radio")
+                    .label("Animated Radio")
+                    .checked(self.radio_checked),
+            )
+            .child(ToggleSwitch::new("motion-sw").checked(self.checked))
+            .child(
+                Slider::new("motion-slider", &self.slider)
+                    .show_value_tooltip(true)
+                    .value_formatter(|v| SharedString::from(format!("{}%", v.round() as i64))),
+            )
+            .child(
+                ComboBox::new("motion-combo")
+                    .placeholder("Pick")
+                    .open(self.combo_open)
+                    .items([ComboBoxItem::new("Alpha"), ComboBoxItem::new("Beta")]),
+            );
+
+        if self.reduced_scope {
+            ThemeScope::new(content)
+                .theme(WinUiTheme::light().reduced_motion(true))
+                .into_any_element()
+        } else {
+            content.into_any_element()
+        }
+    }
+}
+
+#[gpui::test]
+fn selection_micro_interactions_animate_and_respect_reduced_motion(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        WinUiRoot::init(WinUiTheme::light(), cx);
+        set_reduce_motion_preference(ReduceMotionPreference::Allow, cx);
+    });
+
+    let slider = cx.update(|cx| {
+        cx.new(|_| {
+            SliderState::new()
+                .min(0.0)
+                .max(100.0)
+                .step(1.0)
+                .default_value(42.0)
+        })
+    });
+    let slider_clone = slider.clone();
+    let view_slot: Rc<RefCell<Option<Entity<MotionSelectionView>>>> = Rc::new(RefCell::new(None));
+    let slot_clone = view_slot.clone();
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, move |_, cx| {
+                let entity = cx.new(|_| MotionSelectionView {
+                    checked: false,
+                    cb_state: CheckboxState::Unchecked,
+                    radio_checked: false,
+                    slider: slider_clone,
+                    combo_open: false,
+                    reduced_scope: false,
+                });
+                *slot_clone.borrow_mut() = Some(entity.clone());
+                entity
+            })
+        })
+        .expect("open window");
+
+    let view = view_slot.borrow().clone().unwrap();
+    let sw_thumb_id = ElementId::NamedChild(ElementId::from("motion-sw").into(), "thumb".into());
+    let radio_dot_id = ElementId::NamedChild(ElementId::from("motion-radio").into(), "dot".into());
+    let slider_dot_id =
+        ElementId::NamedChild(ElementId::from("motion-slider").into(), "thumb-dot".into());
+    let slider_tip_id = ElementId::NamedChild(
+        ElementId::from("motion-slider").into(),
+        "value-tooltip".into(),
+    );
+
+    // 1. Initial resting geometry under Standard motion.
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let thumb_rest = window.find(sw_thumb_id.clone()).bounds();
+        assert!((f32::from(thumb_rest.size.width) - 12.0).abs() < 0.2);
+        assert!((f32::from(thumb_rest.size.height) - 12.0).abs() < 0.2);
+        assert!(window.try_find(radio_dot_id.clone()).is_none());
+        let slider_dot_rest = window.find(slider_dot_id.clone()).bounds();
+        assert!((f32::from(slider_dot_rest.size.width) - 10.0).abs() < 0.2);
+        assert!(window.try_find(slider_tip_id.clone()).is_none());
+
+        // Trigger state transitions: CheckBox -> Checked, Radio -> Checked, ToggleSwitch -> On,
+        // ComboBox -> Open, and hover over ToggleSwitch & Slider.
+        view.update(cx, |v, cx| {
+            v.checked = true;
+            v.cb_state = CheckboxState::Checked;
+            v.radio_checked = true;
+            v.combo_open = true;
+            cx.notify();
+        });
+        window.render_frame(cx);
+        window.hover("motion-sw", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+
+    // Advance 40 ms into 167 ms animations: intermediate morph/dot values should be in flight.
+    cx.background_executor
+        .advance_clock(Duration::from_millis(40));
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let thumb_mid = window.find(sw_thumb_id.clone()).bounds();
+        let mid_w = f32::from(thumb_mid.size.width);
+        assert!(
+            mid_w > 12.0 && mid_w < 14.0,
+            "expected ToggleSwitch hover thumb width mid-morph between 12 and 14, got {mid_w}"
+        );
+        let dot_mid = window.find(radio_dot_id.clone()).bounds();
+        let mid_dot = f32::from(dot_mid.size.width);
+        assert!(
+            mid_dot > 0.25 && mid_dot < 8.0,
+            "expected RadioButton dot mid-scale between 0 and 8, got {mid_dot}"
+        );
+    })
+    .unwrap();
+
+    // Advance past 167 ms so all animations settle cleanly at targets.
+    cx.background_executor
+        .advance_clock(Duration::from_millis(200));
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let thumb_hover = window.find(sw_thumb_id.clone()).bounds();
+        assert!((f32::from(thumb_hover.size.width) - 14.0).abs() < 0.2);
+        assert!((f32::from(thumb_hover.size.height) - 14.0).abs() < 0.2);
+        let dot_settled = window.find(radio_dot_id.clone()).bounds();
+        assert!((f32::from(dot_settled.size.width) - 8.0).abs() < 0.2);
+
+        // Press ToggleSwitch -> elongated 17x14 pill after settling.
+        let sw_center = window.find("motion-sw").bounds().center();
+        window.dispatch_event(
+            MouseDownEvent {
+                button: MouseButton::Left,
+                position: sw_center,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+                first_mouse: false,
+            }
+            .to_platform_input(),
+            cx,
+        );
+        window.render_frame(cx);
+    })
+    .unwrap();
+
+    cx.background_executor
+        .advance_clock(Duration::from_millis(200));
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let thumb_pressed = window.find(sw_thumb_id.clone()).bounds();
+        assert!(
+            (f32::from(thumb_pressed.size.width) - 17.0).abs() < 0.2,
+            "expected pressed ToggleSwitch thumb width 17 epx, got {:?}",
+            thumb_pressed.size.width
+        );
+        assert!((f32::from(thumb_pressed.size.height) - 14.0).abs() < 0.2);
+
+        // Hover Slider -> live value tooltip appears with formatted "42%" and inner dot expands to 12 epx.
+        window.hover("motion-slider", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+
+    cx.background_executor
+        .advance_clock(Duration::from_millis(200));
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let tip = window.find(slider_tip_id.clone());
+        assert_eq!(tip.label(), Some("42%"));
+        let slider_dot_hover = window.find(slider_dot_id.clone()).bounds();
+        assert!(
+            (f32::from(slider_dot_hover.size.width) - 12.0).abs() < 0.2,
+            "expected Slider hover inner dot 12 epx, got {:?}",
+            slider_dot_hover.size.width
+        );
+
+        // Enable reduced_motion via ThemeScope: state change snaps immediately on the very next frame!
+        view.update(cx, |v, cx| {
+            v.reduced_scope = true;
+            v.radio_checked = false;
+            v.cb_state = CheckboxState::Indeterminate;
+            cx.notify();
+        });
+        window.render_frame(cx);
+        // Radio dot must snap immediately to 0 (unrendered) with zero clock advance.
+        assert!(window.try_find(radio_dot_id.clone()).is_none());
+        assert_eq!(window.find("motion-cb").indeterminate(), Some(true));
+    })
+    .unwrap();
+}
+
+// ---------------------------------------------------------------------------
+// 12. Theme geometry corner radii, Circle elevation borders, Compact & RTL matrix
+// ---------------------------------------------------------------------------
+
+struct GeometryDensityMatrixView {
+    slider_std: Entity<SliderState>,
+    slider_compact: Entity<SliderState>,
+    combo_open: bool,
+}
+
+impl Render for GeometryDensityMatrixView {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .p(px(16.0))
+            // Standard Light
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(Button::new("geo-btn-std").label("Std Button"))
+                    .child(CheckBox::new("geo-cb-std").label("Std Check").checked(true))
+                    .child(
+                        RadioButton::new("geo-radio-std")
+                            .label("Std Radio")
+                            .checked(true),
+                    )
+                    .child(ToggleSwitch::new("geo-sw-std").checked(true))
+                    .child(Slider::new("geo-slider-std", &self.slider_std))
+                    .child(
+                        ComboBox::new("geo-combo-std")
+                            .open(self.combo_open)
+                            .items([ComboBoxItem::new("One"), ComboBoxItem::new("Two")]),
+                    ),
+            )
+            // Compact Dark RTL
+            .child(
+                ThemeScope::new(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(Button::new("geo-btn-compact").label("Compact"))
+                        .child(HyperlinkButton::new("geo-link-compact", "Link"))
+                        .child(
+                            ToggleButton::new("geo-toggle-compact")
+                                .label("Toggle")
+                                .checked(true),
+                        )
+                        .child(DropDownButton::new("geo-dd-compact").label("Menu"))
+                        .child(SplitButton::new("geo-split-compact").label("Split"))
+                        .child(
+                            ToggleSplitButton::new("geo-tsplit-compact")
+                                .label("TSplit")
+                                .checked(true),
+                        )
+                        .child(
+                            CheckBox::new("geo-cb-compact")
+                                .label("Compact Check")
+                                .checked(true),
+                        )
+                        .child(
+                            RadioButton::new("geo-radio-compact")
+                                .label("Compact Radio")
+                                .checked(true),
+                        )
+                        .child(ToggleSwitch::new("geo-sw-compact").checked(true))
+                        .child(Slider::new("geo-slider-compact", &self.slider_compact))
+                        .child(RatingControl::new("geo-rating-compact").value(Some(3.5))),
+                )
+                .theme(WinUiTheme::dark())
+                .density(Density::Compact)
+                .direction(Direction::Rtl),
+            )
+            // HighContrast RTL
+            .child(
+                ThemeScope::new(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(
+                            RadioButton::new("geo-radio-hc")
+                                .label("HC Radio")
+                                .checked(true),
+                        )
+                        .child(Slider::new("geo-slider-hc", &self.slider_std))
+                        .child(ToggleSwitch::new("geo-sw-hc").checked(true))
+                        .child(RatingControl::new("geo-rating-hc").value(Some(4.0))),
+                )
+                .theme(WinUiTheme::high_contrast())
+                .direction(Direction::Rtl),
+            )
+    }
+}
+
+#[gpui::test]
+fn theme_corner_radii_circle_elevation_and_compact_rtl_metrics(cx: &mut TestAppContext) {
+    init_winui(cx);
+
+    // Verify ElevationBorderRole::Circle resolution across Light / Dark / HighContrast.
+    let circle_light =
+        ElevationBorder::resolve(ElevationBorderRole::Circle, &WinUiTheme::light(), false);
+    assert!(circle_light.is_circle());
+    assert!(!circle_light.flattened);
+    assert!(!circle_light.top_highlight);
+
+    let circle_dark =
+        ElevationBorder::resolve(ElevationBorderRole::Circle, &WinUiTheme::dark(), false);
+    assert!(circle_dark.is_circle());
+    assert!(!circle_dark.flattened);
+    assert!(circle_dark.top_highlight);
+
+    let circle_hc = ElevationBorder::resolve(
+        ElevationBorderRole::Circle,
+        &WinUiTheme::high_contrast(),
+        false,
+    );
+    assert!(circle_hc.is_circle());
+    assert!(circle_hc.flattened);
+
+    let slider_std = cx.update(|cx| cx.new(|_| SliderState::new().default_value(50.0)));
+    let slider_compact = cx.update(|cx| cx.new(|_| SliderState::new().default_value(50.0)));
+    let s1 = slider_std.clone();
+    let s2 = slider_compact.clone();
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, move |_, cx| {
+                cx.new(|_| GeometryDensityMatrixView {
+                    slider_std: s1,
+                    slider_compact: s2,
+                    combo_open: true,
+                })
+            })
+        })
+        .expect("open window");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        // Verify painted corner radii match theme CornerRadiusRole::Control (4 epx) & Overlay (8 epx).
+        let scale = window.scale_factor();
+        let expected_control_r =
+            MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control).scale(scale);
+        let expected_overlay_r =
+            MaterialSurface::corner_radius_pixels(CornerRadiusRole::Overlay).scale(scale);
+        let btn_bounds = window.find("geo-btn-std").bounds().scale(scale);
+        let quads = painted_quads(window);
+        assert!(
+            quads.iter().any(|q| {
+                q.bounds == btn_bounds && q.corner_radii.top_left == expected_control_r
+            }),
+            "expected Button quad corner radius to match CornerRadiusRole::Control ({expected_control_r:?})"
+        );
+        assert!(
+            quads.iter().any(|q| q.corner_radii.top_left == expected_overlay_r),
+            "expected open ComboBox flyout surface to paint CornerRadiusRole::Overlay ({expected_overlay_r:?})"
+        );
+
+        // Verify Standard vs Compact density metrics propagate to CheckBox, RadioButton, ToggleSwitch.
+        let cb_std = window
+            .find(ElementId::NamedChild(ElementId::from("geo-cb-std").into(), "indicator".into()))
+            .bounds();
+        let cb_compact = window
+            .find(ElementId::NamedChild(ElementId::from("geo-cb-compact").into(), "indicator".into()))
+            .bounds();
+        assert_eq!(cb_std.size.width, px(20.0));
+        assert_eq!(cb_compact.size.width, px(16.0));
+
+        let radio_std = window
+            .find(ElementId::NamedChild(ElementId::from("geo-radio-std").into(), "ring".into()))
+            .bounds();
+        let radio_compact = window
+            .find(ElementId::NamedChild(ElementId::from("geo-radio-compact").into(), "ring".into()))
+            .bounds();
+        assert_eq!(radio_std.size.width, px(20.0));
+        assert_eq!(radio_compact.size.width, px(16.0));
+
+        let sw_std = window
+            .find(ElementId::NamedChild(ElementId::from("geo-sw-std").into(), "track".into()))
+            .bounds();
+        let sw_compact = window
+            .find(ElementId::NamedChild(ElementId::from("geo-sw-compact").into(), "track".into()))
+            .bounds();
+        assert_eq!(sw_std.size.width, px(40.0));
+        assert_eq!(sw_std.size.height, px(20.0));
+        assert_eq!(sw_compact.size.width, px(36.0));
+        assert_eq!(sw_compact.size.height, px(18.0));
+
+        // Verify HighContrast RTL controls render cleanly with expected roles.
+        assert_eq!(window.find("geo-radio-hc").checked(), Some(true));
+        assert_eq!(window.find("geo-slider-hc").role(), Some(Role::Slider));
+        assert_eq!(window.find("geo-sw-hc").checked(), Some(true));
+        assert_eq!(window.find("geo-rating-hc").role(), Some(Role::Slider));
     })
     .unwrap();
 }

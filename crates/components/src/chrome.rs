@@ -1,10 +1,14 @@
 //! Internal Fluent chrome helpers shared by WinUI 3 interactive controls.
 
 use gpui::{
-    AnyElement, App, Corners, ElementId, Entity, FocusHandle, IntoElement, MouseButton, Pixels,
-    StatefulInteractiveElement, Styled, Window, canvas, px,
+    AnyElement, App, Corners, ElementId, Entity, FocusHandle, Hsla, IntoElement, MouseButton,
+    Pixels, Rgba, StatefulInteractiveElement, Styled, Window, canvas, px, transparent_black,
 };
-use gpui_winui_foundation::{ElevationBorder, FocusVisual, InteractionSource, InteractionState};
+use gpui_winui_foundation::{
+    ControlColors, CornerRadiusRole, CornerShape, Direction, EasingCurve, ElevationBorder,
+    FocusVisual, InteractionSource, InteractionState, MaterialSurface, MotionDuration, MotionSpec,
+    WinUiTheme, animate, resolve_corners,
+};
 
 /// Keyed pointer state tracked per interactive control instance.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -177,7 +181,190 @@ pub(crate) fn paint_control_chrome(
     .into_any_element()
 }
 
-/// Uniform `ControlCornerRadius` (`4 epx`) corners.
+/// Resolves a WinUI 3 [`CornerRadiusRole`] token into GPUI [`Pixels`].
+pub(crate) fn corner_radius(role: CornerRadiusRole) -> Pixels {
+    MaterialSurface::corner_radius_pixels(role)
+}
+
+/// Resolves `CornerRadiusRole::Control` (`ControlCornerRadius`) from theme geometry tokens.
+pub(crate) fn control_radius() -> Pixels {
+    corner_radius(CornerRadiusRole::Control)
+}
+
+/// Resolves `CornerRadiusRole::Overlay` (`OverlayCornerRadius`) from theme geometry tokens.
+#[allow(dead_code)]
+pub(crate) fn overlay_radius() -> Pixels {
+    corner_radius(CornerRadiusRole::Overlay)
+}
+
+/// Resolves `CornerRadiusRole::Pill` from theme geometry tokens.
+#[allow(dead_code)]
+pub(crate) fn pill_radius() -> Pixels {
+    corner_radius(CornerRadiusRole::Pill)
+}
+
+/// Resolves uniform GPUI [`Corners<Pixels>`] for a [`CornerRadiusRole`].
+pub(crate) fn corners_for_role(role: CornerRadiusRole) -> Corners<Pixels> {
+    Corners::all(corner_radius(role))
+}
+
+/// Uniform `CornerRadiusRole::Control` corners derived from theme geometry tokens.
 pub(crate) fn control_corners() -> Corners<Pixels> {
-    Corners::all(px(4.0))
+    corners_for_role(CornerRadiusRole::Control)
+}
+
+/// Uniform `CornerRadiusRole::Pill` corners derived from theme geometry tokens.
+#[allow(dead_code)]
+pub(crate) fn pill_corners() -> Corners<Pixels> {
+    corners_for_role(CornerRadiusRole::Pill)
+}
+
+/// Resolves a logical [`CornerShape`] into direction-aware physical GPUI [`Corners<Pixels>`].
+#[allow(dead_code)]
+pub(crate) fn directional_corners(shape: CornerShape, direction: Direction) -> Corners<Pixels> {
+    // Pass a large virtual box so logical radii are mirrored without clamping to a small box.
+    resolve_corners(shape, 10_000.0, 10_000.0, direction)
+}
+
+/// Resolves WinUI 3 `83 ms` (`MotionDuration::Faster`) micro-interaction [`MotionSpec`],
+/// collapsing to [`MotionSpec::Instant`] under `theme.motion.reduced_motion`.
+pub(crate) fn faster_motion_spec(theme: &WinUiTheme) -> MotionSpec {
+    theme
+        .motion
+        .resolve(MotionDuration::Faster, EasingCurve::FastOutSlowIn)
+}
+
+/// Resolves WinUI 3 `167 ms` (`MotionDuration::Fast`) micro-interaction [`MotionSpec`],
+/// collapsing to [`MotionSpec::Instant`] under `theme.motion.reduced_motion`.
+#[allow(dead_code)]
+pub(crate) fn fast_motion_spec(theme: &WinUiTheme) -> MotionSpec {
+    theme
+        .motion
+        .resolve(MotionDuration::Fast, EasingCurve::FastOutSlowIn)
+}
+
+/// Premultiplied-alpha sRGB color interpolation preventing dark fringes when blending
+/// from or toward transparent WinUI fills (`SubtleFillTransparent`).
+pub(crate) fn lerp_hsla(from: Hsla, to: Hsla, t: f32) -> Hsla {
+    let t = t.clamp(0.0, 1.0);
+    if t <= 0.0 {
+        return from;
+    }
+    if t >= 1.0 {
+        return to;
+    }
+    let a: Rgba = from.into();
+    let b: Rgba = to.into();
+    let a_out = a.a + (b.a - a.a) * t;
+    if a_out <= 1e-5 {
+        return transparent_black();
+    }
+    let inv = 1.0 - t;
+    let r = (a.r * a.a * inv + b.r * b.a * t) / a_out;
+    let g = (a.g * a.a * inv + b.g * b.a * t) / a_out;
+    let bl = (a.b * a.a * inv + b.b * b.a * t) / a_out;
+    Rgba {
+        r: r.clamp(0.0, 1.0),
+        g: g.clamp(0.0, 1.0),
+        b: bl.clamp(0.0, 1.0),
+        a: a_out.clamp(0.0, 1.0),
+    }
+    .into()
+}
+
+/// Smoothly interpolates two [`ElevationBorder`] values (e.g., resting directional highlight
+/// flattening into a pressed uniform stroke over `83 ms`).
+pub(crate) fn lerp_elevation_border(
+    from: ElevationBorder,
+    to: ElevationBorder,
+    t: f32,
+) -> ElevationBorder {
+    let t = t.clamp(0.0, 1.0);
+    if t <= 0.0 {
+        return from;
+    }
+    if t >= 1.0 {
+        return to;
+    }
+    let stroke_w = f32::from(from.stroke_width)
+        + (f32::from(to.stroke_width) - f32::from(from.stroke_width)) * t;
+    let bottom_w = f32::from(from.bottom_stroke_width)
+        + (f32::from(to.bottom_stroke_width) - f32::from(from.bottom_stroke_width)) * t;
+    ElevationBorder {
+        top: lerp_hsla(from.top, to.top, t),
+        bottom: lerp_hsla(from.bottom, to.bottom, t),
+        stroke_width: px(stroke_w),
+        bottom_stroke_width: px(bottom_w),
+        flattened: from.flattened && to.flattened,
+        role: if t >= 0.5 { to.role } else { from.role },
+        top_highlight: if t >= 0.5 {
+            to.top_highlight
+        } else {
+            from.top_highlight
+        },
+    }
+}
+
+/// Smoothly interpolates two [`ControlColors`] palettes.
+pub(crate) fn lerp_control_colors(from: ControlColors, to: ControlColors, t: f32) -> ControlColors {
+    let t = t.clamp(0.0, 1.0);
+    if t <= 0.0 {
+        return from;
+    }
+    if t >= 1.0 {
+        return to;
+    }
+    ControlColors {
+        background: lerp_hsla(from.background, to.background, t),
+        foreground: lerp_hsla(from.foreground, to.foreground, t),
+        secondary_foreground: lerp_hsla(from.secondary_foreground, to.secondary_foreground, t),
+        border: lerp_elevation_border(from.border, to.border, t),
+    }
+}
+
+/// Animates WinUI 3 `83 ms` (`MotionDuration::Faster`) hover and press fill/elevation
+/// micro-interactions for an interactive control, settling immediately when `disabled` or
+/// `reduced_motion` is active.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn animated_control_colors(
+    id: &ElementId,
+    rest: ControlColors,
+    hover: ControlColors,
+    press: ControlColors,
+    disabled_colors: ControlColors,
+    hovered: bool,
+    pressed: bool,
+    disabled: bool,
+    theme: &WinUiTheme,
+    window: &mut Window,
+    cx: &mut App,
+) -> ControlColors {
+    let spec = if disabled {
+        MotionSpec::Instant
+    } else {
+        faster_motion_spec(theme)
+    };
+    let hover_t = animate(
+        ElementId::NamedChild(id.clone().into(), "hover-mix".into()),
+        if !disabled && (hovered || pressed) {
+            1.0
+        } else {
+            0.0
+        },
+        spec,
+        window,
+        cx,
+    );
+    let press_t = animate(
+        ElementId::NamedChild(id.clone().into(), "press-mix".into()),
+        if !disabled && pressed { 1.0 } else { 0.0 },
+        spec,
+        window,
+        cx,
+    );
+    if disabled {
+        return disabled_colors;
+    }
+    let hovered_colors = lerp_control_colors(rest, hover, hover_t);
+    lerp_control_colors(hovered_colors, press, press_t)
 }

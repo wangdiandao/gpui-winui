@@ -12,16 +12,18 @@ use gpui_base::{
     input::{Input, InputAccessibility, InputState},
 };
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, ControlColors, Direction, ElevationBorder,
-    ElevationBorderRole, FocusVisual, InteractionSource, MaterialSurface, ThemeScope, TypeRole,
-    current_winui_strings, current_winui_theme, logical_anchor, resolve_color_role, text_style,
+    A11yDisabledExt as _, ColorRole, ControlColors, CornerRadiusRole, Direction, ElevationBorder,
+    ElevationBorderRole, FocusVisual, InteractionSource, MaterialSurface, MotionSpec,
+    PopupThemeTransition, ThemeScope, TooltipPlacement, TypeRole, animate, current_winui_strings,
+    current_winui_theme, logical_anchor, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
 use crate::{
     chrome::{
-        PointerState, attach_pointer_tracking, control_corners, interaction_state,
-        is_keyboard_focus_visible, paint_control_chrome, record_interaction, resolve_focus_handle,
+        PointerState, animated_control_colors, attach_pointer_tracking, control_corners,
+        control_radius, faster_motion_spec, interaction_state, is_keyboard_focus_visible,
+        overlay_radius, paint_control_chrome, record_interaction, resolve_focus_handle,
     },
     display::Icon,
 };
@@ -404,8 +406,35 @@ impl RenderOnce for ComboBox {
             }
         });
 
-        let colors =
-            ControlColors::standard(&theme, hovered, pressed && !self.editable, self.disabled);
+        let colors = animated_control_colors(
+            &self.id,
+            ControlColors::standard(&theme, false, false, false),
+            ControlColors::standard(&theme, true, false, false),
+            ControlColors::standard(&theme, true, true, false),
+            ControlColors::standard(&theme, false, false, true),
+            hovered,
+            pressed && !self.editable,
+            self.disabled,
+            &theme,
+            window,
+            cx,
+        );
+        let chevron_spec = if self.disabled {
+            MotionSpec::Instant
+        } else {
+            faster_motion_spec(&theme)
+        };
+        let chevron_offset_y = animate(
+            ElementId::NamedChild(self.id.clone().into(), "chevron-nudge".into()),
+            if !self.disabled && (is_open || (pressed && !self.editable)) {
+                2.0
+            } else {
+                0.0
+            },
+            chevron_spec,
+            window,
+            cx,
+        );
         let border = if self.editable {
             let role = if is_focused && !self.disabled {
                 ElevationBorderRole::TextControlFocused
@@ -423,6 +452,10 @@ impl RenderOnce for ComboBox {
         };
         let focus_visual =
             (!self.editable && focus_visible).then(|| FocusVisual::from_theme(&theme));
+        let radius = control_radius();
+        let inner_btn_radius = px(CornerRadiusRole::Control
+            .nested(1.0)
+            .radii(100.0, 100.0, direction)[0]);
 
         let a11y_label = self
             .accessibility_label
@@ -442,12 +475,12 @@ impl RenderOnce for ComboBox {
             .flex()
             .items_center()
             .justify_between()
-            .gap(px(8.0))
+            .gap(px(metrics.item_spacing))
             .w(self.width)
             .min_h(px(metrics.control_height))
             .px(px(metrics.padding_horizontal))
             .py(px(metrics.padding_vertical))
-            .rounded(px(4.0))
+            .rounded(radius)
             .bg(trigger_bg)
             .text_color(colors.foreground)
             .cursor(if self.disabled {
@@ -475,17 +508,20 @@ impl RenderOnce for ComboBox {
             let toggle_open = set_open.clone();
             let toggle_btn_id =
                 ElementId::NamedChild(self.id.clone().into(), "dropdown-toggle".into());
+            let toggle_btn_size = px((metrics.control_height - 10.0).clamp(16.0, 20.0));
             let mut chevron_btn = div()
                 .id(toggle_btn_id)
                 .flex()
                 .items_center()
                 .justify_center()
-                .size(px(20.0))
-                .rounded(px(3.0))
+                .size(toggle_btn_size)
+                .rounded(inner_btn_radius)
                 .child(
-                    Icon::new(IconName::ChevronDown)
-                        .size(px(12.0))
-                        .color(colors.secondary_foreground),
+                    div().relative().top(px(chevron_offset_y)).child(
+                        Icon::new(IconName::ChevronDown)
+                            .size(px(12.0))
+                            .color(colors.secondary_foreground),
+                    ),
                 );
             if !self.disabled {
                 chevron_btn = chevron_btn.on_mouse_down(MouseButton::Left, move |_, window, cx| {
@@ -526,9 +562,11 @@ impl RenderOnce for ComboBox {
                     .child(display_text),
                 )
                 .child(
-                    Icon::new(IconName::ChevronDown)
-                        .size(px(12.0))
-                        .color(colors.secondary_foreground),
+                    div().relative().top(px(chevron_offset_y)).child(
+                        Icon::new(IconName::ChevronDown)
+                            .size(px(12.0))
+                            .color(colors.secondary_foreground),
+                    ),
                 );
         }
 
@@ -658,9 +696,11 @@ impl RenderOnce for ComboBox {
             let accent = resolve_color_role(ColorRole::AccentFillDefault, &theme);
             let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
             let selected_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
-            let row_h = px(metrics.list_item_height.min(36.0));
+            let row_h = px(metrics.menu_item_height.min(metrics.list_item_height));
             let text_fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
             let disabled_fg = resolve_color_role(ColorRole::TextFillDisabled, &theme);
+            let flyout_radius = overlay_radius();
+            let option_radius = control_radius();
 
             let mut list = div()
                 .id((self.id.clone(), "listbox"))
@@ -670,7 +710,8 @@ impl RenderOnce for ComboBox {
                 .flex_col()
                 .gap(px(2.0))
                 .w(self.width)
-                .p(px(4.0));
+                .p(px(4.0))
+                .rounded(flyout_radius);
 
             let close_outside = set_open.clone();
             list = list.on_mouse_down_out(move |_, window, cx| {
@@ -712,7 +753,7 @@ impl RenderOnce for ComboBox {
                     .min_h(row_h)
                     .px(px(10.0))
                     .py(px(4.0))
-                    .rounded(px(4.0))
+                    .rounded(option_radius)
                     .text_color(if item.disabled { disabled_fg } else { text_fg });
 
                 if is_rtl {
@@ -776,8 +817,12 @@ impl RenderOnce for ComboBox {
                 );
             }
 
-            let surface = MaterialSurface::flyout(list, &theme, window);
-            popup = popup.content(ThemeScope::inherit(surface, window, cx));
+            let surface = MaterialSurface::flyout(list, &theme, window).rounded(flyout_radius);
+            let transition_id =
+                ElementId::NamedChild(self.id.clone().into(), "flyout-transition".into());
+            let animated = PopupThemeTransition::from_placement(TooltipPlacement::Bottom)
+                .wrap(transition_id, surface);
+            popup = popup.content(ThemeScope::inherit(animated, window, cx));
         }
 
         if let Some(header) = self.header {

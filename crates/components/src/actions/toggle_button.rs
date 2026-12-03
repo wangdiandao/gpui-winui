@@ -8,15 +8,16 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_winui_foundation::{
-    ControlColors, Direction, FocusVisual, InteractionSource, TypeRole, current_winui_theme,
-    text_style,
+    ControlColors, Direction, FocusVisual, InteractionSource, MotionSpec, TypeRole, animate,
+    current_winui_theme, text_style,
 };
 use gpui_winui_icons::IconName;
 
 use crate::{
     chrome::{
-        PointerState, attach_pointer_tracking, control_corners, interaction_state,
-        is_keyboard_focus_visible, paint_control_chrome, record_interaction, resolve_focus_handle,
+        PointerState, animated_control_colors, attach_pointer_tracking, control_corners,
+        control_radius, faster_motion_spec, interaction_state, is_keyboard_focus_visible,
+        lerp_control_colors, paint_control_chrome, record_interaction, resolve_focus_handle,
     },
     display::Icon,
 };
@@ -147,15 +148,54 @@ impl RenderOnce for ToggleButton {
             cx,
         );
 
-        let colors = if self.checked {
-            ControlColors::accent(&theme, hovered, pressed, self.disabled)
+        let checked_spec = if self.disabled {
+            MotionSpec::Instant
         } else {
-            ControlColors::standard(&theme, hovered, pressed, self.disabled)
+            faster_motion_spec(&theme)
         };
+        let checked_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "checked-mix".into()),
+            if self.checked { 1.0 } else { 0.0 },
+            checked_spec,
+            window,
+            cx,
+        );
+        let std_colors = animated_control_colors(
+            &self.id,
+            ControlColors::standard(&theme, false, false, false),
+            ControlColors::standard(&theme, true, false, false),
+            ControlColors::standard(&theme, true, true, false),
+            ControlColors::standard(&theme, false, false, true),
+            hovered,
+            pressed,
+            self.disabled,
+            &theme,
+            window,
+            cx,
+        );
+        let acc_colors = animated_control_colors(
+            &ElementId::NamedChild(self.id.clone().into(), "accent".into()),
+            ControlColors::accent(&theme, false, false, false),
+            ControlColors::accent(&theme, true, false, false),
+            ControlColors::accent(&theme, true, true, false),
+            ControlColors::accent(&theme, false, false, true),
+            hovered,
+            pressed,
+            self.disabled,
+            &theme,
+            window,
+            cx,
+        );
+        let colors = lerp_control_colors(std_colors, acc_colors, checked_t);
         let focus_visual = focus_visible.then(|| FocusVisual::from_theme(&theme));
         let is_rtl = theme.layout.direction == Direction::Rtl;
+        let content_gap = px(metrics.item_spacing.min(6.0));
 
-        let mut inner = div().flex().items_center().justify_center().gap(px(6.0));
+        let mut inner = div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(content_gap);
         if is_rtl {
             inner = inner.flex_row_reverse();
         } else {
@@ -193,7 +233,7 @@ impl RenderOnce for ToggleButton {
             .min_h(px(metrics.control_height))
             .px(px(metrics.padding_horizontal))
             .py(px(metrics.padding_vertical))
-            .rounded(px(4.0))
+            .rounded(control_radius())
             .bg(colors.background)
             .text_color(colors.foreground)
             .cursor(if self.disabled {

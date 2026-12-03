@@ -8,15 +8,16 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_winui_foundation::{
-    ColorRole, Direction, FocusVisual, InteractionSource, ThemeMode, TypeRole, current_winui_theme,
-    resolve_color_role, text_style,
+    ColorRole, Direction, FocusVisual, InteractionSource, MotionSpec, ThemeMode, TypeRole, animate,
+    current_winui_theme, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
 use crate::{
     chrome::{
-        PointerState, attach_pointer_tracking, control_corners, interaction_state,
-        is_keyboard_focus_visible, paint_control_chrome, record_interaction, resolve_focus_handle,
+        PointerState, attach_pointer_tracking, control_corners, control_radius, faster_motion_spec,
+        interaction_state, is_keyboard_focus_visible, lerp_hsla, paint_control_chrome,
+        record_interaction, resolve_focus_handle,
     },
     display::Icon,
 };
@@ -145,35 +146,57 @@ impl RenderOnce for HyperlinkButton {
             cx,
         );
 
-        let (fg_role, bg_role) = if self.disabled {
+        let motion_spec = if self.disabled {
+            MotionSpec::Instant
+        } else {
+            faster_motion_spec(&theme)
+        };
+        let hover_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "hover-mix".into()),
+            if !self.disabled && (hovered || pressed) {
+                1.0
+            } else {
+                0.0
+            },
+            motion_spec,
+            window,
+            cx,
+        );
+        let press_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "press-mix".into()),
+            if !self.disabled && pressed { 1.0 } else { 0.0 },
+            motion_spec,
+            window,
+            cx,
+        );
+        let (fg, bg) = if self.disabled {
             (
-                ColorRole::AccentTextFillDisabled,
-                ColorRole::SubtleFillDisabled,
-            )
-        } else if pressed {
-            (
-                ColorRole::AccentTextFillTertiary,
-                ColorRole::SubtleFillTertiary,
-            )
-        } else if hovered {
-            (
-                ColorRole::AccentTextFillSecondary,
-                ColorRole::SubtleFillSecondary,
+                resolve_color_role(ColorRole::AccentTextFillDisabled, &theme),
+                resolve_color_role(ColorRole::SubtleFillDisabled, &theme),
             )
         } else {
+            let fg_rest = resolve_color_role(ColorRole::AccentTextFillPrimary, &theme);
+            let fg_hover = resolve_color_role(ColorRole::AccentTextFillSecondary, &theme);
+            let fg_press = resolve_color_role(ColorRole::AccentTextFillTertiary, &theme);
+            let bg_rest = resolve_color_role(ColorRole::SubtleFillTransparent, &theme);
+            let bg_hover = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
+            let bg_press = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
             (
-                ColorRole::AccentTextFillPrimary,
-                ColorRole::SubtleFillTransparent,
+                lerp_hsla(lerp_hsla(fg_rest, fg_hover, hover_t), fg_press, press_t),
+                lerp_hsla(lerp_hsla(bg_rest, bg_hover, hover_t), bg_press, press_t),
             )
         };
-        let fg = resolve_color_role(fg_role, &theme);
-        let bg = resolve_color_role(bg_role, &theme);
         let focus_visual = focus_visible.then(|| FocusVisual::from_theme(&theme));
         let show_underline =
             !self.disabled && (hovered || pressed || theme.mode() == ThemeMode::HighContrast);
         let is_rtl = theme.layout.direction == Direction::Rtl;
+        let content_gap = px(metrics.item_spacing.min(6.0));
 
-        let mut content = div().flex().items_center().justify_center().gap(px(6.0));
+        let mut content = div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(content_gap);
         if is_rtl {
             content = content.flex_row_reverse();
         } else {
@@ -205,7 +228,7 @@ impl RenderOnce for HyperlinkButton {
             .min_h(px(metrics.control_height))
             .px(px(metrics.padding_horizontal))
             .py(px(metrics.padding_vertical))
-            .rounded(px(4.0))
+            .rounded(control_radius())
             .bg(bg)
             .text_color(fg)
             .cursor(if self.disabled {

@@ -3,20 +3,22 @@
 use std::rc::Rc;
 
 use gpui::{
-    AccessibleAction, App, ClickEvent, Corners, ElementId, Entity, FocusHandle, IntoElement,
-    KeyboardClickEvent, ParentElement as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, div, px,
+    AccessibleAction, App, ClickEvent, Corners, ElementId, Entity, FocusHandle,
+    InteractiveElement as _, IntoElement, KeyboardClickEvent, ParentElement as _, RenderOnce,
+    SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
 };
+use gpui_base::TestSupportExt as _;
 use gpui_winui_foundation::{
-    CheckboxState, ColorRole, Direction, FocusVisual, InteractionSource, TypeRole,
-    current_winui_theme, resolve_color_role, text_style,
+    CheckboxState, ColorRole, Direction, FocusVisual, InteractionSource, MotionSpec, TypeRole,
+    animate, current_winui_theme, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
 use crate::{
     chrome::{
-        PointerState, attach_pointer_tracking, control_corners, interaction_state,
-        is_keyboard_focus_visible, paint_control_chrome, record_interaction, resolve_focus_handle,
+        PointerState, attach_pointer_tracking, control_corners, control_radius, fast_motion_spec,
+        faster_motion_spec, interaction_state, is_keyboard_focus_visible, lerp_hsla,
+        paint_control_chrome, record_interaction, resolve_focus_handle,
     },
     display::Icon,
 };
@@ -139,55 +141,111 @@ impl RenderOnce for CheckBox {
         );
 
         let is_active = self.state != CheckboxState::Unchecked;
-        let (box_bg_role, box_border_role, glyph_role) = if is_active {
-            if self.disabled {
+        let fast_spec = if self.disabled {
+            MotionSpec::Instant
+        } else {
+            fast_motion_spec(&theme)
+        };
+        let faster_spec = if self.disabled {
+            MotionSpec::Instant
+        } else {
+            faster_motion_spec(&theme)
+        };
+
+        let active_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "active-fill".into()),
+            if is_active { 1.0 } else { 0.0 },
+            fast_spec,
+            window,
+            cx,
+        );
+        let check_reveal = animate(
+            ElementId::NamedChild(self.id.clone().into(), "check-reveal".into()),
+            if self.state == CheckboxState::Checked {
+                1.0
+            } else {
+                0.0
+            },
+            fast_spec,
+            window,
+            cx,
+        );
+        let indeterminate_reveal = animate(
+            ElementId::NamedChild(self.id.clone().into(), "indeterminate-reveal".into()),
+            if self.state == CheckboxState::Indeterminate {
+                1.0
+            } else {
+                0.0
+            },
+            fast_spec,
+            window,
+            cx,
+        );
+        let hover_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "hover-mix".into()),
+            if !self.disabled && (hovered || pressed) {
+                1.0
+            } else {
+                0.0
+            },
+            faster_spec,
+            window,
+            cx,
+        );
+        let press_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "press-mix".into()),
+            if !self.disabled && pressed { 1.0 } else { 0.0 },
+            faster_spec,
+            window,
+            cx,
+        );
+
+        let (box_bg, box_border, glyph_color) = if self.disabled {
+            if is_active {
                 (
-                    ColorRole::AccentFillDisabled,
-                    ColorRole::AccentFillDisabled,
-                    ColorRole::TextOnAccentFillDisabled,
-                )
-            } else if pressed {
-                (
-                    ColorRole::AccentFillTertiary,
-                    ColorRole::AccentFillTertiary,
-                    ColorRole::TextOnAccentFillSecondary,
-                )
-            } else if hovered {
-                (
-                    ColorRole::AccentFillSecondary,
-                    ColorRole::AccentFillSecondary,
-                    ColorRole::TextOnAccentFillPrimary,
+                    resolve_color_role(ColorRole::AccentFillDisabled, &theme),
+                    resolve_color_role(ColorRole::AccentFillDisabled, &theme),
+                    resolve_color_role(ColorRole::TextOnAccentFillDisabled, &theme),
                 )
             } else {
                 (
-                    ColorRole::AccentFillDefault,
-                    ColorRole::AccentFillDefault,
-                    ColorRole::TextOnAccentFillPrimary,
+                    resolve_color_role(ColorRole::ControlAltFillDisabled, &theme),
+                    resolve_color_role(ColorRole::ControlStrongStrokeDisabled, &theme),
+                    resolve_color_role(ColorRole::TextFillDisabled, &theme),
                 )
             }
-        } else if self.disabled {
-            (
-                ColorRole::ControlAltFillDisabled,
-                ColorRole::ControlStrongStrokeDisabled,
-                ColorRole::TextFillDisabled,
-            )
-        } else if pressed {
-            (
-                ColorRole::ControlAltFillQuarternary,
-                ColorRole::ControlStrongStrokeDefault,
-                ColorRole::TextFillPrimary,
-            )
-        } else if hovered {
-            (
-                ColorRole::ControlAltFillTertiary,
-                ColorRole::ControlStrongStrokeDefault,
-                ColorRole::TextFillPrimary,
-            )
         } else {
+            let unchecked_bg = lerp_hsla(
+                lerp_hsla(
+                    resolve_color_role(ColorRole::ControlAltFillSecondary, &theme),
+                    resolve_color_role(ColorRole::ControlAltFillTertiary, &theme),
+                    hover_t,
+                ),
+                resolve_color_role(ColorRole::ControlAltFillQuarternary, &theme),
+                press_t,
+            );
+            let unchecked_border =
+                resolve_color_role(ColorRole::ControlStrongStrokeDefault, &theme);
+
+            let checked_bg = lerp_hsla(
+                lerp_hsla(
+                    resolve_color_role(ColorRole::AccentFillDefault, &theme),
+                    resolve_color_role(ColorRole::AccentFillSecondary, &theme),
+                    hover_t,
+                ),
+                resolve_color_role(ColorRole::AccentFillTertiary, &theme),
+                press_t,
+            );
+            let checked_glyph = lerp_hsla(
+                resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme),
+                resolve_color_role(ColorRole::TextOnAccentFillSecondary, &theme),
+                press_t,
+            );
+
             (
-                ColorRole::ControlAltFillSecondary,
-                ColorRole::ControlStrongStrokeDefault,
-                ColorRole::TextFillPrimary,
+                lerp_hsla(unchecked_bg, checked_bg, active_t),
+                lerp_hsla(unchecked_border, checked_bg, active_t),
+                checked_glyph,
             )
         };
 
@@ -200,33 +258,74 @@ impl RenderOnce for CheckBox {
             &theme,
         );
 
+        let box_size = metrics.checkbox_size;
+        let glyph_size = (box_size * 0.6).round();
+        let radius = control_radius();
+
+        let indicator_id = ElementId::NamedChild(self.id.clone().into(), "indicator".into());
         let mut indicator = div()
+            .id(indicator_id)
+            .test_support()
+            .relative()
             .flex()
             .items_center()
             .justify_center()
             .flex_shrink_0()
-            .size(px(20.0))
-            .rounded(px(4.0))
-            .bg(resolve_color_role(box_bg_role, &theme))
+            .size(px(box_size))
+            .rounded(radius)
+            .bg(box_bg)
             .border_1()
-            .border_color(resolve_color_role(box_border_role, &theme));
+            .border_color(box_border);
 
-        match self.state {
-            CheckboxState::Checked => {
+        if check_reveal > 0.01 {
+            let reveal_t = check_reveal.clamp(0.0, 1.0);
+            let icon = Icon::new(IconName::Checkmark)
+                .size(px(glyph_size))
+                .color(glyph_color);
+            if reveal_t >= 0.999 {
+                indicator = indicator.child(icon);
+            } else {
+                let mut clip = div()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .w(px(glyph_size * reveal_t))
+                    .overflow_hidden()
+                    .opacity(reveal_t);
+                if is_rtl {
+                    clip = clip
+                        .right_0()
+                        .child(div().absolute().top_0().right_0().child(icon));
+                } else {
+                    clip = clip.left_0().child(icon);
+                }
+                indicator = indicator.child(div().relative().size(px(glyph_size)).child(clip));
+            }
+        }
+        if indeterminate_reveal > 0.01 {
+            let reveal_t = indeterminate_reveal.clamp(0.0, 1.0);
+            let icon = Icon::new(IconName::IndeterminateDash)
+                .size(px(glyph_size))
+                .color(glyph_color);
+            if reveal_t >= 0.999 {
+                indicator = indicator.child(icon);
+            } else {
+                let clip_w = glyph_size * reveal_t;
+                let inset_x = (glyph_size - clip_w) * 0.5;
                 indicator = indicator.child(
-                    Icon::new(IconName::Checkmark)
-                        .size(px(12.0))
-                        .color(resolve_color_role(glyph_role, &theme)),
+                    div().relative().size(px(glyph_size)).child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .bottom_0()
+                            .left(px(inset_x))
+                            .w(px(clip_w))
+                            .overflow_hidden()
+                            .opacity(reveal_t)
+                            .child(div().absolute().top_0().left(px(-inset_x)).child(icon)),
+                    ),
                 );
             }
-            CheckboxState::Indeterminate => {
-                indicator = indicator.child(
-                    Icon::new(IconName::IndeterminateDash)
-                        .size(px(12.0))
-                        .color(resolve_color_role(glyph_role, &theme)),
-                );
-            }
-            CheckboxState::Unchecked => {}
         }
 
         let focus_visual = focus_visible.then(|| FocusVisual::from_theme(&theme));
@@ -241,10 +340,10 @@ impl RenderOnce for CheckBox {
             .relative()
             .flex()
             .items_center()
-            .gap(px(8.0))
+            .gap(px(metrics.item_spacing))
             .min_h(px(metrics.control_height))
             .px(px(2.0))
-            .rounded(px(4.0))
+            .rounded(radius)
             .cursor(if self.disabled {
                 gpui::CursorStyle::Arrow
             } else {
