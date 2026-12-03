@@ -1,20 +1,42 @@
-use std::rc::Rc;
+use std::{collections::HashMap, rc::Rc};
 
 use gpui::{
-    AccessibleAction, AnyElement, App, Axis, ElementId, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window,
-    div, px,
+    AccessibleAction, AnyElement, App, Axis, BorderStyle, Bounds, Corners, Edges, ElementId,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, canvas, div, point, px, quad, size,
+    transparent_black,
 };
 use gpui_base::{LogicalStyledExt as _, Tab, Tabs, TestSupportExt as _};
 use gpui_winui_foundation::{
-    ColorRole, Density, Direction, EasingCurve, FocusVisual, MotionDuration, MotionSpec, ThemeMode,
-    TypeRole, animate, current_winui_theme, resolve_color_role, text_style,
+    ColorRole, CornerRadiusRole, Density, Direction, EasingCurve, FocusVisual, MaterialSurface,
+    MotionDuration, RetargetTransition, ThemeMode, TypeRole, current_winui_theme,
+    resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
 use crate::display::Icon;
 
 type PivotSelectCallback = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
+
+struct PivotIndicatorState {
+    item_bounds: HashMap<SharedString, Bounds<Pixels>>,
+    active_key: Option<SharedString>,
+    center_x: RetargetTransition,
+    width: RetargetTransition,
+    initialized: bool,
+}
+
+impl Default for PivotIndicatorState {
+    fn default() -> Self {
+        Self {
+            item_bounds: HashMap::new(),
+            active_key: None,
+            center_x: RetargetTransition::settled(0.0),
+            width: RetargetTransition::settled(0.0),
+            initialized: false,
+        }
+    }
+}
 
 /// A section header inside a WinUI 3 [`Pivot`] control.
 pub struct PivotItem {
@@ -178,10 +200,12 @@ impl RenderOnce for Pivot {
         let hc_border = (theme.mode() == ThemeMode::HighContrast)
             .then(|| resolve_color_role(ColorRole::ControlStrokeDefault, &theme));
         let focus_visual = FocusVisual::from_theme(&theme);
-        let bar_spec = MotionSpec::resolve(
-            MotionDuration::Fast,
-            EasingCurve::FastOutSlowIn,
-            theme.motion.reduced_motion,
+        let control_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
+        let reduced_motion = cx.reduce_motion() || theme.motion.reduced_motion;
+        let indicator_state = window.use_keyed_state(
+            (self.id.clone(), "winui-pivot-indicator-state"),
+            cx,
+            |_, _| PivotIndicatorState::default(),
         );
 
         let total = self.items.len();
@@ -216,14 +240,8 @@ impl RenderOnce for Pivot {
                 .unwrap_or_else(|| item.header.clone());
             let on_select = self.on_select.clone();
             let key_click = key.clone();
-
-            let bar_progress = animate(
-                (ElementId::from((self.id.clone(), "pivot-bar")), key.clone()),
-                if is_selected { 1.0 } else { 0.0 },
-                bar_spec,
-                window,
-                cx,
-            );
+            let indicator_state_item = indicator_state.clone();
+            let key_bounds = key.clone();
 
             let text_color = if disabled {
                 disabled_fg
@@ -241,7 +259,7 @@ impl RenderOnce for Pivot {
                 .relative()
                 .h(header_height)
                 .px(px(6.0))
-                .rounded(px(4.0))
+                .rounded(control_radius)
                 .text_color(text_color)
                 .flex()
                 .items_center()
@@ -289,35 +307,121 @@ impl RenderOnce for Pivot {
                 );
             }
 
-            tab = tab.child(
-                text_style(
-                    div(),
-                    if is_selected {
-                        TypeRole::BodyLargeStrong
-                    } else {
-                        TypeRole::BodyLarge
-                    },
-                    window,
-                    cx,
+            tab = tab
+                .child(
+                    text_style(
+                        div(),
+                        if is_selected {
+                            TypeRole::BodyLargeStrong
+                        } else {
+                            TypeRole::BodyLarge
+                        },
+                        window,
+                        cx,
+                    )
+                    .child(item.header),
                 )
-                .child(item.header),
-            );
-
-            if bar_progress > 0.01 {
-                tab = tab.child(
-                    div()
-                        .absolute()
-                        .bottom_0()
-                        .left_0()
-                        .right_0()
-                        .h(px(3.0))
-                        .rounded(px(2.0))
-                        .bg(accent.opacity(bar_progress)),
+                .child(
+                    canvas(
+                        move |bounds, _, cx| {
+                            indicator_state_item.update(cx, |st, _| {
+                                st.item_bounds.insert(key_bounds.clone(), bounds);
+                            });
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .inset_0(),
                 );
-            }
 
             tabs = tabs.child(tab);
         }
+
+        let selected_key = self.selected_key;
+        let indicator_overlay = canvas(
+            |bounds, _, _| bounds,
+            move |container_bounds, _, window, cx| {
+                let Some(active_key) = selected_key.as_ref() else {
+                    return;
+                };
+                let now = cx.background_executor().now();
+                let paint_rect = indicator_state.update(cx, |st, _| {
+                    let target_bounds = *st.item_bounds.get(active_key)?;
+                    let target_w = f32::from(target_bounds.size.width);
+                    let target_x = f32::from(target_bounds.origin.x) + target_w * 0.5;
+                    if !st.initialized {
+                        st.initialized = true;
+                        st.active_key = Some(active_key.clone());
+                        st.center_x.snap_to(target_x);
+                        st.width.snap_to(target_w);
+                    } else if st.active_key.as_ref() != Some(active_key) {
+                        st.active_key = Some(active_key.clone());
+                        st.center_x.animate_curve(
+                            target_x,
+                            MotionDuration::Normal,
+                            EasingCurve::PointToPoint,
+                            now,
+                            reduced_motion,
+                        );
+                        st.width.animate_curve(
+                            target_w,
+                            MotionDuration::Normal,
+                            EasingCurve::PointToPoint,
+                            now,
+                            reduced_motion,
+                        );
+                    } else if !st.center_x.is_animating() && !st.width.is_animating() {
+                        st.center_x.snap_to(target_x);
+                        st.width.snap_to(target_w);
+                    } else if (st.center_x.target() - target_x).abs() > 0.5
+                        || (st.width.target() - target_w).abs() > 0.5
+                    {
+                        st.center_x.animate_curve(
+                            target_x,
+                            MotionDuration::Normal,
+                            EasingCurve::PointToPoint,
+                            now,
+                            reduced_motion,
+                        );
+                        st.width.animate_curve(
+                            target_w,
+                            MotionDuration::Normal,
+                            EasingCurve::PointToPoint,
+                            now,
+                            reduced_motion,
+                        );
+                    }
+                    let (current_x, run_x) = st.center_x.sample(now, reduced_motion);
+                    let (current_w, run_w) = st.width.sample(now, reduced_motion);
+                    let rect = Bounds::new(
+                        point(
+                            px(current_x - current_w * 0.5),
+                            target_bounds.origin.y + target_bounds.size.height - px(3.0),
+                        ),
+                        size(px(current_w.max(0.0)), px(3.0)),
+                    );
+                    Some((rect, run_x || run_w))
+                });
+                if let Some((rect, animating)) = paint_rect {
+                    if animating && window.is_visible() {
+                        window.request_animation_frame();
+                    }
+                    let clipped = rect.intersect(&container_bounds);
+                    if clipped.size.width > px(0.0) && clipped.size.height > px(0.0) {
+                        window.paint_quad(quad(
+                            clipped,
+                            Corners::all(px(1.5)),
+                            accent,
+                            Edges::all(px(0.0)),
+                            transparent_black(),
+                            BorderStyle::Solid,
+                        ));
+                    }
+                }
+            },
+        )
+        .absolute()
+        .inset_0();
 
         let mut header_bar = div()
             .w_full()
@@ -327,7 +431,14 @@ impl RenderOnce for Pivot {
             .items_center()
             .gap(px(12.0))
             .children(self.left_header)
-            .child(div().flex_1().min_w_0().child(tabs))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .child(tabs)
+                    .child(indicator_overlay),
+            )
             .children(self.right_header);
 
         if is_rtl {

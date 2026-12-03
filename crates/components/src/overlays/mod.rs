@@ -24,9 +24,24 @@ use gpui::{
 };
 use gpui_base::{Button as BaseButton, LayoutDirection};
 use gpui_winui_foundation::{
-    ControlColors, Direction, ElevationBorder, FocusVisual, TypeRole, WinUiTheme, logical_anchor,
-    text_style,
+    ControlColors, CornerRadiusRole, Direction, ElevationBorder, FocusVisual, MaterialSurface,
+    TooltipPlacement, TypeRole, WinUiTheme, logical_anchor, text_style,
 };
+
+/// Maps a logical [`FlyoutPlacement`] to the corresponding [`TooltipPlacement`]
+/// for [`gpui_winui_foundation::PopupThemeTransition::from_placement`].
+pub(crate) const fn flyout_to_tooltip_placement(placement: FlyoutPlacement) -> TooltipPlacement {
+    match placement {
+        FlyoutPlacement::Top | FlyoutPlacement::TopStart | FlyoutPlacement::TopEnd => {
+            TooltipPlacement::Top
+        }
+        FlyoutPlacement::Bottom | FlyoutPlacement::BottomStart | FlyoutPlacement::BottomEnd => {
+            TooltipPlacement::Bottom
+        }
+        FlyoutPlacement::Start => TooltipPlacement::Start,
+        FlyoutPlacement::End => TooltipPlacement::End,
+    }
+}
 
 /// Resolves a logical GPUI [`Anchor`] against `theme`'s local direction while avoiding
 /// double-mirroring with `gpui_base::Popup` (which already mirrors against `LayoutDirection::global`).
@@ -122,7 +137,7 @@ pub(crate) fn overlay_button(
         OverlayButtonStyle::Accent => ControlColors::accent(theme, false, true, disabled),
     };
     let metrics = theme.layout.metrics();
-    let radius = px(4.0);
+    let radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
     let corners = Corners::all(radius);
     let focus_visual = FocusVisual::from_theme(theme);
     let accessible_name = a11y_label.unwrap_or_else(|| label.clone());

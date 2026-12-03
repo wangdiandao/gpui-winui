@@ -7,9 +7,9 @@ use gpui::{
 };
 use gpui_base::{Collapsible, LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, EasingCurve, ElevationBorder, ElevationBorderRole,
-    FocusVisual, MotionDuration, animate_with_status, current_winui_strings, current_winui_theme,
-    resolve_color_role,
+    A11yDisabledExt as _, ColorRole, CornerRadiusRole, Direction, EasingCurve, ElevationBorder,
+    ElevationBorderRole, FocusVisual, MaterialSurface, MotionDuration, MotionSpec,
+    animate_with_status, current_winui_strings, current_winui_theme, resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
@@ -157,9 +157,13 @@ impl RenderOnce for Expander {
         let expanded = self.expanded;
         let direction = self.direction;
 
-        let spec = theme
-            .motion
-            .resolve(MotionDuration::Normal, EasingCurve::FastOutSlowIn);
+        let reduced_motion = cx.reduce_motion() || theme.motion.reduced_motion;
+        let is_rtl = theme.layout.direction == Direction::Rtl;
+        let spec = MotionSpec::resolve(
+            MotionDuration::Normal,
+            EasingCurve::FastOutSlowIn,
+            reduced_motion,
+        );
         let progress = animate_with_status(
             (self.id.clone(), "winui-expander-progress"),
             if expanded { 1.0 } else { 0.0 },
@@ -204,12 +208,8 @@ impl RenderOnce for Expander {
         let focus_visual = FocusVisual::from_theme(&theme);
         let elev_border = ElevationBorder::resolve(ElevationBorderRole::Control, &theme, disabled);
 
-        let header_min_h = px(if metrics.control_height <= 26.0 {
-            40.0
-        } else {
-            48.0
-        });
-        let radius = px(4.0);
+        let header_min_h = px(metrics.expander_header_height);
+        let radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
         let is_open_or_animating = expanded || progress.is_running();
 
         let effective_label = self
@@ -229,12 +229,12 @@ impl RenderOnce for Expander {
         let header_content = if let Some(custom) = self.header {
             custom
         } else {
-            let mut row = div()
-                .flex_row_dir(cx)
-                .items_center()
-                .gap(px(12.0))
-                .flex_1()
-                .min_w_0();
+            let mut row = div().flex().items_center().gap(px(12.0)).flex_1().min_w_0();
+            row = if is_rtl {
+                row.flex_row_reverse()
+            } else {
+                row.flex_row_dir(cx)
+            };
             if let Some(icon) = self.icon {
                 row = row.child(Icon::new(icon).size(px(18.0)).color(fg));
             }
@@ -266,7 +266,7 @@ impl RenderOnce for Expander {
             .items_center()
             .justify_center()
             .size(px(28.0))
-            .rounded(px(4.0))
+            .rounded(radius)
             .flex_shrink_0()
             .hover(move |s| s.bg(chevron_bg))
             .child(
@@ -296,10 +296,15 @@ impl RenderOnce for Expander {
             }))
             .bg(header_bg)
             .text_color(fg)
-            .flex_row_dir(cx)
+            .flex()
             .items_center()
             .justify_between()
             .gap(px(12.0));
+        header_btn = if is_rtl {
+            header_btn.flex_row_reverse()
+        } else {
+            header_btn.flex_row_dir(cx)
+        };
 
         header_btn = match (direction, is_open_or_animating) {
             (_, false) => header_btn.rounded(radius),

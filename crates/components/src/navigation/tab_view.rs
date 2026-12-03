@@ -2,18 +2,41 @@ use std::rc::Rc;
 
 use gpui::{
     AccessibleAction, AnyElement, App, Axis, Corners, ElementId, InteractiveElement as _,
-    IntoElement, KeyDownEvent, ParentElement as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, div, px,
+    IntoElement, KeyDownEvent, ParentElement as _, RenderOnce, ScrollHandle, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, canvas, div, point,
+    prelude::FluentBuilder as _, px,
 };
 use gpui_base::{Button as BaseButton, LogicalStyledExt as _, Tab, Tabs, TestSupportExt as _};
+#[cfg(feature = "feedback")]
+use gpui_winui_foundation::TooltipPlacement;
 use gpui_winui_foundation::{
-    ColorRole, ControlColors, Density, Direction, FocusVisual, ThemeMode, TypeRole,
-    a11y::A11yDisabledExt as _, current_winui_strings, current_winui_theme, resolve_color_role,
-    text_style,
+    ColorRole, ControlColors, CornerRadiusRole, Density, Direction, FocusVisual, MaterialSurface,
+    ThemeMode, TypeRole, a11y::A11yDisabledExt as _, current_winui_strings, current_winui_theme,
+    resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
+#[cfg(feature = "feedback")]
+use crate::feedback::ToolTip;
 use crate::{display::Icon, overlays::focus_visual_overlay};
+
+const TAB_SCROLL_STEP: f32 = 160.0;
+
+struct TabViewScrollState {
+    scroll_handle: ScrollHandle,
+    viewport_width: f32,
+    content_width: f32,
+}
+
+impl Default for TabViewScrollState {
+    fn default() -> Self {
+        Self {
+            scroll_handle: ScrollHandle::new(),
+            viewport_width: 0.0,
+            content_width: 0.0,
+        }
+    }
+}
 
 type TabSelectCallback = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type TabCloseCallback = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
@@ -264,6 +287,23 @@ impl RenderOnce for TabView {
         let hc_border = (theme.mode() == ThemeMode::HighContrast)
             .then(|| resolve_color_role(ColorRole::ControlStrokeDefault, theme_ref(&theme)));
         let focus_visual = FocusVisual::from_theme(&theme);
+        let overlay_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Overlay);
+        let control_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
+
+        let scroll_state =
+            window.use_keyed_state((self.id.clone(), "winui-tabview-scroll"), cx, |_, _| {
+                TabViewScrollState::default()
+            });
+        let scroll_handle = scroll_state.read(cx).scroll_handle.clone();
+        let (viewport_w, content_w) = {
+            let st = scroll_state.read(cx);
+            (st.viewport_width, st.content_width)
+        };
+        let max_scroll_x = (content_w - viewport_w)
+            .max(f32::from(scroll_handle.max_offset().x))
+            .max(0.0);
+        let is_overflowing = max_scroll_x > 1.0;
+        let current_scroll_x = (-f32::from(scroll_handle.offset().x)).clamp(0.0, max_scroll_x);
 
         // Snapshot tab metadata for Ctrl+Tab / Ctrl+W shortcuts.
         let shortcut_tabs: Vec<(SharedString, bool, bool)> = self
@@ -278,12 +318,12 @@ impl RenderOnce for TabView {
         let total_tabs = self.tabs.len();
         let mut tab_list = Tabs::new((self.id.clone(), "tab-list"))
             .axis(Axis::Horizontal)
+            .relative()
             .flex()
             .items_end()
-            .gap(px(2.0))
-            .min_w_0();
+            .gap(px(2.0));
         if self.tab_width_mode == TabWidthMode::Equal {
-            tab_list = tab_list.flex_1();
+            tab_list = tab_list.min_w_full();
         }
         if is_rtl {
             tab_list = tab_list.flex_row_reverse();
@@ -318,7 +358,7 @@ impl RenderOnce for TabView {
                 .set_position(index + 1, total_tabs)
                 .relative()
                 .h(tab_height)
-                .rounded_t(px(8.0))
+                .rounded_t(overlay_radius)
                 .px(px(if collapsed_compact { 8.0 } else { 10.0 }))
                 .flex()
                 .items_center()
@@ -342,13 +382,13 @@ impl RenderOnce for TabView {
                     tab = tab.flex_1().min_w(px(96.0)).max_w(px(220.0));
                 }
                 TabWidthMode::SizeToContent => {
-                    tab = tab.min_w(px(72.0)).max_w(px(240.0));
+                    tab = tab.flex_shrink_0().min_w(px(72.0)).max_w(px(240.0));
                 }
                 TabWidthMode::Compact => {
                     if collapsed_compact {
-                        tab = tab.w(px(40.0)).justify_center();
+                        tab = tab.flex_shrink_0().w(px(40.0)).justify_center();
                     } else {
-                        tab = tab.min_w(px(120.0)).max_w(px(220.0));
+                        tab = tab.flex_shrink_0().min_w(px(120.0)).max_w(px(220.0));
                     }
                 }
             }
@@ -417,8 +457,10 @@ impl RenderOnce for TabView {
             }
 
             if item.closable && !collapsed_compact && !disabled {
+                #[cfg(feature = "feedback")]
+                let close_tooltip = SharedString::from(strings.close_tab.as_ref().to_owned());
                 let close_label = item.close_accessibility_label.unwrap_or_else(|| {
-                    SharedString::from(format!("{} {}", strings.close, item.title))
+                    SharedString::from(format!("{} {}", strings.close_tab, item.title))
                 });
                 let close_a11y_id = item.close_accessibility_id.or_else(|| {
                     self.accessibility_id
@@ -451,7 +493,7 @@ impl RenderOnce for TabView {
                         .tab_stop(false)
                         .relative()
                         .size(px(22.0))
-                        .rounded(px(4.0))
+                        .rounded(control_radius)
                         .bg(subtle_rest.background)
                         .text_color(secondary_fg)
                         .cursor_pointer()
@@ -471,19 +513,227 @@ impl RenderOnce for TabView {
                         })
                         .child(Icon::new(IconName::Dismiss).size(px(10.0)))
                         .child(focus_visual_overlay(
-                            close_focus,
-                            Corners::all(px(4.0)),
+                            close_focus.clone(),
+                            Corners::all(control_radius),
                             focus_visual,
                             false,
                         ));
                 if let Some(a11y_id) = close_a11y_id {
                     close_btn = close_btn.accessibility_id(a11y_id);
                 }
-                tab = tab.child(close_btn);
+                #[cfg(feature = "feedback")]
+                let close_el = ToolTip::new(
+                    (ElementId::from((self.id.clone(), "close-tip")), key.clone()),
+                    close_btn,
+                )
+                .text(close_tooltip)
+                .placement(TooltipPlacement::Bottom)
+                .track_focus(&close_focus)
+                .into_any_element();
+                #[cfg(not(feature = "feedback"))]
+                let close_el = close_btn.into_any_element();
+                tab = tab.child(close_el);
             }
 
             tab_list = tab_list.child(tab);
         }
+
+        // Measure total tab strip content width to drive overflow scroll buttons.
+        let scroll_state_content = scroll_state.clone();
+        let mut tab_list_host = div().relative().flex().flex_shrink_0().items_end();
+        if self.tab_width_mode == TabWidthMode::Equal {
+            tab_list_host = tab_list_host.min_w_full();
+        }
+        tab_list_host = tab_list_host.child(tab_list).child(
+            canvas(
+                move |bounds, window, cx| {
+                    let w = f32::from(bounds.size.width);
+                    let changed = scroll_state_content.update(cx, |st, _| {
+                        let was_over = st.content_width - st.viewport_width > 1.0;
+                        let diff = (st.content_width - w).abs() > 1.0;
+                        if diff {
+                            st.content_width = w;
+                        }
+                        let is_over = st.content_width - st.viewport_width > 1.0;
+                        diff && (was_over != is_over || is_over)
+                    });
+                    if changed {
+                        window.request_animation_frame();
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .inset_0(),
+        );
+
+        let scroll_state_viewport = scroll_state.clone();
+        let tab_scroll_container = div()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .child(
+                div()
+                    .id((self.id.clone(), "tab-scroll"))
+                    .w_full()
+                    .min_w_0()
+                    .flex()
+                    .flex_row()
+                    .overflow_x_scroll()
+                    .track_scroll(&scroll_handle)
+                    .child(tab_list_host),
+            )
+            .child(
+                canvas(
+                    move |bounds, window, cx| {
+                        let w = f32::from(bounds.size.width);
+                        let changed = scroll_state_viewport.update(cx, |st, _| {
+                            let was_over = st.content_width - st.viewport_width > 1.0;
+                            let diff = (st.viewport_width - w).abs() > 1.0;
+                            if diff {
+                                st.viewport_width = w;
+                            }
+                            let is_over = st.content_width - st.viewport_width > 1.0;
+                            diff && (was_over != is_over || is_over)
+                        });
+                        if changed {
+                            window.request_animation_frame();
+                        }
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .inset_0(),
+            );
+
+        let scroll_btn_size = px(if is_compact { 26.0 } else { 30.0 });
+        let scroll_left_btn = is_overflowing.then(|| {
+            let disabled = current_scroll_x <= 0.5;
+            let focus = window
+                .use_keyed_state((self.id.clone(), "scroll-left-focus"), cx, |_, cx| {
+                    cx.focus_handle()
+                })
+                .read(cx)
+                .clone();
+            let rest = ControlColors::subtle(&theme, false, false, disabled);
+            let hover = ControlColors::subtle(&theme, true, false, disabled);
+            let press = ControlColors::subtle(&theme, false, true, disabled);
+            let label = SharedString::from(strings.backward.as_ref().to_owned());
+            let a11y_id = self
+                .accessibility_id
+                .as_ref()
+                .map(|root| SharedString::from(format!("{root}.scroll-backward")));
+            let handle_click = scroll_handle.clone();
+            let handle_a11y = scroll_handle.clone();
+            let icon = if is_rtl {
+                IconName::ChevronRight
+            } else {
+                IconName::ChevronLeft
+            };
+
+            let mut btn = BaseButton::new((self.id.clone(), "scroll-left"))
+                .disabled(disabled)
+                .accessibility_label(label)
+                .track_focus(&focus)
+                .relative()
+                .size(scroll_btn_size)
+                .mb(px(2.0))
+                .flex_shrink_0()
+                .rounded(control_radius)
+                .bg(rest.background)
+                .text_color(rest.foreground)
+                .when(!disabled, |this| {
+                    this.cursor_pointer()
+                        .hover(move |s| s.bg(hover.background))
+                        .active(move |s| s.bg(press.background))
+                        .on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            let next = (current_scroll_x - TAB_SCROLL_STEP).max(0.0);
+                            handle_click.set_offset(point(px(-next), px(0.0)));
+                            window.refresh();
+                        })
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, _| {
+                            let next = (current_scroll_x - TAB_SCROLL_STEP).max(0.0);
+                            handle_a11y.set_offset(point(px(-next), px(0.0)));
+                            window.refresh();
+                        })
+                })
+                .child(Icon::new(icon).size(px(12.0)).color(rest.foreground))
+                .child(focus_visual_overlay(
+                    focus,
+                    Corners::all(control_radius),
+                    focus_visual,
+                    disabled,
+                ));
+            if let Some(id) = a11y_id {
+                btn = btn.accessibility_id(id);
+            }
+            btn.into_any_element()
+        });
+
+        let scroll_right_btn = is_overflowing.then(|| {
+            let disabled = current_scroll_x >= max_scroll_x - 0.5;
+            let focus = window
+                .use_keyed_state((self.id.clone(), "scroll-right-focus"), cx, |_, cx| {
+                    cx.focus_handle()
+                })
+                .read(cx)
+                .clone();
+            let rest = ControlColors::subtle(&theme, false, false, disabled);
+            let hover = ControlColors::subtle(&theme, true, false, disabled);
+            let press = ControlColors::subtle(&theme, false, true, disabled);
+            let label = SharedString::from(strings.forward.as_ref().to_owned());
+            let a11y_id = self
+                .accessibility_id
+                .as_ref()
+                .map(|root| SharedString::from(format!("{root}.scroll-forward")));
+            let handle_click = scroll_handle.clone();
+            let handle_a11y = scroll_handle.clone();
+            let icon = if is_rtl {
+                IconName::ChevronLeft
+            } else {
+                IconName::ChevronRight
+            };
+
+            let mut btn = BaseButton::new((self.id.clone(), "scroll-right"))
+                .disabled(disabled)
+                .accessibility_label(label)
+                .track_focus(&focus)
+                .relative()
+                .size(scroll_btn_size)
+                .mb(px(2.0))
+                .flex_shrink_0()
+                .rounded(control_radius)
+                .bg(rest.background)
+                .text_color(rest.foreground)
+                .when(!disabled, |this| {
+                    this.cursor_pointer()
+                        .hover(move |s| s.bg(hover.background))
+                        .active(move |s| s.bg(press.background))
+                        .on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            let next = (current_scroll_x + TAB_SCROLL_STEP).min(max_scroll_x);
+                            handle_click.set_offset(point(px(-next), px(0.0)));
+                            window.refresh();
+                        })
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, _| {
+                            let next = (current_scroll_x + TAB_SCROLL_STEP).min(max_scroll_x);
+                            handle_a11y.set_offset(point(px(-next), px(0.0)));
+                            window.refresh();
+                        })
+                })
+                .child(Icon::new(icon).size(px(12.0)).color(rest.foreground))
+                .child(focus_visual_overlay(
+                    focus,
+                    Corners::all(control_radius),
+                    focus_visual,
+                    disabled,
+                ));
+            if let Some(id) = a11y_id {
+                btn = btn.accessibility_id(id);
+            }
+            btn.into_any_element()
+        });
 
         let add_btn = self.is_add_tab_button_visible.then(|| {
             let add_focus = window
@@ -494,7 +744,9 @@ impl RenderOnce for TabView {
                 .clone();
             let add_label = self
                 .add_tab_accessibility_label
-                .unwrap_or_else(|| SharedString::from("Add new tab"));
+                .unwrap_or_else(|| SharedString::from(strings.add_tab.as_ref().to_owned()));
+            #[cfg(feature = "feedback")]
+            let add_tooltip = add_label.clone();
             let add_a11y_id = self.add_tab_accessibility_id.or_else(|| {
                 self.accessibility_id
                     .as_ref()
@@ -510,9 +762,10 @@ impl RenderOnce for TabView {
                 .accessibility_label(add_label)
                 .track_focus(&add_focus)
                 .relative()
-                .size(px(if is_compact { 26.0 } else { 30.0 }))
+                .size(scroll_btn_size)
                 .mb(px(2.0))
-                .rounded(px(4.0))
+                .flex_shrink_0()
+                .rounded(control_radius)
                 .bg(subtle_rest.background)
                 .text_color(fg)
                 .cursor_pointer()
@@ -532,15 +785,26 @@ impl RenderOnce for TabView {
                 })
                 .child(Icon::new(IconName::Add).size(px(14.0)))
                 .child(focus_visual_overlay(
-                    add_focus,
-                    Corners::all(px(4.0)),
+                    add_focus.clone(),
+                    Corners::all(control_radius),
                     focus_visual,
                     false,
                 ));
             if let Some(id) = add_a11y_id {
                 btn = btn.accessibility_id(id);
             }
-            btn.into_any_element()
+            #[cfg(feature = "feedback")]
+            {
+                ToolTip::new((self.id.clone(), "add-tab-tip"), btn)
+                    .text(add_tooltip)
+                    .placement(TooltipPlacement::Bottom)
+                    .track_focus(&add_focus)
+                    .into_any_element()
+            }
+            #[cfg(not(feature = "feedback"))]
+            {
+                btn.into_any_element()
+            }
         });
 
         let mut strip = div()
@@ -554,7 +818,9 @@ impl RenderOnce for TabView {
             .items_end()
             .gap(px(4.0))
             .children(self.header)
-            .child(tab_list)
+            .children(scroll_left_btn)
+            .child(tab_scroll_container)
+            .children(scroll_right_btn)
             .children(add_btn)
             .children(self.footer);
 
@@ -568,7 +834,7 @@ impl RenderOnce for TabView {
             .id(self.id)
             .test_support()
             .w_full()
-            .rounded(px(8.0))
+            .rounded(overlay_radius)
             .overflow_hidden()
             .border_1()
             .border_color(card_stroke)

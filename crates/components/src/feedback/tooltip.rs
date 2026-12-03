@@ -7,8 +7,9 @@ use gpui::{
 };
 use gpui_base::{TestSupportExt as _, TooltipPositioner};
 use gpui_winui_foundation::{
-    ColorRole, ElevationLevel, ThemeScope, TooltipPlacement, current_winui_theme,
-    elevation_shadows, resolve_color_role,
+    ColorRole, CornerRadiusRole, ElevationLevel, MaterialSurface, PopupThemeTransition, ThemeScope,
+    TooltipPlacement, current_winui_theme, elevation_shadows, resolve_color_role,
+    with_popup_transition,
 };
 
 use crate::display::TextBlock;
@@ -189,10 +190,9 @@ impl RenderOnce for ToolTip {
             );
 
         if is_open && let (Some(bounds), Some(body)) = (trigger_bounds, self.body) {
-            let bg = resolve_color_role(ColorRole::AcrylicBackgroundFillDefaultFallback, &theme);
-            let border = resolve_color_role(ColorRole::SurfaceStrokeFlyout, &theme);
             let fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
             let placement = self.placement.resolve(theme.layout.direction);
+            let corner_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
 
             let (label_text, inner) = match body {
                 ToolTipBody::Text(text) => (
@@ -205,20 +205,21 @@ impl RenderOnce for ToolTip {
                 ToolTipBody::Rich(el) => (None, el),
             };
 
-            let mut popup = div()
-                .id((self.id, "popup"))
-                .test_support()
-                .role(gpui::Role::Tooltip)
-                .max_w(px(320.0))
-                .px(px(8.0))
-                .py(px(5.0))
-                .rounded(px(4.0))
-                .bg(bg)
-                .border_1()
-                .border_color(border)
-                .text_color(fg)
-                .shadow(elevation_shadows(ElevationLevel::Tooltip, theme.mode()))
-                .child(inner);
+            let mut popup = MaterialSurface::desktop_acrylic(
+                div()
+                    .id((self.id.clone(), "popup"))
+                    .test_support()
+                    .role(gpui::Role::Tooltip),
+                &theme,
+                window,
+            )
+            .max_w(px(320.0))
+            .px(px(8.0))
+            .py(px(5.0))
+            .rounded(corner_radius)
+            .text_color(fg)
+            .shadow(elevation_shadows(ElevationLevel::Tooltip, theme.mode()))
+            .child(inner);
 
             if let Some(label) = label_text {
                 popup = popup.aria_label(label);
@@ -227,10 +228,16 @@ impl RenderOnce for ToolTip {
                 popup = popup.accessibility_id(a11y_id);
             }
 
+            let animated = with_popup_transition(
+                (self.id, "popup-transition"),
+                PopupThemeTransition::from_placement(self.placement),
+                popup,
+            );
+
             let positioned = TooltipPositioner::new(bounds)
                 .placement(placement)
                 .offset(px(6.0))
-                .child(ThemeScope::inherit(popup, window, cx));
+                .child(ThemeScope::inherit(animated, window, cx));
             host = host.child(deferred(positioned).with_priority(TOOLTIP_PRIORITY));
         }
 

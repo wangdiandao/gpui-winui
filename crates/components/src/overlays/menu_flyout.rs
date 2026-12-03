@@ -10,15 +10,18 @@ use gpui_base::{
     TestSupportExt as _,
 };
 use gpui_winui_foundation::{
-    ColorRole, Density, Direction, FocusVisual, MaterialSurface, ThemeMode, ThemeScope, TypeRole,
-    WinUiTheme, a11y::A11yDisabledExt as _, current_winui_strings, current_winui_theme,
-    move_roving_focus, resolve_color_role, text_style,
+    ColorRole, CornerRadiusRole, Direction, FocusVisual, MaterialSurface, PopupThemeTransition,
+    ThemeMode, ThemeScope, TooltipPlacement, TypeRole, WinUiTheme, a11y::A11yDisabledExt as _,
+    current_winui_strings, current_winui_theme, move_roving_focus, resolve_color_role, text_style,
+    with_popup_transition,
 };
 use gpui_winui_icons::IconName;
 
 use crate::display::Icon;
 
-use super::{FlyoutPlacement, focus_visual_overlay, resolve_popup_anchor};
+use super::{
+    FlyoutPlacement, flyout_to_tooltip_placement, focus_visual_overlay, resolve_popup_anchor,
+};
 
 type MenuClickCallback = Rc<dyn Fn(&mut Window, &mut App)>;
 type MenuToggleCallback = Rc<dyn Fn(bool, &mut Window, &mut App)>;
@@ -606,8 +609,7 @@ fn render_menu_list(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
-    let is_compact = theme.layout.density == Density::Compact;
-    let item_height = px(if is_compact { 26.0 } else { 32.0 });
+    let item_height = px(theme.layout.metrics().menu_item_height);
     let is_rtl = theme.layout.direction == Direction::Rtl;
     let divider_color = resolve_color_role(ColorRole::DividerStrokeDefault, theme);
     let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, theme);
@@ -618,7 +620,8 @@ fn render_menu_list(
     let hc_border = (theme.mode() == ThemeMode::HighContrast)
         .then(|| resolve_color_role(ColorRole::ControlStrokeDefault, theme));
     let focus_visual = FocusVisual::from_theme(theme);
-    let item_corners = Corners::all(px(4.0));
+    let item_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
+    let item_corners = Corners::all(item_radius);
 
     let has_leading_column = entries.iter().any(|entry| {
         matches!(
@@ -723,7 +726,7 @@ fn render_menu_list(
                     .h(item_height)
                     .w_full()
                     .px(px(10.0))
-                    .rounded(px(4.0))
+                    .rounded(item_radius)
                     .flex()
                     .items_center()
                     .gap(px(10.0))
@@ -844,7 +847,7 @@ fn render_menu_list(
                     .h(item_height)
                     .w_full()
                     .px(px(10.0))
-                    .rounded(px(4.0))
+                    .rounded(item_radius)
                     .flex()
                     .items_center()
                     .gap(px(10.0))
@@ -956,7 +959,7 @@ fn render_menu_list(
                     .h(item_height)
                     .w_full()
                     .px(px(10.0))
-                    .rounded(px(4.0))
+                    .rounded(item_radius)
                     .flex()
                     .items_center()
                     .gap(px(10.0))
@@ -1065,7 +1068,7 @@ fn render_menu_list(
                     .h(item_height)
                     .w_full()
                     .px(px(10.0))
-                    .rounded(px(4.0))
+                    .rounded(item_radius)
                     .flex()
                     .items_center()
                     .gap(px(10.0))
@@ -1178,7 +1181,11 @@ fn render_menu_list(
 
                 if is_sub_open {
                     let sub_panel = render_menu_list(
-                        (ElementId::from((menu_id.clone(), sub_tag)), "submenu").into(),
+                        (
+                            ElementId::from((menu_id.clone(), sub_tag.clone())),
+                            "submenu",
+                        )
+                            .into(),
                         submenu_label,
                         submenu_a11y_id,
                         sub.items,
@@ -1191,7 +1198,15 @@ fn render_menu_list(
                         window,
                         cx,
                     );
-                    popup = popup.content(ThemeScope::inherit(sub_panel, window, cx));
+                    let animated_sub = with_popup_transition(
+                        (
+                            ElementId::from((menu_id.clone(), sub_tag)),
+                            "submenu-transition",
+                        ),
+                        PopupThemeTransition::from_placement(TooltipPlacement::End),
+                        sub_panel,
+                    );
+                    popup = popup.content(ThemeScope::inherit(animated_sub, window, cx));
                 }
 
                 rows.push(popup.into_any_element());
@@ -1340,6 +1355,9 @@ impl RenderOnce for MenuFlyout {
         let menu_focus = nav_state.read(cx).menu_focus.clone();
         let anchor = resolve_popup_anchor(self.placement.to_anchor(), &theme, cx);
         let menu_id: ElementId = (self.id.clone(), "menu").into();
+        let popup_transition_id: ElementId = (self.id.clone(), "popup-transition").into();
+        let popup_transition =
+            PopupThemeTransition::from_placement(flyout_to_tooltip_placement(self.placement));
         let menu_label = self
             .accessibility_label
             .unwrap_or_else(|| SharedString::from("Menu"));
@@ -1386,7 +1404,9 @@ impl RenderOnce for MenuFlyout {
                         window,
                         cx,
                     );
-                    ThemeScope::new(menu)
+                    let animated =
+                        with_popup_transition(popup_transition_id, popup_transition, menu);
+                    ThemeScope::new(animated)
                         .theme(theme.clone())
                         .strings(strings.clone())
                 },
