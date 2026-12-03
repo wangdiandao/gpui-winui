@@ -2,6 +2,13 @@
 #![warn(missing_docs)]
 #![deny(rustdoc::broken_intra_doc_links)]
 
+#[cfg(any(
+    feature = "collections",
+    feature = "menus-toolbars",
+    feature = "settings",
+))]
+mod support;
+
 #[cfg(feature = "collections")]
 pub mod collections;
 #[cfg(feature = "color-picker")]
@@ -16,6 +23,24 @@ pub mod rich_text;
 pub mod settings;
 #[cfg(feature = "window-chrome")]
 pub mod window_chrome;
+
+#[cfg(feature = "collections")]
+pub use collections::{
+    DataGrid, DataGridColumn, DataGridRow, FlipView, GridView, GridViewItem, ListSelectionMode,
+    ListView, ListViewItem, PipsPager, RefreshContainer, SortDirection, SwipeControl, SwipeItem,
+    SwipeMode, TreeEntry, TreeEntryState, TreeEvent, TreeItem, TreeSelectionMode, TreeState,
+    TreeView,
+};
+
+#[cfg(feature = "menus-toolbars")]
+pub use menus_toolbars::{
+    AppBarButton, AppBarSeparator, AppBarToggleButton, CommandBar, CommandBarButtonItem,
+    CommandBarFlyout, CommandBarItem, CommandBarToggleItem, DefaultLabelPosition, MenuBar,
+    MenuBarAction, MenuBarEntry, MenuBarItem, MenuBarSubMenu,
+};
+
+#[cfg(feature = "settings")]
+pub use settings::{SettingsCard, SettingsExpander, SettingsExpanderItem};
 
 #[cfg(any(
     feature = "collections",

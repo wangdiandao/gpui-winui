@@ -105,6 +105,24 @@ pub use gpui_winui_components::navigation::{
     TabViewItem, TabWidthMode,
 };
 
+#[cfg(feature = "collections")]
+pub use gpui_winui_extras::collections::{
+    DataGrid, DataGridColumn, DataGridRow, FlipView, GridView, GridViewItem, ListSelectionMode,
+    ListView, ListViewItem, PipsPager, RefreshContainer, SortDirection, SwipeControl, SwipeItem,
+    SwipeMode, TreeEntry, TreeEntryState, TreeEvent, TreeItem, TreeSelectionMode, TreeState,
+    TreeView,
+};
+
+#[cfg(feature = "menus-toolbars")]
+pub use gpui_winui_extras::menus_toolbars::{
+    AppBarButton, AppBarSeparator, AppBarToggleButton, CommandBar, CommandBarButtonItem,
+    CommandBarFlyout, CommandBarItem, CommandBarToggleItem, DefaultLabelPosition, MenuBar,
+    MenuBarAction, MenuBarEntry, MenuBarItem, MenuBarSubMenu,
+};
+
+#[cfg(feature = "settings")]
+pub use gpui_winui_extras::settings::{SettingsCard, SettingsExpander, SettingsExpanderItem};
+
 /// Initializes `gpui-base`, WinUI 3 theming, installed font caches, and key bindings
 /// for all enabled component families.
 pub fn init(theme: WinUiTheme, cx: &mut gpui::App) {

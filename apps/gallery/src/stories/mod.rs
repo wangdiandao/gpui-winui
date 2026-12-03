@@ -1,9 +1,12 @@
 //! Story registry for the WinUI 3 Gallery showcase.
 
 pub mod basic_input;
+pub mod collections;
+pub mod menus_toolbars;
 pub mod navigation;
 pub mod overlays;
 pub mod overview;
+pub mod settings;
 pub mod surfaces_feedback;
 pub mod text_inputs;
 
@@ -18,6 +21,9 @@ pub fn all_stories() -> &'static [StoryEntry] {
         surfaces_feedback::ENTRY,
         overlays::ENTRY,
         navigation::ENTRY,
+        collections::ENTRY,
+        menus_toolbars::ENTRY,
+        settings::ENTRY,
     ]
 }
 
