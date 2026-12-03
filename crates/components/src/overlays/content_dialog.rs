@@ -503,7 +503,7 @@ impl RenderOnce for ContentDialog {
         }
 
         let has_footer = !footer_buttons.is_empty();
-        let top_area = div()
+        let mut top_area = div()
             .bg(top_bg)
             .p(content_pad)
             .flex()
@@ -521,12 +521,18 @@ impl RenderOnce for ContentDialog {
                     .w_full()
                     .child(body)
             }));
+        top_area = if has_footer {
+            top_area.rounded_t(px(8.0))
+        } else {
+            top_area.rounded(px(8.0))
+        };
 
         let surface = div()
             .id((self.id.clone(), "surface"))
             .occlude()
             .min_w(self.min_width)
             .max_w(self.max_width)
+            .bg(top_bg)
             .rounded(px(8.0))
             .overflow_hidden()
             .border(border_width)
@@ -538,6 +544,7 @@ impl RenderOnce for ContentDialog {
             .children(has_footer.then(|| {
                 let mut footer = div()
                     .bg(footer_bg)
+                    .rounded_b(px(8.0))
                     .border_t_1()
                     .border_color(divider)
                     .px(footer_pad_x)

@@ -1,12 +1,13 @@
 use std::{ops::Range, rc::Rc};
 
 use gpui::{
-    Anchor, App, Context, ElementId, Entity, FocusHandle, Focusable as _, InteractiveElement,
-    IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels, Render, RenderOnce, Role,
-    SharedString, Size, StatefulInteractiveElement, Styled, Window, canvas, div, px, size,
+    AccessibleAction, Anchor, App, Context, ElementId, Entity, FocusHandle, Focusable as _,
+    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels, Render,
+    RenderOnce, Role, SharedString, Size, StatefulInteractiveElement, Styled, Window, canvas, div,
+    px, size,
 };
 use gpui_base::{
-    LogicalStyledExt as _, Popup, RoleOverride, VirtualListScrollHandle,
+    LogicalStyledExt as _, Popup, RoleOverride, TestSupportExt as _, VirtualListScrollHandle,
     input::{InputAccessibility, InputBase, InputState},
     v_virtual_list,
 };
@@ -100,6 +101,7 @@ type ChooseIndexHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 struct SuggestPopupState {
     open: bool,
+    was_focused: bool,
     highlighted: Option<usize>,
     last_value: SharedString,
     trigger_width: Pixels,
@@ -114,6 +116,7 @@ impl Default for SuggestPopupState {
     fn default() -> Self {
         Self {
             open: false,
+            was_focused: false,
             highlighted: None,
             last_value: SharedString::default(),
             trigger_width: px(240.0),
@@ -186,10 +189,12 @@ impl Render for SuggestPopupState {
                                 let row_a11y_id = parent_a11y_id
                                     .as_ref()
                                     .map(|p| SharedString::from(format!("{p}.item.{}", item.id)));
-                                let on_choose = on_choose.clone();
+                                let on_choose_click = on_choose.clone();
+                                let on_choose_a11y = on_choose.clone();
 
                                 let mut row = div()
                                     .id(row_id)
+                                    .test_support()
                                     .role(Role::ListBoxOption)
                                     .aria_label(item.label.clone())
                                     .aria_selected(is_highlighted)
@@ -215,10 +220,19 @@ impl Render for SuggestPopupState {
                                     })
                                     .on_click(move |_, window, cx| {
                                         cx.stop_propagation();
-                                        if let Some(ref cb) = on_choose {
+                                        if let Some(ref cb) = on_choose_click {
                                             cb(ix, window, cx);
                                         }
-                                    });
+                                    })
+                                    .on_a11y_action(
+                                        AccessibleAction::Click,
+                                        move |_, window, cx| {
+                                            if let Some(ref cb) = on_choose_a11y {
+                                                cb(ix, window, cx);
+                                            }
+                                            window.refresh();
+                                        },
+                                    );
 
                                 if let Some(a11y_id) = row_a11y_id {
                                     row = row.accessibility_id(a11y_id);
@@ -504,14 +518,15 @@ impl RenderOnce for AutoSuggestBox {
             let changed = st.last_value != current_value;
             if changed {
                 st.last_value = current_value.clone();
-                if is_focused {
+                if !disabled && (is_focused || !current_value.is_empty()) {
                     st.open = true;
                 }
             }
-            if !is_focused {
+            if st.was_focused && !is_focused && !changed {
                 st.open = false;
                 st.highlighted = None;
             }
+            st.was_focused = is_focused;
             changed
         });
 
@@ -773,9 +788,20 @@ impl RenderOnce for AutoSuggestBox {
             .offset(px(4.0));
 
         if should_show_popup {
+            let popup_dismiss = popup_state.clone();
             let popup_surface = ThemeScope::inherit(
                 MaterialSurface::flyout(
-                    div().overflow_hidden().child(popup_state.clone()),
+                    div()
+                        .overflow_hidden()
+                        .on_mouse_down_out(move |_, window, cx| {
+                            popup_dismiss.update(cx, |st, cx| {
+                                st.open = false;
+                                st.highlighted = None;
+                                cx.notify();
+                            });
+                            window.refresh();
+                        })
+                        .child(popup_state.clone()),
                     &theme,
                     window,
                 ),

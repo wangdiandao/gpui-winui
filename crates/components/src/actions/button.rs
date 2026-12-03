@@ -3,8 +3,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, Entity, FocusHandle, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
+    AccessibleAction, AnyElement, App, ClickEvent, ElementId, Entity, FocusHandle, IntoElement,
+    KeyboardClickEvent, ParentElement as _, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_winui_foundation::{
     ControlColors, Direction, FocusVisual, InteractionSource, ThemeMode, TypeRole,
@@ -280,7 +281,14 @@ impl RenderOnce for Button {
             button = button.accessibility_id(a11y_id);
         }
         if let Some(on_click) = self.on_click {
+            let a11y_click = on_click.clone();
             button = button.on_click(move |event, window, cx| on_click(event, window, cx));
+            if !effective_disabled {
+                button = button.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    let event = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                    a11y_click(&event, window, cx);
+                });
+            }
         }
 
         button = attach_pointer_tracking(button, pointer_state, effective_disabled);

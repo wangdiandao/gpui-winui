@@ -879,7 +879,9 @@ fn slider_keyboard_stepping_range_semantics_and_escape_drag_cancel(cx: &mut Test
         window.render_frame(cx);
         let snap = window.find("slider-h");
         assert_eq!(snap.role(), Some(Role::Slider));
+        assert_eq!(snap.value(), Some("50"));
         assert_eq!(window.find("slider-v").role(), Some(Role::Slider));
+        assert_eq!(window.find("slider-v").value(), Some("3"));
 
         // Keyboard stepping: right, pageup, home, end.
         h_focus.focus(window, cx);

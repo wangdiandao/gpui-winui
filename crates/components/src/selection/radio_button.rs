@@ -3,9 +3,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Axis, ClickEvent, ElementId, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _,
-    Styled, Window, div, px,
+    AccessibleAction, App, Axis, ClickEvent, ElementId, Entity, FocusHandle,
+    InteractiveElement as _, IntoElement, KeyDownEvent, KeyboardClickEvent, ParentElement as _,
+    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_winui_foundation::{
     ColorRole, Direction, FocusVisual, InteractionSource, TypeRole, current_winui_theme,
@@ -253,9 +253,17 @@ impl RenderOnce for RadioButton {
             radio = radio.accessibility_id(a11y_id);
         }
         if let Some(on_change) = self.on_change {
+            let a11y_change = on_change.clone();
             radio = radio.on_change(move |checked, ev, window, cx| {
                 on_change(checked, ev, window, cx);
             });
+            if !self.disabled && !self.checked {
+                radio = radio.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                    a11y_change(true, &ev, window, cx);
+                    window.refresh();
+                });
+            }
         }
 
         radio = attach_pointer_tracking(radio, pointer_state, self.disabled);

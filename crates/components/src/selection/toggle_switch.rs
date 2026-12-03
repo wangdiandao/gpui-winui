@@ -3,8 +3,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ClickEvent, Corners, ElementId, Entity, FocusHandle, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
+    AccessibleAction, App, ClickEvent, Corners, ElementId, Entity, FocusHandle, IntoElement,
+    KeyboardClickEvent, ParentElement as _, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_winui_foundation::{
     ColorRole, Direction, EasingCurve, FocusVisual, InteractionSource, MotionDuration, MotionSpec,
@@ -300,9 +301,18 @@ impl RenderOnce for ToggleSwitch {
             switch = switch.accessibility_id(a11y_id);
         }
         if let Some(on_change) = self.on_change {
+            let a11y_change = on_change.clone();
+            let next_checked = !self.checked;
             switch = switch.on_change(move |checked, ev, window, cx| {
                 on_change(checked, ev, window, cx);
             });
+            if !self.disabled {
+                switch = switch.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                    a11y_change(next_checked, &ev, window, cx);
+                    window.refresh();
+                });
+            }
         }
         switch = attach_pointer_tracking(switch, pointer_state, self.disabled);
         switch = switch.child(track);

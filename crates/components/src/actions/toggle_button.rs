@@ -3,8 +3,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, Entity, FocusHandle, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
+    AccessibleAction, AnyElement, App, ClickEvent, ElementId, Entity, FocusHandle, IntoElement,
+    KeyboardClickEvent, ParentElement as _, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_winui_foundation::{
     ControlColors, Direction, FocusVisual, InteractionSource, TypeRole, current_winui_theme,
@@ -208,9 +209,18 @@ impl RenderOnce for ToggleButton {
             toggle = toggle.accessibility_id(a11y_id);
         }
         if let Some(on_change) = self.on_change {
+            let a11y_change = on_change.clone();
+            let next_checked = !self.checked;
             toggle = toggle.on_change(move |next, event, window, cx| {
                 on_change(next, event, window, cx);
             });
+            if !self.disabled {
+                toggle = toggle.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                    a11y_change(next_checked, &ev, window, cx);
+                    window.refresh();
+                });
+            }
         }
 
         toggle = attach_pointer_tracking(toggle, pointer_state, self.disabled);

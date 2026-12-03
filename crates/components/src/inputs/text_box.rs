@@ -1,7 +1,7 @@
 use gpui::{
     AnyElement, App, ElementId, Entity, FocusHandle, Focusable as _, InteractiveElement,
-    IntoElement, MouseButton, ParentElement, RenderOnce, Role, SharedString, Styled, Window, div,
-    px,
+    IntoElement, MouseButton, ParentElement, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_base::{
     LogicalStyledExt as _, RoleOverride,
@@ -188,7 +188,7 @@ impl RenderOnce for TextBox {
             Role::TextInput
         };
 
-        let (entity_id, is_focused, is_non_empty, inner_editor) = match &self.backing {
+        let (entity_id, is_focused, current_value, inner_editor) = match &self.backing {
             TextBoxBacking::SingleLine(state) => {
                 let placeholder_sync = self.placeholder.clone();
                 let a11y_label = effective_label.clone();
@@ -205,20 +205,24 @@ impl RenderOnce for TextBox {
                     {
                         s.set_placeholder(ph.clone(), window, cx);
                     }
-                    s.set_accessibility(
-                        InputAccessibility::new(Some(role))
-                            .with_label(a11y_label)
-                            .with_placeholder(a11y_placeholder)
-                            .with_accessibility_id(a11y_id)
-                            .with_value_exposed(true),
-                    );
+                    if disabled {
+                        s.set_accessibility(InputAccessibility::new(None));
+                    } else {
+                        s.set_accessibility(
+                            InputAccessibility::new(Some(role))
+                                .with_label(a11y_label)
+                                .with_placeholder(a11y_placeholder)
+                                .with_accessibility_id(a11y_id)
+                                .with_value_exposed(true),
+                        );
+                    }
                 });
                 let focused = state.read(cx).focus_handle(cx).is_focused(window);
-                let non_empty = !state.read(cx).value().is_empty();
+                let value = state.read(cx).value();
                 (
                     state.entity_id(),
                     focused,
-                    non_empty,
+                    value,
                     state.clone().into_any_element(),
                 )
             }
@@ -238,24 +242,29 @@ impl RenderOnce for TextBox {
                     {
                         s.set_placeholder(ph.clone(), window, cx);
                     }
-                    s.set_accessibility(
-                        InputAccessibility::new(Some(role))
-                            .with_label(a11y_label)
-                            .with_placeholder(a11y_placeholder)
-                            .with_accessibility_id(a11y_id)
-                            .with_value_exposed(true),
-                    );
+                    if disabled {
+                        s.set_accessibility(InputAccessibility::new(None));
+                    } else {
+                        s.set_accessibility(
+                            InputAccessibility::new(Some(role))
+                                .with_label(a11y_label)
+                                .with_placeholder(a11y_placeholder)
+                                .with_accessibility_id(a11y_id)
+                                .with_value_exposed(true),
+                        );
+                    }
                 });
                 let focused = state.read(cx).focus_handle(cx).is_focused(window);
-                let non_empty = !state.read(cx).value().is_empty();
+                let value = state.read(cx).value();
                 (
                     state.entity_id(),
                     focused,
-                    non_empty,
+                    value,
                     state.clone().into_any_element(),
                 )
             }
         };
+        let is_non_empty = !current_value.is_empty();
 
         let focused = is_focused && !disabled;
         let (rest_fill, hover_fill) = input_surface_fills(&theme, focused, disabled);
@@ -310,8 +319,6 @@ impl RenderOnce for TextBox {
         });
 
         let mut frame = InputBase::new(self.id)
-            .role(RoleOverride::Presentational)
-            .semantic_owner(entity_id)
             .focused(focused)
             .disabled(disabled)
             .relative()
@@ -329,6 +336,20 @@ impl RenderOnce for TextBox {
             .text_color(text_color)
             .flex_row_dir(cx)
             .gap(px(6.0));
+
+        if disabled {
+            frame = frame.role(role).aria_value(current_value);
+            if let Some(label) = effective_label {
+                frame = frame.accessibility_label(label);
+            }
+            if let Some(id) = self.accessibility_id {
+                frame = frame.accessibility_id(id);
+            }
+        } else {
+            frame = frame
+                .role(RoleOverride::Presentational)
+                .semantic_owner(entity_id);
+        }
 
         frame = if is_multiline {
             frame.items_start()

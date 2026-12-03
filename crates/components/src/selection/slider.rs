@@ -3,9 +3,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Axis, Corners, ElementId, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, MouseButton, ParentElement as _, Pixels, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, div, px, relative,
+    AccessibleAction, App, Axis, Corners, ElementId, Entity, FocusHandle, InteractiveElement as _,
+    IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Pixels, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, accesskit::ActionData, div, px, relative,
 };
 use gpui_base::{
     TestSupportExt as _,
@@ -180,6 +180,12 @@ fn format_default_value(value: f32) -> SharedString {
     }
 }
 
+fn parse_leading_f64(raw: &str) -> Option<f64> {
+    let token = raw.split_whitespace().next()?;
+    let trimmed = token.trim_end_matches('%');
+    trimmed.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
 impl RenderOnce for Slider {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
@@ -329,7 +335,7 @@ impl RenderOnce for Slider {
                 .child(
                     text_style(div(), TypeRole::Caption, window, cx)
                         .text_color(tooltip_fg)
-                        .child(formatted_value),
+                        .child(formatted_value.clone()),
                 )
         });
 
@@ -495,12 +501,14 @@ impl RenderOnce for Slider {
         if self.disabled {
             host = host
                 .role(gpui::Role::Slider)
+                .aria_value(formatted_value)
                 .aria_numeric_value(f64::from(current_val))
                 .aria_min_numeric_value(f64::from(min_val))
                 .aria_max_numeric_value(f64::from(max_val))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
         } else {
-            host = range_semantics(host, &self.state, RangeThumb::Start, self.axis, cx);
+            host = range_semantics(host, &self.state, RangeThumb::Start, self.axis, cx)
+                .aria_value(formatted_value);
             let drag_state = self.state.clone();
             let drag_capture_revert = drag_revert.clone();
             let drag_focus = focus_handle.clone();
@@ -508,8 +516,52 @@ impl RenderOnce for Slider {
             let release_out_revert = drag_revert.clone();
             let esc_state = self.state.clone();
             let esc_revert = drag_revert;
+            let a11y_set_state = self.state.clone();
+            let a11y_click_state = self.state.clone();
 
             host = host
+                .on_a11y_action(
+                    AccessibleAction::SetValue,
+                    move |data, window, cx| match data {
+                        Some(ActionData::Value(raw)) => {
+                            if let Some(target) = parse_leading_f64(raw) {
+                                a11y_set_state.update(cx, |state, cx| {
+                                    let clamped = target.clamp(
+                                        f64::from(state.min_value()),
+                                        f64::from(state.max_value()),
+                                    ) as f32;
+                                    let delta = clamped - state.value().start();
+                                    if delta != 0.0 {
+                                        state.step_thumb(true, delta, window, cx);
+                                        state.handle_release(cx);
+                                    }
+                                });
+                                window.refresh();
+                            }
+                        }
+                        Some(ActionData::NumericValue(_)) => {
+                            window.refresh();
+                        }
+                        _ => {}
+                    },
+                )
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    a11y_click_state.update(cx, |state, cx| {
+                        let step = state.accessibility_step();
+                        let cur = state.value().start();
+                        let next = if cur + step > state.max_value() + 1e-4 {
+                            state.min_value()
+                        } else {
+                            (cur + step).min(state.max_value())
+                        };
+                        let delta = next - cur;
+                        if delta != 0.0 {
+                            state.step_thumb(true, delta, window, cx);
+                            state.handle_release(cx);
+                        }
+                    });
+                    window.refresh();
+                })
                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                     drag_focus.focus(window, cx);
                     let snapshot = drag_state.read(cx).value();

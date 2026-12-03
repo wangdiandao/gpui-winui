@@ -3,8 +3,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ClickEvent, ElementId, Entity, FocusHandle, IntoElement, ParentElement as _, RenderOnce,
-    Role, SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
+    AccessibleAction, App, ClickEvent, ElementId, Entity, FocusHandle, IntoElement,
+    KeyboardClickEvent, ParentElement as _, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_winui_foundation::{
     ColorRole, Direction, FocusVisual, InteractionSource, ThemeMode, TypeRole, current_winui_theme,
@@ -217,14 +218,28 @@ impl RenderOnce for HyperlinkButton {
             link = link.accessibility_id(a11y_id);
         }
         if !self.disabled && (on_click.is_some() || (href.is_some() && open_with.is_some())) {
-            link = link.on_click(move |event, window, cx| {
-                if let (Some(href), Some(open)) = (&href, &open_with) {
-                    open(href.as_ref(), event, window, cx);
-                }
-                if let Some(on_click) = &on_click {
-                    on_click(event, window, cx);
-                }
-            });
+            let href_a11y = href.clone();
+            let open_a11y = open_with.clone();
+            let click_a11y = on_click.clone();
+            link = link
+                .on_click(move |event, window, cx| {
+                    if let (Some(href), Some(open)) = (&href, &open_with) {
+                        open(href.as_ref(), event, window, cx);
+                    }
+                    if let Some(on_click) = &on_click {
+                        on_click(event, window, cx);
+                    }
+                })
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    let event = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                    if let (Some(href), Some(open)) = (&href_a11y, &open_a11y) {
+                        open(href.as_ref(), &event, window, cx);
+                    }
+                    if let Some(on_click) = &click_a11y {
+                        on_click(&event, window, cx);
+                    }
+                    window.refresh();
+                });
         }
 
         link = attach_pointer_tracking(link, pointer_state, self.disabled);

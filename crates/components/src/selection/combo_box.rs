@@ -535,19 +535,32 @@ impl RenderOnce for ComboBox {
         if self.disabled {
             trigger = trigger.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
         } else {
+            let a11y_toggle = set_open.clone();
+            let a11y_expand = set_open.clone();
+            let a11y_collapse = set_open.clone();
+            trigger = trigger
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    a11y_toggle(!is_open, false, window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                    if !is_open {
+                        a11y_expand(true, false, window, cx);
+                    }
+                })
+                .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                    if is_open {
+                        a11y_collapse(false, false, window, cx);
+                    }
+                });
+
             if !self.editable {
                 let click_toggle = set_open.clone();
                 let click_focus = trigger_focus.clone();
-                let a11y_toggle = set_open.clone();
-                trigger = trigger
-                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                        cx.stop_propagation();
-                        click_focus.focus(window, cx);
-                        click_toggle(!is_open, false, window, cx);
-                    })
-                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                        a11y_toggle(!is_open, false, window, cx);
-                    });
+                trigger = trigger.on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    cx.stop_propagation();
+                    click_focus.focus(window, cx);
+                    click_toggle(!is_open, false, window, cx);
+                });
             }
 
             let key_items = self.items.clone();

@@ -1,16 +1,16 @@
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, AnyElement, App, ClickEvent, Corners, ElementId, FocusHandle, InteractiveElement as _,
-    IntoElement, KeyDownEvent, ParentElement, PathBuilder, Pixels, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, anchored, canvas, deferred, div, point, px,
+    AccessibleAction, Anchor, AnyElement, App, ClickEvent, Corners, ElementId, FocusHandle,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement, PathBuilder, Pixels,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, Window, anchored,
+    canvas, deferred, div, point, px,
 };
 use gpui_base::{Button as BaseButton, LogicalStyledExt as _, Popup, TestSupportExt as _};
 use gpui_winui_foundation::{
-    Backdrop, ColorRole, ControlColors, Density, Direction, ElevationLevel, FocusVisual,
-    MaterialBackdrop, MaterialContext, MaterialSurface, ThemeMode, ThemeScope, TypeRole,
-    WinUiTheme, current_winui_strings, current_winui_theme, elevation_shadows, resolve_color_role,
-    text_style,
+    ColorRole, ControlColors, Density, Direction, ElevationLevel, FocusVisual, ThemeMode,
+    ThemeScope, TypeRole, WinUiTheme, current_winui_strings, current_winui_theme,
+    elevation_shadows, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
@@ -255,15 +255,8 @@ fn paint_beak(
     direction: Direction,
     theme: &WinUiTheme,
 ) -> AnyElement {
-    let resolved = Backdrop::resolve(
-        MaterialBackdrop::Acrylic,
-        theme,
-        MaterialContext::fallback_only(),
-    );
-    let fill = resolved.fill;
-    let stroke = resolved
-        .border
-        .unwrap_or_else(|| resolve_color_role(ColorRole::SurfaceStrokeFlyout, theme));
+    let fill = resolve_color_role(ColorRole::SolidBackgroundFillTertiary, theme);
+    let stroke = resolve_color_role(ColorRole::SurfaceStrokeFlyout, theme);
     let physical = match (placement, direction) {
         (TeachingTipPlacement::Auto | TeachingTipPlacement::Top, _) => 0u8, // beak at bottom pointing down
         (TeachingTipPlacement::Bottom, _) => 1u8, // beak at top pointing up
@@ -385,6 +378,7 @@ impl RenderOnce for TeachingTip {
             let subtle_hover = ControlColors::subtle(&theme, true, false, false);
             let subtle_press = ControlColors::subtle(&theme, false, true, false);
             let fire = fire_close.clone();
+            let fire_a11y = fire_close.clone();
             let dismiss_label = SharedString::from(format!(
                 "{} {}",
                 strings.close,
@@ -410,7 +404,15 @@ impl RenderOnce for TeachingTip {
                     cx.stop_propagation();
                     fire(window, cx);
                 })
-                .child(Icon::new(IconName::Dismiss).size(px(12.0)))
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    fire_a11y(window, cx);
+                    window.refresh();
+                })
+                .child(
+                    Icon::new(IconName::Dismiss)
+                        .size(px(12.0))
+                        .color(subtle_rest.foreground),
+                )
                 .child(focus_visual_overlay(
                     close_focus,
                     Corners::all(px(4.0)),
@@ -536,32 +538,41 @@ impl RenderOnce for TeachingTip {
         let fire_escape = fire_close.clone();
         let fire_outside = fire_close;
 
-        let mut card = MaterialSurface::flyout(
-            div()
-                .id((self.id.clone(), "surface"))
-                .test_support()
-                .role(Role::Dialog)
-                .aria_label(card_label)
-                .track_focus(&focus_handle)
-                .occlude(),
-            &theme,
-            window,
-        )
-        .min_w(px(260.0))
-        .max_w(self.max_width)
-        .overflow_hidden()
-        .border(border_w)
-        .shadow(elevation_shadows(ElevationLevel::Flyout, theme.mode()))
-        .flex()
-        .flex_col()
-        .on_key_down(move |event: &KeyDownEvent, window, cx| {
-            if event.keystroke.key.as_str() == "escape" {
-                cx.stop_propagation();
-                fire_escape(window, cx);
-            }
-        })
-        .children(self.hero_content.map(|hero| div().w_full().child(hero)))
-        .child(body_section);
+        let card_bg = resolve_color_role(ColorRole::SolidBackgroundFillTertiary, &theme);
+        let card_stroke = resolve_color_role(ColorRole::SurfaceStrokeFlyout, &theme);
+
+        let mut card = div()
+            .id((self.id.clone(), "surface"))
+            .test_support()
+            .role(Role::Dialog)
+            .aria_label(card_label)
+            .track_focus(&focus_handle)
+            .occlude()
+            .bg(card_bg)
+            .text_color(fg)
+            .rounded(px(8.0))
+            .min_w(px(260.0))
+            .max_w(self.max_width)
+            .overflow_hidden()
+            .border(border_w)
+            .border_color(card_stroke)
+            .shadow(elevation_shadows(ElevationLevel::Flyout, theme.mode()))
+            .flex()
+            .flex_col()
+            .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key.as_str() == "escape" {
+                    cx.stop_propagation();
+                    fire_escape(window, cx);
+                }
+            })
+            .children(self.hero_content.map(|hero| {
+                div()
+                    .w_full()
+                    .rounded_t(px(8.0))
+                    .overflow_hidden()
+                    .child(hero)
+            }))
+            .child(body_section);
 
         if let Some(a11y_id) = self.accessibility_id {
             card = card.accessibility_id(a11y_id);
@@ -611,7 +622,7 @@ impl RenderOnce for TeachingTip {
             let inherited = ThemeScope::inherit(combined, window, cx);
             Popup::new(self.id, target)
                 .anchor(anchor)
-                .offset(px(4.0))
+                .offset(px(8.0))
                 .content(inherited)
                 .into_any_element()
         } else {

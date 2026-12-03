@@ -402,7 +402,8 @@ impl RenderOnce for RatingControl {
                 let key_change = on_change.clone();
                 let inc_change = on_change.clone();
                 let dec_change = on_change.clone();
-                let set_change = on_change;
+                let set_change = on_change.clone();
+                let click_change = on_change;
                 let current_val = self.value;
                 let clearable = self.clearable;
 
@@ -438,9 +439,20 @@ impl RenderOnce for RatingControl {
                             cx.stop_propagation();
                         }
                     })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        let cur = current_val.unwrap_or(0.0);
+                        let next = if cur + step > max_f + 1e-4 {
+                            if clearable { None } else { Some(step) }
+                        } else {
+                            Some((cur + step).clamp(step, max_f))
+                        };
+                        click_change(next, window, cx);
+                        window.refresh();
+                    })
                     .on_a11y_action(AccessibleAction::Increment, move |_, window, cx| {
                         let next = (current_val.unwrap_or(0.0) + step).clamp(step, max_f);
                         inc_change(Some(next), window, cx);
+                        window.refresh();
                     })
                     .on_a11y_action(AccessibleAction::Decrement, move |_, window, cx| {
                         let raw = (current_val.unwrap_or(0.0) - step).max(0.0);
@@ -450,12 +462,20 @@ impl RenderOnce for RatingControl {
                             Some(raw.max(step))
                         };
                         dec_change(next, window, cx);
+                        window.refresh();
                     })
                     .on_a11y_action(AccessibleAction::SetValue, move |data, window, cx| {
-                        if let Some(ActionData::NumericValue(v)) = data
-                            && v.is_finite()
-                        {
-                            let clamped = (*v as f32).clamp(0.0, max_f);
+                        let parsed = match data {
+                            Some(ActionData::NumericValue(v)) if v.is_finite() => Some(*v),
+                            Some(ActionData::Value(raw)) => raw
+                                .split_whitespace()
+                                .next()
+                                .and_then(|tok| tok.parse::<f64>().ok())
+                                .filter(|v| v.is_finite()),
+                            _ => None,
+                        };
+                        if let Some(v) = parsed {
+                            let clamped = (v as f32).clamp(0.0, max_f);
                             let snapped = (clamped / step).round() * step;
                             let next = if snapped <= 0.0 && clearable {
                                 None
@@ -463,6 +483,7 @@ impl RenderOnce for RatingControl {
                                 Some(snapped.clamp(step, max_f))
                             };
                             set_change(next, window, cx);
+                            window.refresh();
                         }
                     });
             }

@@ -3,9 +3,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, AnyElement, App, ClickEvent, Context, Corners, ElementId, Entity, FocusHandle,
-    IntoElement, ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _,
-    Styled, Window, div, px,
+    AccessibleAction, Anchor, AnyElement, App, ClickEvent, Context, Corners, ElementId, Entity,
+    FocusHandle, IntoElement, KeyboardClickEvent, ParentElement as _, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_base::PopoverState;
 use gpui_winui_foundation::{
@@ -581,7 +581,14 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
                 btn = btn.accessibility_id(a11y_id);
             }
             if let Some(on_click) = on_click {
+                let a11y_click = on_click.clone();
                 btn = btn.on_click(move |ev, window, cx| on_click(ev, window, cx));
+                if !cfg.disabled {
+                    btn = btn.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                        a11y_click(&ev, window, cx);
+                    });
+                }
             }
             btn = attach_pointer_tracking(btn, primary_pointer, cfg.disabled);
             btn.child(primary_content)
@@ -620,9 +627,17 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
                 toggle = toggle.accessibility_id(a11y_id);
             }
             if let Some(on_change) = on_change {
+                let a11y_change = on_change.clone();
                 toggle = toggle.on_change(move |next, ev, window, cx| {
                     on_change(next, ev, window, cx);
                 });
+                if !cfg.disabled {
+                    toggle =
+                        toggle.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                            a11y_change(!checked, &ev, window, cx);
+                        });
+                }
             }
             toggle = attach_pointer_tracking(toggle, primary_pointer, cfg.disabled);
             toggle
@@ -637,6 +652,30 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
     };
 
     let disabled = cfg.disabled;
+    let open_state = window.use_keyed_state((cfg.id.clone(), "winui-split-open"), cx, |_, _| {
+        cfg.default_open
+    });
+    let controlled_open = cfg.open;
+    let effective_open = !disabled && controlled_open.unwrap_or_else(|| *open_state.read(cx));
+    if disabled && *open_state.read(cx) {
+        open_state.update(cx, |open, _| *open = false);
+    }
+
+    let set_open: OpenChangeHandler = Rc::new({
+        let open_state = open_state.clone();
+        let on_open_change = cfg.on_open_change;
+        move |next_open, window, cx| {
+            if controlled_open.is_none() {
+                open_state.update(cx, |open, _| *open = next_open);
+            }
+            if let Some(cb) = &on_open_change {
+                cb(next_open, window, cx);
+            }
+            window.refresh();
+        }
+    });
+
+    let a11y_set_open = set_open.clone();
     let build_secondary = move |is_open: bool, window: &Window, cx: &App| {
         let theme = current_winui_theme(window, cx);
         let secondary_colors = if is_checked {
@@ -670,6 +709,25 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
         if let Some(a11y_id) = flyout_a11y_id {
             btn = btn.accessibility_id(a11y_id);
         }
+        if !disabled {
+            let on_click = a11y_set_open.clone();
+            let on_expand = a11y_set_open.clone();
+            let on_collapse = a11y_set_open;
+            btn = btn
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    on_click(!is_open, window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                    if !is_open {
+                        on_expand(true, window, cx);
+                    }
+                })
+                .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                    if is_open {
+                        on_collapse(false, window, cx);
+                    }
+                });
+        }
         btn = attach_pointer_tracking(btn, secondary_pointer, disabled);
         btn.child(
             Icon::new(IconName::ChevronDown)
@@ -692,19 +750,15 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
         build_secondary(false, window, cx)
     } else {
         let resolved_anchor = logical_anchor(cfg.anchor, direction);
+        let popover_open_change = set_open;
         let mut popover = gpui_base::Popover::new(popover_id)
             .anchor(resolved_anchor)
             .offset(px(4.0))
-            .default_open(cfg.default_open)
-            .trigger_with(build_secondary);
-        if let Some(open) = cfg.open {
-            popover = popover.open(open);
-        }
-        if let Some(on_open_change) = cfg.on_open_change {
-            popover = popover.on_open_change(move |open, window, cx| {
-                on_open_change(*open, window, cx);
+            .open(effective_open)
+            .trigger_with(build_secondary)
+            .on_open_change(move |open, window, cx| {
+                popover_open_change(*open, window, cx);
             });
-        }
         if let Some(flyout) = cfg.flyout {
             popover = popover.content(move |state, window, cx| {
                 let theme = current_winui_theme(window, cx);

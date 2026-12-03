@@ -3,9 +3,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, AnyElement, App, Context, ElementId, Entity, FocusHandle, IntoElement,
-    ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window,
-    div, px,
+    AccessibleAction, Anchor, AnyElement, App, Context, ElementId, Entity, FocusHandle,
+    IntoElement, ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _,
+    Styled, Window, div, px,
 };
 use gpui_base::PopoverState;
 use gpui_winui_foundation::{
@@ -187,6 +187,17 @@ impl RenderOnce for DropDownButton {
             .unwrap_or_else(|| SharedString::from(strings.open_options.as_ref().to_owned()));
         let trigger_id = self.id.clone();
         let popover_id = (self.id.clone(), "popover");
+        let open_state =
+            window.use_keyed_state((self.id.clone(), "winui-dropdown-open"), cx, |_, _| {
+                self.default_open
+            });
+        let controlled_open = self.open;
+        let effective_open =
+            !self.disabled && controlled_open.unwrap_or_else(|| *open_state.read(cx));
+        if self.disabled && *open_state.read(cx) {
+            open_state.update(cx, |open, _| *open = false);
+        }
+
         let style_variant = self.style_variant;
         let disabled = self.disabled;
         let is_rtl = direction == Direction::Rtl;
@@ -194,7 +205,23 @@ impl RenderOnce for DropDownButton {
         let label = self.label;
         let custom_content = self.content;
         let a11y_id = self.accessibility_id;
+        let on_open_change = self.on_open_change;
 
+        let set_open: OpenChangeHandler = Rc::new({
+            let open_state = open_state.clone();
+            let on_open_change = on_open_change.clone();
+            move |next_open, window, cx| {
+                if controlled_open.is_none() {
+                    open_state.update(cx, |open, _| *open = next_open);
+                }
+                if let Some(cb) = &on_open_change {
+                    cb(next_open, window, cx);
+                }
+                window.refresh();
+            }
+        });
+
+        let a11y_set_open = set_open.clone();
         let build_trigger = move |is_open: bool, window: &Window, cx: &App| {
             let theme = current_winui_theme(window, cx);
             let colors = style_variant.colors(&theme, hovered, pressed || is_open, disabled);
@@ -251,6 +278,25 @@ impl RenderOnce for DropDownButton {
             if let Some(a11y_id) = a11y_id {
                 button = button.accessibility_id(a11y_id);
             }
+            if !disabled {
+                let on_click = a11y_set_open.clone();
+                let on_expand = a11y_set_open.clone();
+                let on_collapse = a11y_set_open;
+                button = button
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        on_click(!is_open, window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                        if !is_open {
+                            on_expand(true, window, cx);
+                        }
+                    })
+                    .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                        if is_open {
+                            on_collapse(false, window, cx);
+                        }
+                    });
+            }
             button = attach_pointer_tracking(button, pointer_state, disabled);
             button
                 .child(inner)
@@ -267,20 +313,15 @@ impl RenderOnce for DropDownButton {
         }
 
         let resolved_anchor = logical_anchor(self.anchor, direction);
+        let popover_open_change = set_open;
         let mut popover = gpui_base::Popover::new(popover_id)
             .anchor(resolved_anchor)
             .offset(px(4.0))
-            .default_open(self.default_open)
-            .trigger_with(build_trigger);
-
-        if let Some(open) = self.open {
-            popover = popover.open(open);
-        }
-        if let Some(on_open_change) = self.on_open_change {
-            popover = popover.on_open_change(move |open, window, cx| {
-                on_open_change(*open, window, cx);
+            .open(effective_open)
+            .trigger_with(build_trigger)
+            .on_open_change(move |open, window, cx| {
+                popover_open_change(*open, window, cx);
             });
-        }
         if let Some(flyout) = self.flyout {
             popover = popover.content(move |state, window, cx| {
                 let theme = current_winui_theme(window, cx);

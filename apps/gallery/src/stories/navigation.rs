@@ -5,10 +5,12 @@
 //! `AutomationId` (`gallery.navigation.<control>`) so `agent-desktop` never hits `AMBIGUOUS_TARGET`
 //! and never collides with the Gallery shell sidebar (`gallery.shell.nav.*`).
 
+use std::rc::Rc;
+
 use gpui::{
-    AnyView, App, AppContext as _, Context, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _, Styled,
-    Window, div, px,
+    AccessibleAction, AnyView, App, AppContext as _, ClickEvent, Context, InteractiveElement as _,
+    IntoElement, KeyboardClickEvent, ParentElement as _, Render, Role, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_base::{Button as BaseButton, LogicalStyledExt as _};
 use gpui_winui::{
@@ -139,6 +141,8 @@ fn mode_button(
     };
     let height = px(theme.layout.metrics().control_height);
 
+    let on_click = Rc::new(on_click);
+    let a11y_click = on_click.clone();
     BaseButton::new(id)
         .accessibility_label(a11y_label)
         .accessibility_id(a11y_id)
@@ -151,7 +155,12 @@ fn mode_button(
         .border_color(rest.border.top)
         .cursor_pointer()
         .hover(move |s| s.bg(hover.background).text_color(hover.foreground))
-        .on_click(on_click)
+        .on_click(move |ev, window, cx| on_click(ev, window, cx))
+        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+            let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
+            a11y_click(&ev, window, cx);
+            window.refresh();
+        })
         .child(visible_text)
 }
 

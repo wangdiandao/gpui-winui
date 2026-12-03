@@ -3,7 +3,7 @@ use std::rc::Rc;
 use gpui::{
     AccessibleAction, AnyElement, App, Corners, ElementId, FocusHandle, InteractiveElement,
     IntoElement, KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement, StyleRefinement, Styled, Window, canvas, div, px,
+    StatefulInteractiveElement, StyleRefinement, Styled, Toggled, Window, canvas, div, px,
 };
 use gpui_base::{StyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
@@ -226,7 +226,14 @@ impl RenderOnce for Card {
         }
 
         if is_clickable {
-            el = el.role(Role::Button).aria_selected(self.selected);
+            el = el
+                .role(Role::Button)
+                .aria_selected(self.selected)
+                .aria_toggled(if self.selected {
+                    Toggled::True
+                } else {
+                    Toggled::False
+                });
             if !self.disabled {
                 el = el.track_focus(&focus_handle);
             }
@@ -258,6 +265,7 @@ impl RenderOnce for Card {
                 })
                 .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
                     on_a11y(window, cx);
+                    window.refresh();
                 });
         }
 

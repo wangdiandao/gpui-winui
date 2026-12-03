@@ -1,9 +1,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, AnyElement, App, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
-    ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled,
-    Window, div, px,
+    AccessibleAction, Anchor, AnyElement, App, ElementId, FocusHandle, InteractiveElement as _,
+    IntoElement, ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement,
+    Styled, Window, div, px,
 };
 use gpui_base::{Popover, PopoverState, TestSupportExt as _};
 use gpui_winui_foundation::{
@@ -13,7 +13,7 @@ use gpui_winui_foundation::{
 
 use super::resolve_popup_anchor;
 
-type FlyoutTriggerBuilder = Box<dyn FnOnce(bool, &Window, &App) -> AnyElement>;
+type FlyoutTriggerBuilder = Box<dyn FnOnce(bool, OpenChangeCallback, &Window, &App) -> AnyElement>;
 type FlyoutContentBuilder =
     Box<dyn FnOnce(&mut PopoverState, &mut Window, &mut gpui::Context<PopoverState>) -> AnyElement>;
 type OpenChangeCallback = Rc<dyn Fn(bool, &mut Window, &mut App)>;
@@ -182,7 +182,37 @@ impl Flyout {
     /// Sets the trigger element anchored to this flyout.
     pub fn trigger(mut self, trigger: impl IntoElement) -> Self {
         let trigger = trigger.into_any_element();
-        self.trigger = Some(Box::new(move |_, _, _| trigger));
+        self.trigger = Some(Box::new(move |_, _, _, _| trigger));
+        self
+    }
+
+    /// Sets an interactive trigger element and automatically wires `aria_expanded` plus
+    /// `AccessibleAction::{Click, Expand, Collapse}` so headless UIA clients can toggle this flyout.
+    pub fn trigger_interactive<T>(mut self, trigger: T) -> Self
+    where
+        T: StatefulInteractiveElement + IntoElement + 'static,
+    {
+        self.trigger = Some(Box::new(move |is_open, set_open, _, _| {
+            let on_click = set_open.clone();
+            let on_expand = set_open.clone();
+            let on_collapse = set_open;
+            trigger
+                .aria_expanded(is_open)
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    on_click(!is_open, window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                    if !is_open {
+                        on_expand(true, window, cx);
+                    }
+                })
+                .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                    if is_open {
+                        on_collapse(false, window, cx);
+                    }
+                })
+                .into_any_element()
+        }));
         self
     }
 
@@ -191,7 +221,9 @@ impl Flyout {
         mut self,
         trigger: impl FnOnce(bool, &Window, &App) -> AnyElement + 'static,
     ) -> Self {
-        self.trigger = Some(Box::new(trigger));
+        self.trigger = Some(Box::new(move |is_open, _, window, cx| {
+            trigger(is_open, window, cx)
+        }));
         self
     }
 
@@ -231,14 +263,36 @@ impl RenderOnce for Flyout {
             return div().id(self.id).into_any_element();
         };
 
+        let noop_open: OpenChangeCallback = Rc::new(|_, _, _| {});
         if self.disabled {
             return div()
                 .id(self.id)
                 .test_support()
-                .child(trigger(false, window, cx))
+                .child(trigger(false, noop_open, window, cx))
                 .a11y_disabled(true)
                 .into_any_element();
         }
+
+        let open_state =
+            window.use_keyed_state((self.id.clone(), "winui-flyout-open"), cx, |_, _| {
+                self.default_open
+            });
+        let controlled_open = self.open;
+        let effective_open = controlled_open.unwrap_or_else(|| *open_state.read(cx));
+
+        let set_open: OpenChangeCallback = Rc::new({
+            let open_state = open_state.clone();
+            let on_open_change = self.on_open_change;
+            move |next_open, window, cx| {
+                if controlled_open.is_none() {
+                    open_state.update(cx, |open, _| *open = next_open);
+                }
+                if let Some(cb) = &on_open_change {
+                    cb(next_open, window, cx);
+                }
+                window.refresh();
+            }
+        });
 
         let anchor = resolve_popup_anchor(self.placement.to_anchor(), &theme, cx);
         let default_padding = px(if theme.layout.density == Density::Compact {
@@ -257,23 +311,20 @@ impl RenderOnce for Flyout {
         let content_builder = self.content;
         let static_children = self.children;
 
+        let trigger_set_open = set_open.clone();
+        let popover_set_open = set_open;
         let mut popover = Popover::new(self.id)
             .anchor(anchor)
             .offset(self.offset)
-            .default_open(self.default_open)
+            .open(effective_open)
             .overlay_closable(self.light_dismiss)
-            .trigger_with(trigger);
+            .trigger_with(move |is_open, window, cx| trigger(is_open, trigger_set_open, window, cx))
+            .on_open_change(move |open, window, cx| {
+                popover_set_open(*open, window, cx);
+            });
 
-        if let Some(open) = self.open {
-            popover = popover.open(open);
-        }
         if let Some(handle) = self.focus_handle.as_ref() {
             popover = popover.track_focus(handle);
-        }
-        if let Some(on_open_change) = self.on_open_change {
-            popover = popover.on_open_change(move |open, window, cx| {
-                on_open_change(*open, window, cx);
-            });
         }
 
         // Capture any active ThemeScope so deferred flyout rendering inherits subtree theme/strings.
