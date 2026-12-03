@@ -53,8 +53,18 @@ pub use gpui_winui_foundation::{
 };
 pub use gpui_winui_icons::{IconCategory, IconName, IconVariant, SegoeGlyph};
 
+#[cfg(feature = "actions")]
+pub use gpui_winui_components::actions::{
+    Button, ButtonStyle, DEFAULT_REPEAT_DELAY, DEFAULT_REPEAT_INTERVAL, DropDownButton,
+    HyperlinkButton, RepeatButton, SplitButton, ToggleButton, ToggleSplitButton,
+};
 #[cfg(feature = "display")]
 pub use gpui_winui_components::display::{Icon, Surface, SurfaceKind, TextBlock};
+#[cfg(feature = "selection")]
+pub use gpui_winui_components::selection::{
+    CheckBox, ComboBox, ComboBoxItem, RadioButton, RadioButtonOption, RadioButtons, RatingControl,
+    Slider, SliderEvent, SliderState, SliderValue, TickPlacement, ToggleSwitch,
+};
 
 /// Initializes `gpui-base`, WinUI 3 theming, installed font caches, and key bindings
 /// for all enabled component families.
