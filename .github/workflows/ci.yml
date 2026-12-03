@@ -26,11 +26,17 @@ jobs:
   repo-checks:
     name: Repository checks
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+
+      - name: Install Linux platform dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang pkg-config libfontconfig-dev libwayland-dev \
+            libxkbcommon-x11-dev libx11-xcb-dev libssl-dev libzstd-dev libasound2-dev libvulkan1
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -46,10 +52,18 @@ jobs:
       - name: Check docs and generated tokens
         run: cargo xtask check
 
+      - name: Check slim feature slices
+        run: |
+          cargo check --locked -p gpui-winui --no-default-features
+          cargo check --locked -p gpui-winui --no-default-features --features display
+          cargo check --locked -p gpui-winui --no-default-features --features window-chrome
+          cargo check --locked -p gpui-winui --no-default-features --features date-time
+          cargo check --locked -p gpui-winui --no-default-features --features collections
+
   native:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -76,6 +90,15 @@ jobs:
           printf '%s\n' "$rust"
           grep -Fx "host: $RUST_HOST" <<< "$rust"
 
+      - name: Install Linux platform dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang mold pkg-config libfontconfig-dev libwayland-dev \
+            libxkbcommon-x11-dev libx11-xcb-dev libssl-dev libzstd-dev libasound2-dev \
+            libvulkan1 mesa-vulkan-drivers
+          echo "RUSTFLAGS=-C linker=clang -C link-arg=-fuse-ld=mold" >> "$GITHUB_ENV"
+
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ${{ matrix.target }}
@@ -91,7 +114,14 @@ jobs:
         run: cargo doc --locked --workspace --no-deps --all-features
 
       - name: Run tests (all features)
-        run: cargo test --locked --workspace --all-features
+        run: cargo test --locked --workspace --all-features --lib --tests
+
+      - name: Run doc tests
+        if: matrix.name == 'Linux x64'
+        run: cargo test --locked --workspace --all-features --doc
 
       - name: Run tests (no default features)
         run: cargo test --locked -p gpui-winui-theme --no-default-features
+
+      - name: Build native Gallery
+        run: cargo build --locked -p gpui-winui-gallery --all-features
