@@ -5,6 +5,7 @@
 //! `pages/{home,all_controls,settings}.rs` and `pages/design/*.rs` cleanly with zero shell churn.
 
 pub mod all_controls;
+pub mod design;
 pub mod home;
 pub mod settings;
 
@@ -24,10 +25,7 @@ use gpui_winui::{
 };
 
 use crate::{
-    catalog::{
-        CatalogItem, DesignTopic, GalleryCategory, design_guidance_items, find_catalog_item,
-        items_in_category,
-    },
+    catalog::{CatalogItem, DesignTopic, GalleryCategory, find_catalog_item, items_in_category},
     control_example::{ControlExample, RelatedControl},
     stories,
 };
@@ -740,24 +738,14 @@ pub fn build_settings_page(page_ctx: PageContext, window: &mut Window, cx: &mut 
     settings::build(page_ctx, window, cx)
 }
 
-/// Factory hook for the Design Guidance overview & 9 topic pages (`pages/design/*.rs` drop-in point for Wave 4C).
+/// Factory hook for the Design Guidance overview & 9 topic pages (`pages/design/*.rs`).
 pub fn build_design_guidance_page(
     topic: Option<DesignTopic>,
     page_ctx: PageContext,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyView {
-    let embedded = if topic.is_none() {
-        Some((stories::overview::ENTRY.build)(window, cx))
-    } else {
-        None
-    };
-    cx.new(|_| DesignGuidancePlaceholderPage {
-        topic,
-        page_ctx,
-        embedded,
-    })
-    .into()
+    design::build_design_guidance_page(topic, page_ctx, window, cx)
 }
 
 /// Builds a WinUI-Gallery category page listing every control in `category` and embedding the
@@ -860,79 +848,6 @@ fn render_catalog_tile(
                         .child(TextBlock::caption(item.subtitle).max_lines(2)),
                 ),
         )
-}
-
-struct DesignGuidancePlaceholderPage {
-    topic: Option<DesignTopic>,
-    page_ctx: PageContext,
-    embedded: Option<AnyView>,
-}
-
-impl Render for DesignGuidancePlaceholderPage {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if let Some(topic) = self.topic {
-            let snippet = format!(
-                "use gpui_winui::{{WinUiTheme, current_winui_theme}};\n\
-                 // Design Guidance: {}\n\
-                 let theme = current_winui_theme(window, cx);",
-                topic.title()
-            );
-            let ctx_nav = self.page_ctx.clone();
-            let related = DesignTopic::ALL
-                .iter()
-                .copied()
-                .filter(|other| *other != topic)
-                .take(4)
-                .map(|other| RelatedControl::new(other.id(), other.title()));
-
-            return StackPanel::vertical()
-                .spacing(px(16.0))
-                .w_full()
-                .child(
-                    ControlExample::new(
-                        SharedString::from(format!("design-topic-{}", topic.id())),
-                        format!("{} overview", topic.title()),
-                    )
-                    .description(topic.subtitle())
-                    .doc_url(topic.doc_url())
-                    .source_code(snippet)
-                    .related_controls(related)
-                    .on_related_click(move |target, window, cx| {
-                        if let Some(route) = GalleryRoute::from_key(target) {
-                            ctx_nav.navigate_to(route, window, cx);
-                        }
-                    })
-                    .preview(
-                        div()
-                            .flex_row_dir(cx)
-                            .items_center()
-                            .gap(px(12.0))
-                            .child(
-                                Icon::new(topic.icon())
-                                    .size(px(24.0))
-                                    .color_spec(ColorRole::AccentTextFillPrimary),
-                            )
-                            .child(TextBlock::body(topic.subtitle()).wrap(true)),
-                    ),
-                )
-                .into_any_element();
-        }
-
-        let tiles = design_guidance_items()
-            .map(|item| render_catalog_tile("design-overview", item, &self.page_ctx, cx));
-
-        StackPanel::vertical()
-            .spacing(px(20.0))
-            .w_full()
-            .child(
-                WrapPanel::new()
-                    .horizontal_spacing(px(12.0))
-                    .vertical_spacing(px(12.0))
-                    .children(tiles),
-            )
-            .children(self.embedded.clone())
-            .into_any_element()
-    }
 }
 
 struct CategoryShowcasePage {
