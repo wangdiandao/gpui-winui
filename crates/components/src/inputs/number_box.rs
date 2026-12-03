@@ -1,0 +1,632 @@
+use std::rc::Rc;
+
+use gpui::{
+    AccessibleAction, App, ElementId, Entity, FocusHandle, Focusable as _, InteractiveElement,
+    IntoElement, KeyDownEvent, MouseButton, ParentElement, RenderOnce, Role, ScrollDelta,
+    ScrollEvent, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+};
+use gpui_base::{
+    LogicalStyledExt as _,
+    input::{Input, InputBase, InputState},
+};
+use gpui_winui_foundation::{
+    ColorRole, TypeRole, current_winui_strings, current_winui_theme, resolve_color_role, text_style,
+};
+use gpui_winui_icons::IconName;
+
+use crate::inputs::chrome::{
+    derived_child_a11y_id, derived_child_label, inline_icon_button, input_surface_fills,
+    text_control_border, text_control_border_overlay, wrap_field_chrome,
+};
+
+/// Placement of increment/decrement spin buttons on a WinUI 3 [`NumberBox`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SpinButtonPlacementMode {
+    /// No spin buttons rendered (keyboard Up/Down/PageUp/PageDown and mouse wheel remain active).
+    Hidden,
+    /// Displays inline trailing Up/Down spin buttons side-by-side inside the input shell.
+    #[default]
+    Inline,
+    /// Displays a compact vertically stacked Up/Down spin cluster at the trailing edge.
+    Compact,
+}
+
+type ValueChangeHandler = Rc<dyn Fn(f64, &mut Window, &mut App)>;
+type ValueFormatter = Rc<dyn Fn(f64) -> SharedString>;
+type ValueParser = Rc<dyn Fn(&str) -> Option<f64>>;
+
+fn default_format_number(value: f64, step: f64) -> SharedString {
+    if !value.is_finite() {
+        return SharedString::new_static("0");
+    }
+    let step_str = format!("{step}");
+    let step_decimals = step_str
+        .split('.')
+        .nth(1)
+        .map_or(0, |frac| frac.trim_end_matches('0').len());
+    if step_decimals == 0 && (value - value.round()).abs() < 1e-9 {
+        SharedString::from(format!("{}", value.round() as i64))
+    } else {
+        let formatted = format!("{value:.precision$}", precision = step_decimals.max(2));
+        let trimmed = formatted.trim_end_matches('0').trim_end_matches('.');
+        SharedString::from(trimmed.to_owned())
+    }
+}
+
+fn default_parse_number(raw: &str) -> Option<f64> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    trimmed.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+fn compute_stepped_value(
+    current: f64,
+    delta: f64,
+    min: Option<f64>,
+    max: Option<f64>,
+    wrap: bool,
+) -> f64 {
+    let mut next = current + delta;
+    // Eliminate binary floating-point drift such as 0.1 + 0.2 = 0.30000000000000004.
+    next = (next * 1e9).round() / 1e9;
+    if wrap
+        && let (Some(lo), Some(hi)) = (min, max)
+        && hi >= lo
+    {
+        if next > hi {
+            return lo;
+        }
+        if next < lo {
+            return hi;
+        }
+        return next;
+    }
+    if let Some(lo) = min {
+        next = next.max(lo);
+    }
+    if let Some(hi) = max {
+        next = next.min(hi);
+    }
+    next
+}
+
+/// WinUI 3 numeric input with configurable spin buttons, keyboard/wheel stepping, clamping, and
+/// wrap behavior.
+///
+/// Supports [`SpinButtonPlacementMode::Hidden`], [`SpinButtonPlacementMode::Inline`], and
+/// [`SpinButtonPlacementMode::Compact`]; `small_change` (Up/Down/Wheel/Spin buttons) and
+/// `large_change` (PageUp/PageDown); `min`/`max` clamping or wrap-around; and optional custom
+/// number formatting and parsing.
+#[derive(IntoElement)]
+pub struct NumberBox {
+    id: ElementId,
+    state: Entity<InputState>,
+    spin_button_placement: SpinButtonPlacementMode,
+    small_change: f64,
+    large_change: f64,
+    min: Option<f64>,
+    max: Option<f64>,
+    wrap: bool,
+    header: Option<SharedString>,
+    placeholder: Option<SharedString>,
+    description: Option<SharedString>,
+    error: Option<SharedString>,
+    disabled: bool,
+    accessibility_label: Option<SharedString>,
+    accessibility_id: Option<SharedString>,
+    focus_handle: Option<FocusHandle>,
+    formatter: Option<ValueFormatter>,
+    parser: Option<ValueParser>,
+    on_value_change: Option<ValueChangeHandler>,
+}
+
+impl NumberBox {
+    /// Creates a [`NumberBox`] bound to a caller-owned `TextBoxState` (`InputState`).
+    pub fn new(id: impl Into<ElementId>, state: &Entity<InputState>) -> Self {
+        Self {
+            id: id.into(),
+            state: state.clone(),
+            spin_button_placement: SpinButtonPlacementMode::Inline,
+            small_change: 1.0,
+            large_change: 10.0,
+            min: None,
+            max: None,
+            wrap: false,
+            header: None,
+            placeholder: None,
+            description: None,
+            error: None,
+            disabled: false,
+            accessibility_label: None,
+            accessibility_id: None,
+            focus_handle: None,
+            formatter: None,
+            parser: None,
+            on_value_change: None,
+        }
+    }
+
+    /// Sets [`SpinButtonPlacementMode`] (`Hidden`, `Inline`, or `Compact`).
+    pub fn spin_button_placement(mut self, mode: SpinButtonPlacementMode) -> Self {
+        self.spin_button_placement = mode;
+        self
+    }
+
+    /// Sets the step increment for Up/Down arrows, mouse wheel, and spin buttons (default `1.0`).
+    pub fn small_change(mut self, step: f64) -> Self {
+        if step.is_finite() && step > 0.0 {
+            self.small_change = step;
+        }
+        self
+    }
+
+    /// Sets the step increment for PageUp/PageDown keys (default `10.0`).
+    pub fn large_change(mut self, step: f64) -> Self {
+        if step.is_finite() && step > 0.0 {
+            self.large_change = step;
+        }
+        self
+    }
+
+    /// Sets the inclusive minimum bound.
+    pub fn min(mut self, min: f64) -> Self {
+        if min.is_finite() {
+            self.min = Some(min);
+        }
+        self
+    }
+
+    /// Sets the inclusive maximum bound.
+    pub fn max(mut self, max: f64) -> Self {
+        if max.is_finite() {
+            self.max = Some(max);
+        }
+        self
+    }
+
+    /// Wraps from `max` back to `min` (and vice versa) when both bounds are set.
+    pub fn wrap(mut self, wrap: bool) -> Self {
+        self.wrap = wrap;
+        self
+    }
+
+    /// Sets the WinUI 3 header label displayed above the number box.
+    pub fn header(mut self, header: impl Into<SharedString>) -> Self {
+        self.header = Some(header.into());
+        self
+    }
+
+    /// Sets the placeholder text displayed when empty.
+    pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
+        self.placeholder = Some(placeholder.into());
+        self
+    }
+
+    /// Sets helper description text displayed below the number box.
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// Sets validation error text below the number box.
+    pub fn error(mut self, error: impl Into<SharedString>) -> Self {
+        self.error = Some(error.into());
+        self
+    }
+
+    /// Disables editing and stepping.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Sets the accessible name exposed to Windows UIA / AccessKit.
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.accessibility_label = Some(label.into());
+        self
+    }
+
+    /// Sets the Windows UIA `AutomationId` exposed via AccessKit `author_id`.
+    pub fn accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
+        self.accessibility_id = Some(id.into());
+        self
+    }
+
+    /// Associates an external caller-owned [`FocusHandle`] with this control.
+    pub fn track_focus(mut self, handle: &FocusHandle) -> Self {
+        self.focus_handle = Some(handle.clone());
+        self
+    }
+
+    /// Supplies a custom numeric display formatter.
+    pub fn formatter(mut self, f: impl Fn(f64) -> SharedString + 'static) -> Self {
+        self.formatter = Some(Rc::new(f));
+        self
+    }
+
+    /// Supplies a custom numeric text parser.
+    pub fn parser(mut self, f: impl Fn(&str) -> Option<f64> + 'static) -> Self {
+        self.parser = Some(Rc::new(f));
+        self
+    }
+
+    /// Callback invoked whenever stepping or accessibility `SetValue` updates the numeric value.
+    pub fn on_value_change(
+        mut self,
+        handler: impl Fn(f64, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_value_change = Some(Rc::new(handler));
+        self
+    }
+}
+
+impl RenderOnce for NumberBox {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = current_winui_theme(window, cx);
+        let strings = current_winui_strings(window, cx);
+        let metrics = theme.layout.metrics();
+        let disabled = self.disabled;
+        let effective_label = self
+            .accessibility_label
+            .clone()
+            .or_else(|| self.header.clone());
+
+        let placeholder_sync = self.placeholder.clone();
+        self.state.update(cx, |s, cx| {
+            s.set_disabled(disabled, cx);
+            if let Some(ref ph) = placeholder_sync
+                && s.presentation().placeholder() != ph
+            {
+                s.set_placeholder(ph.clone(), window, cx);
+            }
+        });
+
+        let parser = self.parser.clone();
+        let formatter = self.formatter.clone();
+        let parse_text = {
+            let parser = parser.clone();
+            move |text: &str| -> Option<f64> {
+                match &parser {
+                    Some(p) => p(text),
+                    None => default_parse_number(text),
+                }
+            }
+        };
+
+        let raw_value = self.state.read(cx).value();
+        let current_numeric = parse_text(&raw_value);
+        let is_focused = self.state.read(cx).focus_handle(cx).is_focused(window) && !disabled;
+
+        let apply_value: ValueChangeHandler = {
+            let state = self.state.clone();
+            let formatter = formatter.clone();
+            let small_change = self.small_change;
+            let on_change = self.on_value_change.clone();
+            Rc::new(move |val, window, cx| {
+                let text = match &formatter {
+                    Some(fmt) => fmt(val),
+                    None => default_format_number(val, small_change),
+                };
+                state.update(cx, |s, cx| {
+                    s.set_value(text, window, cx);
+                    s.focus(window, cx);
+                });
+                if let Some(ref cb) = on_change {
+                    cb(val, window, cx);
+                }
+            })
+        };
+
+        let step_by: ValueChangeHandler = {
+            let state = self.state.clone();
+            let min = self.min;
+            let max = self.max;
+            let wrap = self.wrap;
+            let parser = parser.clone();
+            let apply_value = apply_value.clone();
+            Rc::new(move |delta, window, cx| {
+                if disabled {
+                    return;
+                }
+                let raw = state.read(cx).value();
+                let current = match &parser {
+                    Some(p) => p(&raw),
+                    None => default_parse_number(&raw),
+                }
+                .unwrap_or_else(|| min.unwrap_or(0.0));
+                let next = compute_stepped_value(current, delta, min, max, wrap);
+                apply_value(next, window, cx);
+            })
+        };
+
+        let (rest_fill, hover_fill) = input_surface_fills(&theme, is_focused, disabled);
+        let text_color = resolve_color_role(
+            if disabled {
+                ColorRole::TextFillDisabled
+            } else {
+                ColorRole::TextFillPrimary
+            },
+            &theme,
+        );
+        let border = text_control_border(&theme, is_focused, disabled, self.error.is_some());
+        let radius = px(4.0);
+        let min_height = px(metrics.control_height);
+
+        let inc_label = derived_child_label(effective_label.as_ref(), strings.increment.as_ref());
+        let dec_label = derived_child_label(effective_label.as_ref(), strings.decrement.as_ref());
+        let inc_a11y_id = derived_child_a11y_id(self.accessibility_id.as_ref(), "increment");
+        let dec_a11y_id = derived_child_a11y_id(self.accessibility_id.as_ref(), "decrement");
+        let small = self.small_change;
+        let large = self.large_change;
+
+        let spin_controls = match self.spin_button_placement {
+            SpinButtonPlacementMode::Hidden => None,
+            SpinButtonPlacementMode::Inline => {
+                let step_inc = step_by.clone();
+                let step_dec = step_by.clone();
+                Some(
+                    div()
+                        .flex_row_dir(cx)
+                        .items_center()
+                        .gap(px(2.0))
+                        .flex_shrink_0()
+                        .child(inline_icon_button(
+                            (self.id.clone(), "inc"),
+                            IconName::ChevronUp,
+                            px(12.0),
+                            inc_label,
+                            inc_a11y_id,
+                            None,
+                            disabled,
+                            &theme,
+                            None,
+                            window,
+                            move |window, cx| step_inc(small, window, cx),
+                        ))
+                        .child(inline_icon_button(
+                            (self.id.clone(), "dec"),
+                            IconName::ChevronDown,
+                            px(12.0),
+                            dec_label,
+                            dec_a11y_id,
+                            None,
+                            disabled,
+                            &theme,
+                            None,
+                            window,
+                            move |window, cx| step_dec(-small, window, cx),
+                        ))
+                        .into_any_element(),
+                )
+            }
+            SpinButtonPlacementMode::Compact => {
+                let step_inc = step_by.clone();
+                let step_dec = step_by.clone();
+                let divider = resolve_color_role(ColorRole::DividerStrokeDefault, &theme);
+                let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
+                let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
+                let fg = resolve_color_role(
+                    if disabled {
+                        ColorRole::TextFillDisabled
+                    } else {
+                        ColorRole::TextFillSecondary
+                    },
+                    &theme,
+                );
+                let half_h = px((metrics.control_height * 0.5 - 2.0).max(10.0));
+
+                let mut up_btn = div()
+                    .id((self.id.clone(), "inc"))
+                    .role(Role::Button)
+                    .aria_label(inc_label)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .w(px(22.0))
+                    .h(half_h)
+                    .rounded_t(px(3.0))
+                    .text_color(fg)
+                    .child(crate::display::Icon::new(IconName::ChevronUp).size(px(10.0)));
+                if let Some(id) = inc_a11y_id {
+                    up_btn = up_btn.accessibility_id(id);
+                }
+                if !disabled {
+                    up_btn = up_btn
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(hover_bg))
+                        .active(move |s| s.bg(active_bg))
+                        .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                            window.prevent_default();
+                            cx.stop_propagation();
+                        })
+                        .on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            step_inc(small, window, cx);
+                        });
+                }
+
+                let mut down_btn = div()
+                    .id((self.id.clone(), "dec"))
+                    .role(Role::Button)
+                    .aria_label(dec_label)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .w(px(22.0))
+                    .h(half_h)
+                    .rounded_b(px(3.0))
+                    .text_color(fg)
+                    .child(crate::display::Icon::new(IconName::ChevronDown).size(px(10.0)));
+                if let Some(id) = dec_a11y_id {
+                    down_btn = down_btn.accessibility_id(id);
+                }
+                if !disabled {
+                    down_btn = down_btn
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(hover_bg))
+                        .active(move |s| s.bg(active_bg))
+                        .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                            window.prevent_default();
+                            cx.stop_propagation();
+                        })
+                        .on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            step_dec(-small, window, cx);
+                        });
+                }
+
+                Some(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_shrink_0()
+                        .border_s(px(1.0), cx)
+                        .border_color(divider)
+                        .ps(px(2.0), cx)
+                        .child(up_btn)
+                        .child(down_btn)
+                        .into_any_element(),
+                )
+            }
+        };
+
+        let mut frame = InputBase::new(self.id)
+            .role(Role::SpinButton)
+            .focused(is_focused)
+            .disabled(disabled)
+            .relative()
+            .w_full()
+            .min_w_0()
+            .min_h(min_height)
+            .px(px(metrics.padding_horizontal.max(8.0)))
+            .py(px(metrics.padding_vertical.min(4.0)))
+            .rounded(radius)
+            .bg(rest_fill)
+            .text_color(text_color)
+            .flex_row_dir(cx)
+            .items_center()
+            .gap(px(4.0));
+
+        if let Some(label) = effective_label {
+            frame = frame.accessibility_label(label);
+        }
+        if let Some(a11y_id) = self.accessibility_id {
+            frame = frame.accessibility_id(a11y_id);
+        }
+        if let Some(val) = current_numeric {
+            frame = frame.aria_numeric_value(val);
+        }
+        if let Some(min) = self.min {
+            frame = frame.aria_min_numeric_value(min);
+        }
+        if let Some(max) = self.max {
+            frame = frame.aria_max_numeric_value(max);
+        }
+        frame = frame.aria_value(raw_value);
+
+        if let Some(handle) = self.focus_handle
+            && self.state.read(cx).focus_handle(cx) != handle
+        {
+            frame = frame.track_focus(&handle);
+        }
+
+        if !disabled {
+            let state_focus = self.state.clone();
+            let step_key = step_by.clone();
+            let step_wheel = step_by.clone();
+            let step_a11y_inc = step_by.clone();
+            let step_a11y_dec = step_by.clone();
+            let apply_a11y_set = apply_value.clone();
+            let min = self.min;
+            let max = self.max;
+            let state_wheel = self.state.clone();
+
+            frame = frame
+                .hover(move |s| s.bg(hover_fill))
+                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    if !window.default_prevented() {
+                        state_focus.update(cx, |s, cx| s.focus(window, cx));
+                    }
+                })
+                .capture_key_down(move |event: &KeyDownEvent, window, cx| {
+                    match event.keystroke.key.as_str() {
+                        "up" => {
+                            step_key(small, window, cx);
+                            cx.stop_propagation();
+                        }
+                        "down" => {
+                            step_key(-small, window, cx);
+                            cx.stop_propagation();
+                        }
+                        "pageup" => {
+                            step_key(large, window, cx);
+                            cx.stop_propagation();
+                        }
+                        "pagedown" => {
+                            step_key(-large, window, cx);
+                            cx.stop_propagation();
+                        }
+                        _ => {}
+                    }
+                })
+                .on_scroll(move |event: &ScrollEvent, window, cx| {
+                    if !state_wheel.read(cx).focus_handle(cx).is_focused(window) {
+                        return;
+                    }
+                    let dy = match event.delta {
+                        ScrollDelta::Lines(delta) => delta.y,
+                        ScrollDelta::Pixels(delta) => f32::from(delta.y),
+                    };
+                    if dy > 0.0 {
+                        step_wheel(small, window, cx);
+                        cx.stop_propagation();
+                    } else if dy < 0.0 {
+                        step_wheel(-small, window, cx);
+                        cx.stop_propagation();
+                    }
+                })
+                .on_a11y_action(AccessibleAction::Increment, move |_, window, cx| {
+                    step_a11y_inc(small, window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Decrement, move |_, window, cx| {
+                    step_a11y_dec(-small, window, cx);
+                })
+                .on_a11y_action(AccessibleAction::SetValue, move |data, window, cx| {
+                    let parsed = match data {
+                        Some(gpui::accesskit::ActionData::NumericValue(v)) => Some(*v),
+                        Some(gpui::accesskit::ActionData::Value(s)) => default_parse_number(s),
+                        _ => None,
+                    };
+                    if let Some(mut v) = parsed {
+                        if let Some(lo) = min {
+                            v = v.max(lo);
+                        }
+                        if let Some(hi) = max {
+                            v = v.min(hi);
+                        }
+                        apply_a11y_set(v, window, cx);
+                    }
+                });
+        }
+
+        let editor_wrap = text_style(div().flex_1().min_w_0(), TypeRole::Body, window, cx)
+            .text_color(text_color)
+            .child(Input::new(&self.state));
+
+        frame = frame.child(editor_wrap);
+        if let Some(spin) = spin_controls {
+            frame = frame.child(spin);
+        }
+        frame = frame.child(text_control_border_overlay(border, radius));
+
+        wrap_field_chrome(
+            self.header,
+            self.description,
+            self.error,
+            disabled,
+            frame.into_any_element(),
+        )
+    }
+}

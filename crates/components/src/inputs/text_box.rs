@@ -1,0 +1,393 @@
+use gpui::{
+    AnyElement, App, ElementId, Entity, FocusHandle, Focusable as _, InteractiveElement,
+    IntoElement, MouseButton, ParentElement, RenderOnce, Role, SharedString, Styled, Window, div,
+    px,
+};
+use gpui_base::{
+    LogicalStyledExt as _, RoleOverride,
+    input::{InputAccessibility, InputBase, InputState, TextareaState},
+};
+use gpui_winui_foundation::{
+    ColorRole, TypeRole, current_winui_strings, current_winui_theme, resolve_color_role, text_style,
+};
+use gpui_winui_icons::IconName;
+
+use crate::inputs::chrome::{
+    derived_child_a11y_id, derived_child_label, inline_icon_button, input_surface_fills,
+    text_control_border, text_control_border_overlay, wrap_field_chrome,
+};
+
+enum TextBoxBacking {
+    SingleLine(Entity<InputState>),
+    MultiLine(Entity<TextareaState>),
+}
+
+/// WinUI 3 single-line or multi-line text input with `TextControlElevationBorder`.
+///
+/// Renders a 1 epx resting bottom stroke that strengthens to a 2 epx `AccentFillDefault` bar
+/// when focused (or `SystemFillCritical` when `.error(...)` is set). Supports optional header,
+/// placeholder, description/validation error text, leading/trailing content slots, and an inline
+/// clear (`×`) button when focused and non-empty.
+#[derive(IntoElement)]
+pub struct TextBox {
+    id: ElementId,
+    backing: TextBoxBacking,
+    accepts_return: bool,
+    header: Option<SharedString>,
+    placeholder: Option<SharedString>,
+    description: Option<SharedString>,
+    error: Option<SharedString>,
+    clear_button: bool,
+    leading: Option<AnyElement>,
+    trailing: Option<AnyElement>,
+    disabled: bool,
+    read_only: bool,
+    accessibility_label: Option<SharedString>,
+    accessibility_id: Option<SharedString>,
+    focus_handle: Option<FocusHandle>,
+}
+
+impl TextBox {
+    /// Creates a single-line [`TextBox`] bound to a caller-owned `TextBoxState` (`InputState`).
+    pub fn new(id: impl Into<ElementId>, state: &Entity<InputState>) -> Self {
+        Self {
+            id: id.into(),
+            backing: TextBoxBacking::SingleLine(state.clone()),
+            accepts_return: false,
+            header: None,
+            placeholder: None,
+            description: None,
+            error: None,
+            clear_button: true,
+            leading: None,
+            trailing: None,
+            disabled: false,
+            read_only: false,
+            accessibility_label: None,
+            accessibility_id: None,
+            focus_handle: None,
+        }
+    }
+
+    /// Creates a multi-line [`TextBox`] bound to a caller-owned `MultiLineTextBoxState` (`TextareaState`).
+    pub fn multiline(id: impl Into<ElementId>, state: &Entity<TextareaState>) -> Self {
+        Self {
+            id: id.into(),
+            backing: TextBoxBacking::MultiLine(state.clone()),
+            accepts_return: true,
+            header: None,
+            placeholder: None,
+            description: None,
+            error: None,
+            clear_button: false,
+            leading: None,
+            trailing: None,
+            disabled: false,
+            read_only: false,
+            accessibility_label: None,
+            accessibility_id: None,
+            focus_handle: None,
+        }
+    }
+
+    /// Configures whether Enter inserts newlines (multiline semantics).
+    pub fn accepts_return(mut self, accepts: bool) -> Self {
+        self.accepts_return = accepts;
+        self
+    }
+
+    /// Sets the WinUI 3 header label displayed above the text box.
+    pub fn header(mut self, header: impl Into<SharedString>) -> Self {
+        self.header = Some(header.into());
+        self
+    }
+
+    /// Sets the placeholder text displayed when the input is empty.
+    pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
+        self.placeholder = Some(placeholder.into());
+        self
+    }
+
+    /// Sets helper description text displayed below the text box.
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// Sets validation error text below the text box and applies critical border styling.
+    pub fn error(mut self, error: impl Into<SharedString>) -> Self {
+        self.error = Some(error.into());
+        self
+    }
+
+    /// Enables or disables the inline clear (`×`) button shown when focused and non-empty.
+    pub fn clear_button(mut self, show: bool) -> Self {
+        self.clear_button = show;
+        self
+    }
+
+    /// Places a leading visual slot at the inline-start edge of the text box.
+    pub fn leading(mut self, element: impl IntoElement) -> Self {
+        self.leading = Some(element.into_any_element());
+        self
+    }
+
+    /// Places a trailing visual slot at the inline-end edge of the text box.
+    pub fn trailing(mut self, element: impl IntoElement) -> Self {
+        self.trailing = Some(element.into_any_element());
+        self
+    }
+
+    /// Disables editing and interaction while projecting AccessKit disabled state.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Prevents user edits while keeping text readable and selectable.
+    pub fn read_only(mut self, read_only: bool) -> Self {
+        self.read_only = read_only;
+        self
+    }
+
+    /// Sets the accessible name exposed to Windows UIA / AccessKit.
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.accessibility_label = Some(label.into());
+        self
+    }
+
+    /// Sets the Windows UIA `AutomationId` exposed via AccessKit `author_id`.
+    pub fn accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
+        self.accessibility_id = Some(id.into());
+        self
+    }
+
+    /// Associates an external caller-owned [`FocusHandle`] with this input shell.
+    pub fn track_focus(mut self, handle: &FocusHandle) -> Self {
+        self.focus_handle = Some(handle.clone());
+        self
+    }
+}
+
+impl RenderOnce for TextBox {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = current_winui_theme(window, cx);
+        let strings = current_winui_strings(window, cx);
+        let metrics = theme.layout.metrics();
+        let disabled = self.disabled;
+        let read_only = self.read_only;
+        let effective_label = self
+            .accessibility_label
+            .clone()
+            .or_else(|| self.header.clone());
+        let is_multiline =
+            matches!(self.backing, TextBoxBacking::MultiLine(_)) || self.accepts_return;
+        let role = if is_multiline {
+            Role::MultilineTextInput
+        } else {
+            Role::TextInput
+        };
+
+        let (entity_id, is_focused, is_non_empty, inner_editor) = match &self.backing {
+            TextBoxBacking::SingleLine(state) => {
+                let placeholder_sync = self.placeholder.clone();
+                let a11y_label = effective_label.clone();
+                let a11y_id = self.accessibility_id.clone();
+                let state_placeholder = state.read(cx).presentation().placeholder().clone();
+                let a11y_placeholder = placeholder_sync.clone().or_else(|| {
+                    (!state_placeholder.is_empty()).then_some(state_placeholder.clone())
+                });
+                state.update(cx, |s, cx| {
+                    s.set_disabled(disabled, cx);
+                    s.set_readonly(read_only, cx);
+                    if let Some(ref ph) = placeholder_sync
+                        && s.presentation().placeholder() != ph
+                    {
+                        s.set_placeholder(ph.clone(), window, cx);
+                    }
+                    s.set_accessibility(
+                        InputAccessibility::new(Some(role))
+                            .with_label(a11y_label)
+                            .with_placeholder(a11y_placeholder)
+                            .with_accessibility_id(a11y_id)
+                            .with_value_exposed(true),
+                    );
+                });
+                let focused = state.read(cx).focus_handle(cx).is_focused(window);
+                let non_empty = !state.read(cx).value().is_empty();
+                (
+                    state.entity_id(),
+                    focused,
+                    non_empty,
+                    state.clone().into_any_element(),
+                )
+            }
+            TextBoxBacking::MultiLine(state) => {
+                let placeholder_sync = self.placeholder.clone();
+                let a11y_label = effective_label.clone();
+                let a11y_id = self.accessibility_id.clone();
+                let state_placeholder = state.read(cx).presentation().placeholder().clone();
+                let a11y_placeholder = placeholder_sync.clone().or_else(|| {
+                    (!state_placeholder.is_empty()).then_some(state_placeholder.clone())
+                });
+                state.update(cx, |s, cx| {
+                    s.set_disabled(disabled, cx);
+                    s.set_readonly(read_only, cx);
+                    if let Some(ref ph) = placeholder_sync
+                        && s.presentation().placeholder() != ph
+                    {
+                        s.set_placeholder(ph.clone(), window, cx);
+                    }
+                    s.set_accessibility(
+                        InputAccessibility::new(Some(role))
+                            .with_label(a11y_label)
+                            .with_placeholder(a11y_placeholder)
+                            .with_accessibility_id(a11y_id)
+                            .with_value_exposed(true),
+                    );
+                });
+                let focused = state.read(cx).focus_handle(cx).is_focused(window);
+                let non_empty = !state.read(cx).value().is_empty();
+                (
+                    state.entity_id(),
+                    focused,
+                    non_empty,
+                    state.clone().into_any_element(),
+                )
+            }
+        };
+
+        let focused = is_focused && !disabled;
+        let (rest_fill, hover_fill) = input_surface_fills(&theme, focused, disabled);
+        let text_color = resolve_color_role(
+            if disabled {
+                ColorRole::TextFillDisabled
+            } else {
+                ColorRole::TextFillPrimary
+            },
+            &theme,
+        );
+        let border = text_control_border(&theme, focused, disabled, self.error.is_some());
+        let radius = px(4.0);
+        let min_height = px(if is_multiline {
+            (metrics.control_height * 2.5).max(64.0)
+        } else {
+            metrics.control_height
+        });
+
+        let show_clear = self.clear_button && focused && is_non_empty && !disabled && !read_only;
+        let clear_button = show_clear.then(|| {
+            let clear_label = derived_child_label(effective_label.as_ref(), strings.clear.as_ref());
+            let clear_a11y_id = derived_child_a11y_id(self.accessibility_id.as_ref(), "clear");
+            let clear_id = (self.id.clone(), "clear");
+            let backing_clear = match &self.backing {
+                TextBoxBacking::SingleLine(s) => Err(s.clone()),
+                TextBoxBacking::MultiLine(s) => Ok(s.clone()),
+            };
+            inline_icon_button(
+                clear_id,
+                IconName::Dismiss,
+                px(12.0),
+                clear_label,
+                clear_a11y_id,
+                None,
+                disabled,
+                &theme,
+                None,
+                window,
+                move |window, cx| match &backing_clear {
+                    Err(single) => single.update(cx, |s, cx| {
+                        s.clean(window, cx);
+                        s.focus(window, cx);
+                    }),
+                    Ok(multi) => multi.update(cx, |s, cx| {
+                        s.clean(window, cx);
+                        s.focus(window, cx);
+                    }),
+                },
+            )
+            .into_any_element()
+        });
+
+        let mut frame = InputBase::new(self.id)
+            .role(RoleOverride::Presentational)
+            .semantic_owner(entity_id)
+            .focused(focused)
+            .disabled(disabled)
+            .relative()
+            .w_full()
+            .min_w_0()
+            .min_h(min_height)
+            .px(px(metrics.padding_horizontal.max(8.0)))
+            .py(px(if is_multiline {
+                6.0
+            } else {
+                metrics.padding_vertical.min(4.0)
+            }))
+            .rounded(radius)
+            .bg(rest_fill)
+            .text_color(text_color)
+            .flex_row_dir(cx)
+            .gap(px(6.0));
+
+        frame = if is_multiline {
+            frame.items_start()
+        } else {
+            frame.items_center()
+        };
+
+        if let Some(handle) = self.focus_handle {
+            let owns_same = match &self.backing {
+                TextBoxBacking::SingleLine(s) => s.read(cx).focus_handle(cx) == handle,
+                TextBoxBacking::MultiLine(s) => s.read(cx).focus_handle(cx) == handle,
+            };
+            if !owns_same {
+                frame = frame.track_focus(&handle);
+            }
+        }
+
+        if !disabled {
+            let backing_focus = match &self.backing {
+                TextBoxBacking::SingleLine(s) => Err(s.clone()),
+                TextBoxBacking::MultiLine(s) => Ok(s.clone()),
+            };
+            frame = frame.hover(move |s| s.bg(hover_fill)).on_mouse_down(
+                MouseButton::Left,
+                move |_, window, cx| {
+                    if !window.default_prevented() {
+                        match &backing_focus {
+                            Err(single) => single.update(cx, |s, cx| s.focus(window, cx)),
+                            Ok(multi) => multi.update(cx, |s, cx| s.focus(window, cx)),
+                        }
+                    }
+                },
+            );
+        }
+
+        if let Some(leading) = self.leading {
+            frame = frame.child(div().flex_shrink_0().flex().items_center().child(leading));
+        }
+
+        let editor_wrap = text_style(div().flex_1().min_w_0(), TypeRole::Body, window, cx)
+            .text_color(text_color)
+            .child(inner_editor);
+        frame = frame.child(editor_wrap);
+
+        if let Some(clear) = clear_button {
+            frame = frame.child(clear);
+        }
+        if let Some(trailing) = self.trailing {
+            frame = frame.child(div().flex_shrink_0().flex().items_center().child(trailing));
+        }
+
+        frame = frame.child(text_control_border_overlay(border, radius));
+
+        wrap_field_chrome(
+            self.header,
+            self.description,
+            self.error,
+            disabled,
+            frame.into_any_element(),
+        )
+    }
+}

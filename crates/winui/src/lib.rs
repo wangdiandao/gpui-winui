@@ -54,7 +54,29 @@ pub use gpui_winui_foundation::{
 pub use gpui_winui_icons::{IconCategory, IconName, IconVariant, SegoeGlyph};
 
 #[cfg(feature = "display")]
-pub use gpui_winui_components::display::{Icon, Surface, SurfaceKind, TextBlock};
+pub use gpui_winui_components::display::{
+    FontIcon, Icon, PathIcon, Surface, SurfaceKind, TextBlock, TextTrimming,
+};
+
+#[cfg(feature = "inputs")]
+pub use gpui_winui_components::inputs::{
+    AutoSuggestBox, AutoSuggestItem, AutoSuggestReason, MultiLineTextBoxState, NumberBox,
+    PasswordBox, PasswordRevealMode, SpinButtonPlacementMode, TextBox, TextBoxEvent, TextBoxState,
+    TextMaskPattern,
+};
+
+#[cfg(feature = "surfaces")]
+pub use gpui_winui_components::surfaces::{
+    Border, Card, Divider, DividerOrientation, ExpandDirection, Expander, ScrollBar, ScrollViewer,
+    ScrollbarAxis, ScrollbarHandle, ScrollbarMode, ScrollbarPlacement, SplitView,
+    SplitViewDisplayMode, SplitViewPanePlacement,
+};
+
+#[cfg(feature = "feedback")]
+pub use gpui_winui_components::feedback::{
+    InfoBadge, InfoBadgeContent, InfoBadgeSeverity, InfoBar, InfoBarSeverity, PersonPicture,
+    ProgressBar, ProgressRing, ProgressState, ToolTip,
+};
 
 /// Initializes `gpui-base`, WinUI 3 theming, installed font caches, and key bindings
 /// for all enabled component families.

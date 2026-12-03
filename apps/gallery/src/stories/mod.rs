@@ -1,12 +1,18 @@
 //! Story registry for the WinUI 3 Gallery showcase.
 
 pub mod overview;
+pub mod surfaces_feedback;
+pub mod text_inputs;
 
 use crate::StoryEntry;
 
 /// Returns all registered Gallery stories in navigation order.
 pub fn all_stories() -> &'static [StoryEntry] {
-    &[overview::ENTRY]
+    &[
+        overview::ENTRY,
+        text_inputs::ENTRY,
+        surfaces_feedback::ENTRY,
+    ]
 }
 
 /// Finds a registered story by case-insensitive [`crate::StoryMeta::id`], defaulting to the first story.

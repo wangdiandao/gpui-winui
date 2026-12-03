@@ -1,0 +1,295 @@
+use std::rc::Rc;
+
+use gpui::{
+    AccessibleAction, AnyElement, App, Corners, ElementId, FocusHandle, InteractiveElement,
+    IntoElement, KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement, StyleRefinement, Styled, Window, canvas, div, px,
+};
+use gpui_base::{StyledExt as _, TestSupportExt as _};
+use gpui_winui_foundation::{
+    A11yDisabledExt as _, ColorRole, CornerRadiusRole, ElevationBorder, ElevationBorderRole,
+    ElevationLevel, FocusVisual, current_winui_theme, elevation_shadows, resolve_color_role,
+};
+
+type CardClickHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+
+/// WinUI 3 Card container (`CardBackgroundFillDefault` + `CardStrokeDefault`), static or clickable.
+///
+/// Use [`Card::new`] for static grouping surfaces, or [`Card::interactive`] / `.on_click(...)`
+/// for interactive cards with WinUI hover/pressed fills, directional `ControlElevationBorder`,
+/// selected accent styling, and two-layer keyboard [`FocusVisual`].
+#[derive(IntoElement)]
+pub struct Card {
+    id: Option<ElementId>,
+    style: StyleRefinement,
+    elevation: Option<ElevationLevel>,
+    corner_radius: CornerRadiusRole,
+    padding: Option<Pixels>,
+    selected: bool,
+    disabled: bool,
+    accessibility_label: Option<SharedString>,
+    accessibility_id: Option<SharedString>,
+    focus_handle: Option<FocusHandle>,
+    on_click: Option<CardClickHandler>,
+    children: Vec<AnyElement>,
+}
+
+impl Card {
+    /// Creates a static WinUI 3 [`Card`] (`OverlayCornerRadius` `8 epx`, `CardStrokeDefault`).
+    pub fn new() -> Self {
+        Self {
+            id: None,
+            style: StyleRefinement::default(),
+            elevation: None,
+            corner_radius: CornerRadiusRole::Overlay,
+            padding: Some(px(16.0)),
+            selected: false,
+            disabled: false,
+            accessibility_label: None,
+            accessibility_id: None,
+            focus_handle: None,
+            on_click: None,
+            children: Vec::new(),
+        }
+    }
+
+    /// Creates an identifiable/interactive [`Card`] with a stable [`ElementId`].
+    pub fn interactive(id: impl Into<ElementId>) -> Self {
+        Self {
+            id: Some(id.into()),
+            ..Self::new()
+        }
+    }
+
+    /// Sets the card's elevation shadow tier (for example, [`ElevationLevel::Card`]).
+    pub fn elevation(mut self, level: ElevationLevel) -> Self {
+        self.elevation = Some(level);
+        self
+    }
+
+    /// Overrides the [`CornerRadiusRole`] (defaults to [`CornerRadiusRole::Overlay`], `8 epx`).
+    pub fn corner_radius(mut self, role: CornerRadiusRole) -> Self {
+        self.corner_radius = role;
+        self
+    }
+
+    /// Sets uniform internal padding (defaults to `16 epx`).
+    pub fn padding(mut self, padding: impl Into<Pixels>) -> Self {
+        self.padding = Some(padding.into());
+        self
+    }
+
+    /// Marks an interactive card as selected (`aria_selected` + accent border highlight).
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    /// Disables pointer and keyboard activation on clickable cards.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Sets the accessible name exposed to Windows UIA / AccessKit.
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.accessibility_label = Some(label.into());
+        self
+    }
+
+    /// Sets the Windows UIA `AutomationId` exposed via AccessKit `author_id`.
+    pub fn accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
+        self.accessibility_id = Some(id.into());
+        self
+    }
+
+    /// Associates a caller-owned [`FocusHandle`] with this card.
+    pub fn track_focus(mut self, handle: &FocusHandle) -> Self {
+        self.focus_handle = Some(handle.clone());
+        self
+    }
+
+    /// Handles click and keyboard (`Enter`/`Space`) activation.
+    pub fn on_click(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_click = Some(Rc::new(handler));
+        self
+    }
+}
+
+impl Default for Card {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Styled for Card {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl ParentElement for Card {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
+}
+
+impl RenderOnce for Card {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = current_winui_theme(window, cx);
+        let radius = px(self.corner_radius.radius().unwrap_or(8.0));
+        let fg = resolve_color_role(
+            if self.disabled {
+                ColorRole::TextFillDisabled
+            } else {
+                ColorRole::TextFillPrimary
+            },
+            &theme,
+        );
+        let bg = resolve_color_role(
+            if self.disabled {
+                ColorRole::ControlFillDisabled
+            } else if self.selected {
+                ColorRole::CardBackgroundFillSecondary
+            } else {
+                ColorRole::CardBackgroundFillDefault
+            },
+            &theme,
+        );
+        let stroke = resolve_color_role(
+            if self.selected && !self.disabled {
+                ColorRole::AccentFillDefault
+            } else {
+                ColorRole::CardStrokeDefault
+            },
+            &theme,
+        );
+
+        let is_clickable = self.on_click.is_some();
+        let Some(id) = self.id else {
+            let mut el = div()
+                .relative()
+                .bg(bg)
+                .text_color(fg)
+                .border_1()
+                .border_color(stroke)
+                .rounded(radius);
+            if let Some(level) = self.elevation {
+                el = el.shadow(elevation_shadows(level, theme.mode()));
+            }
+            if let Some(padding) = self.padding {
+                el = el.p(padding);
+            }
+            return el
+                .children(self.children)
+                .refine_style(&self.style)
+                .into_any_element();
+        };
+
+        let focus_handle = self.focus_handle.unwrap_or_else(|| {
+            window
+                .use_keyed_state((id.clone(), "winui-card-focus"), cx, |_, cx| {
+                    cx.focus_handle()
+                })
+                .read(cx)
+                .clone()
+        });
+        let focus_visible = !self.disabled
+            && is_clickable
+            && focus_handle.is_focused(window)
+            && window.last_input_was_keyboard();
+        let hover_bg = resolve_color_role(ColorRole::CardBackgroundFillSecondary, &theme);
+        let active_bg = resolve_color_role(ColorRole::ControlFillTertiary, &theme);
+        let elev_border =
+            ElevationBorder::resolve(ElevationBorderRole::Control, &theme, self.disabled);
+        let focus_visual = FocusVisual::from_theme(&theme);
+
+        let mut el = div()
+            .id(id)
+            .test_support()
+            .relative()
+            .bg(bg)
+            .text_color(fg)
+            .rounded(radius);
+
+        if self.selected {
+            el = el.border_2().border_color(stroke);
+        } else {
+            el = el.border_1().border_color(stroke);
+        }
+
+        if let Some(level) = self.elevation {
+            el = el.shadow(elevation_shadows(level, theme.mode()));
+        }
+        if let Some(padding) = self.padding {
+            el = el.p(padding);
+        }
+
+        if is_clickable {
+            el = el.role(Role::Button).aria_selected(self.selected);
+            if !self.disabled {
+                el = el.track_focus(&focus_handle);
+            }
+        }
+        if let Some(label) = self.accessibility_label {
+            el = el.aria_label(label);
+        }
+        if let Some(a11y_id) = self.accessibility_id {
+            el = el.accessibility_id(a11y_id);
+        }
+
+        if let Some(on_click) = self.on_click
+            && !self.disabled
+        {
+            let on_key = on_click.clone();
+            let on_a11y = on_click.clone();
+            el = el
+                .cursor_pointer()
+                .hover(move |s| s.bg(hover_bg))
+                .active(move |s| s.bg(active_bg))
+                .on_click(move |_, window, cx| {
+                    on_click(window, cx);
+                })
+                .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        cx.stop_propagation();
+                        on_key(window, cx);
+                    }
+                })
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    on_a11y(window, cx);
+                });
+        }
+
+        if is_clickable && !self.selected {
+            el = el.child(
+                canvas(
+                    |bounds, _, _| bounds,
+                    move |bounds, _, window, _| {
+                        elev_border.paint(bounds, Corners::all(radius), window);
+                    },
+                )
+                .absolute()
+                .inset_0(),
+            );
+        }
+
+        if focus_visible {
+            el = el.child(
+                canvas(
+                    |bounds, _, _| bounds,
+                    move |bounds, _, window, _| {
+                        focus_visual.paint(bounds, Corners::all(radius), window);
+                    },
+                )
+                .absolute()
+                .inset_0(),
+            );
+        }
+
+        el.children(self.children)
+            .refine_style(&self.style)
+            .a11y_disabled(self.disabled)
+            .into_any_element()
+    }
+}
