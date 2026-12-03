@@ -15,6 +15,8 @@ pub mod feedback;
 pub mod inputs;
 #[cfg(feature = "layout")]
 pub mod layout;
+#[cfg(feature = "media")]
+pub mod media;
 #[cfg(feature = "navigation")]
 pub mod navigation;
 #[cfg(feature = "overlays")]
@@ -57,11 +59,21 @@ pub use layout::{
     VariableSizedWrapGridItem, Viewbox, WrapPanel,
 };
 
+#[cfg(feature = "media")]
+pub use media::{
+    AnimatedIcon, AnimatedIconSource, AnimatedIconState, AnimatedIconVisual, AnimatedVisualPlayer,
+    AnimatedVisualPlayerState, AnimatedVisualSource, ClosureAnimatedVisualSource, Image,
+    ImageLoadState, ImageStretch, ParallaxView, compute_parallax_offset,
+};
+
 #[cfg(feature = "surfaces")]
 pub use surfaces::{
-    Border, Card, Divider, DividerOrientation, ExpandDirection, Expander, ScrollBar, ScrollViewer,
-    ScrollbarAxis, ScrollbarHandle, ScrollbarMode, ScrollbarPlacement, SplitView,
-    SplitViewDisplayMode, SplitViewPanePlacement,
+    AnnotatedScrollBar, AnnotatedScrollBarLabel, Border, Card, Divider, DividerOrientation,
+    ExpandDirection, Expander, ScrollBar, ScrollSnapPoint, ScrollSnapPointAlignment, ScrollView,
+    ScrollViewer, ScrollbarAxis, ScrollbarHandle, ScrollbarMode, ScrollbarPlacement,
+    ScrollingContentOrientation, ScrollingScrollBarVisibility, SplitView, SplitViewDisplayMode,
+    SplitViewPanePlacement, ZoomMode, active_annotated_label, clamp_zoom_factor,
+    snap_scroll_offset,
 };
 
 #[cfg(feature = "feedback")]

@@ -14,6 +14,7 @@ pub use gpui_winui_theme as theme;
     feature = "selection",
     feature = "inputs",
     feature = "layout",
+    feature = "media",
     feature = "surfaces",
     feature = "feedback",
     feature = "overlays",
@@ -28,6 +29,7 @@ pub use gpui_winui_components as components;
     feature = "date-time",
     feature = "color-picker",
     feature = "rich-text",
+    feature = "media-controls",
     feature = "window-chrome",
 ))]
 pub use gpui_winui_extras as extras;
@@ -99,11 +101,21 @@ pub use gpui_winui_components::layout::{
     VariableSizedWrapGridItem, Viewbox, WrapPanel,
 };
 
+#[cfg(feature = "media")]
+pub use gpui_winui_components::media::{
+    AnimatedIcon, AnimatedIconSource, AnimatedIconState, AnimatedIconVisual, AnimatedVisualPlayer,
+    AnimatedVisualPlayerState, AnimatedVisualSource, ClosureAnimatedVisualSource, Image,
+    ImageLoadState, ImageStretch, ParallaxView, compute_parallax_offset,
+};
+
 #[cfg(feature = "surfaces")]
 pub use gpui_winui_components::surfaces::{
-    Border, Card, Divider, DividerOrientation, ExpandDirection, Expander, ScrollBar, ScrollViewer,
-    ScrollbarAxis, ScrollbarHandle, ScrollbarMode, ScrollbarPlacement, SplitView,
-    SplitViewDisplayMode, SplitViewPanePlacement,
+    AnnotatedScrollBar, AnnotatedScrollBarLabel, Border, Card, Divider, DividerOrientation,
+    ExpandDirection, Expander, ScrollBar, ScrollSnapPoint, ScrollSnapPointAlignment, ScrollView,
+    ScrollViewer, ScrollbarAxis, ScrollbarHandle, ScrollbarMode, ScrollbarPlacement,
+    ScrollingContentOrientation, ScrollingScrollBarVisibility, SplitView, SplitViewDisplayMode,
+    SplitViewPanePlacement, ZoomMode, active_annotated_label, clamp_zoom_factor,
+    snap_scroll_offset,
 };
 
 #[cfg(feature = "feedback")]
@@ -155,6 +167,10 @@ pub use gpui_winui_extras::date_time::{
     CalendarDatePicker, CalendarSelectionMode, CalendarView, CalendarZoomMode, ClockIdentifier,
     Date, DatePicker, Time, TimePicker, Weekday,
 };
+#[cfg(feature = "media-controls")]
+pub use gpui_winui_extras::media::{
+    MediaTransportControls, format_media_time, format_playback_rate, format_remaining_time,
+};
 #[cfg(feature = "rich-text")]
 pub use gpui_winui_extras::rich_text::{
     MarkdownView, RichEditBox, RichEditBoxState, RichEditDocument, RichEditSpan, RichParagraph,
@@ -178,6 +194,7 @@ pub fn init(theme: WinUiTheme, cx: &mut gpui::App) {
         feature = "selection",
         feature = "inputs",
         feature = "layout",
+        feature = "media",
         feature = "surfaces",
         feature = "feedback",
         feature = "overlays",
@@ -192,6 +209,7 @@ pub fn init(theme: WinUiTheme, cx: &mut gpui::App) {
         feature = "date-time",
         feature = "color-picker",
         feature = "rich-text",
+        feature = "media-controls",
         feature = "window-chrome",
     ))]
     gpui_winui_extras::init(cx);

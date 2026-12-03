@@ -86,6 +86,32 @@ GPUI WinUI 中的所有交互控件遵循以下统一基线：
 | `Expander` | 可折叠标题卡片与展开内容区（`ExpandDirection::Down` / `Up`），包含旋转指示箭头、250 ms 平滑展开动画与 `expanded` 无障碍状态。 | `gpui_base::Collapsible` | [Expander](https://learn.microsoft.com/en-us/windows/apps/design/controls/expander) |
 | `SplitView` | 双窗格容器（`Pane` + `Content`），支持 `Inline`、`Overlay`、`CompactInline` 与 `CompactOverlay` 四种展示模式以及逻辑 `Start`/`End` 侧边定位。 | `gpui_base::StyledExt` + 浮层遮罩 | [SplitView](https://learn.microsoft.com/en-us/windows/apps/design/controls/split-view) |
 | `ScrollBar`、`ScrollViewer` | WinUI 3 自动隐藏细条指示器（`2 epx`），指针悬停平滑展开为 `12 epx` 可交互轨道、圆角滑块与可选步进箭头按钮。 | `gpui_base::Scrollbar` | [ScrollViewer](https://learn.microsoft.com/en-us/windows/apps/design/controls/scroll-controls) |
+| `ScrollView` | 现代 WinUI 3 滚动与缩放视口，支持 `ZoomMode`（`Disabled`/`Enabled`）、`min_zoom_factor`/`max_zoom_factor`/`zoom_factor`（`on_zoom_changed`）、`ScrollingContentOrientation`（`Vertical`/`Horizontal`/`Both`/`None`）、独立的 `ScrollingScrollBarVisibility`（`Auto`/`Visible`/`Hidden`）、`ScrollSnapPoint` 吸附点以及 `Ctrl+Wheel`/`Ctrl++`/`Ctrl+-`/`Ctrl+0` 缩放控制。**GPUI 适配边界：** GPUI 不提供任意子树的 2D 仿射变换矩阵；`ScrollView` 严格执行 WinUI 3 缩放钳制与手势，并将解析后的 `zoom_factor` 传递给响应式 `.content_builder(...)` 与文本缩放，而非对固定像素子树进行光栅缩放。 | `gpui_base::Scrollbar` + GPUI `ScrollHandle` | [ScrollView](https://learn.microsoft.com/en-us/windows/apps/design/controls/scroll-controls) |
+| `AnnotatedScrollBar` | WinUI 3 分区标注纵向滚动轨道（含 `content` 与 `scroll_offset` 的 `AnnotatedScrollBarLabel`）、悬停/拖拽交互式 `DetailLabel` 提示胶囊、点击/拖拽跳转与 `on_scroll_requested(offset)` 回调、带 `FocusVisual` 的键盘导航、RTL 边缘镜像以及 `Role::ScrollBar` 无障碍语义。 | 自定义 GPUI 元素 + `ScrollHandle` | [AnnotatedScrollBar](https://learn.microsoft.com/en-us/windows/apps/design/controls/annotated-scrollbar) |
+
+<a id="media-and-animations"></a>
+
+## 媒体与动效
+
+核心特性分组：`media`。
+
+| 组件 | 变体、结构与行为 | `gpui-base` 原语 | WinUI 3 参考 |
+| --- | --- | --- | --- |
+| `Image` | WinUI 3 图像展示控件，支持 `ImageStretch`（`None`、`Fill`、`Uniform`、`UniformToFill`）、`CornerRadiusRole` 或自定义圆角、受控加载占位与失败回退态、`alt_text`（`Role::Image`）以及可选的 `on_image_opened` / `on_image_failed` 钩子。 | GPUI `img` | [Image](https://learn.microsoft.com/en-us/windows/apps/design/controls/images-imagebrushes) |
+| `AnimatedIcon` | 状态驱动的 Fluent 动效图标（`AnimatedIconState`：`Normal`、`PointerOver`、`Pressed`、`Fallback`），内置程序化 GPUI 矢量路径关键帧源（`AnimatedIconSource`：`ChevronDownSmall`、`GlobalNavigationButton`、`Back`、`Search`、`Settings`、`CheckMark` 及自定义 Trait/闭包），支持 RTL 镜像并严格遵守 `theme.motion.reduced_motion` 立即收敛。 | GPUI `canvas` + `PathBuilder` + `animate_with_status` | [AnimatedIcon](https://learn.microsoft.com/en-us/windows/apps/design/controls/animated-icon) |
+| `ParallaxView` | 绑定 GPUI `ScrollHandle` 的视差容器（`vertical_shift`、`horizontal_shift`、`vertical_source_start_offset`/`end_offset`、`horizontal_source_start_offset`/`end_offset`、`is_horizontal_shift_clamped`、`is_vertical_shift_clamped`），根据滚动位置计算平滑偏移，并在 `theme.motion.reduced_motion` 为 `true` 时完全禁用视差位移。 | GPUI `ScrollHandle` + 裁剪容器 | [ParallaxView](https://learn.microsoft.com/en-us/windows/apps/design/motion/parallax) |
+| `AnimatedVisualPlayer` | 程序化矢量动画播放器（`AnimatedVisualSource` Trait 提供 `duration` 与 `render_frame(progress)`），支持 `play(from, to, looped)`、`pause`、`resume`、`stop`、`set_progress`、`playback_rate`、`auto_play`、可见性门控帧推进，并在开启 `theme.motion.reduced_motion` 时静态渲染回退帧。 | GPUI `canvas` + `is_bounds_visible` | [AnimatedVisualPlayer](https://learn.microsoft.com/en-us/windows/windows-app-sdk/api/winrt/microsoft.ui.xaml.controls.animatedvisualplayer) |
+
+<a id="backend-bound-and-excluded-winui-3-controls"></a>
+
+### 后端绑定与排除的控件边界
+
+以下 WinUI 3 控件依赖外部平台解码器、地图瓦片引擎、跨容器文本流式溢出或嵌入式浏览器引擎，超出纯 GPUI 控件库范围：
+
+- **`MediaPlayerElement`（后端绑定 / 超出范围）：** GPUI 不内置原生音视频解码管线或硬件视频帧纹理表面。应用需自行接入解码与帧渲染后端，并可搭配 `gpui-winui-extras` 中纯 UI 的 `MediaTransportControls` 播放控制条。
+- **`MapControl`（后端绑定 / 超出范围）：** GPUI 不内置瓦片地图加载或地理矢量渲染引擎；应用需在 GPUI 容器或画布中自行集成地图后端。
+- **`RichTextBlockOverflow`（超出范围）：** GPUI 在单个元素内独立完成文本排版，不暴露跨分离容器的链式文本溢出分栏机制。
+- **`WebView2`（明确排除）：** 嵌入操作系统 WebView2 / Chromium 宿主不在 `gpui-winui` 范围之内。
 
 <a id="dialogs-and-flyouts"></a>
 
@@ -127,4 +153,5 @@ GPUI WinUI 中的所有交互控件遵循以下统一基线：
 | `date-time` | `CalendarView`、`CalendarDatePicker`、`DatePicker`、`TimePicker` | 基于 `gpui_base::Calendar`、`gpui_base::TimeField` 与 `jiff::civil::{Date, Time, Weekday}`。`CalendarView` 支持月/年/十年视图缩放、禁用日期与单/多选；`CalendarDatePicker` 将其锚定在浮层中；`DatePicker` 与 `TimePicker` 提供 WinUI 3 列选择器浮层，支持 12/24 小时制与分钟步长。 |
 | `color-picker` | `ColorPicker` | 基于 `gpui_base::ColorPicker`，提供二维色谱（方形或圆环）、明度/色相/透明度滑块、可选 Hex/RGB/HSV 数值输入与预览色块。 |
 | `rich-text` | `RichTextBlock`、`RichEditBox`、`MarkdownView` | `RichTextBlock` 与 `MarkdownView` 基于 `gpui_base::SelectableText` 与 `gpui_base::TextView`，应用 Windows 排版阶梯、`AccentTextFillPrimary` 链接以及 WinUI 风格代码块/表格/提示框表面。`RichEditBox` 采用自定义属性分段文档模型 `RichEditDocument`（`RichEditBoxState`、多步撤销/重做、粗体/斜体/下划线/删除线、前景与高亮色、字号、段落对齐以及纯文本/Markdown 导出），结合 `TextControlElevationBorder`、可选固定或 `CommandBarFlyout` 风格格式工具栏与键盘快捷键（`Ctrl+B/I/U/Z/Y/A`）。 |
+| `media-controls`（`extras/media`） | `MediaTransportControls` | 纯 UI、后端无关的 WinUI 3 媒体播放控制条（播放/暂停、停止、快退/快进、上一曲/下一曲、带已播/剩余时间的进度 `Slider`、静音与音量滑块、倍速菜单、循环播放、全屏切换以及 `is_compact` 单行紧凑模式），复用内置 Fluent 媒体图标与 `WinUiStrings`。 |
 | `window-chrome` | `TitleBar`、`CaptionButtons` | WinUI 3 自定义标题栏（承载搜索/标签时高 `48 epx`，紧凑模式 `32 epx`），包含返回按钮、应用图标、标题（`Caption`）、副标题、自定义内容槽与窗口控制按钮，融合 `Mica`/`MicaAlt` 背景、Windows 原生贴靠布局、macOS 交通灯留白与 Linux CSD/SSD 路由。 |
