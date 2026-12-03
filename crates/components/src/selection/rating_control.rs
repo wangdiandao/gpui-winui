@@ -9,15 +9,16 @@ use gpui::{
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, Direction, FocusVisual, InteractionSource, TypeRole,
-    current_winui_theme, resolve_color_role, text_style,
+    A11yDisabledExt as _, ColorRole, Direction, FocusVisual, InteractionSource, MotionSpec,
+    TypeRole, animate, current_winui_strings, current_winui_theme, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
 use crate::{
     chrome::{
-        control_corners, interaction_state, is_keyboard_focus_visible, paint_control_chrome,
-        record_interaction, resolve_focus_handle,
+        control_corners, control_radius, faster_motion_spec, interaction_state,
+        is_keyboard_focus_visible, lerp_hsla, paint_control_chrome, record_interaction,
+        resolve_focus_handle,
     },
     display::Icon,
 };
@@ -156,6 +157,8 @@ impl RatingControl {
 impl RenderOnce for RatingControl {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
+        let strings = current_winui_strings(window, cx);
+        let metrics = theme.layout.metrics();
         let is_rtl = theme.layout.direction == Direction::Rtl;
         let interactive = !self.disabled && !self.readonly;
         let hover_state =
@@ -192,16 +195,44 @@ impl RenderOnce for RatingControl {
             .unwrap_or(0.0)
             .clamp(0.0, max_f);
 
-        let active_star_color = resolve_color_role(
-            if self.disabled {
-                ColorRole::TextFillDisabled
-            } else if is_placeholder {
-                ColorRole::TextFillTertiary
-            } else {
-                ColorRole::AccentFillDefault
-            },
-            &theme,
+        let motion_spec = if self.disabled {
+            MotionSpec::Instant
+        } else {
+            faster_motion_spec(&theme)
+        };
+        let animated_display = animate(
+            ElementId::NamedChild(self.id.clone().into(), "rating-preview".into()),
+            display_value,
+            motion_spec,
+            window,
+            cx,
         );
+        let hover_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "rating-hover-mix".into()),
+            if interactive && hover_preview.is_some() {
+                1.0
+            } else {
+                0.0
+            },
+            motion_spec,
+            window,
+            cx,
+        );
+
+        let active_star_color = if self.disabled {
+            resolve_color_role(ColorRole::TextFillDisabled, &theme)
+        } else {
+            let resting = resolve_color_role(
+                if is_placeholder {
+                    ColorRole::TextFillTertiary
+                } else {
+                    ColorRole::AccentFillDefault
+                },
+                &theme,
+            );
+            let preview_ink = resolve_color_role(ColorRole::AccentFillSecondary, &theme);
+            lerp_hsla(resting, preview_ink, hover_t)
+        };
         let empty_star_color = resolve_color_role(
             if self.disabled {
                 ColorRole::TextFillDisabled
@@ -219,7 +250,12 @@ impl RenderOnce for RatingControl {
             &theme,
         );
 
-        let mut stars_row = div().flex().items_center().gap(px(4.0));
+        let star_size_f = metrics.checkbox_size;
+        let cell_size_f = star_size_f + 4.0;
+        let star_gap = px((metrics.item_spacing * 0.5).max(2.0));
+        let radius = control_radius();
+
+        let mut stars_row = div().flex().items_center().gap(star_gap);
         if is_rtl {
             stars_row = stars_row.flex_row_reverse();
         } else {
@@ -228,22 +264,23 @@ impl RenderOnce for RatingControl {
 
         for index in 0..self.max_rating {
             let star_val = (index + 1) as f32;
-            let fill_ratio = (display_value - index as f32).clamp(0.0, 1.0);
-            let star_size = px(20.0);
+            let fill_ratio = (animated_display - index as f32).clamp(0.0, 1.0);
+            let star_size = px(star_size_f);
 
-            let star_visual: gpui::AnyElement = if fill_ratio >= 0.75 {
+            let star_visual: gpui::AnyElement = if fill_ratio >= 0.99 {
                 Icon::new(IconName::Star)
                     .filled(true)
                     .size(star_size)
                     .color(active_star_color)
                     .into_any_element()
-            } else if fill_ratio >= 0.25 {
-                // Half-filled star overlay clipped to leading 50%.
+            } else if fill_ratio > 0.01 {
+                // Smoothly clipped partial star overlay (used for half-stars & hover sweep).
+                let clip_w = px(star_size_f * fill_ratio);
                 let mut half_clip = div()
                     .absolute()
                     .top_0()
                     .bottom_0()
-                    .w(px(10.0))
+                    .w(clip_w)
                     .overflow_hidden();
                 if is_rtl {
                     half_clip = half_clip.right_0().child(
@@ -287,8 +324,8 @@ impl RenderOnce for RatingControl {
                 .flex()
                 .items_center()
                 .justify_center()
-                .size(px(24.0))
-                .rounded(px(4.0))
+                .size(px(cell_size_f))
+                .rounded(radius)
                 .child(star_visual);
 
             if interactive {
@@ -349,7 +386,7 @@ impl RenderOnce for RatingControl {
         };
         let a11y_label = self
             .accessibility_label
-            .unwrap_or_else(|| SharedString::from("Rating"));
+            .unwrap_or_else(|| SharedString::from(strings.rating.as_ref().to_owned()));
         let focus_visual = focus_visible.then(|| FocusVisual::from_theme(&theme));
 
         let mut host = div()
@@ -365,9 +402,9 @@ impl RenderOnce for RatingControl {
             .relative()
             .flex()
             .items_center()
-            .gap(px(8.0))
+            .gap(px(metrics.item_spacing))
             .p(px(2.0))
-            .rounded(px(4.0));
+            .rounded(radius);
 
         if is_rtl {
             host = host.flex_row_reverse();

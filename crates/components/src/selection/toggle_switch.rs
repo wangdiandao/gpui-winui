@@ -3,31 +3,33 @@
 use std::rc::Rc;
 
 use gpui::{
-    AccessibleAction, App, ClickEvent, Corners, ElementId, Entity, FocusHandle, IntoElement,
-    KeyboardClickEvent, ParentElement as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, div, px,
+    AccessibleAction, App, ClickEvent, Corners, ElementId, Entity, FocusHandle,
+    InteractiveElement as _, IntoElement, KeyboardClickEvent, ParentElement as _, RenderOnce,
+    SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
 };
+use gpui_base::TestSupportExt as _;
 use gpui_winui_foundation::{
-    ColorRole, Direction, EasingCurve, FocusVisual, InteractionSource, MotionDuration, MotionSpec,
-    ThemeMode, TypeRole, animate, current_winui_theme, resolve_color_role, text_style,
+    ColorRole, Direction, FocusVisual, InteractionSource, MotionSpec, ThemeMode, TypeRole, animate,
+    current_winui_strings, current_winui_theme, resolve_color_role, text_style,
 };
 
 use crate::chrome::{
-    PointerState, attach_pointer_tracking, control_corners, interaction_state,
-    is_keyboard_focus_visible, paint_control_chrome, record_interaction, resolve_focus_handle,
+    PointerState, attach_pointer_tracking, control_corners, control_radius, fast_motion_spec,
+    faster_motion_spec, interaction_state, is_keyboard_focus_visible, lerp_hsla,
+    paint_control_chrome, record_interaction, resolve_focus_handle,
 };
 
 type SwitchChangeHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
 
 /// WinUI 3 toggle switch (`40 × 20 epx` pill track, animated scaling thumb, optional header,
-/// and On/Off status text).
+/// and localized On/Off status text from [`gpui_winui_foundation::WinUiStrings`]).
 #[derive(IntoElement)]
 pub struct ToggleSwitch {
     id: ElementId,
     header: Option<SharedString>,
     checked: bool,
-    on_content: SharedString,
-    off_content: SharedString,
+    on_content: Option<SharedString>,
+    off_content: Option<SharedString>,
     show_content: bool,
     disabled: bool,
     on_change: Option<SwitchChangeHandler>,
@@ -38,14 +40,14 @@ pub struct ToggleSwitch {
 }
 
 impl ToggleSwitch {
-    /// Creates an off [`ToggleSwitch`] with default `"On"` / `"Off"` status content.
+    /// Creates an off [`ToggleSwitch`] using localized On/Off text from `WinUiStrings` by default.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
             header: None,
             checked: false,
-            on_content: SharedString::from("On"),
-            off_content: SharedString::from("Off"),
+            on_content: None,
+            off_content: None,
             show_content: true,
             disabled: false,
             on_change: None,
@@ -68,15 +70,15 @@ impl ToggleSwitch {
         self
     }
 
-    /// Customizes the localized text displayed when the switch is on (defaults to `"On"`).
+    /// Customizes the localized text displayed when the switch is on (defaults to `WinUiStrings::toggle_on`).
     pub fn on_content(mut self, content: impl Into<SharedString>) -> Self {
-        self.on_content = content.into();
+        self.on_content = Some(content.into());
         self
     }
 
-    /// Customizes the localized text displayed when the switch is off (defaults to `"Off"`).
+    /// Customizes the localized text displayed when the switch is off (defaults to `WinUiStrings::toggle_off`).
     pub fn off_content(mut self, content: impl Into<SharedString>) -> Self {
-        self.off_content = content.into();
+        self.off_content = Some(content.into());
         self
     }
 
@@ -129,6 +131,7 @@ impl ToggleSwitch {
 impl RenderOnce for ToggleSwitch {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
+        let strings = current_winui_strings(window, cx);
         let metrics = theme.layout.metrics();
         let is_rtl = theme.layout.direction == Direction::Rtl;
         let pointer_state = PointerState::use_state(&self.id, window, cx);
@@ -144,88 +147,122 @@ impl RenderOnce for ToggleSwitch {
             cx,
         );
 
-        let motion_spec = MotionSpec::resolve(
-            MotionDuration::Fast,
-            EasingCurve::FastOutSlowIn,
-            theme.motion.reduced_motion,
-        );
+        let fast_spec = if self.disabled {
+            MotionSpec::Instant
+        } else {
+            fast_motion_spec(&theme)
+        };
+        let faster_spec = if self.disabled {
+            MotionSpec::Instant
+        } else {
+            faster_motion_spec(&theme)
+        };
+
         let progress = animate(
             (self.id.clone(), "thumb-travel"),
             if self.checked { 1.0 } else { 0.0 },
-            motion_spec,
+            fast_spec,
+            window,
+            cx,
+        );
+        let hover_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "hover-mix".into()),
+            if !self.disabled && (hovered || pressed) {
+                1.0
+            } else {
+                0.0
+            },
+            faster_spec,
+            window,
+            cx,
+        );
+        let press_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "press-mix".into()),
+            if !self.disabled && pressed { 1.0 } else { 0.0 },
+            faster_spec,
             window,
             cx,
         );
 
-        let (track_bg_role, track_border_role, thumb_role) = if self.checked {
-            if self.disabled {
+        let (track_bg, track_border, thumb_color) = if self.disabled {
+            if self.checked {
                 (
-                    ColorRole::AccentFillDisabled,
-                    ColorRole::AccentFillDisabled,
-                    ColorRole::TextOnAccentFillDisabled,
-                )
-            } else if pressed {
-                (
-                    ColorRole::AccentFillTertiary,
-                    ColorRole::AccentFillTertiary,
-                    ColorRole::TextOnAccentFillPrimary,
-                )
-            } else if hovered {
-                (
-                    ColorRole::AccentFillSecondary,
-                    ColorRole::AccentFillSecondary,
-                    ColorRole::TextOnAccentFillPrimary,
+                    resolve_color_role(ColorRole::AccentFillDisabled, &theme),
+                    resolve_color_role(ColorRole::AccentFillDisabled, &theme),
+                    resolve_color_role(ColorRole::TextOnAccentFillDisabled, &theme),
                 )
             } else {
                 (
-                    ColorRole::AccentFillDefault,
-                    if theme.mode() == ThemeMode::HighContrast {
-                        ColorRole::ControlStrokeOnAccentDefault
-                    } else {
-                        ColorRole::AccentFillDefault
-                    },
-                    ColorRole::TextOnAccentFillPrimary,
+                    resolve_color_role(ColorRole::ControlAltFillDisabled, &theme),
+                    resolve_color_role(ColorRole::ControlStrongStrokeDisabled, &theme),
+                    resolve_color_role(ColorRole::TextFillDisabled, &theme),
                 )
             }
-        } else if self.disabled {
-            (
-                ColorRole::ControlAltFillDisabled,
-                ColorRole::ControlStrongStrokeDisabled,
-                ColorRole::TextFillDisabled,
-            )
-        } else if pressed {
-            (
-                ColorRole::ControlAltFillQuarternary,
-                ColorRole::ControlStrongStrokeDefault,
-                ColorRole::TextFillSecondary,
-            )
-        } else if hovered {
-            (
-                ColorRole::ControlAltFillTertiary,
-                ColorRole::ControlStrongStrokeDefault,
-                ColorRole::TextFillSecondary,
-            )
         } else {
+            let off_bg = lerp_hsla(
+                lerp_hsla(
+                    resolve_color_role(ColorRole::ControlAltFillSecondary, &theme),
+                    resolve_color_role(ColorRole::ControlAltFillTertiary, &theme),
+                    hover_t,
+                ),
+                resolve_color_role(ColorRole::ControlAltFillQuarternary, &theme),
+                press_t,
+            );
+            let off_border = resolve_color_role(ColorRole::ControlStrongStrokeDefault, &theme);
+            let off_thumb = resolve_color_role(ColorRole::TextFillSecondary, &theme);
+
+            let on_bg = lerp_hsla(
+                lerp_hsla(
+                    resolve_color_role(ColorRole::AccentFillDefault, &theme),
+                    resolve_color_role(ColorRole::AccentFillSecondary, &theme),
+                    hover_t,
+                ),
+                resolve_color_role(ColorRole::AccentFillTertiary, &theme),
+                press_t,
+            );
+            let on_border = if theme.mode() == ThemeMode::HighContrast {
+                resolve_color_role(ColorRole::ControlStrokeOnAccentDefault, &theme)
+            } else {
+                on_bg
+            };
+            let on_thumb = resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme);
+
             (
-                ColorRole::ControlAltFillSecondary,
-                ColorRole::ControlStrongStrokeDefault,
-                ColorRole::TextFillSecondary,
+                lerp_hsla(off_bg, on_bg, progress),
+                lerp_hsla(off_border, on_border, progress),
+                lerp_hsla(off_thumb, on_thumb, progress),
             )
         };
 
-        // WinUI 3 thumb sizing: 12px rest -> 14px hover -> 17x14 elongated press.
-        let (thumb_w, thumb_h) = if self.disabled {
-            (12.0_f32, 12.0_f32)
+        // WinUI 3 thumb morph: 12 epx rest -> 14 epx hover -> 17×14 elongated pressed pill,
+        // scaled proportionally under Compact density and animated over 167 ms.
+        let track_w = metrics.toggle_width;
+        let track_h = metrics.toggle_height;
+        let scale = track_h / 20.0;
+        let (target_thumb_w, target_thumb_h) = if self.disabled {
+            (12.0 * scale, 12.0 * scale)
         } else if pressed {
-            (17.0_f32, 14.0_f32)
+            (17.0 * scale, 14.0 * scale)
         } else if hovered {
-            (14.0_f32, 14.0_f32)
+            (14.0 * scale, 14.0 * scale)
         } else {
-            (12.0_f32, 12.0_f32)
+            (12.0 * scale, 12.0 * scale)
         };
+        let thumb_w = animate(
+            ElementId::NamedChild(self.id.clone().into(), "thumb-width".into()),
+            target_thumb_w,
+            fast_spec,
+            window,
+            cx,
+        );
+        let thumb_h = animate(
+            ElementId::NamedChild(self.id.clone().into(), "thumb-height".into()),
+            target_thumb_h,
+            fast_spec,
+            window,
+            cx,
+        );
 
-        let track_w = 40.0_f32;
-        let track_h = 20.0_f32;
         let inset = (track_h - thumb_h) * 0.5;
         let travel = (track_w - thumb_w - inset * 2.0).max(0.0);
         let logical_x = inset + travel * progress;
@@ -235,24 +272,30 @@ impl RenderOnce for ToggleSwitch {
             logical_x
         };
 
+        let track_id = ElementId::NamedChild(self.id.clone().into(), "track".into());
+        let thumb_id = ElementId::NamedChild(self.id.clone().into(), "thumb".into());
         let track = div()
+            .id(track_id)
+            .test_support()
             .relative()
             .flex_shrink_0()
             .w(px(track_w))
             .h(px(track_h))
             .rounded_full()
-            .bg(resolve_color_role(track_bg_role, &theme))
+            .bg(track_bg)
             .border_1()
-            .border_color(resolve_color_role(track_border_role, &theme))
+            .border_color(track_border)
             .child(
                 div()
+                    .id(thumb_id)
+                    .test_support()
                     .absolute()
                     .top(px((track_h - thumb_h) * 0.5 - 1.0))
                     .left(px(physical_left - 1.0))
                     .w(px(thumb_w))
                     .h(px(thumb_h))
                     .rounded_full()
-                    .bg(resolve_color_role(thumb_role, &theme)),
+                    .bg(thumb_color),
             );
 
         let text_color = resolve_color_role(
@@ -264,9 +307,11 @@ impl RenderOnce for ToggleSwitch {
             &theme,
         );
         let state_text = if self.checked {
-            self.on_content.clone()
+            self.on_content
+                .unwrap_or_else(|| SharedString::from(strings.toggle_on.as_ref().to_owned()))
         } else {
-            self.off_content.clone()
+            self.off_content
+                .unwrap_or_else(|| SharedString::from(strings.toggle_off.as_ref().to_owned()))
         };
         let a11y_label = self
             .accessibility_label
@@ -285,7 +330,7 @@ impl RenderOnce for ToggleSwitch {
             .gap(px(12.0))
             .min_h(px(metrics.control_height))
             .px(px(2.0))
-            .rounded(px(4.0))
+            .rounded(control_radius())
             .cursor(if self.disabled {
                 gpui::CursorStyle::Arrow
             } else {
