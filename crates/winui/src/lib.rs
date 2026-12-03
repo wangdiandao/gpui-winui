@@ -55,6 +55,19 @@ pub use gpui_winui_icons::{IconCategory, IconName, IconVariant, SegoeGlyph};
 
 #[cfg(feature = "display")]
 pub use gpui_winui_components::display::{Icon, Surface, SurfaceKind, TextBlock};
+#[cfg(feature = "navigation")]
+pub use gpui_winui_components::navigation::{
+    BreadcrumbBar, BreadcrumbItem, NavigationView, NavigationViewBadge, NavigationViewEntry,
+    NavigationViewItem, NavigationViewItemHeader, NavigationViewItemSeparator,
+    NavigationViewPaneDisplayMode, Pivot, PivotItem, SelectorBar, SelectorBarItem, TabView,
+    TabViewItem, TabWidthMode,
+};
+#[cfg(feature = "overlays")]
+pub use gpui_winui_components::overlays::{
+    ContentDialog, ContentDialogButton, Flyout, FlyoutPlacement, MenuFlyout, MenuFlyoutEntry,
+    MenuFlyoutItem, MenuFlyoutSeparator, MenuFlyoutSubItem, RadioMenuFlyoutItem, TeachingTip,
+    TeachingTipPlacement, ToggleMenuFlyoutItem,
+};
 
 /// Initializes `gpui-base`, WinUI 3 theming, installed font caches, and key bindings
 /// for all enabled component families.
