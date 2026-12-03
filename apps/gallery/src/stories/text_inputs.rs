@@ -28,6 +28,8 @@ pub const ENTRY: StoryEntry = StoryEntry {
 };
 
 const CATALOG_ITEMS: &[(&str, &str, IconName)] = &[
+    ("button", "Button", IconName::Sparkle),
+    ("togglebutton", "ToggleButton", IconName::Pin),
     ("textbox", "TextBox", IconName::Edit),
     ("passwordbox", "PasswordBox", IconName::Lock),
     ("autosuggestbox", "AutoSuggestBox", IconName::Search),

@@ -1,9 +1,10 @@
 use std::{collections::HashSet, rc::Rc};
 
 use gpui::{
-    AnyElement, App, Axis, Corners, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, Pixels, RenderOnce, Role, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, canvas, div, prelude::FluentBuilder as _, px,
+    AccessibleAction, AnyElement, App, Axis, Corners, ElementId, FocusHandle,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Pixels, RenderOnce,
+    Role, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled, Window, canvas, div,
+    prelude::FluentBuilder as _, px,
 };
 use gpui_base::{Button as BaseButton, LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
@@ -650,9 +651,14 @@ fn render_nav_item(
         }
     });
     let activate_click = activate.clone();
-    let activate_key = activate;
+    let activate_key = activate.clone();
+    let activate_a11y = activate;
 
     let state_expand_key = ctx.state.clone();
+    let state_expand_a11y = ctx.state.clone();
+    let state_collapse_a11y = ctx.state.clone();
+    let key_for_expand = key.clone();
+    let key_for_collapse = key.clone();
     let focus_visual = FocusVisual::from_theme(theme);
     let corners = Corners::all(px(4.0));
     let indent = if ctx.is_top || ctx.is_compact_rail {
@@ -715,6 +721,10 @@ fn render_nav_item(
                 cx.stop_propagation();
                 activate_click(window, cx);
             })
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                activate_a11y(window, cx);
+                window.refresh();
+            })
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                 let k = event.keystroke.key.as_str();
                 if matches!(k, "enter" | "space") {
@@ -740,6 +750,25 @@ fn render_nav_item(
                     }
                 }
             });
+        if has_children {
+            row = row
+                .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                    state_expand_a11y.update(cx, |s, cx| {
+                        if s.expanded_keys.insert(key_for_expand.clone()) {
+                            cx.notify();
+                        }
+                    });
+                    window.refresh();
+                })
+                .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                    state_collapse_a11y.update(cx, |s, cx| {
+                        if s.expanded_keys.remove(&key_for_collapse) {
+                            cx.notify();
+                        }
+                    });
+                    window.refresh();
+                });
+        }
     }
 
     // Animated WinUI 3 Accent selection pill.
@@ -928,6 +957,10 @@ fn nav_chrome_icon_button(
     let corners = Corners::all(px(4.0));
     let focus_visual = FocusVisual::from_theme(theme);
 
+    let on_click = Rc::new(on_click);
+    let on_click_mouse = on_click.clone();
+    let on_click_a11y = on_click;
+
     let mut btn = BaseButton::new(id)
         .disabled(disabled)
         .track_focus(&focus)
@@ -942,10 +975,14 @@ fn nav_chrome_icon_button(
             this.cursor_pointer()
                 .hover(move |s| s.bg(hover.background))
                 .active(move |s| s.bg(pressed.background))
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    on_click_a11y(window, cx);
+                    window.refresh();
+                })
         })
         .on_click(move |_, window, cx| {
             cx.stop_propagation();
-            on_click(window, cx);
+            on_click_mouse(window, cx);
         })
         .child(Icon::new(icon).size(px(16.0)).color(rest.foreground))
         .child(focus_visual_overlay(focus, corners, focus_visual, disabled));

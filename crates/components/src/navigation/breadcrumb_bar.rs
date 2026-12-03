@@ -1,9 +1,10 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Axis, Corners, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, div, prelude::FluentBuilder as _, px,
+    AccessibleAction, AnyElement, App, Axis, Corners, ElementId, FocusHandle,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, RenderOnce, Role,
+    SharedString, StatefulInteractiveElement as _, Styled, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 use gpui_base::{Button as BaseButton, LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
@@ -225,7 +226,7 @@ impl RenderOnce for BreadcrumbBar {
             let mut menu = MenuFlyout::new((self.id.clone(), "overflow-menu"))
                 .placement(FlyoutPlacement::BottomStart)
                 .accessibility_label(overflow_label)
-                .trigger(trigger_btn);
+                .trigger_interactive(trigger_btn);
             if let Some(id) = menu_a11y_id {
                 menu = menu.accessibility_id(id);
             }
@@ -309,6 +310,8 @@ impl RenderOnce for BreadcrumbBar {
                 resolve_color_role(ColorRole::TextFillSecondary, &theme)
             };
             let on_click = self.on_item_click.clone();
+            let on_a11y_click = self.on_item_click.clone();
+            let key_a11y = key.clone();
 
             let mut btn =
                 BaseButton::new((self.id.clone(), SharedString::from(format!("item-{index}"))))
@@ -329,6 +332,11 @@ impl RenderOnce for BreadcrumbBar {
                             .hover(move |s| s.bg(hover.background).text_color(hover.foreground))
                             .active(move |s| {
                                 s.bg(pressed.background).text_color(pressed.foreground)
+                            })
+                            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                                if let Some(cb) = on_a11y_click.as_ref() {
+                                    cb(index, &key_a11y, window, cx);
+                                }
                             })
                     })
                     .on_click(move |_, window, cx| {

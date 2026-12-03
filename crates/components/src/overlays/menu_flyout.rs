@@ -1,9 +1,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, AnyElement, App, Axis, Corners, ElementId, Entity, FocusHandle,
+    AccessibleAction, Anchor, AnyElement, App, Axis, Corners, ElementId, Entity, FocusHandle,
     InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Pixels, RenderOnce,
-    Role, SharedString, StatefulInteractiveElement as _, Styled, Toggled, Window, div, px,
+    Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div, px,
 };
 use gpui_base::{
     DeferredPopover, GlobalState, LogicalStyledExt as _, Popover, PopoverState, Popup,
@@ -23,7 +23,7 @@ use super::{FlyoutPlacement, focus_visual_overlay, resolve_popup_anchor};
 type MenuClickCallback = Rc<dyn Fn(&mut Window, &mut App)>;
 type MenuToggleCallback = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type OpenChangeCallback = Rc<dyn Fn(bool, &mut Window, &mut App)>;
-type MenuTriggerBuilder = Box<dyn FnOnce(bool, &Window, &App) -> AnyElement>;
+type MenuTriggerBuilder = Box<dyn FnOnce(bool, OpenChangeCallback, &Window, &App) -> AnyElement>;
 
 /// A standard command entry inside a [`MenuFlyout`].
 pub struct MenuFlyoutItem {
@@ -499,7 +499,37 @@ impl MenuFlyout {
     /// Sets the trigger element anchored to this menu flyout.
     pub fn trigger(mut self, trigger: impl IntoElement) -> Self {
         let trigger = trigger.into_any_element();
-        self.trigger = Some(Box::new(move |_, _, _| trigger));
+        self.trigger = Some(Box::new(move |_, _, _, _| trigger));
+        self
+    }
+
+    /// Sets an interactive trigger element and automatically wires `aria_expanded` plus
+    /// `AccessibleAction::{Click, Expand, Collapse}` so headless UIA clients can open this menu.
+    pub fn trigger_interactive<T>(mut self, trigger: T) -> Self
+    where
+        T: StatefulInteractiveElement + IntoElement + 'static,
+    {
+        self.trigger = Some(Box::new(move |is_open, set_open, _, _| {
+            let on_click = set_open.clone();
+            let on_expand = set_open.clone();
+            let on_collapse = set_open;
+            trigger
+                .aria_expanded(is_open)
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    on_click(!is_open, window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                    if !is_open {
+                        on_expand(true, window, cx);
+                    }
+                })
+                .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                    if is_open {
+                        on_collapse(false, window, cx);
+                    }
+                })
+                .into_any_element()
+        }));
         self
     }
 
@@ -508,7 +538,9 @@ impl MenuFlyout {
         mut self,
         trigger: impl FnOnce(bool, &Window, &App) -> AnyElement + 'static,
     ) -> Self {
-        self.trigger = Some(Box::new(trigger));
+        self.trigger = Some(Box::new(move |is_open, _, window, cx| {
+            trigger(is_open, window, cx)
+        }));
         self
     }
 
@@ -677,7 +709,8 @@ fn render_menu_list(
                     }
                 });
                 let activate_click = activate.clone();
-                let activate_key = activate;
+                let activate_key = activate.clone();
+                let activate_a11y = activate;
                 let nav_hover = nav_state.clone();
 
                 let mut row = div()
@@ -731,6 +764,9 @@ fn render_menu_list(
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
                             activate_click(window, cx);
+                        })
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            activate_a11y(window, cx);
                         })
                         .on_key_down(move |event: &KeyDownEvent, window, cx| {
                             if matches!(event.keystroke.key.as_str(), "enter" | "space") {
@@ -789,7 +825,8 @@ fn render_menu_list(
                     }
                 });
                 let activate_click = activate.clone();
-                let activate_key = activate;
+                let activate_key = activate.clone();
+                let activate_a11y = activate;
                 let nav_hover = nav_state.clone();
 
                 let mut row = div()
@@ -841,6 +878,9 @@ fn render_menu_list(
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
                             activate_click(window, cx);
+                        })
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            activate_a11y(window, cx);
                         })
                         .on_key_down(move |event: &KeyDownEvent, window, cx| {
                             if matches!(event.keystroke.key.as_str(), "enter" | "space") {
@@ -896,7 +936,8 @@ fn render_menu_list(
                     }
                 });
                 let activate_click = activate.clone();
-                let activate_key = activate;
+                let activate_key = activate.clone();
+                let activate_a11y = activate;
                 let nav_hover = nav_state.clone();
                 let dot_color = if disabled { disabled_fg } else { fg };
 
@@ -950,6 +991,9 @@ fn render_menu_list(
                             cx.stop_propagation();
                             activate_click(window, cx);
                         })
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            activate_a11y(window, cx);
+                        })
                         .on_key_down(move |event: &KeyDownEvent, window, cx| {
                             if matches!(event.keystroke.key.as_str(), "enter" | "space") {
                                 cx.stop_propagation();
@@ -1001,9 +1045,14 @@ fn render_menu_list(
                 let nav_open_click = nav_state.clone();
                 let nav_open_hover = nav_state.clone();
                 let nav_open_key = nav_state.clone();
+                let nav_open_a11y = nav_state.clone();
+                let nav_expand_a11y = nav_state.clone();
+                let nav_collapse_a11y = nav_state.clone();
                 let sub_id_click = sub_id.clone();
                 let sub_id_hover = sub_id.clone();
                 let sub_id_key = sub_id.clone();
+                let sub_id_a11y = sub_id.clone();
+                let sub_id_expand = sub_id.clone();
 
                 let mut trigger_row = div()
                     .id(sub.id.clone())
@@ -1051,6 +1100,27 @@ fn render_menu_list(
                             cx.stop_propagation();
                             nav_open_click.update(cx, |state, cx| {
                                 if state.open_at(depth, sub_id_click.clone(), cx) {
+                                    cx.notify();
+                                }
+                            });
+                        })
+                        .on_a11y_action(AccessibleAction::Click, move |_, _, cx| {
+                            nav_open_a11y.update(cx, |state, cx| {
+                                if state.open_at(depth, sub_id_a11y.clone(), cx) {
+                                    cx.notify();
+                                }
+                            });
+                        })
+                        .on_a11y_action(AccessibleAction::Expand, move |_, _, cx| {
+                            nav_expand_a11y.update(cx, |state, cx| {
+                                if state.open_at(depth, sub_id_expand.clone(), cx) {
+                                    cx.notify();
+                                }
+                            });
+                        })
+                        .on_a11y_action(AccessibleAction::Collapse, move |_, _, cx| {
+                            nav_collapse_a11y.update(cx, |state, cx| {
+                                if state.truncate(depth, cx) {
                                     cx.notify();
                                 }
                             });
@@ -1229,11 +1299,12 @@ impl RenderOnce for MenuFlyout {
             return div().id(self.id).into_any_element();
         };
 
+        let noop_open: OpenChangeCallback = Rc::new(|_, _, _| {});
         if self.disabled {
             return div()
                 .id(self.id)
                 .test_support()
-                .child(trigger(false, window, cx))
+                .child(trigger(false, noop_open, window, cx))
                 .a11y_disabled(true)
                 .into_any_element();
         }
@@ -1241,6 +1312,31 @@ impl RenderOnce for MenuFlyout {
         let nav_state = window.use_keyed_state((self.id.clone(), "menu-nav"), cx, |_, cx| {
             MenuNavState::new(cx)
         });
+        let open_state =
+            window.use_keyed_state((self.id.clone(), "winui-menu-open"), cx, |_, _| {
+                self.default_open
+            });
+        let controlled_open = self.open;
+        let effective_open = controlled_open.unwrap_or_else(|| *open_state.read(cx));
+
+        let set_open: OpenChangeCallback = Rc::new({
+            let open_state = open_state.clone();
+            let nav_clear = nav_state.clone();
+            let on_open_change = self.on_open_change;
+            move |next_open, window, cx| {
+                if !next_open {
+                    nav_clear.update(cx, |state, _| state.clear());
+                }
+                if controlled_open.is_none() {
+                    open_state.update(cx, |open, _| *open = next_open);
+                }
+                if let Some(cb) = &on_open_change {
+                    cb(next_open, window, cx);
+                }
+                window.refresh();
+            }
+        });
+
         let menu_focus = nav_state.read(cx).menu_focus.clone();
         let anchor = resolve_popup_anchor(self.placement.to_anchor(), &theme, cx);
         let menu_id: ElementId = (self.id.clone(), "menu").into();
@@ -1251,33 +1347,18 @@ impl RenderOnce for MenuFlyout {
         let min_width = self.min_width;
         let entries = self.entries;
 
-        let mut popover = Popover::new(self.id)
+        let trigger_set_open = set_open.clone();
+        let popover_set_open = set_open;
+        let popover = Popover::new(self.id)
             .anchor(anchor)
             .offset(self.offset)
-            .default_open(self.default_open)
+            .open(effective_open)
             .overlay_closable(true)
             .track_focus(&menu_focus)
-            .trigger_with(trigger);
-
-        if let Some(open) = self.open {
-            popover = popover.open(open);
-        }
-        if let Some(on_open_change) = self.on_open_change {
-            let nav_clear = nav_state.clone();
-            popover = popover.on_open_change(move |open, window, cx| {
-                if !*open {
-                    nav_clear.update(cx, |state, _| state.clear());
-                }
-                on_open_change(*open, window, cx);
+            .trigger_with(move |is_open, window, cx| trigger(is_open, trigger_set_open, window, cx))
+            .on_open_change(move |open, window, cx| {
+                popover_set_open(*open, window, cx);
             });
-        } else {
-            let nav_clear = nav_state.clone();
-            popover = popover.on_open_change(move |open, _, cx| {
-                if !*open {
-                    nav_clear.update(cx, |state, _| state.clear());
-                }
-            });
-        }
 
         popover
             .content(

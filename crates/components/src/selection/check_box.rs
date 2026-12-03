@@ -3,8 +3,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ClickEvent, Corners, ElementId, Entity, FocusHandle, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
+    AccessibleAction, App, ClickEvent, Corners, ElementId, Entity, FocusHandle, IntoElement,
+    KeyboardClickEvent, ParentElement as _, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_winui_foundation::{
     CheckboxState, ColorRole, Direction, FocusVisual, InteractionSource, TypeRole,
@@ -262,6 +263,7 @@ impl RenderOnce for CheckBox {
             checkbox = checkbox.accessibility_id(a11y_id);
         }
         if let Some(on_change) = self.on_change {
+            let a11y_change = on_change.clone();
             checkbox = checkbox.on_change(move |base_next, event, window, cx| {
                 let next = if three_state {
                     match current_state {
@@ -274,6 +276,28 @@ impl RenderOnce for CheckBox {
                 };
                 on_change(next, event, window, cx);
             });
+            if !self.disabled {
+                checkbox =
+                    checkbox.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        let next = if three_state {
+                            match current_state {
+                                CheckboxState::Unchecked => CheckboxState::Checked,
+                                CheckboxState::Checked => CheckboxState::Indeterminate,
+                                CheckboxState::Indeterminate => CheckboxState::Unchecked,
+                            }
+                        } else {
+                            match current_state {
+                                CheckboxState::Checked => CheckboxState::Unchecked,
+                                CheckboxState::Unchecked | CheckboxState::Indeterminate => {
+                                    CheckboxState::Checked
+                                }
+                            }
+                        };
+                        let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                        a11y_change(next, &ev, window, cx);
+                        window.refresh();
+                    });
+            }
         }
 
         checkbox = attach_pointer_tracking(checkbox, pointer_state, self.disabled);

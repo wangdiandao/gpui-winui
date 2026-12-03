@@ -1,7 +1,9 @@
+use std::rc::Rc;
+
 use gpui::{
-    AnyElement, App, Corners, ElementId, FocusHandle, Hsla, InteractiveElement, IntoElement,
-    MouseButton, ParentElement, Pixels, Role, SharedString, StatefulInteractiveElement, Styled,
-    Toggled, Window, canvas, div, px,
+    AccessibleAction, AnyElement, App, Corners, ElementId, FocusHandle, Hsla, InteractiveElement,
+    IntoElement, MouseButton, ParentElement, Pixels, Role, SharedString,
+    StatefulInteractiveElement, Styled, Toggled, Window, canvas, div, px,
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_foundation::{
@@ -168,6 +170,8 @@ pub(crate) fn inline_icon_button(
     }
 
     if !disabled {
+        let on_click = Rc::new(on_click);
+        let a11y_click = on_click.clone();
         btn = btn
             .cursor_pointer()
             .hover(move |s| s.bg(hover_bg).text_color(hover_fg))
@@ -180,6 +184,10 @@ pub(crate) fn inline_icon_button(
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 on_click(window, cx);
+            })
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                a11y_click(window, cx);
+                window.refresh();
             });
     }
 

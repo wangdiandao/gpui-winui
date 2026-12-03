@@ -1,8 +1,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Axis, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce,
-    SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
+    AccessibleAction, App, Axis, ElementId, InteractiveElement as _, IntoElement,
+    ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window,
+    div, px,
 };
 use gpui_base::{LogicalStyledExt as _, Tab, Tabs};
 use gpui_winui_foundation::{
@@ -235,9 +236,17 @@ impl RenderOnce for SelectorBar {
                 tab = tab.accessibility_id(a11y_id);
             }
             if let Some(cb) = on_select {
+                let cb_a11y = cb.clone();
+                let key_a11y = key_click.clone();
                 tab = tab.on_click(move |_, window, cx| {
                     cb(&key_click, window, cx);
                 });
+                if !disabled {
+                    tab = tab.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        cb_a11y(&key_a11y, window, cx);
+                        window.refresh();
+                    });
+                }
             }
 
             if let Some(icon) = item.icon {

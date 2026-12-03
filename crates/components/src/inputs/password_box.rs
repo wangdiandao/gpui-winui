@@ -2,7 +2,8 @@ use std::rc::Rc;
 
 use gpui::{
     App, ElementId, Entity, FocusHandle, Focusable as _, InteractiveElement, IntoElement,
-    MouseButton, ParentElement, RenderOnce, Role, SharedString, Styled, Window, div, px,
+    MouseButton, ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
+    Styled, Window, div, px,
 };
 use gpui_base::{
     LogicalStyledExt as _, RoleOverride,
@@ -35,6 +36,10 @@ pub enum PasswordRevealMode {
 struct PasswordPeekState {
     revealed: bool,
     was_focused: bool,
+    synced_label: Option<SharedString>,
+    synced_id: Option<SharedString>,
+    synced_disabled: bool,
+    synced_once: bool,
 }
 
 type RevealChangeHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
@@ -160,7 +165,8 @@ impl RenderOnce for PasswordBox {
         let effective_label = self
             .accessibility_label
             .clone()
-            .or_else(|| self.header.clone());
+            .or_else(|| self.header.clone())
+            .or_else(|| Some(SharedString::new_static("Password")));
 
         let is_focused = self.state.read(cx).focus_handle(cx).is_focused(window) && !disabled;
         let peek_state =
@@ -196,6 +202,18 @@ impl RenderOnce for PasswordBox {
         let a11y_label = effective_label.clone();
         let a11y_id = self.accessibility_id.clone();
 
+        let a11y_changed = peek_state.update(cx, |peek, _| {
+            let changed = !peek.synced_once
+                || peek.synced_label != a11y_label
+                || peek.synced_id != a11y_id
+                || peek.synced_disabled != disabled;
+            peek.synced_once = true;
+            peek.synced_label = a11y_label.clone();
+            peek.synced_id = a11y_id.clone();
+            peek.synced_disabled = disabled;
+            changed
+        });
+
         self.state.update(cx, |s, cx| {
             s.set_disabled(disabled, cx);
             if s.presentation().is_masked() != should_mask {
@@ -207,13 +225,20 @@ impl RenderOnce for PasswordBox {
                 s.set_placeholder(ph.clone(), window, cx);
             }
             // CRITICAL: Never expose password value to UIA / AccessKit.
-            s.set_accessibility(
-                InputAccessibility::new(Some(Role::PasswordInput))
-                    .with_label(a11y_label)
-                    .with_placeholder(a11y_placeholder)
-                    .with_accessibility_id(a11y_id)
-                    .with_value_exposed(false),
-            );
+            if disabled {
+                s.set_accessibility(InputAccessibility::new(None).with_value_exposed(false));
+            } else {
+                s.set_accessibility(
+                    InputAccessibility::new(Some(Role::PasswordInput))
+                        .with_label(a11y_label.clone())
+                        .with_placeholder(a11y_placeholder.clone())
+                        .with_accessibility_id(a11y_id.clone())
+                        .with_value_exposed(false),
+                );
+            }
+            if a11y_changed {
+                cx.notify();
+            }
         });
 
         let (rest_fill, hover_fill) = input_surface_fills(&theme, is_focused, disabled);
@@ -279,8 +304,6 @@ impl RenderOnce for PasswordBox {
         });
 
         let mut frame = InputBase::new(self.id)
-            .role(RoleOverride::Presentational)
-            .semantic_owner(self.state.entity_id())
             .focused(is_focused)
             .disabled(disabled)
             .relative()
@@ -295,6 +318,20 @@ impl RenderOnce for PasswordBox {
             .flex_row_dir(cx)
             .items_center()
             .gap(px(6.0));
+
+        if disabled {
+            frame = frame.role(Role::PasswordInput);
+            if let Some(label) = effective_label {
+                frame = frame.accessibility_label(label);
+            }
+            if let Some(id) = self.accessibility_id {
+                frame = frame.accessibility_id(id);
+            }
+        } else {
+            frame = frame
+                .role(RoleOverride::Presentational)
+                .semantic_owner(self.state.entity_id());
+        }
 
         if let Some(handle) = self.focus_handle
             && self.state.read(cx).focus_handle(cx) != handle

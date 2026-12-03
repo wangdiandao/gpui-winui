@@ -316,6 +316,7 @@ impl RenderOnce for NumberBox {
                 if let Some(ref cb) = on_change {
                     cb(val, window, cx);
                 }
+                window.refresh();
             })
         };
 
@@ -433,6 +434,7 @@ impl RenderOnce for NumberBox {
                     up_btn = up_btn.accessibility_id(id);
                 }
                 if !disabled {
+                    let step_inc_a11y = step_inc.clone();
                     up_btn = up_btn
                         .cursor_pointer()
                         .hover(move |s| s.bg(hover_bg))
@@ -444,6 +446,9 @@ impl RenderOnce for NumberBox {
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
                             step_inc(small, window, cx);
+                        })
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            step_inc_a11y(small, window, cx);
                         });
                 }
 
@@ -463,6 +468,7 @@ impl RenderOnce for NumberBox {
                     down_btn = down_btn.accessibility_id(id);
                 }
                 if !disabled {
+                    let step_dec_a11y = step_dec.clone();
                     down_btn = down_btn
                         .cursor_pointer()
                         .hover(move |s| s.bg(hover_bg))
@@ -474,6 +480,9 @@ impl RenderOnce for NumberBox {
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
                             step_dec(-small, window, cx);
+                        })
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            step_dec_a11y(-small, window, cx);
                         });
                 }
 

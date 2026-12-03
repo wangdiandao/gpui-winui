@@ -14,10 +14,13 @@ pub use menu_flyout::{
 };
 pub use teaching_tip::{TeachingTip, TeachingTipPlacement};
 
+use std::rc::Rc;
+
 use gpui::{
-    Anchor, AnyElement, App, ClickEvent, Corners, ElementId, FocusHandle, InteractiveElement as _,
-    IntoElement, ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, Styled,
-    Window, canvas, div, prelude::FluentBuilder as _, px,
+    AccessibleAction, Anchor, AnyElement, App, ClickEvent, Corners, ElementId, FocusHandle,
+    InteractiveElement as _, IntoElement, KeyboardClickEvent, ParentElement as _, Pixels,
+    SharedString, StatefulInteractiveElement as _, Styled, Window, canvas, div,
+    prelude::FluentBuilder as _, px,
 };
 use gpui_base::{Button as BaseButton, LayoutDirection};
 use gpui_winui_foundation::{
@@ -124,6 +127,8 @@ pub(crate) fn overlay_button(
     let focus_visual = FocusVisual::from_theme(theme);
     let accessible_name = a11y_label.unwrap_or_else(|| label.clone());
 
+    let on_click = Rc::new(on_click);
+    let a11y_click = on_click.clone();
     let mut btn = BaseButton::new(id)
         .disabled(disabled)
         .track_focus(&resolved_focus)
@@ -138,8 +143,13 @@ pub(crate) fn overlay_button(
             this.cursor_pointer()
                 .hover(move |s| s.bg(hover.background).text_color(hover.foreground))
                 .active(move |s| s.bg(pressed.background).text_color(pressed.foreground))
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                    a11y_click(&ev, window, cx);
+                    window.refresh();
+                })
         })
-        .on_click(on_click)
+        .on_click(move |ev, window, cx| on_click(ev, window, cx))
         .child(text_style(div(), TypeRole::Body, window, cx).child(label))
         .child(elevation_border_overlay(rest.border, corners))
         .child(focus_visual_overlay(

@@ -249,7 +249,7 @@ impl Render for FlyoutHarness {
                             cx.notify();
                         });
                     })
-                    .trigger(
+                    .trigger_interactive(
                         BaseButton::new("flyout-trigger")
                             .accessibility_label("Open Scoped Flyout")
                             .accessibility_id("test.flyout.trigger")
@@ -323,12 +323,14 @@ fn flyout_opens_dismisses_on_escape_and_inherits_theme_scope(cx: &mut TestAppCon
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("flyout-inner-btn").is_none());
+        assert_eq!(window.find("flyout-trigger").expanded(), Some(false));
 
         // Click trigger -> opens flyout (needs extra frame for Popover anchor measurement).
         window.click("flyout-trigger", cx);
         window.render_frame(cx);
         window.render_frame(cx);
 
+        assert_eq!(window.find("flyout-trigger").expanded(), Some(true));
         assert!(window.try_find("flyout-inner-btn").is_some());
         assert_eq!(
             *observed_scope.borrow(),

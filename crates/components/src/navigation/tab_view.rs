@@ -1,9 +1,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Axis, Corners, ElementId, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window,
-    div, px,
+    AccessibleAction, AnyElement, App, Axis, Corners, ElementId, InteractiveElement as _,
+    IntoElement, KeyDownEvent, ParentElement as _, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_base::{Button as BaseButton, LogicalStyledExt as _, Tab, Tabs, TestSupportExt as _};
 use gpui_winui_foundation::{
@@ -374,9 +374,17 @@ impl RenderOnce for TabView {
                 tab = tab.accessibility_id(a11y_id);
             }
             if let Some(cb) = on_select {
+                let cb_a11y = cb.clone();
+                let key_a11y = key_select.clone();
                 tab = tab.on_click(move |_, window, cx| {
                     cb(&key_select, window, cx);
                 });
+                if !disabled {
+                    tab = tab.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        cb_a11y(&key_a11y, window, cx);
+                        window.refresh();
+                    });
+                }
             }
 
             if let Some(icon) = item.icon {
@@ -432,7 +440,9 @@ impl RenderOnce for TabView {
                 let subtle_hover = ControlColors::subtle(&theme, true, false, false);
                 let subtle_press = ControlColors::subtle(&theme, false, true, false);
                 let on_close = self.on_close_tab.clone();
+                let on_close_a11y = self.on_close_tab.clone();
                 let key_close = key.clone();
+                let key_close_a11y = key.clone();
 
                 let mut close_btn =
                     BaseButton::new((ElementId::from((self.id.clone(), "close")), key.clone()))
@@ -452,6 +462,12 @@ impl RenderOnce for TabView {
                             if let Some(cb) = on_close.as_ref() {
                                 cb(&key_close, window, cx);
                             }
+                        })
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            if let Some(cb) = on_close_a11y.as_ref() {
+                                cb(&key_close_a11y, window, cx);
+                            }
+                            window.refresh();
                         })
                         .child(Icon::new(IconName::Dismiss).size(px(10.0)))
                         .child(focus_visual_overlay(
@@ -488,6 +504,7 @@ impl RenderOnce for TabView {
             let subtle_hover = ControlColors::subtle(&theme, true, false, false);
             let subtle_press = ControlColors::subtle(&theme, false, true, false);
             let on_add = self.on_add_tab;
+            let on_add_a11y = on_add.clone();
 
             let mut btn = BaseButton::new((self.id.clone(), "add-tab"))
                 .accessibility_label(add_label)
@@ -506,6 +523,12 @@ impl RenderOnce for TabView {
                     if let Some(cb) = on_add.as_ref() {
                         cb(window, cx);
                     }
+                })
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    if let Some(cb) = on_add_a11y.as_ref() {
+                        cb(window, cx);
+                    }
+                    window.refresh();
                 })
                 .child(Icon::new(IconName::Add).size(px(14.0)))
                 .child(focus_visual_overlay(

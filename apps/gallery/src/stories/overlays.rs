@@ -3,10 +3,12 @@
 //! Every interactive control carries both a unique accessible label and a unique Windows UIA
 //! `AutomationId` (`gallery.overlays.<control>`) so `agent-desktop` never hits `AMBIGUOUS_TARGET`.
 
+use std::rc::Rc;
+
 use gpui::{
-    AnyView, App, AppContext as _, Context, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _, Styled,
-    Window, div, px,
+    AccessibleAction, AnyView, App, AppContext as _, ClickEvent, Context, InteractiveElement as _,
+    IntoElement, KeyboardClickEvent, ParentElement as _, Render, Role, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_base::{Button as BaseButton, LogicalStyledExt as _};
 use gpui_winui::{
@@ -67,7 +69,7 @@ impl Default for OverlaysStory {
     }
 }
 
-type StoryClickHandler = Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>;
+type StoryClickHandler = Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>;
 
 fn story_button(
     id: &'static str,
@@ -77,7 +79,7 @@ fn story_button(
     accent: bool,
     theme: &WinUiTheme,
     on_click: Option<StoryClickHandler>,
-) -> impl IntoElement + use<> {
+) -> BaseButton {
     let rest = if accent {
         ControlColors::accent(theme, false, false, false)
     } else {
@@ -111,7 +113,14 @@ fn story_button(
         .child(visible_text);
 
     if let Some(cb) = on_click {
-        btn = btn.on_click(move |ev, window, cx| cb(ev, window, cx));
+        let a11y_cb = cb.clone();
+        btn = btn
+            .on_click(move |ev, window, cx| cb(ev, window, cx))
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                a11y_cb(&ev, window, cx);
+                window.refresh();
+            });
     }
     btn
 }
@@ -131,7 +140,7 @@ impl Render for OverlaysStory {
             "Open ContentDialog",
             true,
             &theme,
-            Some(Box::new(cx.listener(|this, _, _, cx| {
+            Some(Rc::new(cx.listener(|this, _, _, cx| {
                 this.dialog_open = true;
                 cx.notify();
             }))),
@@ -216,7 +225,7 @@ impl Render for OverlaysStory {
                     cx.notify();
                 });
             })
-            .trigger(story_button(
+            .trigger_interactive(story_button(
                 "overlays-flyout-trigger",
                 "gallery.overlays.flyout.trigger",
                 "Open Confirmation Flyout",
@@ -247,7 +256,7 @@ impl Render for OverlaysStory {
                         "Yes, empty my cart",
                         true,
                         &flyout_theme,
-                        Some(Box::new(move |_, window, cx| {
+                        Some(Rc::new(move |_, window, cx| {
                             story_entity.update(cx, |this, cx| {
                                 this.flyout_result = SharedString::from("Confirmed: Cart emptied");
                                 this.flyout_open = false;
@@ -280,7 +289,7 @@ impl Render for OverlaysStory {
                     cx.notify();
                 });
             })
-            .trigger(story_button(
+            .trigger_interactive(story_button(
                 "overlays-menu-trigger",
                 "gallery.overlays.menu.trigger",
                 "Open Command Menu Flyout",
@@ -422,7 +431,7 @@ impl Render for OverlaysStory {
         let tip_target_change = entity.clone();
         let targeted_tip = TeachingTip::new("gallery-overlays-targeted-tip")
             .open(self.targeted_tip_open)
-            .placement(TeachingTipPlacement::Bottom)
+            .placement(TeachingTipPlacement::Top)
             .accessibility_label("Targeted Sync Teaching Tip")
             .accessibility_id("gallery.overlays.tip.targeted")
             .hero_content(
@@ -474,7 +483,7 @@ impl Render for OverlaysStory {
                 "Show Targeted TeachingTip",
                 false,
                 &theme,
-                Some(Box::new(cx.listener(|this, _, _, cx| {
+                Some(Rc::new(cx.listener(|this, _, _, cx| {
                     this.targeted_tip_open = !this.targeted_tip_open;
                     this.floating_tip_open = false;
                     cx.notify();
@@ -523,7 +532,7 @@ impl Render for OverlaysStory {
             "Show Non-Targeted TeachingTip",
             false,
             &theme,
-            Some(Box::new(cx.listener(|this, _, _, cx| {
+            Some(Rc::new(cx.listener(|this, _, _, cx| {
                 this.floating_tip_open = !this.floating_tip_open;
                 this.targeted_tip_open = false;
                 cx.notify();

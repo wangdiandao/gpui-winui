@@ -161,12 +161,12 @@ impl Render for BasicInputStory {
         div()
             .flex()
             .flex_col()
-            .gap(px(16.0))
+            .gap(px(10.0))
             .w_full()
             // 1. Buttons & HyperlinkButton
             .child(
                 Surface::card()
-                    .padding(px(16.0))
+                    .padding(px(12.0))
                     .child(
                         div()
                             .flex()
@@ -308,7 +308,7 @@ impl Render for BasicInputStory {
             // 2. RepeatButton, ToggleButton, DropDownButton, SplitButton, ToggleSplitButton
             .child(
                 Surface::card()
-                    .padding(px(16.0))
+                    .padding(px(12.0))
                     .child(
                         div()
                             .flex()
@@ -574,7 +574,7 @@ impl Render for BasicInputStory {
             // 3. CheckBox, RadioButton, RadioButtons, ToggleSwitch
             .child(
                 Surface::card()
-                    .padding(px(16.0))
+                    .padding(px(12.0))
                     .child(
                         div()
                             .flex()
@@ -784,7 +784,7 @@ impl Render for BasicInputStory {
             // 4. Slider, RatingControl, ComboBox
             .child(
                 Surface::card()
-                    .padding(px(16.0))
+                    .padding(px(12.0))
                     .child(
                         div()
                             .flex()

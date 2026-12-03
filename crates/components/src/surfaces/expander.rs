@@ -319,7 +319,9 @@ impl RenderOnce for Expander {
         {
             let next = !expanded;
             let on_key = on_change.clone();
-            let on_a11y = on_change.clone();
+            let on_a11y_click = on_change.clone();
+            let on_a11y_expand = on_change.clone();
+            let on_a11y_collapse = on_change.clone();
             header_btn = header_btn
                 .cursor_pointer()
                 .hover(move |s| s.bg(header_hover_bg))
@@ -334,7 +336,17 @@ impl RenderOnce for Expander {
                     }
                 })
                 .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                    on_a11y(next, window, cx);
+                    on_a11y_click(next, window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                    if !expanded {
+                        on_a11y_expand(true, window, cx);
+                    }
+                })
+                .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                    if expanded {
+                        on_a11y_collapse(false, window, cx);
+                    }
                 });
         }
 

@@ -180,7 +180,11 @@ fn textbox_typing_clear_button_multiline_and_disabled(cx: &mut TestAppContext) {
         let multi_snap = window.find("tb-multi");
         assert_eq!(multi_snap.role(), Some(Role::MultilineTextInput));
 
-        // Disabled TextBox marks its InputState disabled and rejects edits.
+        // Disabled TextBox exposes UIA disabled state, marks InputState disabled, and rejects edits.
+        let disabled_snap = window.find("tb-disabled");
+        assert_eq!(disabled_snap.role(), Some(Role::TextInput));
+        assert_eq!(disabled_snap.label(), Some("Disabled Input"));
+        assert_eq!(disabled_snap.disabled(), Some(true));
         assert!(disabled.read(cx).presentation().is_disabled());
         window.click("tb-disabled", cx);
         window.input("X", cx);
@@ -282,21 +286,32 @@ fn passwordbox_masks_and_never_exposes_secret_to_a11y(cx: &mut TestAppContext) {
 
         let snap = window.find("pw-peek");
         assert_eq!(snap.role(), Some(Role::PasswordInput));
+        assert_eq!(snap.label(), Some("Account Password"));
         assert_eq!(
             snap.value(),
             None,
             "PasswordBox must never expose secret text to accessibility"
         );
+        assert_eq!(window.find("pw-hidden").label(), Some("Hidden PIN"));
+        assert_eq!(window.find("pw-visible").label(), Some("Visible Token"));
         assert!(peek.read(cx).presentation().is_masked());
         assert!(hidden.read(cx).presentation().is_masked());
         assert!(!visible.read(cx).presentation().is_masked());
         assert!(window.try_find(child_id("pw-hidden", "reveal")).is_none());
 
-        // Focus and click reveal button to toggle Peek unmasking.
+        // Reveal toggle exposes checked state and flips cleanly on activation.
+        assert_eq!(
+            window.find(child_id("pw-peek", "reveal")).checked(),
+            Some(false)
+        );
         peek.update(cx, |s, cx| s.focus(window, cx));
         window.render_frame(cx);
         window.click(child_id("pw-peek", "reveal"), cx);
         assert!(!peek.read(cx).presentation().is_masked());
+        assert_eq!(
+            window.find(child_id("pw-peek", "reveal")).checked(),
+            Some(true)
+        );
 
         // Even while revealed visually, UIA value remains unexposed.
         let snap_revealed = window.find("pw-peek");
@@ -305,6 +320,10 @@ fn passwordbox_masks_and_never_exposes_secret_to_a11y(cx: &mut TestAppContext) {
         // Click reveal again to re-mask.
         window.click(child_id("pw-peek", "reveal"), cx);
         assert!(peek.read(cx).presentation().is_masked());
+        assert_eq!(
+            window.find(child_id("pw-peek", "reveal")).checked(),
+            Some(false)
+        );
     })
     .unwrap();
 }
@@ -374,7 +393,22 @@ fn autosuggestbox_selects_suggestion_and_submits_query(cx: &mut TestAppContext) 
         window.render_frame(cx);
         assert_eq!(window.find("asb").role(), Some(Role::ComboBox));
 
-        state.update(cx, |s, cx| s.focus(window, cx));
+        // Programmatic/UIA set-value while unfocused opens matching suggestion options.
+        state.update(cx, |s, cx| s.set_value("Alpha", window, cx));
+        window.render_frame(cx);
+        assert_eq!(
+            window.find("suggest-item-alpha").role(),
+            Some(Role::ListBoxOption)
+        );
+        window.click("suggest-item-alpha", cx);
+        assert_eq!(state.read(cx).value().as_ref(), "Alpha Component");
+        assert_eq!(chosen.borrow().as_deref(), Some("Alpha Component"));
+
+        // Clear and test interactive typing + keyboard Down/Enter selection.
+        state.update(cx, |s, cx| {
+            s.clean(window, cx);
+            s.focus(window, cx);
+        });
         window.render_frame(cx);
         window.input("Beta", cx);
         assert_eq!(state.read(cx).value().as_ref(), "Beta");
@@ -622,10 +656,12 @@ fn surfaces_card_expander_splitview_and_scrollviewer(cx: &mut TestAppContext) {
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
 
-        // Clickable Card toggles selected state.
+        // Clickable Card toggles both selected and checked/toggled states for UIA TogglePattern.
         assert_eq!(window.find("test-card").selected(), Some(false));
+        assert_eq!(window.find("test-card").checked(), Some(false));
         window.click("test-card", cx);
         assert_eq!(window.find("test-card").selected(), Some(true));
+        assert_eq!(window.find("test-card").checked(), Some(true));
 
         // Expander starts collapsed; body is unmounted until clicked.
         assert_eq!(window.find("exp-down").expanded(), Some(false));
