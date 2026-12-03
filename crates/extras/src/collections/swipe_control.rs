@@ -11,13 +11,16 @@ use gpui::{
 use gpui_base::TestSupportExt as _;
 use gpui_winui_components::display::{Icon, TextBlock};
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, ControlColors, Direction, TypeRole, current_winui_theme,
-    resolve_color_role,
+    A11yDisabledExt as _, ColorRole, ControlColors, Direction, EasingCurve, MotionDuration,
+    TypeRole, animate_with_status, current_winui_theme, resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
-use crate::support::{
-    apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+use crate::{
+    collections::helpers::control_radius,
+    support::{
+        apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+    },
 };
 
 type InvokeHandler = Rc<dyn Fn(&(), &mut Window, &mut App)>;
@@ -221,6 +224,7 @@ impl RenderOnce for SwipeControl {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = (*current_winui_theme(window, cx)).clone();
         let direction = theme.layout.direction;
+        let radius = control_radius();
         let row_min_h = px(theme.layout.metrics().list_item_height + 12.0);
         let card_bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &theme);
         let card_border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
@@ -385,27 +389,78 @@ impl RenderOnce for SwipeControl {
             btn.a11y_disabled(disabled)
         };
 
-        let left_strip = if is_revealed && !self.left_items.is_empty() {
+        let reveal_spec = theme
+            .motion
+            .resolve(MotionDuration::Fast, EasingCurve::FastOutSlowIn);
+        let reveal_sample = animate_with_status(
+            ElementId::Name(format!("{}-swipe-reveal", self.id).into()),
+            if is_revealed { 1.0 } else { 0.0 },
+            reveal_spec,
+            window,
+            cx,
+        );
+        let reveal_t = reveal_sample.value.clamp(0.0, 1.0);
+        let show_strips = is_revealed || reveal_sample.is_running();
+        let slide_distance = 16.0 * (1.0 - reveal_t);
+        let strip_opacity = (0.35 + 0.65 * reveal_t).clamp(0.35, 1.0);
+        let dir_sign = match direction {
+            Direction::Ltr => 1.0,
+            Direction::Rtl => -1.0,
+        };
+
+        let left_strip = if show_strips && !self.left_items.is_empty() {
+            let mut strip = row_for_direction(
+                div()
+                    .relative()
+                    .h_full()
+                    .items_stretch()
+                    .flex_shrink_0()
+                    .opacity(strip_opacity),
+                direction,
+            )
+            .children(
+                self.left_items
+                    .into_iter()
+                    .map(|item| render_action(item, "left")),
+            );
+            if slide_distance > 0.01 {
+                strip = strip.left(px(-slide_distance * dir_sign));
+            }
             Some(
-                row_for_direction(div().h_full().items_stretch().flex_shrink_0(), direction)
-                    .children(
-                        self.left_items
-                            .into_iter()
-                            .map(|item| render_action(item, "left")),
-                    ),
+                div()
+                    .h_full()
+                    .overflow_hidden()
+                    .flex_shrink_0()
+                    .child(strip),
             )
         } else {
             None
         };
 
-        let right_strip = if is_revealed && !self.right_items.is_empty() {
+        let right_strip = if show_strips && !self.right_items.is_empty() {
+            let mut strip = row_for_direction(
+                div()
+                    .relative()
+                    .h_full()
+                    .items_stretch()
+                    .flex_shrink_0()
+                    .opacity(strip_opacity),
+                direction,
+            )
+            .children(
+                self.right_items
+                    .into_iter()
+                    .map(|item| render_action(item, "right")),
+            );
+            if slide_distance > 0.01 {
+                strip = strip.left(px(slide_distance * dir_sign));
+            }
             Some(
-                row_for_direction(div().h_full().items_stretch().flex_shrink_0(), direction)
-                    .children(
-                        self.right_items
-                            .into_iter()
-                            .map(|item| render_action(item, "right")),
-                    ),
+                div()
+                    .h_full()
+                    .overflow_hidden()
+                    .flex_shrink_0()
+                    .child(strip),
             )
         } else {
             None
@@ -426,7 +481,7 @@ impl RenderOnce for SwipeControl {
         .aria_expanded(is_revealed)
         .size(px(32.0))
         .flex_shrink_0()
-        .rounded(px(4.0))
+        .rounded(radius)
         .bg(toggle_colors.background)
         .text_color(toggle_colors.foreground)
         .flex()
@@ -536,7 +591,7 @@ impl RenderOnce for SwipeControl {
         .relative()
         .w_full()
         .min_h(row_min_h)
-        .rounded(px(4.0))
+        .rounded(radius)
         .bg(card_bg)
         .border_1()
         .border_color(card_border)
@@ -569,7 +624,7 @@ impl RenderOnce for SwipeControl {
         if let Some(right_strip) = right_strip {
             root = root.child(right_strip);
         }
-        if let Some(overlay) = focus_visual_overlay(focus_visible, px(4.0), &theme) {
+        if let Some(overlay) = focus_visual_overlay(focus_visible, radius, &theme) {
             root = root.child(overlay);
         }
 

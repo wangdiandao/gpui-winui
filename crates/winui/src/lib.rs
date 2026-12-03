@@ -117,10 +117,13 @@ pub use gpui_winui_components::navigation::{
 
 #[cfg(feature = "collections")]
 pub use gpui_winui_extras::collections::{
-    DataGrid, DataGridColumn, DataGridRow, FlipView, GridView, GridViewItem, ListSelectionMode,
-    ListView, ListViewItem, PipsPager, RefreshContainer, SortDirection, SwipeControl, SwipeItem,
+    DataGrid, DataGridColumn, DataGridRow, FlipView, GridView, GridViewItem, ItemsRepeater,
+    ItemsRepeaterLayout, ItemsView, ItemsViewItem, ItemsViewSelectionMode, LinedFlowLayout,
+    ListBox, ListBoxItem, ListBoxSelectionMode, ListSelectionMode, ListView, ListViewItem,
+    PipsPager, PullDirection, RefreshContainer, RefreshVisualizer, RefreshVisualizerState,
+    SemanticZoom, SemanticZoomGroup, SortDirection, StackLayout, SwipeControl, SwipeItem,
     SwipeMode, TreeEntry, TreeEntryState, TreeEvent, TreeItem, TreeSelectionMode, TreeState,
-    TreeView,
+    TreeView, UniformGridLayout,
 };
 
 #[cfg(feature = "menus-toolbars")]

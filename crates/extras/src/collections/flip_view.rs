@@ -11,12 +11,15 @@ use gpui_base::TestSupportExt as _;
 use gpui_winui_components::display::Icon;
 use gpui_winui_foundation::{
     A11yDisabledExt as _, ColorRole, ControlColors, Direction, EasingCurve, MotionDuration,
-    MotionSpec, animate, current_winui_theme, move_roving_focus, resolve_color_role,
+    animate, animate_with_status, current_winui_theme, move_roving_focus, resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
-use crate::support::{
-    apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+use crate::{
+    collections::helpers::control_radius,
+    support::{
+        apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+    },
 };
 
 type PageChangeHandler = Rc<dyn Fn(&usize, &mut Window, &mut App)>;
@@ -209,7 +212,7 @@ impl RenderOnce for PipsPager {
                 Some(SharedString::from(format!("{id_prefix}.{suffix}"))),
             )
             .size(px(24.0))
-            .rounded(px(4.0))
+            .rounded(control_radius())
             .bg(colors.background)
             .text_color(colors.foreground)
             .flex()
@@ -243,8 +246,10 @@ impl RenderOnce for PipsPager {
             container = container.child(make_nav_btn(true));
         }
 
-        let motion_spec =
-            MotionSpec::resolve(MotionDuration::Fast, EasingCurve::FastOutSlowIn, false);
+        let radius = control_radius();
+        let motion_spec = theme
+            .motion
+            .resolve(MotionDuration::Fast, EasingCurve::FastOutSlowIn);
         let enabled_flags = vec![!self.disabled; visible_count];
 
         for (local_ix, page_ix) in (start..end).enumerate() {
@@ -291,7 +296,7 @@ impl RenderOnce for PipsPager {
             .aria_size_of_set(self.number_of_pages)
             .relative()
             .size(px(20.0))
-            .rounded(px(4.0))
+            .rounded(radius)
             .flex()
             .items_center()
             .justify_center()
@@ -358,7 +363,7 @@ impl RenderOnce for PipsPager {
                     });
             }
 
-            if let Some(overlay) = focus_visual_overlay(focus_visible, px(4.0), &theme) {
+            if let Some(overlay) = focus_visual_overlay(focus_visible, radius, &theme) {
                 pip = pip.child(overlay);
             }
 
@@ -492,6 +497,7 @@ impl RenderOnce for FlipView {
             .clone();
         let focus_visible = !self.disabled && is_keyboard_focused(&focus_handle, window);
 
+        let radius = control_radius();
         let card_bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &theme);
         let card_border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
         let id_prefix = self
@@ -539,7 +545,7 @@ impl RenderOnce for FlipView {
             .w(px(28.0))
             .h(px(36.0))
             .flex_shrink_0()
-            .rounded(px(4.0))
+            .rounded(radius)
             .bg(colors.background)
             .text_color(colors.foreground)
             .border_1()
@@ -594,7 +600,7 @@ impl RenderOnce for FlipView {
         .h(self.height)
         .px(px(8.0))
         .py(px(8.0))
-        .rounded(px(4.0))
+        .rounded(radius)
         .bg(card_bg)
         .border_1()
         .border_color(card_border)
@@ -636,6 +642,37 @@ impl RenderOnce for FlipView {
             );
         }
 
+        let slide_spec = theme
+            .motion
+            .resolve(MotionDuration::Normal, EasingCurve::FastOutSlowIn);
+        let slide_sample = animate_with_status(
+            ElementId::Name(format!("{}-flip-slide", self.id).into()),
+            active_ix as f32,
+            slide_spec,
+            window,
+            cx,
+        );
+        let slide_delta = (active_ix as f32 - slide_sample.value).clamp(-1.0, 1.0);
+        let slide_distance = 36.0;
+        let dir_sign = match direction {
+            Direction::Ltr => 1.0,
+            Direction::Rtl => -1.0,
+        };
+        let mut animated_page = div()
+            .relative()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .opacity((1.0 - slide_delta.abs() * 0.35).clamp(0.65, 1.0))
+            .children(active_page);
+        if slide_delta.abs() > 1e-4 {
+            animated_page = match self.orientation {
+                Axis::Horizontal => animated_page.left(px(slide_delta * slide_distance * dir_sign)),
+                Axis::Vertical => animated_page.top(px(slide_delta * slide_distance)),
+            };
+        }
+
         let content_slot = div()
             .flex_1()
             .min_w_0()
@@ -644,14 +681,14 @@ impl RenderOnce for FlipView {
             .flex()
             .items_center()
             .justify_center()
-            .children(active_page);
+            .child(animated_page);
 
         viewport = viewport
             .child(build_nav(true, can_prev))
             .child(content_slot)
             .child(build_nav(false, can_next));
 
-        if let Some(overlay) = focus_visual_overlay(focus_visible, px(4.0), &theme) {
+        if let Some(overlay) = focus_visual_overlay(focus_visible, radius, &theme) {
             viewport = viewport.child(overlay);
         }
 

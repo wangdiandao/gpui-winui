@@ -12,7 +12,8 @@ use gpui::{
 use gpui_base::TestSupportExt as _;
 use gpui_winui_components::display::{Icon, TextBlock};
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, Density, TypeRole, current_winui_theme, resolve_color_role,
+    A11yDisabledExt as _, ColorRole, CornerRadiusRole, Density, TypeRole, current_winui_theme,
+    resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
@@ -139,6 +140,7 @@ impl RenderOnce for SettingsCard {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = (*current_winui_theme(window, cx)).clone();
         let direction = theme.layout.direction;
+        let radius = px(CornerRadiusRole::Control.radius().unwrap_or(4.0));
         let dense = theme.layout.density == Density::Compact;
         let pad_x = px(if dense { 12.0 } else { 16.0 });
         let pad_y = px(if dense { 10.0 } else { 14.0 });
@@ -207,7 +209,7 @@ impl RenderOnce for SettingsCard {
         .min_h(min_h)
         .px(pad_x)
         .py(pad_y)
-        .rounded(px(4.0))
+        .rounded(radius)
         .bg(bg)
         .border_1()
         .border_color(border)
@@ -301,7 +303,7 @@ impl RenderOnce for SettingsCard {
             card = card.child(trailing);
         }
 
-        if let Some(overlay) = focus_visual_overlay(focus_visible, px(4.0), &theme) {
+        if let Some(overlay) = focus_visual_overlay(focus_visible, radius, &theme) {
             card = card.child(overlay);
         }
 

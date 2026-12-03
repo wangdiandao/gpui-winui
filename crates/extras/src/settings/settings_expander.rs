@@ -6,12 +6,13 @@ use std::rc::Rc;
 use gpui::{
     AccessibleAction, AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement,
     KeyDownEvent, ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement,
-    Styled, Window, div, px,
+    Styled, Transformation, Window, div, px, radians,
 };
 use gpui_base::{Collapsible, TestSupportExt as _};
 use gpui_winui_components::display::{Icon, TextBlock};
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, Density, TypeRole, current_winui_theme, resolve_color_role,
+    A11yDisabledExt as _, ColorRole, CornerRadiusRole, Density, EasingCurve, MotionDuration,
+    TypeRole, animate_with_status, current_winui_theme, resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
@@ -108,8 +109,10 @@ pub struct SettingsExpander {
     description: Option<SharedString>,
     header_icon: Option<IconName>,
     header_content: Option<AnyElement>,
+    items_header: Option<AnyElement>,
     items: Vec<SettingsExpanderItem>,
     custom_items: Vec<AnyElement>,
+    items_footer: Option<AnyElement>,
     expanded: Option<bool>,
     default_expanded: bool,
     disabled: bool,
@@ -128,8 +131,10 @@ impl SettingsExpander {
             description: None,
             header_icon: None,
             header_content: None,
+            items_header: None,
             items: Vec::new(),
             custom_items: Vec::new(),
+            items_footer: None,
             expanded: None,
             default_expanded: false,
             disabled: false,
@@ -158,6 +163,13 @@ impl SettingsExpander {
         self
     }
 
+    /// Sets an optional header slot rendered at the top of the expanded items region
+    /// (`SettingsExpander.ItemsHeader`).
+    pub fn items_header(mut self, header: impl IntoElement) -> Self {
+        self.items_header = Some(header.into_any_element());
+        self
+    }
+
     /// Appends one nested [`SettingsExpanderItem`] displayed when expanded.
     pub fn item(mut self, item: SettingsExpanderItem) -> Self {
         self.items.push(item);
@@ -173,6 +185,13 @@ impl SettingsExpander {
     /// Appends a custom nested element inside the expanded body.
     pub fn custom_item(mut self, element: impl IntoElement) -> Self {
         self.custom_items.push(element.into_any_element());
+        self
+    }
+
+    /// Sets an optional footer slot rendered at the bottom of the expanded items region
+    /// (`SettingsExpander.ItemsFooter`).
+    pub fn items_footer(mut self, footer: impl IntoElement) -> Self {
+        self.items_footer = Some(footer.into_any_element());
         self
     }
 
@@ -226,6 +245,7 @@ impl RenderOnce for SettingsExpander {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = (*current_winui_theme(window, cx)).clone();
         let direction = theme.layout.direction;
+        let radius = px(CornerRadiusRole::Control.radius().unwrap_or(4.0));
         let dense = theme.layout.density == Density::Compact;
         let pad_x = px(if dense { 12.0 } else { 16.0 });
         let pad_y = px(if dense { 10.0 } else { 14.0 });
@@ -261,6 +281,18 @@ impl RenderOnce for SettingsExpander {
         let controlled = self.expanded.is_some();
         let is_expanded = self.expanded.unwrap_or_else(|| *internal_state.read(cx));
 
+        let reveal_spec = theme
+            .motion
+            .resolve(MotionDuration::Normal, EasingCurve::FastOutSlowIn);
+        let progress = animate_with_status(
+            ElementId::Name(format!("{}-se-progress", self.id).into()),
+            if is_expanded { 1.0 } else { 0.0 },
+            reveal_spec,
+            window,
+            cx,
+        );
+        let is_open_or_animating = is_expanded || progress.is_running();
+
         let focus_handle = self.focus_handle.unwrap_or_else(|| {
             window
                 .use_keyed_state(
@@ -290,11 +322,8 @@ impl RenderOnce for SettingsExpander {
             })
         };
 
-        let chevron_icon = if is_expanded {
-            IconName::ChevronUp
-        } else {
-            IconName::ChevronDown
-        };
+        let chevron_angle = std::f32::consts::PI * progress.value.clamp(0.0, 1.0);
+        let chevron_fg = resolve_color_role(desc_role, &theme);
 
         let trigger_label = self
             .accessibility_label
@@ -333,7 +362,10 @@ impl RenderOnce for SettingsExpander {
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover_bg))
                 .active(move |s| s.bg(active_bg))
-                .on_click(move |_, window, cx| {
+                .on_click(move |event, window, cx| {
+                    if matches!(event, gpui::ClickEvent::Keyboard(_)) {
+                        return;
+                    }
                     set_click(!is_expanded, window, cx);
                 })
                 .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
@@ -385,17 +417,23 @@ impl RenderOnce for SettingsExpander {
         let chevron_box = div()
             .size(px(28.0))
             .flex_shrink_0()
-            .rounded(px(4.0))
+            .rounded(radius)
             .flex()
             .items_center()
             .justify_center()
-            .child(Icon::new(chevron_icon).size(px(14.0)).color_spec(desc_role));
+            .child(
+                gpui::svg()
+                    .data(IconName::ChevronDown.svg_bytes(false))
+                    .size(px(14.0))
+                    .text_color(chevron_fg)
+                    .with_transformation(Transformation::rotate(radians(chevron_angle))),
+            );
 
         // If header_content is present, place it beside the trigger so clicks on nested header controls
         // don't accidentally toggle the expander, while the chevron stays inside the toggle region.
         let header_row = if let Some(header_content) = self.header_content {
             header_trigger = header_trigger.child(chevron_box);
-            if let Some(overlay) = focus_visual_overlay(focus_visible, px(4.0), &theme) {
+            if let Some(overlay) = focus_visual_overlay(focus_visible, radius, &theme) {
                 header_trigger = header_trigger.child(overlay);
             }
             let mut row = row_for_direction(
@@ -408,7 +446,7 @@ impl RenderOnce for SettingsExpander {
             row
         } else {
             header_trigger = header_trigger.child(chevron_box);
-            if let Some(overlay) = focus_visual_overlay(focus_visible, px(4.0), &theme) {
+            if let Some(overlay) = focus_visual_overlay(focus_visible, radius, &theme) {
                 header_trigger = header_trigger.child(overlay);
             }
             div()
@@ -419,6 +457,21 @@ impl RenderOnce for SettingsExpander {
 
         let nested_indent = px(if dense { 44.0 } else { 52.0 });
         let mut nested_stack = div().w_full().flex().flex_col();
+
+        if let Some(items_header) = self.items_header {
+            nested_stack = nested_stack.child(
+                div()
+                    .id(ElementId::Name(format!("{}-items-header", self.id).into()))
+                    .test_support()
+                    .w_full()
+                    .bg(nested_bg)
+                    .border_t_1()
+                    .border_color(divider)
+                    .px(pad_x)
+                    .py(px(if dense { 8.0 } else { 10.0 }))
+                    .child(items_header),
+            );
+        }
 
         for item in self.items {
             let item_disabled = self.disabled || item.disabled;
@@ -564,7 +617,22 @@ impl RenderOnce for SettingsExpander {
             );
         }
 
-        let collapsible = Collapsible::new()
+        if let Some(items_footer) = self.items_footer {
+            nested_stack = nested_stack.child(
+                div()
+                    .id(ElementId::Name(format!("{}-items-footer", self.id).into()))
+                    .test_support()
+                    .w_full()
+                    .bg(nested_bg)
+                    .border_t_1()
+                    .border_color(divider)
+                    .px(pad_x)
+                    .py(px(if dense { 8.0 } else { 10.0 }))
+                    .child(items_footer),
+            );
+        }
+
+        let mut collapsible = Collapsible::new()
             .open(is_expanded)
             .w_full()
             .flex()
@@ -572,11 +640,18 @@ impl RenderOnce for SettingsExpander {
             .child(header_row)
             .content(nested_stack);
 
+        if is_open_or_animating {
+            collapsible = collapsible.reveal(
+                ElementId::Name(format!("{}-se-reveal", self.id).into()),
+                progress.value,
+            );
+        }
+
         div()
             .id(self.id)
             .test_support()
             .w_full()
-            .rounded(px(4.0))
+            .rounded(radius)
             .border_1()
             .border_color(border)
             .overflow_hidden()

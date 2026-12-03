@@ -1,5 +1,5 @@
-//! WinUI 3 `RefreshContainer` with pull/overscroll trigger, accessible Refresh action,
-//! and controlled refreshing status indicator.
+//! WinUI 3 `RefreshContainer` with pull/overscroll trigger, integrated [`RefreshVisualizer`],
+//! accessible Refresh action, and controlled refreshing status indicator.
 
 use std::rc::Rc;
 
@@ -11,23 +11,39 @@ use gpui::{
 use gpui_base::TestSupportExt as _;
 use gpui_winui_components::display::{Icon, TextBlock};
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, ControlColors, EasingCurve, MotionDuration, MotionSpec,
-    TypeRole, animate, current_winui_theme, resolve_color_role,
+    A11yDisabledExt as _, ColorRole, ControlColors, EasingCurve, MotionDuration, TypeRole, animate,
+    current_winui_strings, current_winui_theme, resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
-use crate::support::{
-    apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+use crate::{
+    collections::{
+        helpers::control_radius,
+        refresh_visualizer::{PullDirection, RefreshVisualizer, RefreshVisualizerState},
+    },
+    support::{
+        apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+    },
 };
 
 type RefreshHandler = Rc<dyn Fn(&(), &mut Window, &mut App)>;
 
-/// WinUI 3 `RefreshContainer` providing pull-to-refresh and an accessible Refresh command bar
-/// with controlled `refreshing` state feedback.
+const PULL_THRESHOLD_EPX: f32 = 48.0;
+
+#[derive(Default)]
+struct RefreshPullState {
+    accumulated_pull: f32,
+}
+
+/// WinUI 3 `RefreshContainer` providing pull-to-refresh with an integrated [`RefreshVisualizer`]
+/// circular progress ring and an accessible Refresh command bar with controlled `refreshing` state.
 #[derive(IntoElement)]
 pub struct RefreshContainer {
     id: ElementId,
     refreshing: bool,
+    pull_direction: PullDirection,
+    pull_progress: Option<f32>,
+    visualizer_state: Option<RefreshVisualizerState>,
     status_text: Option<SharedString>,
     refresh_button_label: Option<SharedString>,
     disabled: bool,
@@ -38,11 +54,14 @@ pub struct RefreshContainer {
 }
 
 impl RefreshContainer {
-    /// Creates a new [`RefreshContainer`].
+    /// Creates a new [`RefreshContainer`] with [`PullDirection::TopToBottom`].
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
             refreshing: false,
+            pull_direction: PullDirection::TopToBottom,
+            pull_progress: None,
+            visualizer_state: None,
             status_text: None,
             refresh_button_label: None,
             disabled: false,
@@ -59,13 +78,35 @@ impl RefreshContainer {
         self
     }
 
+    /// Sets the [`PullDirection`] for pull gestures and the integrated [`RefreshVisualizer`].
+    pub fn pull_direction(mut self, direction: PullDirection) -> Self {
+        self.pull_direction = direction;
+        self
+    }
+
+    /// Sets an explicit controlled pull progress (`0.0..=1.0`) for the integrated [`RefreshVisualizer`].
+    pub fn pull_progress(mut self, progress: f32) -> Self {
+        self.pull_progress = Some(if progress.is_finite() {
+            progress.clamp(0.0, 1.0)
+        } else {
+            0.0
+        });
+        self
+    }
+
+    /// Overrides the [`RefreshVisualizerState`] displayed by the integrated [`RefreshVisualizer`].
+    pub fn visualizer_state(mut self, state: RefreshVisualizerState) -> Self {
+        self.visualizer_state = Some(state);
+        self
+    }
+
     /// Sets status feedback text displayed in the refresh header bar.
     pub fn status_text(mut self, text: impl Into<SharedString>) -> Self {
         self.status_text = Some(text.into());
         self
     }
 
-    /// Overrides the accessible/visible label of the Refresh command button (defaults to `"Refresh"`).
+    /// Overrides the accessible/visible label of the Refresh command button (defaults to `WinUiStrings::refresh`).
     pub fn refresh_button_label(mut self, label: impl Into<SharedString>) -> Self {
         self.refresh_button_label = Some(label.into());
         self
@@ -116,11 +157,33 @@ impl ParentElement for RefreshContainer {
 impl RenderOnce for RefreshContainer {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = (*current_winui_theme(window, cx)).clone();
+        let strings = current_winui_strings(window, cx);
         let direction = theme.layout.direction;
+        let radius = control_radius();
         let card_bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &theme);
         let card_border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
         let divider = resolve_color_role(ColorRole::DividerStrokeDefault, &theme);
         let accent = resolve_color_role(ColorRole::AccentFillDefault, &theme);
+
+        let pull_state = window.use_keyed_state(
+            ElementId::Name(format!("{}-pull-state", self.id).into()),
+            cx,
+            |_, _| RefreshPullState::default(),
+        );
+        let internal_progress =
+            (pull_state.read(cx).accumulated_pull / PULL_THRESHOLD_EPX).clamp(0.0, 1.0);
+        let effective_pull_progress = self.pull_progress.unwrap_or(internal_progress);
+        let effective_vis_state = self.visualizer_state.unwrap_or(if self.refreshing {
+            RefreshVisualizerState::Refreshing
+        } else if effective_pull_progress >= 1.0 {
+            RefreshVisualizerState::Pending
+        } else if effective_pull_progress >= 0.3 {
+            RefreshVisualizerState::Interacting
+        } else if effective_pull_progress > 0.01 {
+            RefreshVisualizerState::Peeking
+        } else {
+            RefreshVisualizerState::Idle
+        });
 
         let id_prefix = self
             .accessibility_id
@@ -128,7 +191,7 @@ impl RenderOnce for RefreshContainer {
             .unwrap_or_else(|| SharedString::from(format!("{}", self.id)));
         let btn_label = self
             .refresh_button_label
-            .unwrap_or_else(|| SharedString::from("Refresh"));
+            .unwrap_or_else(|| SharedString::from(strings.refresh.as_ref().to_owned()));
         let status = self.status_text.unwrap_or_else(|| {
             if self.refreshing {
                 SharedString::from("Refreshing...")
@@ -164,7 +227,7 @@ impl RenderOnce for RefreshContainer {
         .relative()
         .h(px(theme.layout.metrics().control_height))
         .px(px(10.0))
-        .rounded(px(4.0))
+        .rounded(radius)
         .bg(btn_colors.background)
         .text_color(btn_colors.foreground)
         .border_1()
@@ -214,17 +277,27 @@ impl RenderOnce for RefreshContainer {
                     }
                 });
         }
-        if let Some(overlay) = focus_visual_overlay(btn_focus_visible, px(4.0), &theme) {
+        if let Some(overlay) = focus_visual_overlay(btn_focus_visible, radius, &theme) {
             refresh_btn = refresh_btn.child(overlay);
         }
 
         let bar_progress = animate(
             ElementId::Name(format!("{}-progress", self.id).into()),
             if self.refreshing { 1.0 } else { 0.0 },
-            MotionSpec::resolve(MotionDuration::Normal, EasingCurve::FastOutSlowIn, false),
+            theme
+                .motion
+                .resolve(MotionDuration::Normal, EasingCurve::FastOutSlowIn),
             window,
             cx,
         );
+
+        let visualizer =
+            RefreshVisualizer::new(ElementId::Name(format!("{}-visualizer", self.id).into()))
+                .state(effective_vis_state)
+                .pull_direction(self.pull_direction)
+                .pull_progress(effective_pull_progress)
+                .size(px(24.0))
+                .accessibility_id(SharedString::from(format!("{id_prefix}.visualizer")));
 
         let status_node = apply_a11y(
             div()
@@ -248,18 +321,21 @@ impl RenderOnce for RefreshContainer {
                 .truncate(true),
         );
 
+        let header_border = match self.pull_direction {
+            PullDirection::BottomToTop => div().border_t_1().border_color(divider),
+            _ => div().border_b_1().border_color(divider),
+        };
         let header = row_for_direction(
-            div()
+            header_border
                 .w_full()
                 .px(px(12.0))
                 .py(px(8.0))
-                .border_b_1()
-                .border_color(divider)
                 .items_center()
                 .justify_between()
                 .gap(px(10.0)),
             direction,
         )
+        .child(visualizer)
         .child(status_node)
         .child(refresh_btn.a11y_disabled(btn_disabled));
 
@@ -272,6 +348,8 @@ impl RenderOnce for RefreshContainer {
             )
         });
 
+        let content_slot = div().w_full().p(px(8.0)).children(self.child);
+
         let mut root = apply_a11y(
             div().id(self.id).test_support(),
             Role::Region,
@@ -280,27 +358,59 @@ impl RenderOnce for RefreshContainer {
             self.accessibility_id,
         )
         .w_full()
-        .rounded(px(4.0))
+        .rounded(radius)
         .bg(card_bg)
         .border_1()
         .border_color(card_border)
         .overflow_hidden()
         .flex()
-        .flex_col()
-        .child(header)
-        .children(progress_strip)
-        .child(div().w_full().p(px(8.0)).children(self.child));
+        .flex_col();
+
+        root = match self.pull_direction {
+            PullDirection::BottomToTop => root
+                .child(content_slot)
+                .children(progress_strip)
+                .child(header),
+            _ => root
+                .child(header)
+                .children(progress_strip)
+                .child(content_slot),
+        };
 
         if !btn_disabled {
             let on_wheel = self.on_refresh_requested.clone();
             let on_key = self.on_refresh_requested;
+            let pull_dir = self.pull_direction;
+            let pull_state_scroll = pull_state;
             root = root
                 .on_scroll(move |event: &ScrollEvent, window, cx| {
                     let delta = event.delta.pixel_delta(px(20.0));
-                    if delta.y >= px(48.0)
-                        && let Some(cb) = on_wheel.as_ref()
-                    {
-                        cb(&(), window, cx);
+                    let pull_delta = match pull_dir {
+                        PullDirection::TopToBottom => f32::from(delta.y),
+                        PullDirection::BottomToTop => -f32::from(delta.y),
+                        PullDirection::LeftToRight => f32::from(delta.x),
+                        PullDirection::RightToLeft => -f32::from(delta.x),
+                    };
+                    if pull_delta > 0.0 {
+                        let triggered = pull_state_scroll.update(cx, |s, _| {
+                            s.accumulated_pull =
+                                (s.accumulated_pull + pull_delta).clamp(0.0, PULL_THRESHOLD_EPX);
+                            if s.accumulated_pull >= PULL_THRESHOLD_EPX {
+                                s.accumulated_pull = 0.0;
+                                true
+                            } else {
+                                false
+                            }
+                        });
+                        if triggered && let Some(cb) = on_wheel.as_ref() {
+                            cb(&(), window, cx);
+                        }
+                        window.refresh();
+                    } else if pull_delta < 0.0 {
+                        pull_state_scroll.update(cx, |s, _| {
+                            s.accumulated_pull = (s.accumulated_pull + pull_delta).max(0.0);
+                        });
+                        window.refresh();
                     }
                 })
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
