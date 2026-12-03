@@ -8,9 +8,10 @@ use gpui::{
 };
 use gpui_base::{Button as BaseButton, LogicalStyledExt as _, Popup, TestSupportExt as _};
 use gpui_winui_foundation::{
-    ColorRole, ControlColors, Density, Direction, ElevationLevel, FocusVisual, ThemeMode,
-    ThemeScope, TypeRole, WinUiTheme, current_winui_strings, current_winui_theme,
-    elevation_shadows, resolve_color_role, text_style,
+    Backdrop, ColorRole, ControlColors, CornerRadiusRole, Density, Direction, FocusVisual,
+    MaterialContext, MaterialSurface, PopupThemeTransition, ThemeMode, ThemeScope,
+    TooltipPlacement, TypeRole, WinUiTheme, current_winui_strings, current_winui_theme,
+    resolve_color_role, system_transparency_enabled, text_style, with_popup_transition,
 };
 use gpui_winui_icons::IconName;
 
@@ -44,6 +45,15 @@ impl TeachingTipPlacement {
             Self::Bottom => Anchor::TopCenter,
             Self::Start => Anchor::RightCenter,
             Self::End => Anchor::LeftCenter,
+        }
+    }
+
+    const fn to_tooltip_placement(self) -> TooltipPlacement {
+        match self {
+            Self::Auto | Self::Top => TooltipPlacement::Top,
+            Self::Bottom => TooltipPlacement::Bottom,
+            Self::Start => TooltipPlacement::Start,
+            Self::End => TooltipPlacement::End,
         }
     }
 }
@@ -254,9 +264,18 @@ fn paint_beak(
     placement: TeachingTipPlacement,
     direction: Direction,
     theme: &WinUiTheme,
+    window: &Window,
 ) -> AnyElement {
-    let fill = resolve_color_role(ColorRole::SolidBackgroundFillTertiary, theme);
-    let stroke = resolve_color_role(ColorRole::SurfaceStrokeFlyout, theme);
+    let context = MaterialContext {
+        active_window: window.is_window_active(),
+        transparency_enabled: system_transparency_enabled(),
+        native_backdrop_supported: false,
+    };
+    let resolved = Backdrop::resolve_desktop_acrylic(theme, context);
+    let fill = resolved.fill;
+    let stroke = resolved
+        .border
+        .unwrap_or_else(|| resolve_color_role(ColorRole::SurfaceStrokeFlyout, theme));
     let physical = match (placement, direction) {
         (TeachingTipPlacement::Auto | TeachingTipPlacement::Top, _) => 0u8, // beak at bottom pointing down
         (TeachingTipPlacement::Bottom, _) => 1u8, // beak at top pointing up
@@ -334,6 +353,8 @@ impl RenderOnce for TeachingTip {
         let is_compact = theme.layout.density == Density::Compact;
         let is_rtl = theme.layout.direction == Direction::Rtl;
         let pad = px(if is_compact { 12.0 } else { 16.0 });
+        let overlay_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Overlay);
+        let control_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
         let fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
         let secondary_fg = resolve_color_role(ColorRole::TextFillSecondary, &theme);
         let focus_visual = FocusVisual::from_theme(&theme);
@@ -394,7 +415,7 @@ impl RenderOnce for TeachingTip {
                 .track_focus(&close_focus)
                 .relative()
                 .size(px(28.0))
-                .rounded(px(4.0))
+                .rounded(control_radius)
                 .bg(subtle_rest.background)
                 .text_color(subtle_rest.foreground)
                 .cursor_pointer()
@@ -415,7 +436,7 @@ impl RenderOnce for TeachingTip {
                 )
                 .child(focus_visual_overlay(
                     close_focus,
-                    Corners::all(px(4.0)),
+                    Corners::all(control_radius),
                     focus_visual,
                     false,
                 ));
@@ -538,41 +559,39 @@ impl RenderOnce for TeachingTip {
         let fire_escape = fire_close.clone();
         let fire_outside = fire_close;
 
-        let card_bg = resolve_color_role(ColorRole::SolidBackgroundFillTertiary, &theme);
-        let card_stroke = resolve_color_role(ColorRole::SurfaceStrokeFlyout, &theme);
-
-        let mut card = div()
-            .id((self.id.clone(), "surface"))
-            .test_support()
-            .role(Role::Dialog)
-            .aria_label(card_label)
-            .track_focus(&focus_handle)
-            .occlude()
-            .bg(card_bg)
-            .text_color(fg)
-            .rounded(px(8.0))
-            .min_w(px(260.0))
-            .max_w(self.max_width)
-            .overflow_hidden()
-            .border(border_w)
-            .border_color(card_stroke)
-            .shadow(elevation_shadows(ElevationLevel::Flyout, theme.mode()))
-            .flex()
-            .flex_col()
-            .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                if event.keystroke.key.as_str() == "escape" {
-                    cx.stop_propagation();
-                    fire_escape(window, cx);
-                }
-            })
-            .children(self.hero_content.map(|hero| {
-                div()
-                    .w_full()
-                    .rounded_t(px(8.0))
-                    .overflow_hidden()
-                    .child(hero)
-            }))
-            .child(body_section);
+        let mut card = MaterialSurface::desktop_acrylic(
+            div()
+                .id((self.id.clone(), "surface"))
+                .test_support()
+                .role(Role::Dialog)
+                .aria_label(card_label)
+                .track_focus(&focus_handle)
+                .occlude(),
+            &theme,
+            window,
+        )
+        .text_color(fg)
+        .rounded(overlay_radius)
+        .min_w(px(260.0))
+        .max_w(self.max_width)
+        .overflow_hidden()
+        .border(border_w)
+        .flex()
+        .flex_col()
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            if event.keystroke.key.as_str() == "escape" {
+                cx.stop_propagation();
+                fire_escape(window, cx);
+            }
+        })
+        .children(self.hero_content.map(|hero| {
+            div()
+                .w_full()
+                .rounded_t(overlay_radius)
+                .overflow_hidden()
+                .child(hero)
+        }))
+        .child(body_section);
 
         if let Some(a11y_id) = self.accessibility_id {
             card = card.accessibility_id(a11y_id);
@@ -584,7 +603,7 @@ impl RenderOnce for TeachingTip {
         }
 
         if let Some(target) = self.target {
-            let beak = paint_beak(self.placement, theme.layout.direction, &theme);
+            let beak = paint_beak(self.placement, theme.layout.direction, &theme, window);
             let combined = match (self.placement, theme.layout.direction) {
                 (TeachingTipPlacement::Auto | TeachingTipPlacement::Top, _) => div()
                     .flex()
@@ -619,7 +638,12 @@ impl RenderOnce for TeachingTip {
             };
 
             let anchor = resolve_popup_anchor(self.placement.to_anchor(), &theme, cx);
-            let inherited = ThemeScope::inherit(combined, window, cx);
+            let animated = with_popup_transition(
+                (self.id.clone(), "popup-transition"),
+                PopupThemeTransition::from_placement(self.placement.to_tooltip_placement()),
+                combined,
+            );
+            let inherited = ThemeScope::inherit(animated, window, cx);
             Popup::new(self.id, target)
                 .anchor(anchor)
                 .offset(px(8.0))
@@ -657,7 +681,12 @@ impl RenderOnce for TeachingTip {
                     ),
                 ),
             };
-            let inherited = ThemeScope::inherit(card, window, cx);
+            let animated = with_popup_transition(
+                (self.id, "popup-transition"),
+                PopupThemeTransition::new(),
+                card,
+            );
+            let inherited = ThemeScope::inherit(animated, window, cx);
             deferred(anchored().anchor(anchor).position(pos).child(inherited))
                 .with_priority(90)
                 .into_any_element()

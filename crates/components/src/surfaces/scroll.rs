@@ -1,20 +1,85 @@
-use std::rc::Rc;
+use std::{panic::Location, rc::Rc};
 
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Role,
-    ScrollHandle, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window, div,
-    px, transparent_black,
+    AnyElement, App, Bounds, ElementId, InteractiveElement, IntoElement, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, RenderOnce, Role,
+    ScrollHandle, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window,
+    canvas, div, point, px, size,
 };
 use gpui_base::{Scrollbar as BaseScrollbar, StyledExt as _};
-use gpui_winui_foundation::{ColorRole, Direction, current_winui_theme, resolve_color_role};
+use gpui_winui_foundation::{
+    ColorRole, Direction, EasingCurve, MotionDuration, MotionSpec, animate_with_status,
+    current_winui_theme, resolve_color_role,
+};
 
 pub use gpui_base::{ScrollbarAxis, ScrollbarHandle, ScrollbarMode, ScrollbarPlacement};
 
+/// Resting WinUI 3 panning indicator width (`2 epx`).
+const SCROLLBAR_INDICATOR_WIDTH: f32 = 2.0;
+/// Expanded WinUI 3 interactive track width (`12 epx`).
+const SCROLLBAR_TRACK_EXPANDED_WIDTH: f32 = 12.0;
+/// Expanded WinUI 3 interactive thumb width (`6 epx`).
+const SCROLLBAR_THUMB_EXPANDED_WIDTH: f32 = 6.0;
+
+#[derive(Default)]
+struct ScrollBarHoverState {
+    hovered: bool,
+    dragging: bool,
+}
+
+fn point_in_scrollbar_strip(
+    pos: Point<Pixels>,
+    bounds: Bounds<Pixels>,
+    axis: ScrollbarAxis,
+    placement: ScrollbarPlacement,
+    strip: Pixels,
+) -> bool {
+    if !bounds.contains(&pos) || bounds.size.width <= px(0.0) || bounds.size.height <= px(0.0) {
+        return false;
+    }
+    let hit_v = axis.has_vertical() && {
+        let on_left = matches!(
+            placement,
+            ScrollbarPlacement::BottomLeft | ScrollbarPlacement::TopLeft
+        );
+        let rect = if on_left {
+            Bounds::new(bounds.origin, size(strip, bounds.size.height))
+        } else {
+            Bounds::new(
+                point(bounds.origin.x + bounds.size.width - strip, bounds.origin.y),
+                size(strip, bounds.size.height),
+            )
+        };
+        rect.contains(&pos)
+    };
+    let hit_h = axis.has_horizontal() && {
+        let on_top = matches!(
+            placement,
+            ScrollbarPlacement::TopLeft | ScrollbarPlacement::TopRight
+        );
+        let rect = if on_top {
+            Bounds::new(bounds.origin, size(bounds.size.width, strip))
+        } else {
+            Bounds::new(
+                point(
+                    bounds.origin.x,
+                    bounds.origin.y + bounds.size.height - strip,
+                ),
+                size(bounds.size.width, strip),
+            )
+        };
+        rect.contains(&pos)
+    };
+    hit_v || hit_h
+}
+
 /// WinUI 3 auto-hiding panning indicator (`2 epx` thin bar) that smoothly expands on pointer hover
-/// into a `12 epx` interactive track with a rounded `6 epx` thumb.
+/// (`167 ms`, instant under `reduced_motion`) into a `12 epx` interactive track with a rounded
+/// `6 epx` thumb.
 #[derive(IntoElement)]
 pub struct ScrollBar {
     id: Option<ElementId>,
+    caller: &'static Location<'static>,
     axis: ScrollbarAxis,
     mode: Option<ScrollbarMode>,
     placement: Option<ScrollbarPlacement>,
@@ -26,8 +91,10 @@ impl ScrollBar {
     #[track_caller]
     pub fn new<H: ScrollbarHandle + Clone>(handle: &H) -> Self {
         let handle = handle.clone();
+        let caller = Location::caller();
         Self {
             id: None,
+            caller,
             axis: ScrollbarAxis::Both,
             mode: None,
             placement: None,
@@ -70,11 +137,29 @@ impl ScrollBar {
         self.placement = Some(placement);
         self
     }
+
+    /// Computes interpolated `(track_width, thumb_width, thumb_radius)` in logical pixels for
+    /// hover-expand `progress` in `0.0..=1.0` (`2 epx` panning indicator -> `12 epx` interactive
+    /// track with `6 epx` rounded thumb).
+    pub fn expand_metrics(progress: f32) -> (Pixels, Pixels, Pixels) {
+        let t = if progress.is_finite() {
+            progress.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let track_width = SCROLLBAR_INDICATOR_WIDTH
+            + (SCROLLBAR_TRACK_EXPANDED_WIDTH - SCROLLBAR_INDICATOR_WIDTH) * t;
+        let thumb_width = SCROLLBAR_INDICATOR_WIDTH
+            + (SCROLLBAR_THUMB_EXPANDED_WIDTH - SCROLLBAR_INDICATOR_WIDTH) * t;
+        let thumb_radius = thumb_width * 0.5;
+        (px(track_width), px(thumb_width), px(thumb_radius))
+    }
 }
 
 impl RenderOnce for ScrollBar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
+        let reduced_motion = cx.reduce_motion() || theme.motion.reduced_motion;
         let thumb_rest = resolve_color_role(ColorRole::ControlStrongFillDefault, &theme);
         let thumb_hover = resolve_color_role(ColorRole::TextFillSecondary, &theme);
         let thumb_active = resolve_color_role(ColorRole::TextFillPrimary, &theme);
@@ -87,39 +172,70 @@ impl RenderOnce for ScrollBar {
             Direction::Ltr => ScrollbarPlacement::BottomRight,
             Direction::Rtl => ScrollbarPlacement::BottomLeft,
         });
+        let axis = self.axis;
+        let bar_id = self
+            .id
+            .clone()
+            .unwrap_or(ElementId::CodeLocation(*self.caller));
+
+        let hover_state =
+            window.use_keyed_state((bar_id.clone(), "winui-scrollbar-hover"), cx, |_, _| {
+                ScrollBarHoverState::default()
+            });
+        let is_expanded = {
+            let st = hover_state.read(cx);
+            st.hovered || st.dragging
+        };
+        let expand_spec = MotionSpec::resolve(
+            MotionDuration::Fast,
+            EasingCurve::FastOutSlowIn,
+            reduced_motion,
+        );
+        let expand = animate_with_status(
+            (bar_id.clone(), "winui-scrollbar-expand"),
+            if is_expanded { 1.0 } else { 0.0 },
+            expand_spec,
+            window,
+            cx,
+        );
+        let t = expand.value.clamp(0.0, 1.0);
+        let (track_w, thumb_w, thumb_r) = Self::expand_metrics(t);
+        let thumb_inset = px(1.0 + 2.0 * t);
+        let track_bg = track_hover_bg.opacity(t);
+        let track_bd = track_border.opacity(t);
 
         let mut bar = (self.build_base)()
-            .axis(self.axis)
+            .axis(axis)
             .placement(placement)
             .styles(move |s| {
-                s.track(|t| t.bg(transparent_black()).width(px(12.0)))
-                    .track_hover(|t| {
-                        t.bg(track_hover_bg)
-                            .border_color(track_border)
-                            .width(px(12.0))
+                s.track(|tr| tr.bg(track_bg).border_color(track_bd).width(track_w))
+                    .track_hover(|tr| {
+                        tr.bg(track_bg)
+                            .border_color(track_bd)
+                            .width(track_w.max(px(SCROLLBAR_TRACK_EXPANDED_WIDTH)))
                     })
-                    .track_active(|t| {
-                        t.bg(track_hover_bg)
+                    .track_active(|tr| {
+                        tr.bg(track_hover_bg)
                             .border_color(track_border)
-                            .width(px(12.0))
+                            .width(px(SCROLLBAR_TRACK_EXPANDED_WIDTH))
                     })
-                    .thumb(|t| {
-                        t.bg(thumb_rest)
-                            .width(px(2.0))
-                            .inset(px(3.0))
-                            .radius(px(1.0))
+                    .thumb(|th| {
+                        th.bg(if t > 0.5 { thumb_hover } else { thumb_rest })
+                            .width(thumb_w)
+                            .inset(thumb_inset)
+                            .radius(thumb_r)
                             .min_length(px(32.0))
                     })
-                    .thumb_hover(|t| {
-                        t.bg(thumb_hover)
-                            .width(px(6.0))
-                            .inset(px(3.0))
-                            .radius(px(3.0))
+                    .thumb_hover(|th| {
+                        th.bg(thumb_hover)
+                            .width(thumb_w)
+                            .inset(thumb_inset)
+                            .radius(thumb_r)
                             .min_length(px(32.0))
                     })
-                    .thumb_active(|t| {
-                        t.bg(thumb_active)
-                            .width(px(6.0))
+                    .thumb_active(|th| {
+                        th.bg(thumb_active)
+                            .width(px(SCROLLBAR_THUMB_EXPANDED_WIDTH))
                             .inset(px(3.0))
                             .radius(px(3.0))
                             .min_length(px(32.0))
@@ -132,7 +248,80 @@ impl RenderOnce for ScrollBar {
         if let Some(mode) = self.mode {
             bar = bar.mode(mode);
         }
-        bar
+
+        // Non-occluding pointer observer over the 12 epx edge strip driving the smooth 167 ms
+        // WinUI 3 hover-expand transition (2 epx indicator -> 12 epx interactive track).
+        let observer = canvas(
+            |bounds, _, _| bounds,
+            move |bounds, _, window, _| {
+                let hotzone = px(SCROLLBAR_TRACK_EXPANDED_WIDTH);
+                let st_move = hover_state.clone();
+                window.on_mouse_event(move |event: &MouseMoveEvent, _, window, cx| {
+                    let over =
+                        point_in_scrollbar_strip(event.position, bounds, axis, placement, hotzone);
+                    let changed = st_move.update(cx, |st, _| {
+                        if st.hovered != over {
+                            st.hovered = over;
+                            true
+                        } else {
+                            false
+                        }
+                    });
+                    if changed {
+                        window.refresh();
+                    }
+                });
+                let st_down = hover_state.clone();
+                window.on_mouse_event(move |event: &MouseDownEvent, _, window, cx| {
+                    if event.button == MouseButton::Left
+                        && point_in_scrollbar_strip(
+                            event.position,
+                            bounds,
+                            axis,
+                            placement,
+                            hotzone,
+                        )
+                    {
+                        let changed = st_down.update(cx, |st, _| {
+                            if !st.dragging {
+                                st.dragging = true;
+                                true
+                            } else {
+                                false
+                            }
+                        });
+                        if changed {
+                            window.refresh();
+                        }
+                    }
+                });
+                let st_up = hover_state.clone();
+                window.on_mouse_event(move |event: &MouseUpEvent, _, window, cx| {
+                    if event.button == MouseButton::Left {
+                        let changed = st_up.update(cx, |st, _| {
+                            if st.dragging {
+                                st.dragging = false;
+                                true
+                            } else {
+                                false
+                            }
+                        });
+                        if changed {
+                            window.refresh();
+                        }
+                    }
+                });
+            },
+        )
+        .absolute()
+        .inset_0();
+
+        div()
+            .absolute()
+            .inset_0()
+            .child(bar)
+            .child(observer)
+            .into_any_element()
     }
 }
 

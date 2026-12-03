@@ -1,13 +1,14 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, Pixels, RenderOnce,
-    Role, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window, div, px,
+    AnyElement, App, ElementId, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
+    Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,
+    Window, div, px,
 };
-use gpui_base::StyledExt as _;
+use gpui_base::{StyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
-    ColorRole, Direction, ElevationLevel, Scrim, current_winui_theme, elevation_shadows,
-    resolve_color_role,
+    ColorRole, Direction, EasingCurve, ElevationLevel, MaterialSurface, MotionDuration, MotionSpec,
+    Scrim, animate_with_status, current_winui_theme, elevation_shadows, resolve_color_role,
 };
 
 /// Layout behavior of the secondary pane inside a WinUI 3 [`SplitView`].
@@ -143,8 +144,8 @@ impl Styled for SplitView {
 impl RenderOnce for SplitView {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
+        let reduced_motion = cx.reduce_motion() || theme.motion.reduced_motion;
         let pane_bg = resolve_color_role(ColorRole::LayerFillDefault, &theme);
-        let overlay_bg = resolve_color_role(ColorRole::SolidBackgroundFillSecondary, &theme);
         let divider = resolve_color_role(ColorRole::DividerStrokeDefault, &theme);
         let fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
 
@@ -163,8 +164,15 @@ impl RenderOnce for SplitView {
             SplitViewDisplayMode::CompactInline | SplitViewDisplayMode::CompactOverlay
         );
 
+        let pane_spec = MotionSpec::resolve(
+            MotionDuration::Normal,
+            EasingCurve::FastOutSlowIn,
+            reduced_motion,
+        );
+
         let mut root = div()
             .id(self.id.clone())
+            .test_support()
             .relative()
             .overflow_hidden()
             .w_full()
@@ -182,18 +190,27 @@ impl RenderOnce for SplitView {
         let content_host = div().flex_1().min_w_0().h_full().children(self.content);
 
         if !is_overlay_mode {
-            // Inline or CompactInline
-            let pane_width = if self.open {
-                Some(self.open_pane_length)
+            // Inline or CompactInline: smoothly animate pane width over 250 ms (instant under reduced motion).
+            let target_width = if self.open {
+                f32::from(self.open_pane_length)
             } else if is_compact_mode {
-                Some(self.compact_pane_length)
+                f32::from(self.compact_pane_length)
             } else {
-                None
+                0.0
             };
+            let animated_width = animate_with_status(
+                (self.id.clone(), "winui-split-pane-width"),
+                target_width,
+                pane_spec,
+                window,
+                cx,
+            );
 
-            let pane_host = pane_width.map(|width| {
+            let pane_host = (animated_width.value > 0.5).then(|| {
                 let mut pane = div()
-                    .w(width)
+                    .id((self.id.clone(), "pane"))
+                    .test_support()
+                    .w(px(animated_width.value))
                     .h_full()
                     .flex_shrink_0()
                     .overflow_hidden()
@@ -216,8 +233,18 @@ impl RenderOnce for SplitView {
             return root.refine_style(&self.style);
         }
 
-        // Overlay or CompactOverlay
-        if self.open {
+        // Overlay or CompactOverlay: smoothly animate slide/width + Smoke scrim fade over 250 ms.
+        let open_progress = animate_with_status(
+            (self.id.clone(), "winui-split-overlay-progress"),
+            if self.open { 1.0 } else { 0.0 },
+            pane_spec,
+            window,
+            cx,
+        );
+        let t = open_progress.value.clamp(0.0, 1.0);
+        let overlay_active = self.open || open_progress.is_running() || t > 0.001;
+
+        if overlay_active {
             // Reserve compact rail space if CompactOverlay so content doesn't jump underneath.
             let spacer = is_compact_mode.then(|| div().w(self.compact_pane_length).flex_shrink_0());
             root = if pane_on_physical_left {
@@ -226,32 +253,64 @@ impl RenderOnce for SplitView {
                 root.child(content_host).children(spacer)
             };
 
-            let mut scrim = Scrim::new((self.id.clone(), "scrim"));
-            if let Some(on_dismiss) = self.on_dismiss {
+            let mut scrim = Scrim::new((self.id.clone(), "scrim")).opacity(t);
+            let on_dismiss_escape = self.on_dismiss.clone();
+            if self.open
+                && let Some(on_dismiss) = self.on_dismiss
+            {
                 scrim = scrim.on_click(move |window, cx| on_dismiss(window, cx));
             }
             root = root.child(scrim);
 
-            let mut floating_pane = div()
-                .absolute()
-                .top_0()
-                .bottom_0()
-                .w(self.open_pane_length)
-                .overflow_hidden()
-                .bg(overlay_bg)
-                .border_color(divider)
-                .shadow(elevation_shadows(ElevationLevel::Flyout, theme.mode()))
-                .occlude()
-                .children(self.pane);
+            let (floating_width, slide_offset) = if is_compact_mode {
+                let compact = f32::from(self.compact_pane_length);
+                let open_len = f32::from(self.open_pane_length);
+                (px(compact + (open_len - compact) * t), px(0.0))
+            } else {
+                (self.open_pane_length, self.open_pane_length * (1.0 - t))
+            };
+
+            let mut floating_pane = MaterialSurface::in_app_acrylic(
+                div()
+                    .id((self.id.clone(), "pane"))
+                    .test_support()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .w(floating_width)
+                    .overflow_hidden(),
+                &theme,
+                window,
+            )
+            .rounded(px(0.0))
+            .border_0()
+            .border_color(divider)
+            .shadow(elevation_shadows(ElevationLevel::Flyout, theme.mode()))
+            .children(self.pane);
+
+            if self.open {
+                floating_pane = floating_pane.occlude();
+                if let Some(on_dismiss) = on_dismiss_escape {
+                    floating_pane =
+                        floating_pane.on_key_down(move |event: &KeyDownEvent, window, cx| {
+                            if event.keystroke.key.as_str() == "escape" {
+                                cx.stop_propagation();
+                                on_dismiss(window, cx);
+                            }
+                        });
+                }
+            }
 
             floating_pane = if pane_on_physical_left {
-                floating_pane.left_0().border_r_1()
+                floating_pane.left(-slide_offset).border_r_1()
             } else {
-                floating_pane.right_0().border_l_1()
+                floating_pane.right(-slide_offset).border_l_1()
             };
             root = root.child(floating_pane);
         } else if is_compact_mode {
             let mut rail = div()
+                .id((self.id.clone(), "pane"))
+                .test_support()
                 .w(self.compact_pane_length)
                 .h_full()
                 .flex_shrink_0()

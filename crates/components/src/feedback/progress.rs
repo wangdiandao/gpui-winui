@@ -1,14 +1,139 @@
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::{
+    f32::consts::{FRAC_PI_2, TAU},
+    sync::LazyLock,
+    time::Duration,
+};
 
 use gpui::{
-    App, BorderStyle, Bounds, Corners, Edges, ElementId, IntoElement, ParentElement, PathBuilder,
-    Pixels, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, canvas, point,
-    px, quad, size, transparent_black,
+    App, BorderStyle, Bounds, Corners, Edges, ElementId, Hsla, IntoElement, ParentElement,
+    PathBuilder, Pixels, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window,
+    canvas, point, px, quad, size, transparent_black,
 };
 use gpui_base::Progress as BaseProgress;
 use gpui_winui_foundation::{
-    ColorRole, Direction, LoopClock, current_winui_theme, is_bounds_visible, resolve_color_role,
+    ColorRole, CubicBezier, Direction, EasingCurve, KeyframeTrack, LoopClock, MotionDuration,
+    MotionKeyframe, RetargetTransition, current_winui_theme, is_bounds_visible, resolve_color_role,
 };
+
+/// Official WinUI 3 indeterminate `ProgressBar` 2-bar staggered loop period (`2000 ms`).
+const PROGRESS_BAR_PERIOD: Duration = Duration::from_millis(2000);
+
+/// Official WinUI 3 indeterminate `ProgressRing` dual-phase chase loop period (`2000 ms`).
+const PROGRESS_RING_PERIOD: Duration = Duration::from_millis(2000);
+
+struct ProgressBarIndeterminateTracks {
+    bar1_start: KeyframeTrack,
+    bar1_end: KeyframeTrack,
+    bar2_start: KeyframeTrack,
+    bar2_end: KeyframeTrack,
+}
+
+static PROGRESS_BAR_TRACKS: LazyLock<ProgressBarIndeterminateTracks> = LazyLock::new(|| {
+    let ease_accel_decel = CubicBezier {
+        x1: 0.2,
+        y1: 0.0,
+        x2: 0.8,
+        y2: 1.0,
+    };
+    let ease_stretch = CubicBezier {
+        x1: 0.0,
+        y1: 0.0,
+        x2: 0.2,
+        y2: 1.0,
+    };
+    let ease_chase = CubicBezier {
+        x1: 0.4,
+        y1: 0.0,
+        x2: 0.6,
+        y2: 1.0,
+    };
+
+    ProgressBarIndeterminateTracks {
+        // Primary bar sweeps across 0.00..0.65, stretching as it enters and narrowing on exit.
+        bar1_start: KeyframeTrack::new([
+            MotionKeyframe::linear(0.0, -0.35),
+            MotionKeyframe::new(0.15, -0.10, ease_accel_decel),
+            MotionKeyframe::new(0.65, 1.05, ease_chase),
+            MotionKeyframe::linear(1.0, 1.05),
+        ]),
+        bar1_end: KeyframeTrack::new([
+            MotionKeyframe::linear(0.0, 0.0),
+            MotionKeyframe::new(0.35, 0.72, ease_stretch),
+            MotionKeyframe::new(0.65, 1.15, ease_accel_decel),
+            MotionKeyframe::linear(1.0, 1.15),
+        ]),
+        // Secondary staggered bar enters at 0.40 while Bar 1 exits, overlapping across 0.42..0.60.
+        bar2_start: KeyframeTrack::new([
+            MotionKeyframe::linear(0.0, -0.30),
+            MotionKeyframe::linear(0.40, -0.30),
+            MotionKeyframe::new(0.65, 0.10, ease_chase),
+            MotionKeyframe::new(1.0, 1.05, ease_chase),
+        ]),
+        bar2_end: KeyframeTrack::new([
+            MotionKeyframe::linear(0.0, -0.05),
+            MotionKeyframe::linear(0.40, 0.0),
+            MotionKeyframe::new(0.78, 0.85, ease_stretch),
+            MotionKeyframe::new(1.0, 1.15, ease_accel_decel),
+        ]),
+    }
+});
+
+struct ProgressRingIndeterminateTracks {
+    tail_turns: KeyframeTrack,
+    head_turns: KeyframeTrack,
+}
+
+static PROGRESS_RING_TRACKS: LazyLock<ProgressRingIndeterminateTracks> = LazyLock::new(|| {
+    let tail_lag = CubicBezier {
+        x1: 0.4,
+        y1: 0.0,
+        x2: 0.8,
+        y2: 1.0,
+    };
+    let tail_catch_up = CubicBezier {
+        x1: 0.35,
+        y1: 0.0,
+        x2: 0.55,
+        y2: 1.0,
+    };
+    let head_smooth = CubicBezier {
+        x1: 0.4,
+        y1: 0.0,
+        x2: 0.6,
+        y2: 1.0,
+    };
+
+    // Dual-phase growing (0.0..0.5) and shrinking (0.5..1.0) sweep arc advancing
+    // exactly 2 full turns per cycle for a seamless loop wrap.
+    ProgressRingIndeterminateTracks {
+        tail_turns: KeyframeTrack::new([
+            MotionKeyframe::linear(0.0, 0.0),
+            MotionKeyframe::new(0.5, 0.35, tail_lag),
+            MotionKeyframe::new(1.0, 2.0, tail_catch_up),
+        ]),
+        head_turns: KeyframeTrack::new([
+            MotionKeyframe::linear(0.0, 0.08),
+            MotionKeyframe::new(0.5, 1.07, head_smooth),
+            MotionKeyframe::new(1.0, 2.08, head_smooth),
+        ]),
+    }
+});
+
+struct ProgressMotionState {
+    clock: LoopClock,
+    value_transition: RetargetTransition,
+    initialized: bool,
+}
+
+impl ProgressMotionState {
+    fn new(initial_value: f32) -> Self {
+        Self {
+            clock: LoopClock::default(),
+            value_transition: RetargetTransition::settled(initial_value),
+            initialized: false,
+        }
+    }
+}
 
 /// Operational state of a WinUI 3 [`ProgressBar`] or [`ProgressRing`].
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -120,6 +245,31 @@ impl ProgressBar {
         self.accessibility_id = Some(id.into());
         self
     }
+
+    /// Evaluates the WinUI 3 indeterminate 2-bar staggered chase segments as normalized
+    /// `(start, end)` intervals clamped to `0.0..=1.0` at `elapsed`.
+    ///
+    /// Under `reduced_motion`, returns a single centered static bar `[(0.32, 0.68), (0.0, 0.0)]`.
+    pub fn indeterminate_segments(elapsed: Duration, reduced_motion: bool) -> [(f32, f32); 2] {
+        if reduced_motion {
+            return [(0.32, 0.68), (0.0, 0.0)];
+        }
+        let tracks = &*PROGRESS_BAR_TRACKS;
+        let clamp_seg = |s: f32, e: f32| {
+            let start = s.clamp(0.0, 1.0);
+            let end = e.clamp(start, 1.0);
+            (start, end)
+        };
+        let bar1 = clamp_seg(
+            tracks.bar1_start.sample_loop(elapsed, PROGRESS_BAR_PERIOD),
+            tracks.bar1_end.sample_loop(elapsed, PROGRESS_BAR_PERIOD),
+        );
+        let bar2 = clamp_seg(
+            tracks.bar2_start.sample_loop(elapsed, PROGRESS_BAR_PERIOD),
+            tracks.bar2_end.sample_loop(elapsed, PROGRESS_BAR_PERIOD),
+        );
+        [bar1, bar2]
+    }
 }
 
 impl RenderOnce for ProgressBar {
@@ -148,10 +298,45 @@ impl RenderOnce for ProgressBar {
             &theme,
         );
 
-        let clock =
-            window.use_keyed_state((self.id.clone(), "winui-progress-bar-clock"), cx, |_, _| {
-                LoopClock::default()
-            });
+        let motion = window.use_keyed_state(
+            (self.id.clone(), "winui-progress-bar-motion"),
+            cx,
+            |_, _| ProgressMotionState::new(fraction),
+        );
+
+        let now = cx.background_executor().now();
+        let (displayed_fraction, value_animating) = motion.update(cx, |m, _| {
+            if !m.initialized {
+                m.initialized = true;
+                m.value_transition.snap_to(fraction);
+                return (fraction, false);
+            }
+            match state {
+                ProgressState::Determinate(_) => {
+                    if (m.value_transition.target() - fraction).abs() > 1e-4 {
+                        m.value_transition.animate_curve(
+                            fraction,
+                            MotionDuration::Normal,
+                            EasingCurve::FastOutSlowIn,
+                            now,
+                            reduced_motion,
+                        );
+                    }
+                    m.value_transition.sample(now, reduced_motion)
+                }
+                ProgressState::Paused | ProgressState::Error => {
+                    m.value_transition.snap_to(fraction);
+                    (fraction, false)
+                }
+                ProgressState::Indeterminate => {
+                    m.value_transition.snap_to(0.0);
+                    (0.0, false)
+                }
+            }
+        });
+        if value_animating && window.is_visible() {
+            window.request_animation_frame();
+        }
 
         let bar_canvas = canvas(
             |bounds, _, _| bounds,
@@ -181,40 +366,34 @@ impl RenderOnce for ProgressBar {
                     let visible = is_bounds_visible(bounds, window);
                     let now = cx.background_executor().now();
                     let elapsed =
-                        clock.update(cx, |clk, _| clk.advance(now, visible, reduced_motion));
+                        motion.update(cx, |m, _| m.clock.advance(now, visible, reduced_motion));
                     if visible && !reduced_motion {
                         window.request_animation_frame();
                     }
 
-                    let (seg_start, seg_width_frac) = if reduced_motion {
-                        (0.32_f32, 0.36_f32)
-                    } else {
-                        let cycle = (elapsed.as_secs_f32() % 1.8) / 1.8;
-                        let width_frac = 0.25 + 0.15 * (cycle * TAU).sin().abs();
-                        let travel = -width_frac + cycle * (1.0 + width_frac);
-                        (travel, width_frac)
-                    };
-
-                    let start_px = (bounds.size.width * seg_start).max(px(0.0));
-                    let end_px =
-                        (bounds.size.width * (seg_start + seg_width_frac)).min(bounds.size.width);
-                    let width_px = (end_px - start_px).max(px(0.0));
-                    if width_px > px(0.0) {
-                        let x = match direction {
-                            Direction::Ltr => bounds.origin.x + start_px,
-                            Direction::Rtl => bounds.origin.x + (bounds.size.width - end_px),
-                        };
-                        window.paint_quad(quad(
-                            Bounds::new(point(x, bar_y), size(width_px, bar_h)),
-                            radius,
-                            indicator_color,
-                            Edges::all(px(0.0)),
-                            transparent_black(),
-                            BorderStyle::Solid,
-                        ));
+                    for (seg_start, seg_end) in
+                        ProgressBar::indeterminate_segments(elapsed, reduced_motion)
+                    {
+                        let start_px = bounds.size.width * seg_start;
+                        let end_px = bounds.size.width * seg_end;
+                        let width_px = (end_px - start_px).max(px(0.0));
+                        if width_px > px(0.5) {
+                            let x = match direction {
+                                Direction::Ltr => bounds.origin.x + start_px,
+                                Direction::Rtl => bounds.origin.x + (bounds.size.width - end_px),
+                            };
+                            window.paint_quad(quad(
+                                Bounds::new(point(x, bar_y), size(width_px, bar_h)),
+                                radius,
+                                indicator_color,
+                                Edges::all(px(0.0)),
+                                transparent_black(),
+                                BorderStyle::Solid,
+                            ));
+                        }
                     }
                 } else {
-                    let fill_w = bounds.size.width * fraction;
+                    let fill_w = bounds.size.width * displayed_fraction.clamp(0.0, 1.0);
                     if fill_w > px(0.0) {
                         let x = match direction {
                             Direction::Ltr => bounds.origin.x,
@@ -340,6 +519,22 @@ impl ProgressRing {
         self.accessibility_id = Some(id.into());
         self
     }
+
+    /// Evaluates the WinUI 3 indeterminate dual-phase growing/shrinking sweep arc
+    /// as `(start_angle_radians, sweep_angle_radians)` at `elapsed`.
+    ///
+    /// Under `reduced_motion`, returns a static `35%` sweep starting at 12 o'clock (`-PI / 2`).
+    pub fn indeterminate_arc(elapsed: Duration, reduced_motion: bool) -> (f32, f32) {
+        if reduced_motion {
+            return (-FRAC_PI_2, TAU * 0.35);
+        }
+        let tracks = &*PROGRESS_RING_TRACKS;
+        let tail = tracks.tail_turns.sample_loop(elapsed, PROGRESS_RING_PERIOD);
+        let head = tracks.head_turns.sample_loop(elapsed, PROGRESS_RING_PERIOD);
+        let start_angle = -FRAC_PI_2 + (tail % 1.0) * TAU;
+        let sweep_angle = (head - tail).clamp(0.05, 0.92) * TAU;
+        (start_angle, sweep_angle)
+    }
 }
 
 fn build_arc_path(
@@ -378,6 +573,40 @@ fn build_arc_path(
     builder.build().ok()
 }
 
+fn paint_arc_round_caps(
+    bounds: Bounds<Pixels>,
+    stroke_width: Pixels,
+    start_angle: f32,
+    sweep_angle: f32,
+    color: Hsla,
+    window: &mut Window,
+) {
+    if sweep_angle <= 0.001 || sweep_angle >= TAU - 0.01 {
+        return;
+    }
+    let min_side = f32::from(bounds.size.width.min(bounds.size.height));
+    let stroke = f32::from(stroke_width);
+    let radius = (min_side - stroke) * 0.5;
+    if radius <= 0.5 || stroke <= 0.0 {
+        return;
+    }
+    let cx = f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
+    let cy = f32::from(bounds.origin.y) + f32::from(bounds.size.height) * 0.5;
+    let half = stroke * 0.5;
+    for angle in [start_angle, start_angle + sweep_angle] {
+        let px_x = cx + radius * angle.cos() - half;
+        let px_y = cy + radius * angle.sin() - half;
+        window.paint_quad(quad(
+            Bounds::new(point(px(px_x), px(px_y)), size(stroke_width, stroke_width)),
+            Corners::all(stroke_width * 0.5),
+            color,
+            Edges::all(px(0.0)),
+            transparent_black(),
+            BorderStyle::Solid,
+        ));
+    }
+}
+
 impl RenderOnce for ProgressRing {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
@@ -407,11 +636,45 @@ impl RenderOnce for ProgressRing {
             .stroke_width
             .unwrap_or_else(|| px((f32::from(self.size) * 0.1).clamp(2.0, 6.0)));
 
-        let clock = window.use_keyed_state(
-            (self.id.clone(), "winui-progress-ring-clock"),
+        let motion = window.use_keyed_state(
+            (self.id.clone(), "winui-progress-ring-motion"),
             cx,
-            |_, _| LoopClock::default(),
+            |_, _| ProgressMotionState::new(fraction),
         );
+
+        let now = cx.background_executor().now();
+        let (displayed_fraction, value_animating) = motion.update(cx, |m, _| {
+            if !m.initialized {
+                m.initialized = true;
+                m.value_transition.snap_to(fraction);
+                return (fraction, false);
+            }
+            match state {
+                ProgressState::Determinate(_) => {
+                    if (m.value_transition.target() - fraction).abs() > 1e-4 {
+                        m.value_transition.animate_curve(
+                            fraction,
+                            MotionDuration::Normal,
+                            EasingCurve::FastOutSlowIn,
+                            now,
+                            reduced_motion,
+                        );
+                    }
+                    m.value_transition.sample(now, reduced_motion)
+                }
+                ProgressState::Paused | ProgressState::Error => {
+                    m.value_transition.snap_to(fraction);
+                    (fraction, false)
+                }
+                ProgressState::Indeterminate => {
+                    m.value_transition.snap_to(0.0);
+                    (0.0, false)
+                }
+            }
+        });
+        if value_animating && window.is_visible() {
+            window.request_animation_frame();
+        }
 
         let ring_canvas = canvas(
             |bounds, _, _| bounds,
@@ -425,24 +688,25 @@ impl RenderOnce for ProgressRing {
                     let visible = is_bounds_visible(bounds, window);
                     let now = cx.background_executor().now();
                     let elapsed =
-                        clock.update(cx, |clk, _| clk.advance(now, visible, reduced_motion));
+                        motion.update(cx, |m, _| m.clock.advance(now, visible, reduced_motion));
                     if visible && !reduced_motion {
                         window.request_animation_frame();
                     }
-                    if reduced_motion {
-                        (-FRAC_PI_2, TAU * 0.35)
-                    } else {
-                        let t = elapsed.as_secs_f32();
-                        let rotation = -FRAC_PI_2 + (t * 2.2) % TAU;
-                        let sweep = TAU * (0.2 + 0.45 * (t * 1.4).sin().abs());
-                        (rotation, sweep)
-                    }
+                    ProgressRing::indeterminate_arc(elapsed, reduced_motion)
                 } else {
-                    (-FRAC_PI_2, TAU * fraction)
+                    (-FRAC_PI_2, TAU * displayed_fraction.clamp(0.0, 1.0))
                 };
 
                 if let Some(arc) = build_arc_path(bounds, stroke_width, start_angle, sweep_angle) {
                     window.paint_path(arc, indicator_color);
+                    paint_arc_round_caps(
+                        bounds,
+                        stroke_width,
+                        start_angle,
+                        sweep_angle,
+                        indicator_color,
+                        window,
+                    );
                 }
             },
         )

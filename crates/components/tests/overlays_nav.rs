@@ -21,8 +21,8 @@ use gpui_winui_components::{
     },
 };
 use gpui_winui_foundation::{
-    Density, Direction, ReduceMotionPreference, ThemeMode, ThemeScope, WinUiRoot, WinUiTheme,
-    current_winui_theme, set_reduce_motion_preference,
+    Density, Direction, ReduceMotionPreference, ThemeMode, ThemeScope, WinUiRoot, WinUiStrings,
+    WinUiTheme, current_winui_theme, set_reduce_motion_preference,
     test::{TestQueryExt as _, TestWindowExt as _},
 };
 use gpui_winui_icons::IconName;
@@ -1176,6 +1176,378 @@ fn selector_bar_and_pivot_selection_disabled_skip_and_roving_keyboard(cx: &mut T
         window.press("space", cx);
         window.render_frame(cx);
         assert_eq!(window.find_by_label("Pivot History").selected(), Some(true));
+    })
+    .unwrap();
+}
+
+// ---------------------------------------------------------------------------
+// 9. Wave 3D: ContentDialog motion, NavigationView Minimal scrim + Compact
+//    tooltips + WinUiStrings + pill glide, TabView overflow scroll buttons
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn content_dialog_entrance_exit_animation_and_reduced_motion(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        WinUiRoot::init(WinUiTheme::light(), cx);
+        set_reduce_motion_preference(ReduceMotionPreference::Allow, cx);
+    });
+
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let view_slot: Rc<RefCell<Option<Entity<DialogHarness>>>> = Rc::new(RefCell::new(None));
+    let view_slot_clone = view_slot.clone();
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, {
+                let events = events.clone();
+                move |_, cx| {
+                    let entity = cx.new(|cx| DialogHarness {
+                        trigger_focus: cx.focus_handle(),
+                        open: false,
+                        default_button: ContentDialogButton::Primary,
+                        events,
+                        high_contrast: false,
+                    });
+                    *view_slot_clone.borrow_mut() = Some(entity.clone());
+                    entity
+                }
+            })
+        })
+        .expect("open window");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let view = view_slot.borrow().clone().unwrap();
+        let trigger_focus = view.read(cx).trigger_focus.clone();
+        trigger_focus.focus(window, cx);
+        window.render_frame(cx);
+
+        // Open under normal motion: dialog mounts and animates scale (1.05 -> 1.0) + scrim fade.
+        view.update(cx, |v, cx| {
+            v.open = true;
+            cx.notify();
+        });
+        window.render_frame(cx);
+        assert_eq!(
+            window.find("test-content-dialog").role(),
+            Some(Role::Dialog)
+        );
+        // Advance several animation frames without panic.
+        for _ in 0..4 {
+            window.render_frame(cx);
+        }
+
+        // Escape dismisses dialog: modal role & focus restore immediately even while exit fades.
+        window.press("escape", cx);
+        window.render_frame(cx);
+        assert_eq!(events.borrow().as_slice(), ["close"]);
+        assert!(window.try_find("test-content-dialog").is_none());
+        assert!(trigger_focus.is_focused(window));
+        for _ in 0..4 {
+            window.render_frame(cx);
+        }
+
+        // Switch to reduced motion and verify instant open/close settlement.
+        set_reduce_motion_preference(ReduceMotionPreference::Reduce, cx);
+        view.update(cx, |v, cx| {
+            v.open = true;
+            cx.notify();
+        });
+        window.render_frame(cx);
+        assert!(window.try_find("test-content-dialog").is_some());
+        window.press("escape", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("test-content-dialog").is_none());
+        assert!(
+            window
+                .try_find(child_id("test-content-dialog", "exit-transition"))
+                .is_none()
+        );
+    })
+    .unwrap();
+}
+
+struct NavFidelityHarness {
+    mode: NavigationViewPaneDisplayMode,
+    selected: SharedString,
+    pane_changes: Rc<RefCell<Vec<bool>>>,
+}
+
+impl Render for NavFidelityHarness {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        let pane_changes = self.pane_changes.clone();
+        let strings = WinUiStrings::default()
+            .back("Zurück")
+            .open_navigation("Menü öffnen")
+            .close_navigation("Menü schließen")
+            .settings("Einstellungen");
+
+        ThemeScope::new(
+            div().size_full().child(
+                NavigationView::new("fidelity-nav")
+                    .pane_display_mode(self.mode)
+                    .is_back_button_visible(true)
+                    .is_back_enabled(true)
+                    .is_settings_visible(true)
+                    .selected_key(self.selected.clone())
+                    .accessibility_id("fidelity.nav")
+                    .item(NavigationViewItem::new("home", "Home").icon(IconName::Home))
+                    .item(NavigationViewItem::new("library", "Library").icon(IconName::Folder))
+                    .on_select(move |key, _, cx| {
+                        let key = key.clone();
+                        entity.update(cx, |this, cx| {
+                            this.selected = key;
+                            cx.notify();
+                        });
+                    })
+                    .on_pane_open_change(move |open, _, _| {
+                        pane_changes.borrow_mut().push(open);
+                    })
+                    .content(div().child(format!("View: {}", self.selected))),
+            ),
+        )
+        .strings(strings)
+    }
+}
+
+#[gpui::test]
+fn navigation_view_minimal_scrim_compact_tooltips_pill_glide_and_winui_strings(
+    cx: &mut TestAppContext,
+) {
+    cx.update(|cx| {
+        WinUiRoot::init(WinUiTheme::light(), cx);
+        set_reduce_motion_preference(ReduceMotionPreference::Allow, cx);
+    });
+
+    let pane_changes = Rc::new(RefCell::new(Vec::new()));
+    let view_slot: Rc<RefCell<Option<Entity<NavFidelityHarness>>>> = Rc::new(RefCell::new(None));
+    let view_slot_clone = view_slot.clone();
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, {
+                let pane_changes = pane_changes.clone();
+                move |_, cx| {
+                    let entity = cx.new(|_| NavFidelityHarness {
+                        mode: NavigationViewPaneDisplayMode::Left,
+                        selected: SharedString::from("home"),
+                        pane_changes,
+                    });
+                    *view_slot_clone.borrow_mut() = Some(entity.clone());
+                    entity
+                }
+            })
+        })
+        .expect("open window");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        // Localized WinUiStrings for Back, Pane Toggle, and built-in Settings footer item.
+        assert_eq!(
+            window.find(child_id("fidelity-nav", "back")).label(),
+            Some("Zurück")
+        );
+        assert_eq!(
+            window.find(child_id("fidelity-nav", "pane-toggle")).label(),
+            Some("Menü schließen")
+        );
+        assert_eq!(
+            window
+                .find(nested_id("fidelity-nav", "nav-item", "settings"))
+                .label(),
+            Some("Einstellungen")
+        );
+
+        // Switch selection across items under normal motion (exercises PointToPoint pill glide).
+        window.click(nested_id("fidelity-nav", "nav-item", "library"), cx);
+        window.render_frame(cx);
+        window.render_frame(cx);
+        assert_eq!(
+            window
+                .find(nested_id("fidelity-nav", "nav-item", "library"))
+                .selected(),
+            Some(true)
+        );
+        window.click(nested_id("fidelity-nav", "nav-item", "settings"), cx);
+        window.render_frame(cx);
+        assert_eq!(
+            window
+                .find(nested_id("fidelity-nav", "nav-item", "settings"))
+                .selected(),
+            Some(true)
+        );
+
+        // Switch to LeftMinimal -> open pane -> verify Smoke scrim renders and click dismisses it.
+        set_reduce_motion_preference(ReduceMotionPreference::Reduce, cx);
+        let view = view_slot.borrow().clone().unwrap();
+        view.update(cx, |v, cx| {
+            v.mode = NavigationViewPaneDisplayMode::LeftMinimal;
+            cx.notify();
+        });
+        window.render_frame(cx);
+        // Collapsed minimal mode has no scrim yet, toggle button reads "Menü öffnen".
+        assert!(
+            window
+                .try_find(child_id("fidelity-nav", "minimal-scrim"))
+                .is_none()
+        );
+        assert_eq!(
+            window.find(child_id("fidelity-nav", "pane-toggle")).label(),
+            Some("Menü öffnen")
+        );
+
+        // Open Minimal overlay pane -> Smoke scrim mounts with localized close label.
+        window.click(child_id("fidelity-nav", "pane-toggle"), cx);
+        window.render_frame(cx);
+        let scrim = window.find(child_id("fidelity-nav", "minimal-scrim"));
+        assert_eq!(scrim.role(), Some(Role::Button));
+        assert_eq!(scrim.label(), Some("Menü schließen"));
+
+        // Clicking the Smoke scrim dismisses the Minimal pane.
+        window.click(child_id("fidelity-nav", "minimal-scrim"), cx);
+        window.render_frame(cx);
+        assert!(
+            window
+                .try_find(child_id("fidelity-nav", "minimal-scrim"))
+                .is_none()
+        );
+        assert_eq!(pane_changes.borrow().as_slice(), [true, false]);
+
+        // Re-open Minimal pane and dismiss via Escape key.
+        window.click(child_id("fidelity-nav", "pane-toggle"), cx);
+        window.render_frame(cx);
+        assert!(
+            window
+                .try_find(child_id("fidelity-nav", "minimal-scrim"))
+                .is_some()
+        );
+        window.press("escape", cx);
+        window.render_frame(cx);
+        assert!(
+            window
+                .try_find(child_id("fidelity-nav", "minimal-scrim"))
+                .is_none()
+        );
+
+        // Switch to LeftCompact -> verify compact rail items expose ToolTips on keyboard focus.
+        view.update(cx, |v, cx| {
+            v.mode = NavigationViewPaneDisplayMode::LeftCompact;
+            cx.notify();
+        });
+        window.render_frame(cx);
+        // Click Home to focus inside compact rail, then press Down to keyboard-focus Library -> ToolTip opens.
+        window.click(nested_id("fidelity-nav", "nav-item", "home"), cx);
+        window.render_frame(cx);
+        window.press("down", cx);
+        window.render_frame(cx);
+        let compact_tip = window.find((
+            nested_id("fidelity-nav", "nav-item-tooltip", "library"),
+            "popup",
+        ));
+        assert_eq!(compact_tip.role(), Some(Role::Tooltip));
+        assert_eq!(compact_tip.label(), Some("Library"));
+    })
+    .unwrap();
+}
+
+struct TabOverflowHarness {
+    selected: SharedString,
+}
+
+impl Render for TabOverflowHarness {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        let strings = WinUiStrings::default()
+            .add_tab("Neuer Tab")
+            .close_tab("Tab schließen")
+            .backward("Zurück scrollen")
+            .forward("Weiter scrollen");
+
+        let mut tv = TabView::new("overflow-tabs")
+            .selected_key(self.selected.clone())
+            .tab_width_mode(TabWidthMode::Equal)
+            .accessibility_id("overflow.tabs")
+            .on_select(move |key, _, cx| {
+                let key = key.clone();
+                entity.update(cx, |this, cx| {
+                    this.selected = key;
+                    cx.notify();
+                });
+            })
+            .content(div().child("Body"));
+
+        for i in 1..=8 {
+            tv = tv.tab(
+                TabViewItem::new(format!("t{i}"), format!("Document {i}"))
+                    .icon(IconName::Document)
+                    .closable(true),
+            );
+        }
+
+        ThemeScope::new(div().w(px(340.0)).p(px(8.0)).child(tv)).strings(strings)
+    }
+}
+
+#[gpui::test]
+fn tab_view_overflow_scroll_buttons_and_winui_strings(cx: &mut TestAppContext) {
+    cx.update(|cx| WinUiRoot::init(WinUiTheme::light(), cx));
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, |_, cx| {
+                cx.new(|_| TabOverflowHarness {
+                    selected: SharedString::from("t1"),
+                })
+            })
+        })
+        .expect("open window");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        // Two frames so layout measurement detects overflow and mounts scroll buttons.
+        window.render_frame(cx);
+        window.render_frame(cx);
+
+        // Localized WinUiStrings on add button and close button.
+        assert_eq!(
+            window.find(child_id("overflow-tabs", "add-tab")).label(),
+            Some("Neuer Tab")
+        );
+        assert_eq!(
+            window
+                .find(nested_id("overflow-tabs", "close", "t1"))
+                .label(),
+            Some("Tab schließen Document 1")
+        );
+
+        // Overflow scroll buttons appear when 8 tabs exceed 340 epx width.
+        let left_btn = window.find(child_id("overflow-tabs", "scroll-left"));
+        let right_btn = window.find(child_id("overflow-tabs", "scroll-right"));
+        assert_eq!(left_btn.label(), Some("Zurück scrollen"));
+        assert_eq!(right_btn.label(), Some("Weiter scrollen"));
+        assert_eq!(left_btn.disabled(), Some(true));
+        assert_ne!(right_btn.disabled(), Some(true));
+
+        // Clicking scroll-right advances horizontal scroll and enables scroll-left.
+        window.click(child_id("overflow-tabs", "scroll-right"), cx);
+        window.render_frame(cx);
+        assert_ne!(
+            window
+                .find(child_id("overflow-tabs", "scroll-left"))
+                .disabled(),
+            Some(true)
+        );
+
+        // Clicking scroll-left scrolls back to the leading edge.
+        window.click(child_id("overflow-tabs", "scroll-left"), cx);
+        window.render_frame(cx);
+        assert_eq!(
+            window
+                .find(child_id("overflow-tabs", "scroll-left"))
+                .disabled(),
+            Some(true)
+        );
     })
     .unwrap();
 }

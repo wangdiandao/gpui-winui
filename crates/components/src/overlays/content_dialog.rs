@@ -10,12 +10,21 @@ use gpui_base::{
     actions::{Cancel, Confirm},
 };
 use gpui_winui_foundation::{
-    ColorRole, Direction, ElevationLevel, Scrim, ThemeMode, ThemeScope, TypeRole,
+    ColorRole, CornerRadiusRole, Direction, EasingCurve, ElevationLevel, MaterialSurface,
+    MotionDuration, RetargetTransition, Scrim, ThemeMode, ThemeScope, TypeRole,
     current_winui_strings, current_winui_theme, elevation_shadows, isolated_scroll,
     resolve_color_role, text_style,
 };
 
 use super::{OverlayButtonStyle, overlay_button};
+
+/// Official WinUI 3 `ContentDialog` entrance/exit starting scale factor (`1.05 -> 1.0`).
+const DIALOG_START_SCALE: f32 = 1.05;
+
+fn content_dialog_scale(progress: f32) -> f32 {
+    let t = progress.clamp(0.0, 1.0);
+    DIALOG_START_SCALE + (1.0 - DIALOG_START_SCALE) * t
+}
 
 type DialogActionCallback = Rc<dyn Fn(&mut Window, &mut App)>;
 type OpenChangeCallback = Rc<dyn Fn(bool, &mut Window, &mut App)>;
@@ -43,6 +52,7 @@ struct ContentDialogState {
     scroll_handle: ScrollHandle,
     was_open: bool,
     previous_focus: Option<FocusHandle>,
+    open_transition: RetargetTransition,
 }
 
 impl ContentDialogState {
@@ -55,6 +65,7 @@ impl ContentDialogState {
             scroll_handle: ScrollHandle::new(),
             was_open: false,
             previous_focus: None,
+            open_transition: RetargetTransition::settled(0.0),
         }
     }
 }
@@ -334,17 +345,44 @@ impl RenderOnce for ContentDialog {
             }
         }
 
-        if !self.open {
+        let theme = (*current_winui_theme(window, cx)).clone();
+        let reduced_motion = cx.reduce_motion() || theme.motion.reduced_motion;
+        let now = cx.background_executor().now();
+        let target_progress = if self.open { 1.0 } else { 0.0 };
+        let curve = if self.open {
+            EasingCurve::FastOutSlowIn
+        } else {
+            EasingCurve::SlowOutFastIn
+        };
+        let (progress, animating) = state.update(cx, |s, _| {
+            if (s.open_transition.target() - target_progress).abs() > 1e-4 {
+                s.open_transition.animate_curve(
+                    target_progress,
+                    MotionDuration::Normal,
+                    curve,
+                    now,
+                    reduced_motion,
+                );
+            }
+            s.open_transition.sample(now, reduced_motion)
+        });
+        if animating && window.is_visible() {
+            window.request_animation_frame();
+        }
+
+        if !self.open && (!animating || progress <= 0.001) {
             return div().into_any_element();
         }
 
-        let theme = (*current_winui_theme(window, cx)).clone();
         let strings = (*current_winui_strings(window, cx)).clone();
         let viewport = window.viewport_size();
         let is_compact = theme.layout.density == gpui_winui_foundation::Density::Compact;
         let content_pad = px(if is_compact { 16.0 } else { 24.0 });
         let footer_pad_y = px(if is_compact { 12.0 } else { 24.0 });
         let footer_pad_x = content_pad;
+        let overlay_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Overlay);
+        let dialog_scale = content_dialog_scale(progress);
+        let dialog_opacity = progress.clamp(0.0, 1.0);
 
         let top_bg = resolve_color_role(ColorRole::SolidBackgroundFillQuarternary, &theme);
         let footer_bg = resolve_color_role(ColorRole::SolidBackgroundFillBase, &theme);
@@ -406,13 +444,14 @@ impl RenderOnce for ContentDialog {
         });
 
         let mut scrim = Scrim::new((self.id.clone(), "scrim"))
+            .opacity(dialog_opacity)
             .accessibility_label(SharedString::from(strings.dismiss.as_ref().to_owned()));
         if let Some(scrim_a11y_id) =
             Self::derived_child_a11y_id(self.accessibility_id.as_ref(), "scrim")
         {
             scrim = scrim.accessibility_id(scrim_a11y_id);
         }
-        if self.close_on_backdrop_press {
+        if self.open && self.close_on_backdrop_press {
             let fire_close = fire_close.clone();
             scrim = scrim.on_click(move |window, cx| {
                 fire_close(window, cx);
@@ -522,18 +561,18 @@ impl RenderOnce for ContentDialog {
                     .child(body)
             }));
         top_area = if has_footer {
-            top_area.rounded_t(px(8.0))
+            top_area.rounded_t(overlay_radius)
         } else {
-            top_area.rounded(px(8.0))
+            top_area.rounded(overlay_radius)
         };
 
-        let surface = div()
+        let mut surface = div()
             .id((self.id.clone(), "surface"))
-            .occlude()
-            .min_w(self.min_width)
-            .max_w(self.max_width)
+            .min_w(self.min_width * dialog_scale)
+            .max_w(self.max_width * dialog_scale)
+            .opacity(dialog_opacity)
             .bg(top_bg)
-            .rounded(px(8.0))
+            .rounded(overlay_radius)
             .overflow_hidden()
             .border(border_width)
             .border_color(stroke)
@@ -544,7 +583,7 @@ impl RenderOnce for ContentDialog {
             .children(has_footer.then(|| {
                 let mut footer = div()
                     .bg(footer_bg)
-                    .rounded_b(px(8.0))
+                    .rounded_b(overlay_radius)
                     .border_t_1()
                     .border_color(divider)
                     .px(footer_pad_x)
@@ -559,6 +598,33 @@ impl RenderOnce for ContentDialog {
                 }
                 footer.children(footer_buttons)
             }));
+        if self.open {
+            surface = surface.occlude();
+        }
+
+        if !self.open {
+            // Non-interactive visual exit transition (focus already restored & modal role removed).
+            let exiting = div()
+                .id((self.id, "exit-transition"))
+                .absolute()
+                .top_0()
+                .left_0()
+                .w(viewport.width)
+                .h(viewport.height)
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(scrim)
+                .child(surface);
+            let inherited = ThemeScope::inherit(exiting, window, cx);
+            return deferred(
+                anchored()
+                    .position(point(px(0.0), px(0.0)))
+                    .child(inherited),
+            )
+            .with_priority(50)
+            .into_any_element();
+        }
 
         let dialog_label = self
             .accessibility_label

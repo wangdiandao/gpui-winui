@@ -7,7 +7,8 @@ use gpui::{
 };
 use gpui_base::{LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
-    ColorRole, FocusVisual, current_winui_strings, current_winui_theme, resolve_color_role,
+    ColorRole, CornerRadiusRole, Direction, FocusVisual, MaterialSurface, current_winui_strings,
+    current_winui_theme, resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
@@ -175,7 +176,7 @@ impl RenderOnce for InfoBar {
             .clone()
             .or_else(|| self.title.clone())
             .or_else(|| self.message.clone())
-            .unwrap_or_else(|| SharedString::new_static("Notification"));
+            .unwrap_or_else(|| SharedString::from(strings.notification.as_ref().to_owned()));
 
         let mut copy = div().flex_1().min_w_0().flex().flex_col().gap(px(2.0));
         if let Some(title) = self.title {
@@ -185,6 +186,8 @@ impl RenderOnce for InfoBar {
             copy = copy.child(TextBlock::body(message).wrap(true));
         }
 
+        let control_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
+        let is_rtl = theme.layout.direction == Direction::Rtl;
         let pad_y = px(if metrics.control_height <= 26.0 {
             8.0
         } else {
@@ -198,14 +201,19 @@ impl RenderOnce for InfoBar {
             .w_full()
             .px(px(14.0))
             .py(pad_y)
-            .rounded(px(4.0))
+            .rounded(control_radius)
             .bg(bg)
             .border_1()
             .border_color(border)
             .text_color(fg)
-            .flex_row_dir(cx)
+            .flex()
             .items_start()
             .gap(px(12.0));
+        if is_rtl {
+            bar = bar.flex_row_reverse();
+        } else {
+            bar = bar.flex_row_dir(cx);
+        }
 
         if let Some(ref a11y_id) = self.accessibility_id {
             bar = bar.accessibility_id(a11y_id.clone());
@@ -261,7 +269,7 @@ impl RenderOnce for InfoBar {
                 .justify_center()
                 .flex_shrink_0()
                 .size(px(28.0))
-                .rounded(px(4.0))
+                .rounded(control_radius)
                 .text_color(fg)
                 .hover(move |s| s.bg(close_hover_bg))
                 .active(move |s| s.bg(close_active_bg))
@@ -294,7 +302,7 @@ impl RenderOnce for InfoBar {
                     canvas(
                         |bounds, _, _| bounds,
                         move |bounds, _, window, _| {
-                            focus_visual.paint(bounds, Corners::all(px(4.0)), window);
+                            focus_visual.paint(bounds, Corners::all(control_radius), window);
                         },
                     )
                     .absolute()

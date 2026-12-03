@@ -7,11 +7,11 @@ use gpui::{
 };
 use gpui_base::{Popover, PopoverState, TestSupportExt as _};
 use gpui_winui_foundation::{
-    ColorRole, Density, MaterialSurface, ThemeScope, a11y::A11yDisabledExt as _,
-    current_winui_theme, resolve_color_role,
+    ColorRole, Density, MaterialSurface, PopupThemeTransition, ThemeScope,
+    a11y::A11yDisabledExt as _, current_winui_theme, resolve_color_role, with_popup_transition,
 };
 
-use super::resolve_popup_anchor;
+use super::{flyout_to_tooltip_placement, resolve_popup_anchor};
 
 type FlyoutTriggerBuilder = Box<dyn FnOnce(bool, OpenChangeCallback, &Window, &App) -> AnyElement>;
 type FlyoutContentBuilder =
@@ -304,6 +304,9 @@ impl RenderOnce for Flyout {
         let fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
 
         let content_id = (self.id.clone(), "surface");
+        let popup_transition_id = (self.id.clone(), "popup-transition");
+        let popup_transition =
+            PopupThemeTransition::from_placement(flyout_to_tooltip_placement(self.placement));
         let a11y_label = self.accessibility_label;
         let a11y_id = self.accessibility_id;
         let min_width = self.min_width;
@@ -367,7 +370,12 @@ impl RenderOnce for Flyout {
             let scoped_strings =
                 (*gpui_winui_foundation::current_winui_strings(window, cx)).clone();
             popover.content(move |state, window, cx| {
-                ThemeScope::new(surface_builder(state, window, cx))
+                let animated = with_popup_transition(
+                    popup_transition_id,
+                    popup_transition,
+                    surface_builder(state, window, cx),
+                );
+                ThemeScope::new(animated)
                     .theme(scoped_theme)
                     .strings(scoped_strings)
             })

@@ -1,20 +1,28 @@
-use std::{collections::HashSet, rc::Rc};
+use std::{
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
 use gpui::{
-    AccessibleAction, AnyElement, App, Axis, Corners, ElementId, FocusHandle,
-    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Pixels, RenderOnce,
-    Role, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled, Window, canvas, div,
-    prelude::FluentBuilder as _, px,
+    AccessibleAction, AnyElement, App, Axis, BorderStyle, Bounds, Corners, Edges, ElementId,
+    FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Pixels,
+    RenderOnce, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled, Window,
+    canvas, div, point, prelude::FluentBuilder as _, px, quad, size, transparent_black,
 };
 use gpui_base::{Button as BaseButton, LogicalStyledExt as _, TestSupportExt as _};
+#[cfg(feature = "feedback")]
+use gpui_winui_foundation::TooltipPlacement;
 use gpui_winui_foundation::{
-    ColorRole, ControlColors, Density, Direction, EasingCurve, ElevationLevel, FocusVisual,
-    MotionDuration, MotionSpec, ThemeMode, TypeRole, WinUiTheme, WindowWidthClass,
-    a11y::A11yDisabledExt as _, animate, current_winui_strings, current_winui_theme,
-    elevation_shadows, isolated_scroll, move_roving_focus, resolve_color_role, text_style,
+    ColorRole, ControlColors, CornerRadiusRole, Density, Direction, EasingCurve, ElevationLevel,
+    FocusVisual, MaterialSurface, MotionDuration, MotionSpec, RetargetTransition, Scrim, ThemeMode,
+    TypeRole, WinUiTheme, WindowWidthClass, a11y::A11yDisabledExt as _, animate,
+    animate_with_status, current_winui_strings, current_winui_theme, elevation_shadows,
+    isolated_scroll, move_roving_focus, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
+#[cfg(feature = "feedback")]
+use crate::feedback::ToolTip;
 use crate::{display::Icon, overlays::focus_visual_overlay};
 
 type NavSelectCallback = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
@@ -224,6 +232,11 @@ struct NavViewState {
     pane_open: Option<bool>,
     expanded_keys: HashSet<SharedString>,
     pane_scroll: ScrollHandle,
+    item_bounds: HashMap<SharedString, Bounds<Pixels>>,
+    active_pill_key: Option<SharedString>,
+    last_is_top: bool,
+    pill_pos: RetargetTransition,
+    pill_initialized: bool,
 }
 
 impl Default for NavViewState {
@@ -233,6 +246,11 @@ impl Default for NavViewState {
             pane_open: None,
             expanded_keys: HashSet::new(),
             pane_scroll: ScrollHandle::new(),
+            item_bounds: HashMap::new(),
+            active_pill_key: None,
+            last_is_top: false,
+            pill_pos: RetargetTransition::settled(0.0),
+            pill_initialized: false,
         }
     }
 }
@@ -251,6 +269,7 @@ pub struct NavigationView {
     is_back_button_visible: bool,
     is_back_enabled: bool,
     is_pane_toggle_visible: bool,
+    is_settings_visible: bool,
     pane_title: Option<SharedString>,
     selected_key: Option<SharedString>,
     items: Vec<NavigationViewEntry>,
@@ -281,6 +300,7 @@ impl NavigationView {
             is_back_button_visible: false,
             is_back_enabled: false,
             is_pane_toggle_visible: true,
+            is_settings_visible: false,
             pane_title: None,
             selected_key: None,
             items: Vec::new(),
@@ -339,6 +359,13 @@ impl NavigationView {
     /// Controls whether the hamburger pane toggle button is shown (defaults to `true`).
     pub fn is_pane_toggle_visible(mut self, visible: bool) -> Self {
         self.is_pane_toggle_visible = visible;
+        self
+    }
+
+    /// Controls whether the built-in localized `Settings` footer item (key `"settings"`,
+    /// label from [`gpui_winui_foundation::WinUiStrings::settings`]) is appended automatically.
+    pub fn is_settings_visible(mut self, visible: bool) -> Self {
+        self.is_settings_visible = visible;
         self
     }
 
@@ -537,6 +564,7 @@ fn render_badge(
 struct NavRenderCtx<'a> {
     root_id: &'a ElementId,
     selected_key: Option<&'a SharedString>,
+    effective_pill_key: Option<SharedString>,
     is_top: bool,
     is_compact_rail: bool,
     on_select: Option<NavSelectCallback>,
@@ -568,6 +596,9 @@ fn render_nav_item(
         || (!is_expanded
             && has_children
             && ctx.selected_key.is_some_and(|sel| item.contains_key(sel)));
+    if show_selected_on_parent {
+        ctx.effective_pill_key = Some(key.clone());
+    }
 
     let focus_handle = window
         .use_keyed_state(
@@ -609,26 +640,12 @@ fn render_nav_item(
     let hc_border = (theme.mode() == ThemeMode::HighContrast && show_selected_on_parent)
         .then(|| resolve_color_role(ColorRole::ControlStrokeDefault, theme));
 
-    // Animate the WinUI 3 Accent selection pill (3x16 vertical or 16x3 horizontal).
-    let pill_spec = MotionSpec::resolve(
-        MotionDuration::Fast,
-        EasingCurve::FastOutSlowIn,
-        theme.motion.reduced_motion,
-    );
-    let pill_progress = animate(
-        (
-            ElementId::from((ctx.root_id.clone(), "nav-pill")),
-            key.clone(),
-        ),
-        if show_selected_on_parent { 1.0 } else { 0.0 },
-        pill_spec,
-        window,
-        cx,
-    );
-
+    let control_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
     let a11y_label = item
         .accessibility_label
         .unwrap_or_else(|| item.label.clone());
+    #[cfg(feature = "feedback")]
+    let tooltip_label = item.label.clone();
     let on_select = ctx.on_select.clone();
     let state_for_toggle = ctx.state.clone();
     let key_for_click = key.clone();
@@ -657,10 +674,12 @@ fn render_nav_item(
     let state_expand_key = ctx.state.clone();
     let state_expand_a11y = ctx.state.clone();
     let state_collapse_a11y = ctx.state.clone();
+    let state_bounds = ctx.state.clone();
     let key_for_expand = key.clone();
     let key_for_collapse = key.clone();
+    let key_for_bounds = key.clone();
     let focus_visual = FocusVisual::from_theme(theme);
-    let corners = Corners::all(px(4.0));
+    let corners = Corners::all(control_radius);
     let indent = if ctx.is_top || ctx.is_compact_rail {
         px(0.0)
     } else {
@@ -679,7 +698,7 @@ fn render_nav_item(
         .aria_selected(show_selected_on_parent)
         .track_focus(&focus_handle)
         .h(row_height)
-        .rounded(px(4.0))
+        .rounded(control_radius)
         .bg(bg)
         .text_color(fg)
         .flex()
@@ -771,37 +790,20 @@ fn render_nav_item(
         }
     }
 
-    // Animated WinUI 3 Accent selection pill.
-    if pill_progress > 0.01 {
-        if ctx.is_top {
-            let pill_w = px(16.0 * pill_progress);
-            row = row.child(
-                div()
-                    .absolute()
-                    .bottom_0()
-                    .left_0()
-                    .right_0()
-                    .flex()
-                    .justify_center()
-                    .child(div().w(pill_w).h(px(3.0)).rounded(px(2.0)).bg(accent)),
-            );
-        } else {
-            let pill_h = px(16.0 * pill_progress);
-            let mut pill_host = div()
-                .absolute()
-                .top_0()
-                .bottom_0()
-                .flex()
-                .items_center()
-                .child(div().w(px(3.0)).h(pill_h).rounded(px(2.0)).bg(accent));
-            if is_rtl {
-                pill_host = pill_host.right(px(2.0));
-            } else {
-                pill_host = pill_host.left(px(2.0));
-            }
-            row = row.child(pill_host);
-        }
-    }
+    // Record laid-out item bounds during prepaint so the pane-level connected Accent pill
+    // can glide smoothly between items along WinUI 3's PointToPoint curve.
+    row = row.child(
+        canvas(
+            move |bounds, _, cx| {
+                state_bounds.update(cx, |s, _| {
+                    s.item_bounds.insert(key_for_bounds.clone(), bounds);
+                });
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .inset_0(),
+    );
 
     if let Some(icon) = item.icon {
         row = row.child(
@@ -841,13 +843,14 @@ fn render_nav_item(
             row = row.child(Icon::new(chevron).size(px(12.0)).color(secondary_fg));
         }
     } else if let Some(badge) = item.badge.as_ref() {
-        // In compact rail, pin a compact badge dot at top-end corner.
+        // In compact rail, pin a compact badge dot at top-end corner (RTL-aware).
         let _ = badge;
         row = row.child(
             div()
                 .absolute()
                 .top(px(6.0))
-                .right(px(6.0))
+                .when(is_rtl, |this| this.left(px(6.0)))
+                .when(!is_rtl, |this| this.right(px(6.0)))
                 .size(px(6.0))
                 .rounded(px(3.0))
                 .bg(accent),
@@ -855,13 +858,32 @@ fn render_nav_item(
     }
 
     row = row.child(focus_visual_overlay(
-        focus_handle,
+        focus_handle.clone(),
         corners,
         focus_visual,
         disabled,
     ));
 
-    let mut out = vec![row.a11y_disabled(disabled).into_any_element()];
+    #[cfg(feature = "feedback")]
+    let item_el = if ctx.is_compact_rail {
+        ToolTip::new(
+            (
+                ElementId::from((ctx.root_id.clone(), "nav-item-tooltip")),
+                key.clone(),
+            ),
+            row.a11y_disabled(disabled),
+        )
+        .text(tooltip_label)
+        .placement(TooltipPlacement::End)
+        .track_focus(&focus_handle)
+        .into_any_element()
+    } else {
+        row.a11y_disabled(disabled).into_any_element()
+    };
+    #[cfg(not(feature = "feedback"))]
+    let item_el = row.a11y_disabled(disabled).into_any_element();
+
+    let mut out = vec![item_el];
 
     if has_children && is_expanded && !is_compact_rail && !is_top {
         for child in item.children {
@@ -954,7 +976,8 @@ fn nav_chrome_icon_button(
         36.0
     });
     let width = px(40.0);
-    let corners = Corners::all(px(4.0));
+    let control_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
+    let corners = Corners::all(control_radius);
     let focus_visual = FocusVisual::from_theme(theme);
 
     let on_click = Rc::new(on_click);
@@ -968,7 +991,7 @@ fn nav_chrome_icon_button(
         .relative()
         .w(width)
         .h(height)
-        .rounded(px(4.0))
+        .rounded(control_radius)
         .bg(rest.background)
         .text_color(rest.foreground)
         .when(!disabled, |this| {
@@ -1018,12 +1041,15 @@ impl RenderOnce for NavigationView {
         let is_minimal = effective_mode == NavigationViewPaneDisplayMode::LeftMinimal;
         let is_compact_rail = !is_top && !is_pane_open && !is_minimal;
         let is_rtl = theme.layout.direction == Direction::Rtl;
+        let reduced_motion = cx.reduce_motion() || theme.motion.reduced_motion;
+        let overlay_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Overlay);
 
         let divider = resolve_color_role(ColorRole::DividerStrokeDefault, &theme);
         let pane_bg = resolve_color_role(ColorRole::SolidBackgroundFillBase, &theme);
         let layer_bg = resolve_color_role(ColorRole::LayerFillDefault, &theme);
         let fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
         let card_stroke = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
+        let accent = resolve_color_role(ColorRole::AccentFillDefault, &theme);
 
         let nav_label = self
             .accessibility_label
@@ -1068,7 +1094,7 @@ impl RenderOnce for NavigationView {
         });
 
         let state_toggle = state.clone();
-        let on_pane_change = self.on_pane_open_change;
+        let on_pane_change = self.on_pane_open_change.clone();
         let toggle_btn = (self.is_pane_toggle_visible && !is_top).then(|| {
             nav_chrome_icon_button(
                 (self.id.clone(), "pane-toggle").into(),
@@ -1092,10 +1118,24 @@ impl RenderOnce for NavigationView {
             )
         });
 
+        let mut footer_entries = self.footer_items;
+        if self.is_settings_visible {
+            let settings_label = SharedString::from(strings.settings.as_ref().to_owned());
+            let mut settings_item =
+                NavigationViewItem::new("settings", settings_label).icon(IconName::Settings);
+            if let Some(settings_a11y_id) =
+                Self::derived_id(self.accessibility_id.as_ref(), "settings")
+            {
+                settings_item = settings_item.accessibility_id(settings_a11y_id);
+            }
+            footer_entries.push(NavigationViewEntry::Item(settings_item));
+        }
+
         let mut focus_items: Vec<(FocusHandle, bool)> = Vec::new();
         let mut render_ctx = NavRenderCtx {
             root_id: &self.id,
             selected_key: self.selected_key.as_ref(),
+            effective_pill_key: None,
             is_top,
             is_compact_rail,
             on_select: self.on_select,
@@ -1105,13 +1145,103 @@ impl RenderOnce for NavigationView {
         };
 
         let primary_elements = render_nav_entries(self.items, &mut render_ctx, window, cx);
-        let footer_elements = render_nav_entries(self.footer_items, &mut render_ctx, window, cx);
+        let footer_elements = render_nav_entries(footer_entries, &mut render_ctx, window, cx);
+        let effective_pill_key = render_ctx.effective_pill_key;
         let has_footer = !footer_elements.is_empty();
         let direction = theme.layout.direction;
         let axis = if is_top {
             Axis::Horizontal
         } else {
             Axis::Vertical
+        };
+
+        // Pane-level connected Accent indicator pill gliding smoothly along WinUI 3's
+        // PointToPoint curve between the previously selected and newly selected items.
+        let pill_overlay = {
+            let state_pill = state.clone();
+            let active_key = effective_pill_key.clone();
+            canvas(
+                |bounds, _, _| bounds,
+                move |container_bounds, _, window, cx| {
+                    let Some(active_key) = active_key.as_ref() else {
+                        return;
+                    };
+                    let now = cx.background_executor().now();
+                    let paint_rect = state_pill.update(cx, |s, _| {
+                        let target_bounds = *s.item_bounds.get(active_key)?;
+                        let target_center = if is_top {
+                            f32::from(target_bounds.origin.x + target_bounds.size.width * 0.5)
+                        } else {
+                            f32::from(target_bounds.origin.y + target_bounds.size.height * 0.5)
+                        };
+
+                        if !s.pill_initialized || s.last_is_top != is_top {
+                            s.pill_initialized = true;
+                            s.last_is_top = is_top;
+                            s.active_pill_key = Some(active_key.clone());
+                            s.pill_pos.snap_to(target_center);
+                        } else if s.active_pill_key.as_ref() != Some(active_key) {
+                            s.active_pill_key = Some(active_key.clone());
+                            s.pill_pos.animate_curve(
+                                target_center,
+                                MotionDuration::Normal,
+                                EasingCurve::PointToPoint,
+                                now,
+                                reduced_motion,
+                            );
+                        } else if !s.pill_pos.is_animating() {
+                            // Track scroll or layout resizes immediately when not transitioning.
+                            s.pill_pos.snap_to(target_center);
+                        } else if (s.pill_pos.target() - target_center).abs() > 0.5 {
+                            s.pill_pos.animate_curve(
+                                target_center,
+                                MotionDuration::Normal,
+                                EasingCurve::PointToPoint,
+                                now,
+                                reduced_motion,
+                            );
+                        }
+
+                        let (current_center, animating) = s.pill_pos.sample(now, reduced_motion);
+                        let rect = if is_top {
+                            Bounds::new(
+                                point(
+                                    px(current_center - 8.0),
+                                    target_bounds.origin.y + target_bounds.size.height - px(3.0),
+                                ),
+                                size(px(16.0), px(3.0)),
+                            )
+                        } else {
+                            let x = if is_rtl {
+                                target_bounds.origin.x + target_bounds.size.width - px(5.0)
+                            } else {
+                                target_bounds.origin.x + px(2.0)
+                            };
+                            Bounds::new(point(x, px(current_center - 8.0)), size(px(3.0), px(16.0)))
+                        };
+                        Some((rect, animating))
+                    });
+
+                    if let Some((rect, animating)) = paint_rect {
+                        if animating && window.is_visible() {
+                            window.request_animation_frame();
+                        }
+                        let clipped = rect.intersect(&container_bounds);
+                        if clipped.size.width > px(0.0) && clipped.size.height > px(0.0) {
+                            window.paint_quad(quad(
+                                clipped,
+                                Corners::all(px(1.5)),
+                                accent,
+                                Edges::all(px(0.0)),
+                                transparent_black(),
+                                BorderStyle::Solid,
+                            ));
+                        }
+                    }
+                },
+            )
+            .absolute()
+            .inset_0()
         };
 
         let pane_scroll = state.read(cx).pane_scroll.clone();
@@ -1122,7 +1252,7 @@ impl RenderOnce for NavigationView {
             .bg(layer_bg)
             .border_1()
             .border_color(card_stroke)
-            .rounded(px(8.0))
+            .rounded(overlay_radius)
             .flex()
             .flex_col()
             .overflow_hidden()
@@ -1180,6 +1310,7 @@ impl RenderOnce for NavigationView {
             let mut top_bar = div()
                 .id((self.id.clone(), "pane"))
                 .test_support()
+                .relative()
                 .role(Role::Navigation)
                 .aria_label(nav_label)
                 .w_full()
@@ -1232,7 +1363,8 @@ impl RenderOnce for NavigationView {
                         .items_center()
                         .gap(px(4.0))
                         .children(footer_elements)
-                }));
+                }))
+                .child(pill_overlay);
 
             if is_rtl {
                 top_bar = top_bar.flex_row_reverse();
@@ -1247,10 +1379,40 @@ impl RenderOnce for NavigationView {
                 .child(content_area)
                 .into_any_element()
         } else {
-            let pane_width = if is_pane_open {
-                self.open_pane_length
+            let pane_motion_spec = MotionSpec::resolve(
+                MotionDuration::Normal,
+                EasingCurve::FastOutSlowIn,
+                reduced_motion,
+            );
+            let target_pane_width = if is_pane_open {
+                f32::from(self.open_pane_length)
             } else {
-                self.compact_pane_length
+                f32::from(self.compact_pane_length)
+            };
+            let animated_pane_width = if is_minimal {
+                f32::from(self.open_pane_length)
+            } else {
+                animate(
+                    (self.id.clone(), "winui-nav-pane-width"),
+                    target_pane_width,
+                    pane_motion_spec,
+                    window,
+                    cx,
+                )
+            };
+            let minimal_progress = if is_minimal {
+                animate_with_status(
+                    (self.id.clone(), "winui-nav-minimal-open"),
+                    if is_pane_open { 1.0 } else { 0.0 },
+                    pane_motion_spec,
+                    window,
+                    cx,
+                )
+            } else {
+                gpui_winui_foundation::MotionSample {
+                    value: 0.0,
+                    status: gpui_winui_foundation::MotionStatus::Idle,
+                }
             };
 
             let mut pane_top = div().flex().items_center().gap(px(4.0)).px(px(4.0));
@@ -1275,7 +1437,7 @@ impl RenderOnce for NavigationView {
                     }),
             );
 
-            if is_minimal && !is_pane_open {
+            if is_minimal && !is_pane_open && !minimal_progress.is_running() {
                 // Minimal collapsed: render compact header strip with back + toggle above content.
                 return root
                     .flex()
@@ -1286,32 +1448,39 @@ impl RenderOnce for NavigationView {
                     .into_any_element();
             }
 
+            let state_escape = state.clone();
+            let on_pane_change_escape = self.on_pane_open_change.clone();
             let pane_body = div()
                 .id((self.id.clone(), "pane"))
                 .test_support()
+                .relative()
                 .role(Role::Navigation)
                 .aria_label(nav_label)
-                .w(pane_width)
+                .w(px(animated_pane_width))
                 .h_full()
                 .flex_shrink_0()
+                .overflow_hidden()
                 .bg(pane_bg)
                 .p(px(4.0))
                 .flex()
                 .flex_col()
                 .gap(px(4.0))
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                    let key = event.keystroke.key.as_str();
+                    if is_minimal && is_pane_open && key == "escape" {
+                        cx.stop_propagation();
+                        state_escape.update(cx, |s, cx| {
+                            s.pane_open = Some(false);
+                            cx.notify();
+                        });
+                        if let Some(cb) = on_pane_change_escape.as_ref() {
+                            cb(false, window, cx);
+                        }
+                        return;
+                    }
                     let pairs: Vec<(&FocusHandle, bool)> =
                         focus_items.iter().map(|(h, e)| (h, *e)).collect();
-                    if move_roving_focus(
-                        &pairs,
-                        event.keystroke.key.as_str(),
-                        axis,
-                        direction,
-                        window,
-                        cx,
-                    )
-                    .is_some()
-                    {
+                    if move_roving_focus(&pairs, key, axis, direction, window, cx).is_some() {
                         cx.stop_propagation();
                     }
                 })
@@ -1341,24 +1510,51 @@ impl RenderOnce for NavigationView {
                         .flex_col()
                         .gap(px(2.0))
                         .children(footer_elements)
-                }));
+                }))
+                .child(pill_overlay);
 
-            if is_minimal && is_pane_open {
-                // Minimal open: render overlay pane with Flyout elevation over content.
-                let overlay_pane = pane_body
+            if is_minimal {
+                // Minimal open (or closing animation): Smoke modal backdrop scrim + sliding Acrylic overlay pane.
+                let slide_offset =
+                    self.open_pane_length * (1.0 - minimal_progress.value.clamp(0.0, 1.0));
+                let state_scrim = state.clone();
+                let on_pane_change_scrim = self.on_pane_open_change;
+                let mut scrim = Scrim::new((self.id.clone(), "minimal-scrim"))
+                    .opacity(minimal_progress.value.clamp(0.0, 1.0))
+                    .accessibility_label(SharedString::from(
+                        strings.close_navigation.as_ref().to_owned(),
+                    ));
+                if let Some(scrim_a11y_id) =
+                    Self::derived_id(self.accessibility_id.as_ref(), "scrim")
+                {
+                    scrim = scrim.accessibility_id(scrim_a11y_id);
+                }
+                if is_pane_open {
+                    scrim = scrim.on_click(move |window, cx| {
+                        state_scrim.update(cx, |s, cx| {
+                            s.pane_open = Some(false);
+                            cx.notify();
+                        });
+                        if let Some(cb) = on_pane_change_scrim.as_ref() {
+                            cb(false, window, cx);
+                        }
+                    });
+                }
+
+                let overlay_pane = MaterialSurface::in_app_acrylic(pane_body, &theme, window)
                     .absolute()
                     .top_0()
                     .bottom_0()
-                    .when(is_rtl, |this| this.right_0())
-                    .when(!is_rtl, |this| this.left_0())
-                    .rounded(px(8.0))
-                    .border_1()
-                    .border_color(resolve_color_role(ColorRole::SurfaceStrokeFlyout, &theme))
+                    .when(is_rtl, |this| this.right(-slide_offset))
+                    .when(!is_rtl, |this| this.left(-slide_offset))
+                    .rounded(overlay_radius)
                     .shadow(elevation_shadows(ElevationLevel::Flyout, theme.mode()))
                     .occlude();
-                root.flex()
+                root.overflow_hidden()
+                    .flex()
                     .flex_col()
                     .child(content_area)
+                    .child(scrim)
                     .child(overlay_pane)
                     .into_any_element()
             } else {

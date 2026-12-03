@@ -1,20 +1,40 @@
-use std::rc::Rc;
+use std::{collections::HashMap, rc::Rc};
 
 use gpui::{
-    AccessibleAction, App, Axis, ElementId, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window,
-    div, px,
+    AccessibleAction, App, Axis, BorderStyle, Bounds, Corners, Edges, ElementId,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, canvas, div, point, px, quad, size,
+    transparent_black,
 };
 use gpui_base::{LogicalStyledExt as _, Tab, Tabs};
 use gpui_winui_foundation::{
-    ColorRole, Density, Direction, EasingCurve, FocusVisual, MotionDuration, MotionSpec, ThemeMode,
-    TypeRole, animate, current_winui_theme, resolve_color_role, text_style,
+    ColorRole, CornerRadiusRole, Density, Direction, EasingCurve, FocusVisual, MaterialSurface,
+    MotionDuration, RetargetTransition, ThemeMode, TypeRole, current_winui_theme,
+    resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
 use crate::display::Icon;
 
 type SelectorSelectCallback = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
+
+struct SelectorPillState {
+    item_bounds: HashMap<SharedString, Bounds<Pixels>>,
+    active_key: Option<SharedString>,
+    center_x: RetargetTransition,
+    initialized: bool,
+}
+
+impl Default for SelectorPillState {
+    fn default() -> Self {
+        Self {
+            item_bounds: HashMap::new(),
+            active_key: None,
+            center_x: RetargetTransition::settled(0.0),
+            initialized: false,
+        }
+    }
+}
 
 /// A selectable segment inside a WinUI 3 [`SelectorBar`].
 pub struct SelectorBarItem {
@@ -145,10 +165,12 @@ impl RenderOnce for SelectorBar {
         let hc_border = (theme.mode() == ThemeMode::HighContrast)
             .then(|| resolve_color_role(ColorRole::ControlStrokeDefault, &theme));
         let focus_visual = FocusVisual::from_theme(&theme);
-        let pill_spec = MotionSpec::resolve(
-            MotionDuration::Fast,
-            EasingCurve::FastOutSlowIn,
-            theme.motion.reduced_motion,
+        let control_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
+        let reduced_motion = cx.reduce_motion() || theme.motion.reduced_motion;
+        let pill_state = window.use_keyed_state(
+            (self.id.clone(), "winui-selector-pill-state"),
+            cx,
+            |_, _| SelectorPillState::default(),
         );
 
         let total = self.items.len();
@@ -181,17 +203,8 @@ impl RenderOnce for SelectorBar {
                 .unwrap_or_else(|| item.label.clone());
             let on_select = self.on_select.clone();
             let key_click = key.clone();
-
-            let pill_progress = animate(
-                (
-                    ElementId::from((self.id.clone(), "selector-pill")),
-                    key.clone(),
-                ),
-                if is_selected { 1.0 } else { 0.0 },
-                pill_spec,
-                window,
-                cx,
-            );
+            let pill_state_item = pill_state.clone();
+            let key_bounds = key.clone();
 
             let text_color = if disabled {
                 disabled_fg
@@ -209,7 +222,7 @@ impl RenderOnce for SelectorBar {
                 .relative()
                 .h(item_height)
                 .px(px(12.0))
-                .rounded(px(4.0))
+                .rounded(control_radius)
                 .text_color(text_color)
                 .flex()
                 .items_center()
@@ -258,37 +271,110 @@ impl RenderOnce for SelectorBar {
                 );
             }
 
-            tab = tab.child(
-                text_style(
-                    div(),
-                    if is_selected {
-                        TypeRole::BodyStrong
-                    } else {
-                        TypeRole::Body
-                    },
-                    window,
-                    cx,
+            tab = tab
+                .child(
+                    text_style(
+                        div(),
+                        if is_selected {
+                            TypeRole::BodyStrong
+                        } else {
+                            TypeRole::Body
+                        },
+                        window,
+                        cx,
+                    )
+                    .child(item.label),
                 )
-                .child(item.label),
-            );
-
-            if pill_progress > 0.01 {
-                let pill_w = px(20.0 * pill_progress);
-                tab = tab.child(
-                    div()
-                        .absolute()
-                        .bottom_0()
-                        .left_0()
-                        .right_0()
-                        .flex()
-                        .justify_center()
-                        .child(div().w(pill_w).h(px(3.0)).rounded(px(2.0)).bg(accent)),
+                .child(
+                    canvas(
+                        move |bounds, _, cx| {
+                            pill_state_item.update(cx, |st, _| {
+                                st.item_bounds.insert(key_bounds.clone(), bounds);
+                            });
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .inset_0(),
                 );
-            }
 
             tabs = tabs.child(tab);
         }
 
-        tabs.into_any_element()
+        let selected_key = self.selected_key;
+        let pill_overlay = canvas(
+            |bounds, _, _| bounds,
+            move |container_bounds, _, window, cx| {
+                let Some(active_key) = selected_key.as_ref() else {
+                    return;
+                };
+                let now = cx.background_executor().now();
+                let paint_rect = pill_state.update(cx, |st, _| {
+                    let target_bounds = *st.item_bounds.get(active_key)?;
+                    let target_x =
+                        f32::from(target_bounds.origin.x + target_bounds.size.width * 0.5);
+                    if !st.initialized {
+                        st.initialized = true;
+                        st.active_key = Some(active_key.clone());
+                        st.center_x.snap_to(target_x);
+                    } else if st.active_key.as_ref() != Some(active_key) {
+                        st.active_key = Some(active_key.clone());
+                        st.center_x.animate_curve(
+                            target_x,
+                            MotionDuration::Normal,
+                            EasingCurve::PointToPoint,
+                            now,
+                            reduced_motion,
+                        );
+                    } else if !st.center_x.is_animating() {
+                        st.center_x.snap_to(target_x);
+                    } else if (st.center_x.target() - target_x).abs() > 0.5 {
+                        st.center_x.animate_curve(
+                            target_x,
+                            MotionDuration::Normal,
+                            EasingCurve::PointToPoint,
+                            now,
+                            reduced_motion,
+                        );
+                    }
+                    let (current_x, animating) = st.center_x.sample(now, reduced_motion);
+                    let pill_w = 20.0_f32;
+                    let rect = Bounds::new(
+                        point(
+                            px(current_x - pill_w * 0.5),
+                            target_bounds.origin.y + target_bounds.size.height - px(3.0),
+                        ),
+                        size(px(pill_w), px(3.0)),
+                    );
+                    Some((rect, animating))
+                });
+                if let Some((rect, animating)) = paint_rect {
+                    if animating && window.is_visible() {
+                        window.request_animation_frame();
+                    }
+                    let clipped = rect.intersect(&container_bounds);
+                    if clipped.size.width > px(0.0) && clipped.size.height > px(0.0) {
+                        window.paint_quad(quad(
+                            clipped,
+                            Corners::all(px(1.5)),
+                            accent,
+                            Edges::all(px(0.0)),
+                            transparent_black(),
+                            BorderStyle::Solid,
+                        ));
+                    }
+                }
+            },
+        )
+        .absolute()
+        .inset_0();
+
+        div()
+            .relative()
+            .flex()
+            .items_center()
+            .child(tabs)
+            .child(pill_overlay)
+            .into_any_element()
     }
 }

@@ -8,8 +8,9 @@ use gpui::{
 };
 use gpui_base::{Button as BaseButton, LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
-    ColorRole, ControlColors, Density, Direction, FocusVisual, TypeRole, current_winui_strings,
-    current_winui_theme, move_roving_focus, resolve_color_role, text_style,
+    ColorRole, ControlColors, CornerRadiusRole, Density, Direction, FocusVisual, MaterialSurface,
+    TypeRole, current_winui_strings, current_winui_theme, move_roving_focus, resolve_color_role,
+    text_style,
 };
 use gpui_winui_icons::IconName;
 
@@ -160,7 +161,8 @@ impl RenderOnce for BreadcrumbBar {
         let item_height = px(if is_compact { 24.0 } else { 32.0 });
         let chevron_color = resolve_color_role(ColorRole::TextFillSecondary, &theme);
         let focus_visual = FocusVisual::from_theme(&theme);
-        let corners = Corners::all(px(4.0));
+        let control_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
+        let corners = Corners::all(control_radius);
 
         let total = self.items.len();
         let split_at = match self.max_visible_items {
@@ -206,7 +208,7 @@ impl RenderOnce for BreadcrumbBar {
                 .relative()
                 .h(item_height)
                 .px(px(8.0))
-                .rounded(px(4.0))
+                .rounded(control_radius)
                 .bg(rest.background)
                 .text_color(rest.foreground)
                 .cursor_pointer()
@@ -321,7 +323,7 @@ impl RenderOnce for BreadcrumbBar {
                     .relative()
                     .h(item_height)
                     .px(px(8.0))
-                    .rounded(px(4.0))
+                    .rounded(control_radius)
                     .bg(rest.background)
                     .text_color(fg)
                     .flex()
