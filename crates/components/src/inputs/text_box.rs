@@ -4,7 +4,7 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use gpui_base::{
-    LogicalStyledExt as _, RoleOverride,
+    RoleOverride,
     input::{InputAccessibility, InputBase, InputState, TextareaState},
 };
 use gpui_winui_foundation::{
@@ -13,8 +13,10 @@ use gpui_winui_foundation::{
 use gpui_winui_icons::IconName;
 
 use crate::inputs::chrome::{
-    derived_child_a11y_id, derived_child_label, inline_icon_button, input_surface_fills,
-    text_control_border, text_control_border_overlay, wrap_field_chrome,
+    animated_text_control_border, apply_logical_row, derived_child_a11y_id, derived_child_label,
+    inline_icon_button, input_corner_radius, input_min_height, input_min_width,
+    input_shell_padding, input_slot_gap, input_surface_fills, text_control_border_overlay,
+    wrap_field_chrome,
 };
 
 enum TextBoxBacking {
@@ -24,10 +26,10 @@ enum TextBoxBacking {
 
 /// WinUI 3 single-line or multi-line text input with `TextControlElevationBorder`.
 ///
-/// Renders a 1 epx resting bottom stroke that strengthens to a 2 epx `AccentFillDefault` bar
-/// when focused (or `SystemFillCritical` when `.error(...)` is set). Supports optional header,
-/// placeholder, description/validation error text, leading/trailing content slots, and an inline
-/// clear (`×`) button when focused and non-empty.
+/// Renders a 1 epx resting bottom stroke that animates smoothly to a 2 epx `AccentFillDefault`
+/// bar when focused (or `SystemFillCritical` when `.error(...)` is set). Supports optional
+/// header, placeholder, description/validation error text, leading/trailing content slots, and
+/// an inline clear (`×`) button when focused and non-empty.
 #[derive(IntoElement)]
 pub struct TextBox {
     id: ElementId,
@@ -173,7 +175,6 @@ impl RenderOnce for TextBox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
         let strings = current_winui_strings(window, cx);
-        let metrics = theme.layout.metrics();
         let disabled = self.disabled;
         let read_only = self.read_only;
         let effective_label = self
@@ -276,13 +277,20 @@ impl RenderOnce for TextBox {
             },
             &theme,
         );
-        let border = text_control_border(&theme, focused, disabled, self.error.is_some());
-        let radius = px(4.0);
-        let min_height = px(if is_multiline {
-            (metrics.control_height * 2.5).max(64.0)
-        } else {
-            metrics.control_height
-        });
+        let border = animated_text_control_border(
+            &self.id,
+            &theme,
+            focused,
+            disabled,
+            self.error.is_some(),
+            window,
+            cx,
+        );
+        let radius = input_corner_radius();
+        let min_height = input_min_height(&theme, is_multiline);
+        let min_width = input_min_width(&theme);
+        let (pad_x, pad_y) = input_shell_padding(&theme, is_multiline);
+        let slot_gap = input_slot_gap(&theme);
 
         let show_clear = self.clear_button && focused && is_non_empty && !disabled && !read_only;
         let clear_button = show_clear.then(|| {
@@ -318,24 +326,22 @@ impl RenderOnce for TextBox {
             .into_any_element()
         });
 
-        let mut frame = InputBase::new(self.id)
-            .focused(focused)
-            .disabled(disabled)
-            .relative()
-            .w_full()
-            .min_w_0()
-            .min_h(min_height)
-            .px(px(metrics.padding_horizontal.max(8.0)))
-            .py(px(if is_multiline {
-                6.0
-            } else {
-                metrics.padding_vertical.min(4.0)
-            }))
-            .rounded(radius)
-            .bg(rest_fill)
-            .text_color(text_color)
-            .flex_row_dir(cx)
-            .gap(px(6.0));
+        let mut frame = apply_logical_row(
+            InputBase::new(self.id)
+                .focused(focused)
+                .disabled(disabled)
+                .relative()
+                .w_full()
+                .min_w(min_width)
+                .min_h(min_height)
+                .px(pad_x)
+                .py(pad_y)
+                .rounded(radius)
+                .bg(rest_fill)
+                .text_color(text_color),
+            theme.layout.direction,
+        )
+        .gap(slot_gap);
 
         if disabled {
             frame = frame.role(role).aria_value(current_value);
@@ -408,6 +414,7 @@ impl RenderOnce for TextBox {
             self.description,
             self.error,
             disabled,
+            &theme,
             frame.into_any_element(),
         )
     }

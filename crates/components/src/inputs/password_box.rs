@@ -1,29 +1,37 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ElementId, Entity, FocusHandle, Focusable as _, InteractiveElement, IntoElement,
-    MouseButton, ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    Styled, Window, div, px,
+    AccessibleAction, App, Corners, ElementId, Entity, FocusHandle, Focusable as _,
+    InteractiveElement, IntoElement, KeyDownEvent, KeyUpEvent, MouseButton, ParentElement,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, Toggled, Window,
+    canvas, div, px,
 };
 use gpui_base::{
-    LogicalStyledExt as _, RoleOverride,
+    RoleOverride, TestSupportExt as _,
     input::{InputAccessibility, InputBase, InputState},
 };
 use gpui_winui_foundation::{
-    ColorRole, TypeRole, current_winui_strings, current_winui_theme, resolve_color_role, text_style,
+    A11yDisabledExt as _, ColorRole, FocusVisual, TypeRole, current_winui_strings,
+    current_winui_theme, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
-use crate::inputs::chrome::{
-    derived_child_a11y_id, derived_child_label, inline_icon_button, input_surface_fills,
-    text_control_border, text_control_border_overlay, wrap_field_chrome,
+use crate::{
+    display::Icon,
+    inputs::chrome::{
+        animated_text_control_border, apply_logical_row, derived_child_a11y_id,
+        derived_child_label, inline_button_size, input_corner_radius, input_min_height,
+        input_min_width, input_shell_padding, input_slot_gap, input_surface_fills,
+        text_control_border_overlay, wrap_field_chrome,
+    },
 };
 
 /// Controls whether and how a [`PasswordBox`] reveals its obscured characters.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum PasswordRevealMode {
-    /// Displays an inline reveal button (`Eye` / `EyeOff`) that reveals characters while toggled
-    /// and automatically re-masks when focus leaves the control (default).
+    /// Displays an inline hold-to-peek reveal button (`Eye` / `EyeOff`) that reveals characters
+    /// while pressed (pointer-down or Space/Enter/Alt+F8 key-hold) and immediately re-masks on
+    /// release, pointer leave, or blur (default).
     #[default]
     Peek,
     /// Always masks characters and hides the reveal button.
@@ -35,6 +43,8 @@ pub enum PasswordRevealMode {
 #[derive(Default)]
 struct PasswordPeekState {
     revealed: bool,
+    pointer_held: bool,
+    key_held: bool,
     was_focused: bool,
     synced_label: Option<SharedString>,
     synced_id: Option<SharedString>,
@@ -98,7 +108,8 @@ impl PasswordBox {
         self
     }
 
-    /// Callback invoked when the user toggles the reveal button in [`PasswordRevealMode::Peek`].
+    /// Callback invoked when the revealed state changes in [`PasswordRevealMode::Peek`]
+    /// (for example on press-and-hold reveal and release/leave/blur hide).
     pub fn on_reveal_change(
         mut self,
         handler: impl Fn(bool, &mut Window, &mut App) + 'static,
@@ -156,42 +167,126 @@ impl PasswordBox {
     }
 }
 
+fn apply_peek_reveal(
+    peek_entity: &Entity<PasswordPeekState>,
+    input_entity: &Entity<InputState>,
+    controlled: bool,
+    next_revealed: bool,
+    on_reveal_change: &Option<RevealChangeHandler>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let changed = if controlled {
+        let was_revealed = !input_entity.read(cx).presentation().is_masked();
+        was_revealed != next_revealed
+    } else {
+        peek_entity.update(cx, |peek, cx| {
+            let changed = peek.revealed != next_revealed;
+            peek.revealed = next_revealed;
+            if changed {
+                cx.notify();
+            }
+            changed
+        })
+    };
+    if !controlled {
+        input_entity.update(cx, |s, cx| {
+            if s.presentation().is_masked() != !next_revealed {
+                s.set_masked(!next_revealed, window, cx);
+            }
+        });
+    }
+    if changed {
+        if let Some(cb) = on_reveal_change {
+            cb(next_revealed, window, cx);
+        }
+        window.refresh();
+    }
+}
+
 impl RenderOnce for PasswordBox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
         let strings = current_winui_strings(window, cx);
-        let metrics = theme.layout.metrics();
         let disabled = self.disabled;
-        let effective_label = self
+        let explicit_label = self
             .accessibility_label
             .clone()
-            .or_else(|| self.header.clone())
-            .or_else(|| Some(SharedString::new_static("Password")));
+            .or_else(|| self.header.clone());
+        let effective_label = explicit_label
+            .clone()
+            .or_else(|| Some(SharedString::from(strings.password.as_ref().to_owned())));
 
-        let is_focused = self.state.read(cx).focus_handle(cx).is_focused(window) && !disabled;
+        let reveal_focus = window
+            .use_keyed_state(
+                (self.id.clone(), "winui-password-reveal-focus"),
+                cx,
+                |_, cx| cx.focus_handle().tab_stop(true),
+            )
+            .read(cx)
+            .clone()
+            .tab_stop(!disabled);
+
+        let input_focused = self.state.read(cx).focus_handle(cx).is_focused(window) && !disabled;
+        let reveal_focused = reveal_focus.is_focused(window) && !disabled;
+        let is_focused = input_focused || reveal_focused;
+
         let peek_state =
             window.use_keyed_state((self.id.clone(), "winui-password-peek"), cx, |_, _| {
                 PasswordPeekState::default()
             });
 
-        let is_revealed = match self.reveal_mode {
-            PasswordRevealMode::Hidden => false,
-            PasswordRevealMode::Visible => true,
+        let (is_revealed, auto_hid) = match self.reveal_mode {
+            PasswordRevealMode::Hidden => {
+                peek_state.update(cx, |peek, _| {
+                    peek.revealed = false;
+                    peek.pointer_held = false;
+                    peek.key_held = false;
+                    peek.was_focused = is_focused;
+                });
+                (false, false)
+            }
+            PasswordRevealMode::Visible => {
+                peek_state.update(cx, |peek, _| {
+                    peek.revealed = false;
+                    peek.pointer_held = false;
+                    peek.key_held = false;
+                    peek.was_focused = is_focused;
+                });
+                (true, false)
+            }
             PasswordRevealMode::Peek => {
                 if let Some(controlled) = self.revealed {
-                    controlled
-                } else {
                     peek_state.update(cx, |peek, _| {
-                        // Automatically re-mask when focus leaves the password box.
-                        if peek.was_focused && !is_focused {
-                            peek.revealed = false;
+                        if disabled || (peek.was_focused && !is_focused) {
+                            peek.pointer_held = false;
+                            peek.key_held = false;
                         }
                         peek.was_focused = is_focused;
-                        peek.revealed
+                    });
+                    (controlled && !disabled, false)
+                } else {
+                    peek_state.update(cx, |peek, _| {
+                        let mut hid = false;
+                        // Immediately re-mask when disabled or focus leaves the password box.
+                        if disabled || (peek.was_focused && !is_focused) {
+                            if peek.revealed {
+                                hid = true;
+                            }
+                            peek.revealed = false;
+                            peek.pointer_held = false;
+                            peek.key_held = false;
+                        }
+                        peek.was_focused = is_focused;
+                        (peek.revealed, hid)
                     })
                 }
             }
         };
+
+        if auto_hid && let Some(ref cb) = self.on_reveal_change {
+            cb(false, window, cx);
+        }
 
         let should_mask = !is_revealed;
         let placeholder_sync = self.placeholder.clone();
@@ -250,9 +345,20 @@ impl RenderOnce for PasswordBox {
             },
             &theme,
         );
-        let border = text_control_border(&theme, is_focused, disabled, self.error.is_some());
-        let radius = px(4.0);
-        let min_height = px(metrics.control_height);
+        let border = animated_text_control_border(
+            &self.id,
+            &theme,
+            is_focused,
+            disabled,
+            self.error.is_some(),
+            window,
+            cx,
+        );
+        let radius = input_corner_radius();
+        let min_height = input_min_height(&theme, false);
+        let min_width = input_min_width(&theme);
+        let (pad_x, pad_y) = input_shell_padding(&theme, false);
+        let slot_gap = input_slot_gap(&theme);
 
         let show_reveal_button = self.reveal_mode == PasswordRevealMode::Peek;
         let reveal_button = show_reveal_button.then(|| {
@@ -264,60 +370,250 @@ impl RenderOnce for PasswordBox {
             let action_text = if is_revealed {
                 strings.hide_password.as_ref()
             } else {
-                strings.show_password.as_ref()
+                strings.reveal_password.as_ref()
             };
-            let reveal_label = derived_child_label(effective_label.as_ref(), action_text);
+            let reveal_label = derived_child_label(explicit_label.as_ref(), action_text);
             let reveal_a11y_id = derived_child_a11y_id(self.accessibility_id.as_ref(), "reveal");
-            let peek_entity = peek_state.clone();
-            let input_entity = self.state.clone();
-            let on_reveal_change = self.on_reveal_change.clone();
-            let controlled = self.revealed.is_some();
-            let next_revealed = !is_revealed;
-
-            inline_icon_button(
-                (self.id.clone(), "reveal"),
-                icon,
-                px(14.0),
-                reveal_label,
-                reveal_a11y_id,
-                Some(is_revealed),
-                disabled,
-                &theme,
-                None,
-                window,
-                move |window, cx| {
-                    if !controlled {
-                        peek_entity.update(cx, |peek, cx| {
-                            peek.revealed = next_revealed;
-                            cx.notify();
-                        });
-                    }
-                    input_entity.update(cx, |s, cx| {
-                        s.set_masked(!next_revealed, window, cx);
-                    });
-                    if let Some(ref cb) = on_reveal_change {
-                        cb(next_revealed, window, cx);
-                    }
+            let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
+            let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
+            let fg = resolve_color_role(
+                if disabled {
+                    ColorRole::TextFillDisabled
+                } else {
+                    ColorRole::TextFillSecondary
                 },
-            )
-            .into_any_element()
+                &theme,
+            );
+            let hover_fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
+            let focus_visible = !disabled && reveal_focused && window.last_input_was_keyboard();
+            let focus_visual = FocusVisual::from_theme(&theme);
+            let btn_size = inline_button_size(&theme);
+            let controlled = self.revealed.is_some();
+
+            let mut btn = div()
+                .id((self.id.clone(), "reveal"))
+                .test_support()
+                .relative()
+                .role(Role::Button)
+                .aria_label(reveal_label)
+                .aria_toggled(if is_revealed {
+                    Toggled::True
+                } else {
+                    Toggled::False
+                })
+                .track_focus(&reveal_focus)
+                .flex()
+                .items_center()
+                .justify_center()
+                .flex_shrink_0()
+                .size(btn_size)
+                .rounded(radius)
+                .text_color(fg);
+
+            if is_revealed && !disabled {
+                btn = btn.bg(active_bg).text_color(hover_fg);
+            }
+            if let Some(a11y_id) = reveal_a11y_id {
+                btn = btn.accessibility_id(a11y_id);
+            }
+
+            if !disabled {
+                let peek_down = peek_state.clone();
+                let input_down = self.state.clone();
+                let cb_down = self.on_reveal_change.clone();
+
+                let peek_up = peek_state.clone();
+                let input_up = self.state.clone();
+                let cb_up = self.on_reveal_change.clone();
+
+                let peek_up_out = peek_state.clone();
+                let input_up_out = self.state.clone();
+                let cb_up_out = self.on_reveal_change.clone();
+
+                let peek_hover = peek_state.clone();
+                let input_hover = self.state.clone();
+                let cb_hover = self.on_reveal_change.clone();
+
+                let peek_kd = peek_state.clone();
+                let input_kd = self.state.clone();
+                let cb_kd = self.on_reveal_change.clone();
+
+                let peek_ku = peek_state.clone();
+                let input_ku = self.state.clone();
+                let cb_ku = self.on_reveal_change.clone();
+
+                let peek_a11y = peek_state.clone();
+                let input_a11y = self.state.clone();
+                let cb_a11y = self.on_reveal_change.clone();
+
+                btn = btn
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(hover_bg).text_color(hover_fg))
+                    .active(move |s| s.bg(active_bg))
+                    // WinUI 3 PasswordRevealMode::Peek: press-and-hold pointer reveal.
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        window.prevent_default();
+                        cx.stop_propagation();
+                        input_down.update(cx, |s, cx| s.focus(window, cx));
+                        peek_down.update(cx, |peek, _| {
+                            peek.pointer_held = true;
+                        });
+                        apply_peek_reveal(
+                            &peek_down,
+                            &input_down,
+                            controlled,
+                            true,
+                            &cb_down,
+                            window,
+                            cx,
+                        );
+                    })
+                    .on_mouse_up(MouseButton::Left, move |_, window, cx| {
+                        cx.stop_propagation();
+                        let still_held = peek_up.update(cx, |peek, _| {
+                            peek.pointer_held = false;
+                            peek.key_held
+                        });
+                        if !still_held {
+                            apply_peek_reveal(
+                                &peek_up, &input_up, controlled, false, &cb_up, window, cx,
+                            );
+                        }
+                    })
+                    .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                        let still_held = peek_up_out.update(cx, |peek, _| {
+                            peek.pointer_held = false;
+                            peek.key_held
+                        });
+                        if !still_held {
+                            apply_peek_reveal(
+                                &peek_up_out,
+                                &input_up_out,
+                                controlled,
+                                false,
+                                &cb_up_out,
+                                window,
+                                cx,
+                            );
+                        }
+                    })
+                    .on_hover(move |hovered, window, cx| {
+                        if !*hovered {
+                            let (was_pointer_held, still_key_held) =
+                                peek_hover.update(cx, |peek, _| {
+                                    let was = peek.pointer_held;
+                                    peek.pointer_held = false;
+                                    (was, peek.key_held)
+                                });
+                            if was_pointer_held && !still_key_held {
+                                apply_peek_reveal(
+                                    &peek_hover,
+                                    &input_hover,
+                                    controlled,
+                                    false,
+                                    &cb_hover,
+                                    window,
+                                    cx,
+                                );
+                            }
+                        }
+                    })
+                    // Keyboard hold-to-peek when the reveal button has focus (Space / Enter).
+                    .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                        match event.keystroke.key.as_str() {
+                            "space" | "enter" => {
+                                cx.stop_propagation();
+                                peek_kd.update(cx, |peek, _| {
+                                    peek.key_held = true;
+                                });
+                                apply_peek_reveal(
+                                    &peek_kd, &input_kd, controlled, true, &cb_kd, window, cx,
+                                );
+                            }
+                            "escape" => {
+                                let was_revealed = peek_kd.read(cx).revealed;
+                                if was_revealed {
+                                    cx.stop_propagation();
+                                    peek_kd.update(cx, |peek, _| {
+                                        peek.pointer_held = false;
+                                        peek.key_held = false;
+                                    });
+                                    apply_peek_reveal(
+                                        &peek_kd, &input_kd, controlled, false, &cb_kd, window, cx,
+                                    );
+                                }
+                            }
+                            _ => {}
+                        }
+                    })
+                    .on_key_up(move |event: &KeyUpEvent, window, cx| {
+                        if matches!(event.keystroke.key.as_str(), "space" | "enter") {
+                            cx.stop_propagation();
+                            let still_held = peek_ku.update(cx, |peek, _| {
+                                peek.key_held = false;
+                                peek.pointer_held
+                            });
+                            if !still_held {
+                                apply_peek_reveal(
+                                    &peek_ku, &input_ku, controlled, false, &cb_ku, window, cx,
+                                );
+                            }
+                        }
+                    })
+                    // Assistive tech fallback: atomic UIA Click toggles peek (auto-hides on blur).
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        let next = !if controlled {
+                            !input_a11y.read(cx).presentation().is_masked()
+                        } else {
+                            peek_a11y.read(cx).revealed
+                        };
+                        apply_peek_reveal(
+                            &peek_a11y,
+                            &input_a11y,
+                            controlled,
+                            next,
+                            &cb_a11y,
+                            window,
+                            cx,
+                        );
+                    });
+            }
+
+            if focus_visible {
+                btn = btn.child(
+                    canvas(
+                        |bounds, _, _| bounds,
+                        move |bounds, _, window, _| {
+                            focus_visual.paint(bounds, Corners::all(radius), window);
+                        },
+                    )
+                    .absolute()
+                    .inset_0(),
+                );
+            }
+
+            btn.child(Icon::new(icon).size(px(14.0)))
+                .a11y_disabled(disabled)
+                .into_any_element()
         });
 
-        let mut frame = InputBase::new(self.id)
-            .focused(is_focused)
-            .disabled(disabled)
-            .relative()
-            .w_full()
-            .min_w_0()
-            .min_h(min_height)
-            .px(px(metrics.padding_horizontal.max(8.0)))
-            .py(px(metrics.padding_vertical.min(4.0)))
-            .rounded(radius)
-            .bg(rest_fill)
-            .text_color(text_color)
-            .flex_row_dir(cx)
-            .items_center()
-            .gap(px(6.0));
+        let mut frame = apply_logical_row(
+            InputBase::new(self.id)
+                .focused(is_focused)
+                .disabled(disabled)
+                .relative()
+                .w_full()
+                .min_w(min_width)
+                .min_h(min_height)
+                .px(pad_x)
+                .py(pad_y)
+                .rounded(radius)
+                .bg(rest_fill)
+                .text_color(text_color),
+            theme.layout.direction,
+        )
+        .items_center()
+        .gap(slot_gap);
 
         if disabled {
             frame = frame.role(Role::PasswordInput);
@@ -349,6 +645,50 @@ impl RenderOnce for PasswordBox {
                     }
                 },
             );
+
+            // Official Windows/WinUI 3 Alt+F8 hold-to-peek shortcut while editing in Peek mode.
+            if self.reveal_mode == PasswordRevealMode::Peek {
+                let controlled = self.revealed.is_some();
+                let peek_kd = peek_state.clone();
+                let input_kd = self.state.clone();
+                let cb_kd = self.on_reveal_change.clone();
+
+                let peek_ku = peek_state.clone();
+                let input_ku = self.state.clone();
+                let cb_ku = self.on_reveal_change.clone();
+
+                frame = frame
+                    .capture_key_down(move |event: &KeyDownEvent, window, cx| {
+                        if event.keystroke.key == "f8"
+                            && event.keystroke.modifiers.alt
+                            && !event.keystroke.modifiers.control
+                            && !event.keystroke.modifiers.platform
+                        {
+                            cx.stop_propagation();
+                            peek_kd.update(cx, |peek, _| {
+                                peek.key_held = true;
+                            });
+                            apply_peek_reveal(
+                                &peek_kd, &input_kd, controlled, true, &cb_kd, window, cx,
+                            );
+                        }
+                    })
+                    .on_key_up(move |event: &KeyUpEvent, window, cx| {
+                        if matches!(event.keystroke.key.as_str(), "f8" | "alt") {
+                            let (was_key_held, still_pointer_held) =
+                                peek_ku.update(cx, |peek, _| {
+                                    let was = peek.key_held;
+                                    peek.key_held = false;
+                                    (was, peek.pointer_held)
+                                });
+                            if was_key_held && !still_pointer_held {
+                                apply_peek_reveal(
+                                    &peek_ku, &input_ku, controlled, false, &cb_ku, window, cx,
+                                );
+                            }
+                        }
+                    });
+            }
         }
 
         let editor_wrap = text_style(div().flex_1().min_w_0(), TypeRole::Body, window, cx)
@@ -366,6 +706,7 @@ impl RenderOnce for PasswordBox {
             self.description,
             self.error,
             disabled,
+            &theme,
             frame.into_any_element(),
         )
     }
