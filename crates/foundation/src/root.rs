@@ -22,9 +22,12 @@ use crate::{
 pub use base_projection::project_base_theme;
 use base_projection::{project_base_colors, project_base_metrics};
 pub use system_sync::{
-    ReduceMotionPreference, observe_system_theme, observe_window_system_theme,
-    set_reduce_motion_preference, sync_system_reduce_motion, system_accent_palette,
-    system_high_contrast, system_theme_mode, system_transparency_enabled,
+    ReduceMotionPreference, SystemThemeSnapshot, SystemThemeTracker, SystemThemeUpdate,
+    argb_from_win32_colorref, clamp_text_scale, high_contrast_palette_from_win32_colorrefs,
+    observe_system_theme, observe_window_system_theme, set_reduce_motion_preference,
+    sync_system_reduce_motion, system_accent_palette, system_high_contrast,
+    system_high_contrast_palette, system_text_scale, system_theme, system_theme_mode,
+    system_transparency_enabled,
 };
 
 struct ActiveWinUiTheme(Rc<WinUiTheme>);
@@ -69,9 +72,7 @@ impl WinUiRoot {
         }
         let active_theme = cx.global::<ActiveWinUiTheme>().0.clone();
         if options.window_background == WindowBackgroundAppearance::Opaque {
-            let mut ctx = default_material_context(true);
-            ctx.native_backdrop_supported = ctx.native_backdrop_supported
-                && appearance_matches_theme_polarity(&active_theme, cx.window_appearance());
+            let ctx = default_material_context(true);
             options.window_background = preferred_window_background(&active_theme, ctx);
         }
 
@@ -103,39 +104,31 @@ impl WinUiRoot {
     }
 }
 
-pub(crate) fn appearance_matches_theme_polarity(
-    theme: &WinUiTheme,
-    appearance: gpui::WindowAppearance,
-) -> bool {
-    matches!(
-        (theme.mode(), appearance),
-        (
-            ThemeMode::Light,
-            gpui::WindowAppearance::Light | gpui::WindowAppearance::VibrantLight,
-        ) | (
-            ThemeMode::Dark,
-            gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark,
-        )
-    )
-}
-
-/// Returns whether `theme.mode()` matches the OS light/dark polarity reported by `window.appearance()`.
-///
-/// When an application overrides Light↔Dark independently of the OS setting (for example,
-/// selecting Dark mode while Windows is in Light mode), native Windows DWM Mica may retain
-/// the OS light wallpaper tint; falling back to WinUI's official tinted solid backdrop
-/// (`SolidBackgroundFillBase` / `BaseAlt`) guarantees full text legibility in every mode.
-pub(crate) fn window_matches_theme_polarity(theme: &WinUiTheme, window: &Window) -> bool {
-    appearance_matches_theme_polarity(theme, window.appearance())
+/// Returns whether `theme` resolves to dark window chrome polarity for DWM
+/// (`DWMWA_USE_IMMERSIVE_DARK_MODE`).
+pub fn theme_prefers_dark_chrome(theme: &WinUiTheme) -> bool {
+    match theme.mode() {
+        ThemeMode::Light => false,
+        ThemeMode::Dark => true,
+        ThemeMode::HighContrast => {
+            theme
+                .color(gpui_winui_theme::ColorRole::SolidBackgroundFillBase)
+                .relative_luminance()
+                < 0.5
+        }
+    }
 }
 
 /// Computes the runtime [`MaterialContext`] for `window` and `theme`.
-pub(crate) fn window_material_context(theme: &WinUiTheme, window: &Window) -> MaterialContext {
+///
+/// On Windows, `apply_window_backdrop` synchronizes `DWMWA_USE_IMMERSIVE_DARK_MODE` to match
+/// `theme`'s effective polarity before applying `Mica` / `MicaAlt`, so native DWM backdrops stay
+/// active even when the application explicitly overrides OS Light/Dark polarity.
+pub(crate) fn window_material_context(_theme: &WinUiTheme, window: &Window) -> MaterialContext {
     MaterialContext {
         active_window: window.is_window_active(),
         transparency_enabled: system_transparency_enabled(),
-        native_backdrop_supported: cfg!(target_os = "windows")
-            && window_matches_theme_polarity(theme, window),
+        native_backdrop_supported: cfg!(target_os = "windows"),
     }
 }
 
@@ -170,27 +163,22 @@ pub(crate) fn preferred_window_background(
 
 /// Applies `theme`'s backdrop preference and Windows DWM immersive dark mode to `window`.
 ///
-/// On Windows 11, switches between `MicaBackdrop`, `MicaAltBackdrop`, `Blurred`, and `Opaque`,
-/// resets `DWMWA_SYSTEMBACKDROP_TYPE` to `DWMSBT_NONE` when falling back to `Opaque`, and syncs
-/// `DWMWA_USE_IMMERSIVE_DARK_MODE` to match `theme.mode()`.
+/// On Windows 11, synchronizes `DWMWA_USE_IMMERSIVE_DARK_MODE` to match `theme`'s effective
+/// light/dark polarity before switching between `MicaBackdrop`, `MicaAltBackdrop`, `Blurred`,
+/// and `Opaque`, and resets `DWMWA_SYSTEMBACKDROP_TYPE` to `DWMSBT_NONE` when falling back
+/// to `Opaque`.
 pub fn apply_window_backdrop(theme: &WinUiTheme, window: &Window) {
+    #[cfg(target_os = "windows")]
+    {
+        windows_platform::set_immersive_dark_mode(window, theme_prefers_dark_chrome(theme));
+    }
+
     let context = window_material_context(theme, window);
     let appearance = preferred_window_background(theme, context);
     window.set_background_appearance(appearance);
 
     #[cfg(target_os = "windows")]
     {
-        let dark = match theme.mode() {
-            ThemeMode::Light => false,
-            ThemeMode::Dark => true,
-            ThemeMode::HighContrast => {
-                theme
-                    .color(gpui_winui_theme::ColorRole::SolidBackgroundFillBase)
-                    .relative_luminance()
-                    < 0.5
-            }
-        };
-        windows_platform::set_immersive_dark_mode(window, dark);
         if appearance == WindowBackgroundAppearance::Opaque {
             windows_platform::reset_system_backdrop_none(window);
         }
@@ -304,6 +292,13 @@ fn apply_winui_theme(theme: WinUiTheme, project_metrics: bool, cx: &mut App) {
     cx.set_global(ActiveWinUiTheme(theme_rc.clone()));
     cx.set_global(projected);
     refresh_inherited_windows(&theme_rc, cx);
+}
+
+pub(crate) fn refresh_inherited_window_backdrops(cx: &mut App) {
+    let Some(theme) = cx.try_global::<ActiveWinUiTheme>().map(|t| t.0.clone()) else {
+        return;
+    };
+    refresh_inherited_windows(&theme, cx);
 }
 
 fn refresh_inherited_windows(theme: &Rc<WinUiTheme>, cx: &mut App) {

@@ -20,9 +20,11 @@ web-time.workspace = true
 [target.'cfg(windows)'.dependencies]
 raw-window-handle.workspace = true
 windows = { workspace = true, features = [
+    "Foundation",
     "UI_ViewManagement",
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
     "Win32_UI_Accessibility",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
