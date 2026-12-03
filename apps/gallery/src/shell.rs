@@ -9,7 +9,7 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyView, App, AppContext as _, Context, Entity, InteractiveElement, IntoElement,
+    AnyView, App, AppContext as _, Context, Entity, InteractiveElement, IntoElement, MouseButton,
     ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement, Styled,
     Subscription, Window, div, point, px,
 };
@@ -225,14 +225,23 @@ impl GalleryShell {
                     .child("GPUI"),
             );
 
-        let quick_theme_btn = Button::new("gallery-titlebar-theme-toggle")
-            .subtle()
-            .leading_icon(theme_icon)
-            .accessibility_label(theme_label)
-            .accessibility_id("gallery.shell.titlebar.theme-toggle")
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.toggle_quick_theme(cx);
-            }));
+        let quick_theme_btn = div()
+            .flex_shrink_0()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                // Prevent TitleBar's drag region from starting a window move or double-click maximize
+                // when clicking interactive title bar controls (especially on Linux CSD / headless tests).
+                cx.stop_propagation();
+            })
+            .child(
+                Button::new("gallery-titlebar-theme-toggle")
+                    .subtle()
+                    .leading_icon(theme_icon)
+                    .accessibility_label(theme_label)
+                    .accessibility_id("gallery.shell.titlebar.theme-toggle")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.toggle_quick_theme(cx);
+                    })),
+            );
 
         let titlebar_content = div()
             .w_full()
