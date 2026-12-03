@@ -1,14 +1,15 @@
 use std::rc::Rc;
 
 use gpui::{
-    AccessibleAction, AnyElement, App, Corners, ElementId, FocusHandle, InteractiveElement,
-    IntoElement, KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
+    AccessibleAction, AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement,
+    KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
     StatefulInteractiveElement, StyleRefinement, Styled, Toggled, Window, canvas, div, px,
 };
 use gpui_base::{StyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
     A11yDisabledExt as _, ColorRole, CornerRadiusRole, ElevationBorder, ElevationBorderRole,
-    ElevationLevel, FocusVisual, current_winui_theme, elevation_shadows, resolve_color_role,
+    ElevationLevel, FocusVisual, MaterialSurface, current_winui_theme, elevation_shadows,
+    resolve_color_role, resolve_corners,
 };
 
 type CardClickHandler = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -25,6 +26,7 @@ pub struct Card {
     elevation: Option<ElevationLevel>,
     corner_radius: CornerRadiusRole,
     padding: Option<Pixels>,
+    solid: bool,
     selected: bool,
     disabled: bool,
     accessibility_label: Option<SharedString>,
@@ -35,14 +37,18 @@ pub struct Card {
 }
 
 impl Card {
+    /// Default WinUI 3 corner radius role shared with [`MaterialSurface::card`] (`OverlayCornerRadius`, `8 epx`).
+    pub const DEFAULT_CORNER_RADIUS: CornerRadiusRole = MaterialSurface::CARD_CORNER_RADIUS;
+
     /// Creates a static WinUI 3 [`Card`] (`OverlayCornerRadius` `8 epx`, `CardStrokeDefault`).
     pub fn new() -> Self {
         Self {
             id: None,
             style: StyleRefinement::default(),
             elevation: None,
-            corner_radius: CornerRadiusRole::Overlay,
+            corner_radius: Self::DEFAULT_CORNER_RADIUS,
             padding: Some(px(16.0)),
+            solid: false,
             selected: false,
             disabled: false,
             accessibility_label: None,
@@ -67,9 +73,16 @@ impl Card {
         self
     }
 
-    /// Overrides the [`CornerRadiusRole`] (defaults to [`CornerRadiusRole::Overlay`], `8 epx`).
+    /// Overrides the [`CornerRadiusRole`] (defaults to [`Self::DEFAULT_CORNER_RADIUS`], `OverlayCornerRadius` `8 epx`).
     pub fn corner_radius(mut self, role: CornerRadiusRole) -> Self {
         self.corner_radius = role;
+        self
+    }
+
+    /// Uses opaque WinUI 3 solid card chrome (`CardBackgroundFillDefaultSolid` + `CardStrokeDefaultSolid`)
+    /// when `solid` is `true`.
+    pub fn solid(mut self, solid: bool) -> Self {
+        self.solid = solid;
         self
     }
 
@@ -137,7 +150,9 @@ impl ParentElement for Card {
 impl RenderOnce for Card {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
-        let radius = px(self.corner_radius.radius().unwrap_or(8.0));
+        let radius = MaterialSurface::corner_radius_pixels(self.corner_radius);
+        let corner_shape = self.corner_radius.shape();
+        let direction = theme.layout.direction;
         let fg = resolve_color_role(
             if self.disabled {
                 ColorRole::TextFillDisabled
@@ -151,6 +166,8 @@ impl RenderOnce for Card {
                 ColorRole::ControlFillDisabled
             } else if self.selected {
                 ColorRole::CardBackgroundFillSecondary
+            } else if self.solid {
+                ColorRole::CardBackgroundFillDefaultSolid
             } else {
                 ColorRole::CardBackgroundFillDefault
             },
@@ -159,6 +176,8 @@ impl RenderOnce for Card {
         let stroke = resolve_color_role(
             if self.selected && !self.disabled {
                 ColorRole::AccentFillDefault
+            } else if self.solid {
+                ColorRole::CardStrokeDefaultSolid
             } else {
                 ColorRole::CardStrokeDefault
             },
@@ -274,7 +293,13 @@ impl RenderOnce for Card {
                 canvas(
                     |bounds, _, _| bounds,
                     move |bounds, _, window, _| {
-                        elev_border.paint(bounds, Corners::all(radius), window);
+                        let corners = resolve_corners(
+                            corner_shape,
+                            f32::from(bounds.size.width),
+                            f32::from(bounds.size.height),
+                            direction,
+                        );
+                        elev_border.paint(bounds, corners, window);
                     },
                 )
                 .absolute()
@@ -287,7 +312,13 @@ impl RenderOnce for Card {
                 canvas(
                     |bounds, _, _| bounds,
                     move |bounds, _, window, _| {
-                        focus_visual.paint(bounds, Corners::all(radius), window);
+                        let corners = resolve_corners(
+                            corner_shape,
+                            f32::from(bounds.size.width),
+                            f32::from(bounds.size.height),
+                            direction,
+                        );
+                        focus_visual.paint(bounds, corners, window);
                     },
                 )
                 .absolute()
@@ -299,5 +330,23 @@ impl RenderOnce for Card {
             .refine_style(&self.style)
             .a11y_disabled(self.disabled)
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn card_corner_radius_matches_material_surface_card_geometry_token() {
+        assert_eq!(
+            Card::DEFAULT_CORNER_RADIUS,
+            MaterialSurface::CARD_CORNER_RADIUS
+        );
+        assert_eq!(Card::new().corner_radius, CornerRadiusRole::Overlay);
+        assert_eq!(
+            MaterialSurface::corner_radius_pixels(Card::new().corner_radius),
+            px(CornerRadiusRole::Overlay.radius().expect("overlay radius"))
+        );
     }
 }
