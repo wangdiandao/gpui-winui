@@ -1,20 +1,23 @@
-//! Gallery story showcasing WinUI 3 `TitleBar` (Standard 48px & Compact 32px) and interactive
-//! preview `CaptionButtons` that log actions safely without closing the Gallery window.
-
-use std::rc::Rc;
+//! Interactive Gallery story showcasing WinUI 3 `TitleBar` (Standard 48px & Compact 32px,
+//! Back & Pane Toggle buttons, `left_header`/`right_header`, and `TabView` chrome integration)
+//! plus `CaptionButtons`, wrapped in [`ControlExample`] cards.
 
 use gpui::{
-    AccessibleAction, AnyView, App, AppContext as _, Context, InteractiveElement, IntoElement,
-    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled,
-    Window, div, px,
+    AnyView, App, AppContext as _, Context, IntoElement, ParentElement as _, Render, SharedString,
+    Styled, Window, div, px,
 };
-use gpui_base::LogicalStyledExt as _;
 use gpui_winui::{
-    CaptionButtonAction, CaptionButtons, ColorRole, ControlColors, Icon, IconName, Surface,
-    TextBlock, TitleBar, TitleBarHeight, current_winui_theme, resolve_color_role,
+    Border, Button, CaptionButtonAction, CaptionButtons, ColorRole, CornerRadiusRole, Icon,
+    IconName, PersonPicture, StackPanel, TabView, TabViewItem, TabWidthMode, TextBlock, TitleBar,
+    TitleBarHeight,
 };
 
-use crate::{StoryEntry, StoryMeta};
+use crate::{
+    ControlExample, StoryEntry, StoryMeta,
+    stories::helpers::{
+        option_checkbox, option_choice_button, option_choice_group, story_container,
+    },
+};
 
 /// Metadata and constructor for the Window Chrome story.
 pub const ENTRY: StoryEntry = StoryEntry {
@@ -23,7 +26,7 @@ pub const ENTRY: StoryEntry = StoryEntry {
         title: "Window Chrome",
         category: "Window Chrome",
         icon: IconName::WindowMaximize,
-        description: "WinUI 3 custom TitleBar (48 epx Standard & 32 epx Compact), Back button, search slot, and Windows 11 CaptionButtons.",
+        description: "WinUI 3 TitleBar (Standard 48px & Compact 32px, Pane Toggle, LeftHeader/RightHeader, TabView chrome integration) and Windows 11 CaptionButtons.",
     },
     build: build_view,
 };
@@ -32,384 +35,371 @@ fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| WindowChromeStory::new()).into()
 }
 
-type ToggleActivateHandler = Rc<dyn Fn(&mut Window, &mut App)>;
-
 /// Interactive showcase of `TitleBar` and `CaptionButtons` in safe preview mode.
 pub struct WindowChromeStory {
+    titlebar_height: TitleBarHeight,
     simulated_maximized: bool,
     back_enabled: bool,
+    pane_toggle_visible: bool,
+    pane_open: bool,
+    show_left_right_headers: bool,
     simulate_macos_inset: bool,
+    active_tab: SharedString,
     action_log: Vec<SharedString>,
 }
 
 impl WindowChromeStory {
     fn new() -> Self {
         Self {
+            titlebar_height: TitleBarHeight::Standard,
             simulated_maximized: false,
             back_enabled: true,
+            pane_toggle_visible: true,
+            pane_open: true,
+            show_left_right_headers: true,
             simulate_macos_inset: false,
+            active_tab: SharedString::from("tab-1"),
             action_log: vec![SharedString::new_static(
-                "Click any preview Back or CaptionButton to inspect logged chrome events.",
+                "Click any preview Back, Pane Toggle, or CaptionButton to inspect events.",
             )],
         }
     }
 
     fn log(&mut self, msg: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.action_log.insert(0, msg.into());
-        self.action_log.truncate(6);
+        self.action_log.truncate(5);
         cx.notify();
     }
 }
 
 impl Render for WindowChromeStory {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = (*current_winui_theme(window, cx)).clone();
-        let border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
-        let search_bg = resolve_color_role(ColorRole::ControlFillDefault, &theme);
-        let search_fg = resolve_color_role(ColorRole::TextFillSecondary, &theme);
-        let max_sim = self.simulated_maximized;
-        let back_enabled = self.back_enabled;
-        let macos_inset = self.simulate_macos_inset;
-
-        let make_toggle = |id: &'static str,
-                           a11y_id: &'static str,
-                           label: &'static str,
-                           text: &'static str,
-                           active: bool,
-                           on_activate: ToggleActivateHandler| {
-            let on_a11y = on_activate.clone();
-            let colors = if active {
-                ControlColors::accent(&theme, false, false, false)
-            } else {
-                ControlColors::standard(&theme, false, false, false)
-            };
-            let hover = if active {
-                ControlColors::accent(&theme, true, false, false)
-            } else {
-                ControlColors::standard(&theme, true, false, false)
-            };
-            div()
-                .id(id)
-                .role(Role::Button)
-                .aria_label(label)
-                .accessibility_id(a11y_id)
-                .aria_toggled(if active {
-                    Toggled::True
-                } else {
-                    Toggled::False
-                })
-                .focusable()
-                .cursor_pointer()
-                .h(px(theme.layout.metrics().control_height))
-                .px(px(12.0))
-                .rounded(px(4.0))
-                .bg(colors.background)
-                .text_color(colors.foreground)
-                .border(colors.border.stroke_width)
-                .border_color(colors.border.top)
-                .hover(move |s| s.bg(hover.background))
-                .flex()
-                .items_center()
-                .on_click(move |_, window, cx| {
-                    on_activate(window, cx);
-                    window.refresh();
-                })
-                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                    on_a11y(window, cx);
-                    window.refresh();
-                })
-                .child(text)
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity().clone();
+        let inset_px = if self.simulate_macos_inset {
+            px(78.0)
+        } else {
+            px(0.0)
         };
 
-        let search_slot = div()
-            .w(px(220.0))
-            .h(px(30.0))
-            .px(px(10.0))
-            .rounded(px(4.0))
-            .bg(search_bg)
-            .border_1()
-            .border_color(border)
-            .flex_row_dir(cx)
-            .items_center()
-            .gap(px(8.0))
-            .text_color(search_fg)
-            .child(Icon::new(IconName::Search).size(px(14.0)))
-            .child(TextBlock::caption("Search commands..."));
+        // 1. TitleBar (Pane Toggle + LeftHeader + Content + RightHeader)
+        let mut bar = TitleBar::new("wc-preview-titlebar")
+            .height(self.titlebar_height)
+            .icon(IconName::Window)
+            .title("Contoso Studio")
+            .subtitle("Preview")
+            .show_back_button(true)
+            .back_disabled(!self.back_enabled)
+            .is_pane_toggle_button_visible(self.pane_toggle_visible)
+            .is_pane_open(self.pane_open)
+            .preview_caption_buttons(true)
+            .maximized(self.simulated_maximized)
+            .traffic_light_inset(inset_px)
+            .drag_region(false)
+            .accessibility_id("gallery.window-chrome.titlebar")
+            .on_back(cx.listener(|this, _, _, cx| {
+                this.log("TitleBar Back clicked", cx);
+            }))
+            .on_pane_toggle_requested(cx.listener(|this, _, _, cx| {
+                this.pane_open = !this.pane_open;
+                let state = if this.pane_open { "Open" } else { "Closed" };
+                this.log(format!("TitleBar Pane Toggle -> {state}"), cx);
+            }))
+            .on_caption_action(cx.listener(|this, action: &CaptionButtonAction, _, cx| {
+                match action {
+                    CaptionButtonAction::Maximize => this.simulated_maximized = true,
+                    CaptionButtonAction::Restore => this.simulated_maximized = false,
+                    _ => {}
+                }
+                this.log(format!("CaptionButtonAction::{action:?}"), cx);
+            }))
+            .content(
+                Border::new()
+                    .background(ColorRole::ControlFillDefault)
+                    .border_color_spec(ColorRole::ControlStrokeDefault)
+                    .border_thickness(px(1.0))
+                    .corner_radius(CornerRadiusRole::Control)
+                    .padding(px(4.0))
+                    .child(
+                        StackPanel::horizontal()
+                            .spacing(px(6.0))
+                            .child(Icon::new(IconName::Search).size(px(14.0)))
+                            .child(TextBlock::caption("Search commands...")),
+                    ),
+            );
 
-        let inset_px = if macos_inset { px(78.0) } else { px(0.0) };
+        if self.show_left_right_headers {
+            bar = bar
+                .left_header(
+                    Button::new("wc-left-hdr")
+                        .subtle()
+                        .leading_icon(IconName::Add)
+                        .label("New")
+                        .accessibility_id("gallery.window-chrome.left-header")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.log("TitleBar LeftHeader 'New' clicked", cx);
+                        })),
+                )
+                .right_header(
+                    StackPanel::horizontal()
+                        .spacing(px(6.0))
+                        .child(
+                            Button::new("wc-right-hdr")
+                                .subtle()
+                                .leading_icon(IconName::Bell)
+                                .accessibility_label("Notifications")
+                                .accessibility_id("gallery.window-chrome.right-header")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.log("TitleBar RightHeader Bell clicked", cx);
+                                })),
+                        )
+                        .child(
+                            PersonPicture::new("wc-right-avatar")
+                                .initials("AL")
+                                .size(px(24.0)),
+                        ),
+                );
+        }
 
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(16.0))
-            .w_full()
-            .child(
-                Surface::card()
-                    .padding(px(16.0))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(12.0))
-                            .child(TextBlock::subtitle("Preview Controls"))
-                            .child(
-                                div()
-                                    .flex_row_dir(cx)
-                                    .flex_wrap()
-                                    .gap(px(8.0))
-                                    .child(make_toggle(
-                                        "wc-toggle-max",
-                                        "gallery.window-chrome.toggle-maximized",
-                                        "Simulate Maximized State",
-                                        if max_sim {
-                                            "Window State: Maximized"
-                                        } else {
-                                            "Window State: Normal"
-                                        },
-                                        max_sim,
-                                        {
-                                            let entity = cx.entity().downgrade();
-                                            Rc::new(move |_, cx| {
-                                                let _ = entity.update(cx, |this, cx| {
-                                                    this.simulated_maximized =
-                                                        !this.simulated_maximized;
-                                                    this.log(
-                                                        format!(
-                                                            "Preview state -> {}",
-                                                            if this.simulated_maximized {
-                                                                "Maximized"
-                                                            } else {
-                                                                "Normal"
-                                                            }
-                                                        ),
-                                                        cx,
-                                                    );
-                                                });
-                                            })
-                                        },
-                                    ))
-                                    .child(make_toggle(
-                                        "wc-toggle-back",
-                                        "gallery.window-chrome.toggle-back",
-                                        "Toggle Back Button Enabled",
-                                        if back_enabled {
-                                            "Back Button: Enabled"
-                                        } else {
-                                            "Back Button: Disabled"
-                                        },
-                                        back_enabled,
-                                        {
-                                            let entity = cx.entity().downgrade();
-                                            Rc::new(move |_, cx| {
-                                                let _ = entity.update(cx, |this, cx| {
-                                                    this.back_enabled = !this.back_enabled;
-                                                    cx.notify();
-                                                });
-                                            })
-                                        },
-                                    ))
-                                    .child(make_toggle(
-                                        "wc-toggle-macos",
-                                        "gallery.window-chrome.toggle-macos-inset",
-                                        "Toggle macOS Traffic Light Inset",
-                                        if macos_inset {
-                                            "macOS Inset: 78 epx"
-                                        } else {
-                                            "macOS Inset: Off"
-                                        },
-                                        macos_inset,
-                                        {
-                                            let entity = cx.entity().downgrade();
-                                            Rc::new(move |_, cx| {
-                                                let _ = entity.update(cx, |this, cx| {
-                                                    this.simulate_macos_inset =
-                                                        !this.simulate_macos_inset;
-                                                    cx.notify();
-                                                });
-                                            })
-                                        },
-                                    )),
-                            ),
-                    ),
-            )
-            .child(
-                Surface::card()
-                    .padding(px(16.0))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(10.0))
-                            .child(TextBlock::subtitle("Standard TitleBar (48 epx)"))
-                            .child(TextBlock::caption(
-                                "Hosts optional Back button, app icon, Caption title, subtitle, centered custom slot, and Windows 11 CaptionButtons.",
-                            ))
-                            .child(
-                                div()
-                                    .w_full()
-                                    .rounded(px(8.0))
-                                    .overflow_hidden()
-                                    .border_1()
-                                    .border_color(border)
-                                    .child(
-                                        TitleBar::new("wc-titlebar-standard")
-                                            .height(TitleBarHeight::Standard)
-                                            .show_back_button(true)
-                                            .back_disabled(!back_enabled)
-                                            .back_accessibility_label("Standard TitleBar Back")
-                                            .back_accessibility_id(
-                                                "gallery.window-chrome.standard.back",
-                                            )
-                                            .on_back(cx.listener(|this, _, _, cx| {
-                                                this.log("Standard TitleBar: Back clicked", cx);
-                                            }))
-                                            .icon(IconName::Sparkle)
-                                            .title("WinUI 3 Studio")
-                                            .subtitle("Preview")
-                                            .content(search_slot)
-                                            .center_content(true)
-                                            .traffic_light_inset(inset_px)
-                                            .drag_region(false)
-                                            .show_caption_buttons(true)
-                                            .preview_caption_buttons(true)
-                                            .maximized(max_sim)
-                                            .caption_accessibility_label("Standard TitleBar")
-                                            .caption_accessibility_id(
-                                                "gallery.window-chrome.standard.caption",
-                                            )
-                                            .on_caption_action(cx.listener(
-                                                |this, action: &CaptionButtonAction, _, cx| {
-                                                    if matches!(
-                                                        *action,
-                                                        CaptionButtonAction::Maximize
-                                                            | CaptionButtonAction::Restore
-                                                    ) {
-                                                        this.simulated_maximized =
-                                                            !this.simulated_maximized;
-                                                    }
-                                                    this.log(
-                                                        format!("Standard TitleBar: {action:?}"),
-                                                        cx,
-                                                    );
-                                                },
-                                            ))
-                                            .accessibility_label("Standard 48px TitleBar Preview")
-                                            .accessibility_id("gallery.window-chrome.standard"),
-                                    ),
-                            ),
-                    ),
-            )
-            .child(
-                Surface::card()
-                    .padding(px(16.0))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(10.0))
-                            .child(TextBlock::subtitle("Compact TitleBar (32 epx)"))
-                            .child(TextBlock::caption(
-                                "Compact 32 epx bar suited for utility dialogs and dense desktop windows.",
-                            ))
-                            .child(
-                                div()
-                                    .w_full()
-                                    .rounded(px(8.0))
-                                    .overflow_hidden()
-                                    .border_1()
-                                    .border_color(border)
-                                    .child(
-                                        TitleBar::new("wc-titlebar-compact")
-                                            .compact()
-                                            .icon(IconName::Document)
-                                            .title("Untitled.txt")
-                                            .subtitle("Notepad")
-                                            .traffic_light_inset(inset_px)
-                                            .drag_region(false)
-                                            .show_caption_buttons(true)
-                                            .preview_caption_buttons(true)
-                                            .maximized(max_sim)
-                                            .caption_accessibility_label("Compact TitleBar")
-                                            .caption_accessibility_id(
-                                                "gallery.window-chrome.compact.caption",
-                                            )
-                                            .on_caption_action(cx.listener(
-                                                |this, action: &CaptionButtonAction, _, cx| {
-                                                    this.log(
-                                                        format!("Compact TitleBar: {action:?}"),
-                                                        cx,
-                                                    );
-                                                },
-                                            ))
-                                            .accessibility_label("Compact 32px TitleBar Preview")
-                                            .accessibility_id("gallery.window-chrome.compact"),
-                                    ),
-                            ),
-                    ),
-            )
-            .child(
-                Surface::card()
-                    .padding(px(16.0))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(10.0))
-                            .child(TextBlock::subtitle("Standalone CaptionButtons & Action Log"))
-                            .child(
-                                div()
-                                    .flex_row_dir(cx)
-                                    .items_center()
-                                    .gap(px(16.0))
-                                    .child(
-                                        div()
-                                            .rounded(px(4.0))
-                                            .overflow_hidden()
-                                            .border_1()
-                                            .border_color(border)
-                                            .child(
-                                                CaptionButtons::new("wc-standalone-captions")
-                                                    .height(px(36.0))
-                                                    .maximized(max_sim)
-                                                    .preview_mode(true)
-                                                    .accessibility_label("Standalone Caption")
-                                                    .accessibility_id(
-                                                        "gallery.window-chrome.standalone.caption",
-                                                    )
-                                                    .on_action(cx.listener(
-                                                        |this, action: &CaptionButtonAction, _, cx| {
-                                                            this.log(
-                                                                format!(
-                                                                    "Standalone CaptionButtons: {action:?}"
-                                                                ),
-                                                                cx,
-                                                            );
-                                                        },
-                                                    )),
-                                            ),
+        let titlebar_example = ControlExample::new(
+            "ex-title-bar",
+            "TitleBar (Pane Toggle, LeftHeader, Content & RightHeader)",
+        )
+        .description("Windows App SDK 1.6+ custom TitleBar supporting 48/32 epx heights, Back & Pane Toggle buttons, LeftHeader/RightHeader slots, and safe preview CaptionButtons.")
+        .doc_url("https://learn.microsoft.com/en-us/windows/apps/design/basics/titlebar-design")
+        .source_code(
+            "TitleBar::new(\"app-titlebar\")\n\
+             \x20   .title(\"Contoso Studio\")\n\
+             \x20   .show_back_button(true)\n\
+             \x20   .is_pane_toggle_button_visible(true)\n\
+             \x20   .left_header(Button::new(\"new\").subtle().label(\"New\"))\n\
+             \x20   .right_header(PersonPicture::new().initials(\"AL\").size(px(24.0)));",
+        )
+        .preview(
+            StackPanel::vertical()
+                .spacing(px(10.0))
+                .child(
+                    Border::new()
+                        .background(ColorRole::SolidBackgroundFillBase)
+                        .border_color_spec(ColorRole::CardStrokeDefault)
+                        .border_thickness(px(1.0))
+                        .corner_radius(CornerRadiusRole::Overlay)
+                        .child(div().w_full().overflow_hidden().child(bar)),
+                )
+                .child(TextBlock::caption(format!(
+                    "Pane open: {} · Latest event: {}",
+                    self.pane_open,
+                    self.action_log.first().map(AsRef::as_ref).unwrap_or("none")
+                ))),
+        )
+        .option(option_choice_group(
+            "TitleBarHeight",
+            [
+                ("Standard (48px)", TitleBarHeight::Standard, "std"),
+                ("Compact (32px)", TitleBarHeight::Compact, "cmp"),
+            ]
+            .into_iter()
+            .map(|(label, h, slug)| {
+                let entity = entity.clone();
+                option_choice_button(
+                    SharedString::from(format!("opt-tb-h-{slug}")),
+                    format!("gallery.window-chrome.opt.h-{slug}"),
+                    label,
+                    self.titlebar_height == h,
+                    move |_, cx| {
+                        entity.update(cx, |this, cx| {
+                            this.titlebar_height = h;
+                            cx.notify();
+                        });
+                    },
+                )
+            }),
+        ))
+        .option(option_checkbox(
+            "opt-tb-pane",
+            "gallery.window-chrome.opt.pane-toggle",
+            "Pane toggle visible",
+            self.pane_toggle_visible,
+            {
+                let entity = entity.clone();
+                move |checked, _, cx| {
+                    entity.update(cx, |this, cx| {
+                        this.pane_toggle_visible = checked;
+                        cx.notify();
+                    });
+                }
+            },
+        ))
+        .option(option_checkbox(
+            "opt-tb-headers",
+            "gallery.window-chrome.opt.headers",
+            "LeftHeader & RightHeader",
+            self.show_left_right_headers,
+            {
+                let entity = entity.clone();
+                move |checked, _, cx| {
+                    entity.update(cx, |this, cx| {
+                        this.show_left_right_headers = checked;
+                        cx.notify();
+                    });
+                }
+            },
+        ))
+        .option(option_checkbox(
+            "opt-tb-back",
+            "gallery.window-chrome.opt.back-enabled",
+            "Back button enabled",
+            self.back_enabled,
+            {
+                let entity = entity.clone();
+                move |checked, _, cx| {
+                    entity.update(cx, |this, cx| {
+                        this.back_enabled = checked;
+                        cx.notify();
+                    });
+                }
+            },
+        ))
+        .option(option_checkbox(
+            "opt-tb-macos",
+            "gallery.window-chrome.opt.macos-inset",
+            "Simulate macOS inset",
+            self.simulate_macos_inset,
+            {
+                let entity = entity.clone();
+                move |checked, _, cx| {
+                    entity.update(cx, |this, cx| {
+                        this.simulate_macos_inset = checked;
+                        cx.notify();
+                    });
+                }
+            },
+        ));
+
+        // 2. TitleBar + TabView Chrome Integration
+        let tab_chrome_example = ControlExample::new(
+            "ex-titlebar-tabs",
+            "TitleBar + TabView Chrome Integration",
+        )
+        .description("Seamless browser-style TabView strip embedded directly inside the TitleBar chrome region.")
+        .doc_url("https://learn.microsoft.com/en-us/windows/apps/design/controls/tab-view")
+        .source_code(
+            "TitleBar::new(\"browser-bar\")\n\
+             \x20   .tab_view_integration(true)\n\
+             \x20   .tab_strip(tab_view)\n\
+             \x20   .preview_caption_buttons(true);",
+        )
+        .preview(
+            Border::new()
+                .background(ColorRole::SolidBackgroundFillBase)
+                .border_color_spec(ColorRole::CardStrokeDefault)
+                .border_thickness(px(1.0))
+                .corner_radius(CornerRadiusRole::Overlay)
+                .child(
+                    div().w_full().overflow_hidden().child(
+                        TitleBar::new("wc-tab-chrome-bar")
+                            .tab_view_integration(true)
+                            .preview_caption_buttons(true)
+                            .maximized(self.simulated_maximized)
+                            .drag_region(false)
+                            .accessibility_id("gallery.window-chrome.tab-titlebar")
+                            .tab_strip(
+                                TabView::new("wc-embedded-tabs")
+                                    .tab_width_mode(TabWidthMode::SizeToContent)
+                                    .selected_key(self.active_tab.clone())
+                                    .tab(
+                                        TabViewItem::new("tab-1", "Home")
+                                            .icon(IconName::Home)
+                                            .closable(false),
                                     )
-                                    .child(TextBlock::caption(
-                                        "Hover Close to verify Windows 11 #C42B1C red fill + white glyph.",
-                                    )),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap(px(4.0))
-                                    .p(px(10.0))
-                                    .rounded(px(4.0))
-                                    .bg(resolve_color_role(ColorRole::LayerFillDefault, &theme))
-                                    .border_1()
-                                    .border_color(border)
-                                    .children(
-                                        self.action_log
-                                            .iter()
-                                            .cloned()
-                                            .map(TextBlock::caption),
-                                    ),
+                                    .tab(
+                                        TabViewItem::new("tab-2", "Design.md")
+                                            .icon(IconName::Document)
+                                            .closable(true),
+                                    )
+                                    .on_select({
+                                        let entity = entity.clone();
+                                        move |key, _, cx| {
+                                            let key = key.clone();
+                                            entity.update(cx, |this, cx| {
+                                                this.active_tab = key;
+                                                cx.notify();
+                                            });
+                                        }
+                                    }),
                             ),
                     ),
+                ),
+        )
+        .option(TextBlock::caption(format!("Active chrome tab: {}", self.active_tab)));
+
+        // 3. Standalone CaptionButtons
+        let caption_example = ControlExample::new("ex-caption-buttons", "CaptionButtons")
+            .description(
+                "Windows 11 Minimize, Maximize/Restore, and red-hover Close caption cluster.",
             )
+            .doc_url("https://learn.microsoft.com/en-us/windows/apps/design/basics/titlebar-design")
+            .source_code(
+                "CaptionButtons::new(\"caption\")\n\
+                 \x20   .maximized(is_maximized)\n\
+                 \x20   .on_action(|action, _, _| { /* handle window action */ });",
+            )
+            .preview(
+                StackPanel::vertical()
+                    .spacing(px(10.0))
+                    .child(
+                        Border::new()
+                            .background(ColorRole::LayerFillDefault)
+                            .border_color_spec(ColorRole::ControlStrokeDefault)
+                            .border_thickness(px(1.0))
+                            .corner_radius(CornerRadiusRole::Control)
+                            .child(
+                                CaptionButtons::new("wc-standalone-captions")
+                                    .height(self.titlebar_height.pixels())
+                                    .maximized(self.simulated_maximized)
+                                    .accessibility_id("gallery.window-chrome.captions")
+                                    .on_action(cx.listener(
+                                        |this, action: &CaptionButtonAction, _, cx| {
+                                            match action {
+                                                CaptionButtonAction::Maximize => {
+                                                    this.simulated_maximized = true;
+                                                }
+                                                CaptionButtonAction::Restore => {
+                                                    this.simulated_maximized = false;
+                                                }
+                                                _ => {}
+                                            }
+                                            this.log(format!("Standalone Caption: {action:?}"), cx);
+                                        },
+                                    )),
+                            ),
+                    )
+                    .child(
+                        StackPanel::vertical().spacing(px(2.0)).children(
+                            self.action_log
+                                .iter()
+                                .map(|entry| TextBlock::caption(entry.clone())),
+                        ),
+                    ),
+            )
+            .option(option_checkbox(
+                "opt-cap-max",
+                "gallery.window-chrome.opt.maximized",
+                "Simulated Maximized",
+                self.simulated_maximized,
+                {
+                    let entity = entity.clone();
+                    move |checked, _, cx| {
+                        entity.update(cx, |this, cx| {
+                            this.simulated_maximized = checked;
+                            cx.notify();
+                        });
+                    }
+                },
+            ));
+
+        story_container()
+            .child(titlebar_example)
+            .child(tab_chrome_example)
+            .child(caption_example)
     }
 }

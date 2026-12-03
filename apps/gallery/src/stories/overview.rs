@@ -1,39 +1,56 @@
-//! Overview story showcasing WinUI 3 tokens, typography, iconography, surfaces, and `ThemeScope`.
+//! Overview & `ThemeScope` story showcasing WinUI 3 Fluent Design System tokens,
+//! typography, iconography, and isolated subtree `ThemeScope` overrides wrapped in
+//! [`ControlExample`] cards.
 
 use gpui::{
-    AnyView, App, AppContext as _, Context, IntoElement, ParentElement as _, Render, Styled,
-    Window, div, px,
+    AnyView, App, AppContext as _, Context, IntoElement, ParentElement as _, Render, SharedString,
+    Styled, Window, div, px,
 };
 use gpui_winui::{
-    ColorRole, CornerRadiusRole, Density, Direction, ElevationLevel, Icon, IconName, Surface,
-    TextBlock, ThemeScope, TypeRole, current_winui_theme, resolve_color_role,
+    Border, Button, ColorRole, CornerRadiusRole, Density, Direction, Icon, IconName, StackPanel,
+    Surface, TextBlock, ThemeMode, ThemeScope, WinUiTheme, WrapPanel, current_winui_theme,
+    resolve_color_role,
 };
 
-use crate::{StoryEntry, StoryMeta};
+use crate::{
+    ControlExample, StoryEntry, StoryMeta,
+    stories::helpers::{
+        option_checkbox, option_choice_button, option_choice_group, story_container,
+    },
+};
 
-/// Metadata and constructor for the Overview story.
+/// Metadata and constructor for the Overview & ThemeScope story.
 pub const ENTRY: StoryEntry = StoryEntry {
     meta: StoryMeta {
         id: "overview",
-        title: "Overview",
+        title: "ThemeScope & Foundations",
         category: "Fundamentals",
-        icon: IconName::Home,
-        description: "WinUI 3 Fluent Design System tokens, Windows Type Ramp, Fluent SVG icons, elevation layers, and subtree ThemeScope.",
+        icon: IconName::DarkTheme,
+        description: "Isolated ThemeScope overrides (ThemeMode, Compact density, RTL direction) plus Fluent Design tokens.",
     },
     build: build_view,
 };
 
 fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| OverviewStory).into()
+    cx.new(|_| OverviewStory {
+        scope_mode: ThemeMode::Dark,
+        scope_compact: true,
+        scope_rtl: true,
+    })
+    .into()
 }
 
-/// Interactive Overview page rendered on Gallery startup.
-pub struct OverviewStory;
+/// Interactive `ThemeScope` and Fluent foundations showcase.
+pub struct OverviewStory {
+    scope_mode: ThemeMode,
+    scope_compact: bool,
+    scope_rtl: bool,
+}
 
 impl Render for OverviewStory {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity().clone();
         let theme = current_winui_theme(window, cx);
-        let spacing = px(theme.layout.metrics().item_spacing);
 
         let swatches = [
             ("Accent Fill", ColorRole::AccentFillDefault),
@@ -44,145 +61,190 @@ impl Render for OverviewStory {
             ("Critical", ColorRole::SystemFillCritical),
         ];
 
-        let preview_icons = [
-            ("Home", IconName::Home),
-            ("Settings", IconName::Settings),
-            ("Search", IconName::Search),
-            ("Checkmark", IconName::Checkmark),
-            ("Info", IconName::Info),
-            ("Warning", IconName::Warning),
-            ("Error", IconName::ErrorCircle),
-            ("Theme", IconName::DarkTheme),
-        ];
+        // 1. ThemeScope interactive example
+        let mut scoped_theme = WinUiTheme::new(self.scope_mode);
+        scoped_theme.layout.density = if self.scope_compact {
+            Density::Compact
+        } else {
+            Density::Standard
+        };
+        scoped_theme.layout.direction = if self.scope_rtl {
+            Direction::Rtl
+        } else {
+            Direction::Ltr
+        };
 
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(16.0))
-            .w_full()
-            .child(
-                Surface::card()
-                    .elevation(ElevationLevel::Card)
-                    .padding(px(16.0))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(8.0))
-                            .child(TextBlock::subtitle("Windows Type Ramp"))
-                            .child(TextBlock::title("Title · 28/36 SemiBold"))
-                            .child(TextBlock::body_large("Body Large · 18/24 Regular"))
-                            .child(TextBlock::body_strong("Body Strong · 14/20 SemiBold"))
-                            .child(TextBlock::body(
-                                "Body · 14/20 Regular — Segoe UI Variable optical sizing with cross-platform CJK fallback.",
-                            ).wrap(true))
-                            .child(TextBlock::caption("Caption · 12/16 Regular · Secondary metadata")),
-                    ),
+        let scope_bg = resolve_color_role(ColorRole::SolidBackgroundFillBase, &scoped_theme);
+        let scope_fg = resolve_color_role(ColorRole::TextFillPrimary, &scoped_theme);
+
+        let theme_scope_example = ControlExample::new("ex-theme-scope", "ThemeScope (Isolated Subtree)")
+            .description("Overrides ThemeMode (Light/Dark/HighContrast), Density (Standard/Compact), and Direction (LTR/RTL) for a single UI subtree.")
+            .doc_url("https://learn.microsoft.com/en-us/windows/apps/design/style/color")
+            .source_code(
+                "ThemeScope::new(content)\n\
+                 \x20   .theme(WinUiTheme::dark())\n\
+                 \x20   .density(Density::Compact)\n\
+                 \x20   .direction(Direction::Rtl);",
             )
-            .child(
-                Surface::card()
-                    .padding(px(16.0))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(12.0))
-                            .child(TextBlock::subtitle("Semantic Color Roles"))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_wrap()
-                                    .gap(spacing)
-                                    .children(swatches.into_iter().map(|(label, role)| {
-                                        let swatch_bg = resolve_color_role(role, &theme);
-                                        let border =
-                                            resolve_color_role(ColorRole::ControlStrokeDefault, &theme);
-                                        div()
-                                            .flex()
-                                            .items_center()
-                                            .gap(px(8.0))
-                                            .px(px(10.0))
-                                            .py(px(6.0))
-                                            .rounded(px(4.0))
-                                            .border_1()
-                                            .border_color(border)
-                                            .child(
-                                                div()
-                                                    .size(px(16.0))
-                                                    .rounded(px(4.0))
-                                                    .bg(swatch_bg)
-                                                    .border_1()
-                                                    .border_color(border),
-                                            )
-                                            .child(TextBlock::caption(label))
-                                    })),
-                            ),
-                    ),
-            )
-            .child(
-                Surface::card()
-                    .padding(px(16.0))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(12.0))
-                            .child(TextBlock::subtitle("Embedded Fluent SVG Icons"))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_wrap()
-                                    .gap(px(12.0))
-                                    .children(preview_icons.into_iter().map(|(name, icon)| {
-                                        let chip_bg = resolve_color_role(
-                                            ColorRole::CardBackgroundFillSecondary,
-                                            &theme,
-                                        );
-                                        let chip_border = resolve_color_role(
-                                            ColorRole::ControlStrokeDefault,
-                                            &theme,
-                                        );
-                                        div()
-                                            .flex()
-                                            .items_center()
-                                            .gap(px(6.0))
-                                            .px(px(8.0))
-                                            .py(px(6.0))
-                                            .rounded(px(4.0))
-                                            .border_1()
-                                            .border_color(chip_border)
-                                            .bg(chip_bg)
-                                            .child(Icon::new(icon).size(px(18.0)))
-                                            .child(Icon::new(icon).filled(true).size(px(18.0)))
-                                            .child(TextBlock::caption(name))
-                                    })),
-                            ),
-                    ),
-            )
-            .child(
+            .preview(
                 ThemeScope::new(
-                    Surface::card()
+                    Border::new()
+                        .background_hsla(scope_bg)
+                        .border_color_spec(ColorRole::CardStrokeDefault)
+                        .border_thickness(px(1.0))
                         .corner_radius(CornerRadiusRole::Overlay)
                         .padding(px(16.0))
                         .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(px(4.0))
-                                .child(
-                                    TextBlock::new("Subtree ThemeScope (Compact + RTL)")
-                                        .type_role(TypeRole::BodyStrong),
-                                )
-                                .child(
-                                    TextBlock::caption(
-                                        "Overrides density and reading direction locally without mutating global Base state.",
-                                    )
-                                    .wrap(true),
-                                ),
+                            div().text_color(scope_fg).child(
+                                StackPanel::vertical()
+                                    .spacing(px(10.0))
+                                    .child(TextBlock::body_strong(format!(
+                                        "Scoped Subtree · {:?} · {} · {}",
+                                        self.scope_mode,
+                                        if self.scope_compact { "Compact" } else { "Standard" },
+                                        if self.scope_rtl { "RTL" } else { "LTR" },
+                                    )))
+                                    .child(
+                                        WrapPanel::new()
+                                            .horizontal_spacing(px(8.0))
+                                            .vertical_spacing(px(8.0))
+                                            .child(
+                                                Button::new("scope-btn-accent")
+                                                    .accent()
+                                                    .leading_icon(IconName::Sparkle)
+                                                    .label("Accent Button"),
+                                            )
+                                            .child(
+                                                Button::new("scope-btn-std")
+                                                    .trailing_icon(IconName::ChevronRight)
+                                                    .label("Mirrored Chevron"),
+                                            ),
+                                    ),
+                            ),
                         ),
                 )
-                .density(Density::Compact)
-                .direction(Direction::Rtl),
+                .theme(scoped_theme),
             )
+            .option(option_choice_group(
+                "Subtree ThemeMode",
+                [
+                    ("Light", ThemeMode::Light, "light"),
+                    ("Dark", ThemeMode::Dark, "dark"),
+                    ("HighContrast", ThemeMode::HighContrast, "hc"),
+                ]
+                .into_iter()
+                .map(|(label, mode, slug)| {
+                    let entity = entity.clone();
+                    option_choice_button(
+                        SharedString::from(format!("opt-scope-mode-{slug}")),
+                        format!("gallery.overview.opt.mode-{slug}"),
+                        label,
+                        self.scope_mode == mode,
+                        move |_, cx| {
+                            entity.update(cx, |this, cx| {
+                                this.scope_mode = mode;
+                                cx.notify();
+                            });
+                        },
+                    )
+                }),
+            ))
+            .option(option_checkbox(
+                "opt-scope-compact",
+                "gallery.overview.opt.compact",
+                "Compact density",
+                self.scope_compact,
+                {
+                    let entity = entity.clone();
+                    move |checked, _, cx| {
+                        entity.update(cx, |this, cx| {
+                            this.scope_compact = checked;
+                            cx.notify();
+                        });
+                    }
+                },
+            ))
+            .option(option_checkbox(
+                "opt-scope-rtl",
+                "gallery.overview.opt.rtl",
+                "Right-to-left (RTL)",
+                self.scope_rtl,
+                {
+                    let entity = entity.clone();
+                    move |checked, _, cx| {
+                        entity.update(cx, |this, cx| {
+                            this.scope_rtl = checked;
+                            cx.notify();
+                        });
+                    }
+                },
+            ));
+
+        // 2. Semantic Color & Icon tokens snapshot
+        let tokens_example =
+            ControlExample::new("ex-fluent-tokens", "Fluent Tokens & Icons Snapshot")
+                .description(
+                    "Quick preview of semantic ColorRoles and Regular/Filled Fluent SVG icons.",
+                )
+                .doc_url("https://learn.microsoft.com/en-us/windows/apps/design/")
+                .source_code(
+                    "let accent = resolve_color_role(ColorRole::AccentFillDefault, &theme);\n\
+                 Icon::new(IconName::Sparkle).filled(true).size(px(20.0));",
+                )
+                .preview(
+                    StackPanel::vertical()
+                        .spacing(px(12.0))
+                        .child(
+                            WrapPanel::new()
+                                .horizontal_spacing(px(8.0))
+                                .vertical_spacing(px(8.0))
+                                .children(swatches.into_iter().map(|(label, role)| {
+                                    let swatch_bg = resolve_color_role(role, &theme);
+                                    Surface::card().padding(px(8.0)).child(
+                                        StackPanel::horizontal()
+                                            .spacing(px(8.0))
+                                            .child(
+                                                Border::new()
+                                                    .background_hsla(swatch_bg)
+                                                    .border_color_spec(
+                                                        ColorRole::ControlStrokeDefault,
+                                                    )
+                                                    .border_thickness(px(1.0))
+                                                    .corner_radius(CornerRadiusRole::Control)
+                                                    .child(div().size(px(16.0))),
+                                            )
+                                            .child(TextBlock::caption(label)),
+                                    )
+                                })),
+                        )
+                        .child(
+                            WrapPanel::new()
+                                .horizontal_spacing(px(10.0))
+                                .vertical_spacing(px(8.0))
+                                .children(
+                                    [
+                                        IconName::Home,
+                                        IconName::Settings,
+                                        IconName::Search,
+                                        IconName::Checkmark,
+                                        IconName::Info,
+                                        IconName::Sparkle,
+                                    ]
+                                    .into_iter()
+                                    .map(|icon| {
+                                        Surface::layer().padding(px(8.0)).child(
+                                            StackPanel::horizontal()
+                                                .spacing(px(6.0))
+                                                .child(Icon::new(icon).size(px(18.0)))
+                                                .child(Icon::new(icon).filled(true).size(px(18.0))),
+                                        )
+                                    }),
+                                ),
+                        ),
+                );
+
+        story_container()
+            .child(theme_scope_example)
+            .child(tokens_example)
     }
 }
