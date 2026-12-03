@@ -12,6 +12,7 @@ mod geometry;
 mod layout;
 mod material;
 mod motion;
+mod sound;
 mod strings;
 mod typography;
 
@@ -32,10 +33,14 @@ pub use geometry::{
     CornerRadiusRole, CornerShape, Direction, ElevationBorderRole, ElevationBorderSpec,
     ElevationLevel, ElevationSpecData, LogicalEdges, ShadowLayerSpec, non_negative_f32,
 };
-pub use layout::{Density, DensityMetrics, LayoutPolicy, WindowWidthClass};
-pub use material::{MaterialBackdrop, MaterialContext, MaterialFallback};
+pub use layout::{Density, DensityMetrics, LayoutPolicy, Spacing, WindowWidthClass};
+pub use material::{AcrylicKind, MaterialBackdrop, MaterialContext, MaterialFallback};
 pub use motion::{
     CubicBezier, EasingCurve, MotionDuration, MotionPolicy, MotionSpec, PageTransitionKind,
+    SpringSpec, ThemeTransitionKind,
+};
+pub use sound::{
+    ElementSoundKind, ElementSoundPlayerState, ElementSpatialAudioMode, SoundSettings,
 };
 pub use strings::WinUiStrings;
 pub use typography::{FontFamilies, OpticalRamp, TextStyleSpec, TypeRole, Typography};
@@ -54,6 +59,9 @@ pub struct WinUiTheme {
     pub motion: MotionPolicy,
     /// Desktop sizing density (`Standard` or `Compact`) and layout direction (`Ltr` or `Rtl`).
     pub layout: LayoutPolicy,
+    /// UI sound and spatial audio policy (defaults to silent on cross-platform desktop).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub sound: SoundSettings,
 }
 
 impl WinUiTheme {
@@ -160,6 +168,18 @@ impl WinUiTheme {
     /// Sets [`Direction`] (`Ltr` or `Rtl`) in [`Self::layout`].
     pub fn direction(mut self, direction: Direction) -> Self {
         self.layout.direction = direction;
+        self
+    }
+
+    /// Replaces the theme's [`SoundSettings`].
+    pub fn sound(mut self, sound: SoundSettings) -> Self {
+        self.sound = sound;
+        self
+    }
+
+    /// Sets [`ElementSoundPlayerState`] in [`Self::sound`].
+    pub fn sound_state(mut self, state: ElementSoundPlayerState) -> Self {
+        self.sound.state = state;
         self
     }
 

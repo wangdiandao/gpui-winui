@@ -23,16 +23,32 @@ pub enum ColorRole {
     AccentTextFillSecondary,
     /// `AccentTextFillColorTertiaryBrush` (`winui.sys.color.accent-text-fill-tertiary`).
     AccentTextFillTertiary,
+    /// `AcrylicBackgroundFillColorBaseBrush` (`winui.sys.color.acrylic-background-fill-base`).
+    AcrylicBackgroundFillBase,
+    /// `AcrylicBackgroundFillColorBaseFallbackBrush` (`winui.sys.color.acrylic-background-fill-base-fallback`).
+    AcrylicBackgroundFillBaseFallback,
+    /// `AcrylicBackgroundFillColorDefaultBrush` (`winui.sys.color.acrylic-background-fill-default`).
+    AcrylicBackgroundFillDefault,
     /// `AcrylicBackgroundFillColorDefaultFallbackBrush` (`winui.sys.color.acrylic-background-fill-default-fallback`).
     AcrylicBackgroundFillDefaultFallback,
+    /// `AcrylicInAppFillColorBaseBrush` (`winui.sys.color.acrylic-in-app-fill-base`).
+    AcrylicInAppFillBase,
+    /// `AcrylicInAppFillColorBaseFallbackBrush` (`winui.sys.color.acrylic-in-app-fill-base-fallback`).
+    AcrylicInAppFillBaseFallback,
+    /// `AcrylicInAppFillColorDefaultBrush` (`winui.sys.color.acrylic-in-app-fill-default`).
+    AcrylicInAppFillDefault,
     /// `AcrylicInAppFillColorDefaultFallbackBrush` (`winui.sys.color.acrylic-in-app-fill-default-fallback`).
     AcrylicInAppFillDefaultFallback,
     /// `CardBackgroundFillColorDefaultBrush` (`winui.sys.color.card-background-fill-default`).
     CardBackgroundFillDefault,
+    /// `CardBackgroundFillColorDefaultSolidBrush` (`winui.sys.color.card-background-fill-default-solid`).
+    CardBackgroundFillDefaultSolid,
     /// `CardBackgroundFillColorSecondaryBrush` (`winui.sys.color.card-background-fill-secondary`).
     CardBackgroundFillSecondary,
     /// `CardStrokeColorDefaultBrush` (`winui.sys.color.card-stroke-default`).
     CardStrokeDefault,
+    /// `CardStrokeColorDefaultSolidBrush` (`winui.sys.color.card-stroke-default-solid`).
+    CardStrokeDefaultSolid,
     /// `ControlAltFillColorDisabledBrush` (`winui.sys.color.control-alt-fill-disabled`).
     ControlAltFillDisabled,
     /// `ControlAltFillColorQuarternaryBrush` (`winui.sys.color.control-alt-fill-quarternary`).
@@ -55,8 +71,18 @@ pub enum ColorRole {
     ControlFillTertiary,
     /// `ControlFillColorTransparentBrush` (`winui.sys.color.control-fill-transparent`).
     ControlFillTransparent,
+    /// `ControlOnImageFillColorDefaultBrush` (`winui.sys.color.control-on-image-fill-default`).
+    ControlOnImageFillDefault,
+    /// `ControlOnImageFillColorDisabledBrush` (`winui.sys.color.control-on-image-fill-disabled`).
+    ControlOnImageFillDisabled,
+    /// `ControlOnImageFillColorSecondaryBrush` (`winui.sys.color.control-on-image-fill-secondary`).
+    ControlOnImageFillSecondary,
+    /// `ControlOnImageFillColorTertiaryBrush` (`winui.sys.color.control-on-image-fill-tertiary`).
+    ControlOnImageFillTertiary,
     /// `ControlStrokeColorDefaultBrush` (`winui.sys.color.control-stroke-default`).
     ControlStrokeDefault,
+    /// `ControlStrokeColorForStrongFillWhenOnImageBrush` (`winui.sys.color.control-stroke-for-strong-fill-when-on-image`).
+    ControlStrokeForStrongFillWhenOnImage,
     /// `ControlStrokeColorOnAccentDefaultBrush` (`winui.sys.color.control-stroke-on-accent-default`).
     ControlStrokeOnAccentDefault,
     /// `ControlStrokeColorOnAccentDisabledBrush` (`winui.sys.color.control-stroke-on-accent-disabled`).
@@ -85,8 +111,20 @@ pub enum ColorRole {
     LayerFillAlt,
     /// `LayerFillColorDefaultBrush` (`winui.sys.color.layer-fill-default`).
     LayerFillDefault,
+    /// `LayerOnAcrylicFillColorDefaultBrush` (`winui.sys.color.layer-on-acrylic-fill-default`).
+    LayerOnAcrylicFillDefault,
     /// `LayerOnMicaBaseAltFillColorDefaultBrush` (`winui.sys.color.layer-on-mica-base-alt-fill-default`).
     LayerOnMicaBaseAltFillDefault,
+    /// `LayerOnMicaBaseAltFillColorSecondaryBrush` (`winui.sys.color.layer-on-mica-base-alt-fill-secondary`).
+    LayerOnMicaBaseAltFillSecondary,
+    /// `LayerOnMicaBaseAltFillColorTertiaryBrush` (`winui.sys.color.layer-on-mica-base-alt-fill-tertiary`).
+    LayerOnMicaBaseAltFillTertiary,
+    /// `LayerOnMicaBaseAltFillColorTransparentBrush` (`winui.sys.color.layer-on-mica-base-alt-fill-transparent`).
+    LayerOnMicaBaseAltFillTransparent,
+    /// `MicaBackgroundFillColorBaseBrush` (`winui.sys.color.mica-background-fill-base`).
+    MicaBackgroundFillBase,
+    /// `MicaBackgroundFillColorBaseAltBrush` (`winui.sys.color.mica-background-fill-base-alt`).
+    MicaBackgroundFillBaseAlt,
     /// `SmokeFillColorDefaultBrush` (`winui.sys.color.smoke-fill-default`).
     SmokeFillDefault,
     /// `SolidBackgroundFillColorBaseBrush` (`winui.sys.color.solid-background-fill-base`).
@@ -95,8 +133,12 @@ pub enum ColorRole {
     SolidBackgroundFillBaseAlt,
     /// `SolidBackgroundFillColorQuarternaryBrush` (`winui.sys.color.solid-background-fill-quarternary`).
     SolidBackgroundFillQuarternary,
+    /// `SolidBackgroundFillColorQuinaryBrush` (`winui.sys.color.solid-background-fill-quinary`).
+    SolidBackgroundFillQuinary,
     /// `SolidBackgroundFillColorSecondaryBrush` (`winui.sys.color.solid-background-fill-secondary`).
     SolidBackgroundFillSecondary,
+    /// `SolidBackgroundFillColorSenaryBrush` (`winui.sys.color.solid-background-fill-senary`).
+    SolidBackgroundFillSenary,
     /// `SolidBackgroundFillColorTertiaryBrush` (`winui.sys.color.solid-background-fill-tertiary`).
     SolidBackgroundFillTertiary,
     /// `SubtleFillColorDisabledBrush` (`winui.sys.color.subtle-fill-disabled`).
@@ -158,8 +200,8 @@ pub enum ColorRole {
 }
 
 impl ColorRole {
-    /// All 75 WinUI 3 semantic color roles in stable order.
-    pub const ALL: [Self; 75] = [
+    /// All 96 WinUI 3 semantic color roles in stable order.
+    pub const ALL: [Self; 96] = [
         Self::AccentFillDefault,
         Self::AccentFillDisabled,
         Self::AccentFillSecondary,
@@ -169,11 +211,19 @@ impl ColorRole {
         Self::AccentTextFillPrimary,
         Self::AccentTextFillSecondary,
         Self::AccentTextFillTertiary,
+        Self::AcrylicBackgroundFillBase,
+        Self::AcrylicBackgroundFillBaseFallback,
+        Self::AcrylicBackgroundFillDefault,
         Self::AcrylicBackgroundFillDefaultFallback,
+        Self::AcrylicInAppFillBase,
+        Self::AcrylicInAppFillBaseFallback,
+        Self::AcrylicInAppFillDefault,
         Self::AcrylicInAppFillDefaultFallback,
         Self::CardBackgroundFillDefault,
+        Self::CardBackgroundFillDefaultSolid,
         Self::CardBackgroundFillSecondary,
         Self::CardStrokeDefault,
+        Self::CardStrokeDefaultSolid,
         Self::ControlAltFillDisabled,
         Self::ControlAltFillQuarternary,
         Self::ControlAltFillSecondary,
@@ -185,7 +235,12 @@ impl ColorRole {
         Self::ControlFillSecondary,
         Self::ControlFillTertiary,
         Self::ControlFillTransparent,
+        Self::ControlOnImageFillDefault,
+        Self::ControlOnImageFillDisabled,
+        Self::ControlOnImageFillSecondary,
+        Self::ControlOnImageFillTertiary,
         Self::ControlStrokeDefault,
+        Self::ControlStrokeForStrongFillWhenOnImage,
         Self::ControlStrokeOnAccentDefault,
         Self::ControlStrokeOnAccentDisabled,
         Self::ControlStrokeOnAccentSecondary,
@@ -200,12 +255,20 @@ impl ColorRole {
         Self::FocusStrokeOuter,
         Self::LayerFillAlt,
         Self::LayerFillDefault,
+        Self::LayerOnAcrylicFillDefault,
         Self::LayerOnMicaBaseAltFillDefault,
+        Self::LayerOnMicaBaseAltFillSecondary,
+        Self::LayerOnMicaBaseAltFillTertiary,
+        Self::LayerOnMicaBaseAltFillTransparent,
+        Self::MicaBackgroundFillBase,
+        Self::MicaBackgroundFillBaseAlt,
         Self::SmokeFillDefault,
         Self::SolidBackgroundFillBase,
         Self::SolidBackgroundFillBaseAlt,
         Self::SolidBackgroundFillQuarternary,
+        Self::SolidBackgroundFillQuinary,
         Self::SolidBackgroundFillSecondary,
+        Self::SolidBackgroundFillSenary,
         Self::SolidBackgroundFillTertiary,
         Self::SubtleFillDisabled,
         Self::SubtleFillSecondary,
@@ -249,11 +312,19 @@ impl ColorRole {
             Self::AccentTextFillPrimary => "winui.sys.color.accent-text-fill-primary",
             Self::AccentTextFillSecondary => "winui.sys.color.accent-text-fill-secondary",
             Self::AccentTextFillTertiary => "winui.sys.color.accent-text-fill-tertiary",
+            Self::AcrylicBackgroundFillBase => "winui.sys.color.acrylic-background-fill-base",
+            Self::AcrylicBackgroundFillBaseFallback => "winui.sys.color.acrylic-background-fill-base-fallback",
+            Self::AcrylicBackgroundFillDefault => "winui.sys.color.acrylic-background-fill-default",
             Self::AcrylicBackgroundFillDefaultFallback => "winui.sys.color.acrylic-background-fill-default-fallback",
+            Self::AcrylicInAppFillBase => "winui.sys.color.acrylic-in-app-fill-base",
+            Self::AcrylicInAppFillBaseFallback => "winui.sys.color.acrylic-in-app-fill-base-fallback",
+            Self::AcrylicInAppFillDefault => "winui.sys.color.acrylic-in-app-fill-default",
             Self::AcrylicInAppFillDefaultFallback => "winui.sys.color.acrylic-in-app-fill-default-fallback",
             Self::CardBackgroundFillDefault => "winui.sys.color.card-background-fill-default",
+            Self::CardBackgroundFillDefaultSolid => "winui.sys.color.card-background-fill-default-solid",
             Self::CardBackgroundFillSecondary => "winui.sys.color.card-background-fill-secondary",
             Self::CardStrokeDefault => "winui.sys.color.card-stroke-default",
+            Self::CardStrokeDefaultSolid => "winui.sys.color.card-stroke-default-solid",
             Self::ControlAltFillDisabled => "winui.sys.color.control-alt-fill-disabled",
             Self::ControlAltFillQuarternary => "winui.sys.color.control-alt-fill-quarternary",
             Self::ControlAltFillSecondary => "winui.sys.color.control-alt-fill-secondary",
@@ -265,7 +336,12 @@ impl ColorRole {
             Self::ControlFillSecondary => "winui.sys.color.control-fill-secondary",
             Self::ControlFillTertiary => "winui.sys.color.control-fill-tertiary",
             Self::ControlFillTransparent => "winui.sys.color.control-fill-transparent",
+            Self::ControlOnImageFillDefault => "winui.sys.color.control-on-image-fill-default",
+            Self::ControlOnImageFillDisabled => "winui.sys.color.control-on-image-fill-disabled",
+            Self::ControlOnImageFillSecondary => "winui.sys.color.control-on-image-fill-secondary",
+            Self::ControlOnImageFillTertiary => "winui.sys.color.control-on-image-fill-tertiary",
             Self::ControlStrokeDefault => "winui.sys.color.control-stroke-default",
+            Self::ControlStrokeForStrongFillWhenOnImage => "winui.sys.color.control-stroke-for-strong-fill-when-on-image",
             Self::ControlStrokeOnAccentDefault => "winui.sys.color.control-stroke-on-accent-default",
             Self::ControlStrokeOnAccentDisabled => "winui.sys.color.control-stroke-on-accent-disabled",
             Self::ControlStrokeOnAccentSecondary => "winui.sys.color.control-stroke-on-accent-secondary",
@@ -280,12 +356,20 @@ impl ColorRole {
             Self::FocusStrokeOuter => "winui.sys.color.focus-stroke-outer",
             Self::LayerFillAlt => "winui.sys.color.layer-fill-alt",
             Self::LayerFillDefault => "winui.sys.color.layer-fill-default",
+            Self::LayerOnAcrylicFillDefault => "winui.sys.color.layer-on-acrylic-fill-default",
             Self::LayerOnMicaBaseAltFillDefault => "winui.sys.color.layer-on-mica-base-alt-fill-default",
+            Self::LayerOnMicaBaseAltFillSecondary => "winui.sys.color.layer-on-mica-base-alt-fill-secondary",
+            Self::LayerOnMicaBaseAltFillTertiary => "winui.sys.color.layer-on-mica-base-alt-fill-tertiary",
+            Self::LayerOnMicaBaseAltFillTransparent => "winui.sys.color.layer-on-mica-base-alt-fill-transparent",
+            Self::MicaBackgroundFillBase => "winui.sys.color.mica-background-fill-base",
+            Self::MicaBackgroundFillBaseAlt => "winui.sys.color.mica-background-fill-base-alt",
             Self::SmokeFillDefault => "winui.sys.color.smoke-fill-default",
             Self::SolidBackgroundFillBase => "winui.sys.color.solid-background-fill-base",
             Self::SolidBackgroundFillBaseAlt => "winui.sys.color.solid-background-fill-base-alt",
             Self::SolidBackgroundFillQuarternary => "winui.sys.color.solid-background-fill-quarternary",
+            Self::SolidBackgroundFillQuinary => "winui.sys.color.solid-background-fill-quinary",
             Self::SolidBackgroundFillSecondary => "winui.sys.color.solid-background-fill-secondary",
+            Self::SolidBackgroundFillSenary => "winui.sys.color.solid-background-fill-senary",
             Self::SolidBackgroundFillTertiary => "winui.sys.color.solid-background-fill-tertiary",
             Self::SubtleFillDisabled => "winui.sys.color.subtle-fill-disabled",
             Self::SubtleFillSecondary => "winui.sys.color.subtle-fill-secondary",
@@ -329,11 +413,19 @@ pub(crate) const LIGHT_COLORS: [Argb; ColorRole::ALL.len()] = [
     WINUI_REF_ACCENT_DARK2,
     WINUI_REF_ACCENT_DARK3,
     WINUI_REF_ACCENT_DARK1,
+    WINUI_REF_LIGHT_ACRYLIC_BG_BASE,
+    WINUI_REF_LIGHT_SOLID_BG_SECONDARY,
+    WINUI_REF_LIGHT_ACRYLIC_BG_DEFAULT,
     WINUI_REF_LIGHT_SOLID_BG_TERTIARY,
+    WINUI_REF_LIGHT_ACRYLIC_BG_BASE,
+    WINUI_REF_LIGHT_SOLID_BG_SECONDARY,
+    WINUI_REF_LIGHT_ACRYLIC_BG_DEFAULT,
     WINUI_REF_LIGHT_SOLID_BG_TERTIARY,
     WINUI_REF_LIGHT_CARD_BG_DEFAULT,
+    WINUI_REF_LIGHT_CARD_BG_DEFAULT_SOLID,
     WINUI_REF_LIGHT_CARD_BG_SECONDARY,
     WINUI_REF_LIGHT_CONTROL_STROKE_DEFAULT,
+    WINUI_REF_LIGHT_CARD_STROKE_DEFAULT_SOLID,
     WINUI_REF_TRANSPARENT_WHITE,
     WINUI_REF_LIGHT_CONTROL_ALT_FILL_QUARTERNARY,
     WINUI_REF_LIGHT_CONTROL_ALT_FILL_SECONDARY,
@@ -345,7 +437,12 @@ pub(crate) const LIGHT_COLORS: [Argb; ColorRole::ALL.len()] = [
     WINUI_REF_LIGHT_CONTROL_FILL_SECONDARY,
     WINUI_REF_LIGHT_CONTROL_FILL_TERTIARY,
     WINUI_REF_TRANSPARENT_WHITE,
+    WINUI_REF_LIGHT_CONTROL_ON_IMAGE_FILL_DEFAULT,
+    WINUI_REF_TRANSPARENT_WHITE,
+    WINUI_REF_LIGHT_SOLID_BG_BASE,
+    WINUI_REF_LIGHT_CONTROL_ON_IMAGE_FILL_TERTIARY,
     WINUI_REF_LIGHT_CONTROL_STROKE_DEFAULT,
+    WINUI_REF_LIGHT_CONTROL_STROKE_FOR_STRONG_FILL_WHEN_ON_IMAGE,
     WINUI_REF_CONTROL_STROKE_ON_ACCENT_DEFAULT,
     WINUI_REF_LIGHT_CONTROL_STROKE_DEFAULT,
     WINUI_REF_LIGHT_CONTROL_STROKE_ON_ACCENT_SECONDARY,
@@ -360,12 +457,20 @@ pub(crate) const LIGHT_COLORS: [Argb; ColorRole::ALL.len()] = [
     WINUI_REF_LIGHT_TEXT_FILL_PRIMARY,
     WINUI_REF_WHITE,
     WINUI_REF_LIGHT_LAYER_FILL_DEFAULT,
+    WINUI_REF_LIGHT_LAYER_ON_ACRYLIC_DEFAULT,
     WINUI_REF_LIGHT_LAYER_ON_MICA_BASE_ALT_DEFAULT,
+    WINUI_REF_LIGHT_LAYER_ON_MICA_BASE_ALT_SECONDARY,
+    WINUI_REF_LIGHT_SOLID_BG_TERTIARY,
+    WINUI_REF_TRANSPARENT,
+    WINUI_REF_LIGHT_SOLID_BG_BASE,
+    WINUI_REF_LIGHT_SOLID_BG_BASE_ALT,
     WINUI_REF_SMOKE_DEFAULT,
     WINUI_REF_LIGHT_SOLID_BG_BASE,
     WINUI_REF_LIGHT_SOLID_BG_BASE_ALT,
     WINUI_REF_WHITE,
+    WINUI_REF_LIGHT_SOLID_BG_QUINARY,
     WINUI_REF_LIGHT_SOLID_BG_SECONDARY,
+    WINUI_REF_WHITE,
     WINUI_REF_LIGHT_SOLID_BG_TERTIARY,
     WINUI_REF_TRANSPARENT_WHITE,
     WINUI_REF_LIGHT_SUBTLE_FILL_SECONDARY,
@@ -407,11 +512,19 @@ pub(crate) const DARK_COLORS: [Argb; ColorRole::ALL.len()] = [
     WINUI_REF_ACCENT_LIGHT3,
     WINUI_REF_ACCENT_LIGHT3,
     WINUI_REF_ACCENT_LIGHT2,
+    WINUI_REF_DARK_ACRYLIC_BG_BASE,
+    WINUI_REF_DARK_SOLID_BG_SECONDARY,
+    WINUI_REF_DARK_ACRYLIC_BG_DEFAULT,
     WINUI_REF_DARK_SOLID_BG_QUARTERNARY,
+    WINUI_REF_DARK_ACRYLIC_BG_BASE,
+    WINUI_REF_DARK_SOLID_BG_SECONDARY,
+    WINUI_REF_DARK_ACRYLIC_BG_DEFAULT,
     WINUI_REF_DARK_SOLID_BG_QUARTERNARY,
     WINUI_REF_DARK_CARD_BG_DEFAULT,
+    WINUI_REF_DARK_CARD_BG_DEFAULT_SOLID,
     WINUI_REF_DARK_CARD_BG_SECONDARY,
     WINUI_REF_DARK_CARD_STROKE_DEFAULT,
+    WINUI_REF_DARK_SOLID_BG_SECONDARY,
     WINUI_REF_TRANSPARENT_WHITE,
     WINUI_REF_DARK_CONTROL_ALT_FILL_QUARTERNARY,
     WINUI_REF_DARK_CONTROL_ALT_FILL_SECONDARY,
@@ -423,7 +536,12 @@ pub(crate) const DARK_COLORS: [Argb; ColorRole::ALL.len()] = [
     WINUI_REF_DARK_CONTROL_FILL_SECONDARY,
     WINUI_REF_DARK_CONTROL_FILL_TERTIARY,
     WINUI_REF_TRANSPARENT_WHITE,
+    WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_DEFAULT,
+    WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_DISABLED,
+    WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_SECONDARY,
+    WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_TERTIARY,
     WINUI_REF_DARK_CONTROL_STROKE_DEFAULT,
+    WINUI_REF_DARK_CONTROL_STROKE_FOR_STRONG_FILL_WHEN_ON_IMAGE,
     WINUI_REF_CONTROL_STROKE_ON_ACCENT_DEFAULT,
     WINUI_REF_DARK_CONTROL_STROKE_ON_ACCENT_DISABLED,
     WINUI_REF_DARK_CONTROL_STROKE_ON_ACCENT_SECONDARY,
@@ -438,12 +556,20 @@ pub(crate) const DARK_COLORS: [Argb; ColorRole::ALL.len()] = [
     WINUI_REF_WHITE,
     WINUI_REF_DARK_LAYER_FILL_ALT,
     WINUI_REF_DARK_LAYER_FILL_DEFAULT,
+    WINUI_REF_DARK_LAYER_ON_ACRYLIC_DEFAULT,
     WINUI_REF_DARK_LAYER_ON_MICA_BASE_ALT_DEFAULT,
+    WINUI_REF_DARK_LAYER_ON_MICA_BASE_ALT_SECONDARY,
+    WINUI_REF_DARK_SOLID_BG_QUARTERNARY,
+    WINUI_REF_TRANSPARENT_WHITE,
+    WINUI_REF_DARK_SOLID_BG_BASE,
+    WINUI_REF_DARK_SOLID_BG_BASE_ALT,
     WINUI_REF_SMOKE_DEFAULT,
     WINUI_REF_DARK_SOLID_BG_BASE,
     WINUI_REF_DARK_SOLID_BG_BASE_ALT,
     WINUI_REF_DARK_SOLID_BG_QUARTERNARY,
+    WINUI_REF_DARK_SOLID_BG_QUINARY,
     WINUI_REF_DARK_SOLID_BG_SECONDARY,
+    WINUI_REF_DARK_SOLID_BG_SENARY,
     WINUI_REF_DARK_SOLID_BG_TERTIARY,
     WINUI_REF_TRANSPARENT_WHITE,
     WINUI_REF_DARK_SUBTLE_FILL_SECONDARY,
@@ -489,6 +615,14 @@ pub(crate) const HIGH_CONTRAST_COLORS: [Argb; ColorRole::ALL.len()] = [
     WINUI_REF_HC_WINDOW,
     WINUI_REF_HC_WINDOW,
     WINUI_REF_HC_WINDOW,
+    WINUI_REF_HC_WINDOW,
+    WINUI_REF_HC_WINDOW,
+    WINUI_REF_HC_WINDOW,
+    WINUI_REF_HC_WINDOW,
+    WINUI_REF_HC_WINDOW,
+    WINUI_REF_HC_WINDOW,
+    WINUI_REF_HC_WINDOW,
+    WINUI_REF_HC_WINDOW_TEXT,
     WINUI_REF_HC_WINDOW_TEXT,
     WINUI_REF_HC_BUTTON_FACE,
     WINUI_REF_HC_HIGHLIGHT,
@@ -501,6 +635,11 @@ pub(crate) const HIGH_CONTRAST_COLORS: [Argb; ColorRole::ALL.len()] = [
     WINUI_REF_HC_HIGHLIGHT,
     WINUI_REF_HC_HIGHLIGHT,
     WINUI_REF_TRANSPARENT,
+    WINUI_REF_HC_BUTTON_FACE,
+    WINUI_REF_HC_BUTTON_FACE,
+    WINUI_REF_HC_BUTTON_FACE,
+    WINUI_REF_HC_BUTTON_FACE,
+    WINUI_REF_HC_BUTTON_TEXT,
     WINUI_REF_HC_BUTTON_TEXT,
     WINUI_REF_HC_HIGHLIGHT_TEXT,
     WINUI_REF_HC_GRAY_TEXT,
@@ -514,10 +653,18 @@ pub(crate) const HIGH_CONTRAST_COLORS: [Argb; ColorRole::ALL.len()] = [
     WINUI_REF_HC_WINDOW_TEXT,
     WINUI_REF_HC_WINDOW,
     WINUI_REF_HC_WINDOW_TEXT,
+    WINUI_REF_HC_WINDOW,
+    WINUI_REF_HC_WINDOW,
+    WINUI_REF_HC_WINDOW,
+    WINUI_REF_HC_WINDOW,
+    WINUI_REF_HC_WINDOW,
+    WINUI_REF_HC_WINDOW,
     WINUI_REF_HC_WINDOW,
     WINUI_REF_HC_WINDOW,
     WINUI_REF_HC_WINDOW,
     WINUI_REF_HC_SCRIM,
+    WINUI_REF_HC_WINDOW,
+    WINUI_REF_HC_WINDOW,
     WINUI_REF_HC_WINDOW,
     WINUI_REF_HC_WINDOW,
     WINUI_REF_HC_WINDOW,
@@ -556,9 +703,9 @@ pub(crate) const HIGH_CONTRAST_COLORS: [Argb; ColorRole::ALL.len()] = [
 #[allow(dead_code)]
 pub(crate) const WINUI_CTRL_BUTTON_CORNER_RADIUS: CornerShape = WINUI_SYS_CORNER_CONTROL;
 #[allow(dead_code)]
-pub(crate) const WINUI_CTRL_DENSITY_COMPACT: DensityMetrics = DensityMetrics { control_height: 24.0, list_item_height: 32.0, nav_item_height: 32.0, item_spacing: 4.0, padding_horizontal: 8.0, padding_vertical: 4.0, font_size_delta: 0.0 };
+pub(crate) const WINUI_CTRL_DENSITY_COMPACT: DensityMetrics = DensityMetrics { control_height: 24.0, control_min_width: 48.0, list_item_height: 32.0, nav_item_height: 32.0, tree_item_height: 24.0, menu_item_height: 28.0, expander_header_height: 36.0, item_spacing: 4.0, padding_horizontal: 8.0, padding_vertical: 4.0, input_padding_horizontal: 6.0, input_padding_vertical: 2.0, checkbox_size: 16.0, radio_size: 16.0, toggle_width: 36.0, toggle_height: 18.0, slider_thumb_size: 16.0, slider_track_thickness: 4.0, font_size_delta: 0.0 };
 #[allow(dead_code)]
-pub(crate) const WINUI_CTRL_DENSITY_STANDARD: DensityMetrics = DensityMetrics { control_height: 32.0, list_item_height: 40.0, nav_item_height: 40.0, item_spacing: 8.0, padding_horizontal: 12.0, padding_vertical: 6.0, font_size_delta: 0.0 };
+pub(crate) const WINUI_CTRL_DENSITY_STANDARD: DensityMetrics = DensityMetrics { control_height: 32.0, control_min_width: 64.0, list_item_height: 40.0, nav_item_height: 40.0, tree_item_height: 32.0, menu_item_height: 36.0, expander_header_height: 48.0, item_spacing: 8.0, padding_horizontal: 12.0, padding_vertical: 6.0, input_padding_horizontal: 10.0, input_padding_vertical: 5.0, checkbox_size: 20.0, radio_size: 20.0, toggle_width: 40.0, toggle_height: 20.0, slider_thumb_size: 20.0, slider_track_thickness: 4.0, font_size_delta: 0.0 };
 #[allow(dead_code)]
 pub(crate) const WINUI_CTRL_FLYOUT_CORNER_RADIUS: CornerShape = WINUI_SYS_CORNER_OVERLAY;
 #[allow(dead_code)]
@@ -606,7 +753,13 @@ pub(crate) const WINUI_REF_DARK_ACCENT_FILL_SECONDARY: Argb = Argb::from_u32(0xE
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_DARK_ACCENT_FILL_TERTIARY: Argb = Argb::from_u32(0xCC4CC2FF);
 #[allow(dead_code)]
+pub(crate) const WINUI_REF_DARK_ACRYLIC_BG_BASE: Argb = Argb::from_u32(0xF5202020);
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_DARK_ACRYLIC_BG_DEFAULT: Argb = Argb::from_u32(0xF52C2C2C);
+#[allow(dead_code)]
 pub(crate) const WINUI_REF_DARK_CARD_BG_DEFAULT: Argb = Argb::from_u32(0x0DFFFFFF);
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_DARK_CARD_BG_DEFAULT_SOLID: Argb = Argb::from_u32(0xFF2B2B2B);
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_DARK_CARD_BG_SECONDARY: Argb = Argb::from_u32(0x08FFFFFF);
 #[allow(dead_code)]
@@ -628,7 +781,17 @@ pub(crate) const WINUI_REF_DARK_CONTROL_FILL_SECONDARY: Argb = Argb::from_u32(0x
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_DARK_CONTROL_FILL_TERTIARY: Argb = Argb::from_u32(0x08FFFFFF);
 #[allow(dead_code)]
+pub(crate) const WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_DEFAULT: Argb = Argb::from_u32(0xB31C1C1C);
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_DISABLED: Argb = Argb::from_u32(0xFF1E1E1E);
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_SECONDARY: Argb = Argb::from_u32(0xFF1A1A1A);
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_TERTIARY: Argb = Argb::from_u32(0xFF131313);
+#[allow(dead_code)]
 pub(crate) const WINUI_REF_DARK_CONTROL_STROKE_DEFAULT: Argb = Argb::from_u32(0x12FFFFFF);
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_DARK_CONTROL_STROKE_FOR_STRONG_FILL_WHEN_ON_IMAGE: Argb = Argb::from_u32(0x6B000000);
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_DARK_CONTROL_STROKE_ON_ACCENT_DISABLED: Argb = Argb::from_u32(0x33000000);
 #[allow(dead_code)]
@@ -652,7 +815,11 @@ pub(crate) const WINUI_REF_DARK_LAYER_FILL_ALT: Argb = Argb::from_u32(0x0DFFFFFF
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_DARK_LAYER_FILL_DEFAULT: Argb = Argb::from_u32(0x4C3A3A3A);
 #[allow(dead_code)]
+pub(crate) const WINUI_REF_DARK_LAYER_ON_ACRYLIC_DEFAULT: Argb = Argb::from_u32(0x09FFFFFF);
+#[allow(dead_code)]
 pub(crate) const WINUI_REF_DARK_LAYER_ON_MICA_BASE_ALT_DEFAULT: Argb = Argb::from_u32(0x733A3A3A);
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_DARK_LAYER_ON_MICA_BASE_ALT_SECONDARY: Argb = Argb::from_u32(0x0FFFFFFF);
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_DARK_SOLID_BG_BASE: Argb = Argb::from_u32(0xFF202020);
 #[allow(dead_code)]
@@ -660,7 +827,11 @@ pub(crate) const WINUI_REF_DARK_SOLID_BG_BASE_ALT: Argb = Argb::from_u32(0xFF0A0
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_DARK_SOLID_BG_QUARTERNARY: Argb = Argb::from_u32(0xFF2C2C2C);
 #[allow(dead_code)]
+pub(crate) const WINUI_REF_DARK_SOLID_BG_QUINARY: Argb = Argb::from_u32(0xFF333333);
+#[allow(dead_code)]
 pub(crate) const WINUI_REF_DARK_SOLID_BG_SECONDARY: Argb = Argb::from_u32(0xFF1C1C1C);
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_DARK_SOLID_BG_SENARY: Argb = Argb::from_u32(0xFF373737);
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_DARK_SOLID_BG_TERTIARY: Argb = Argb::from_u32(0xFF282828);
 #[allow(dead_code)]
@@ -726,9 +897,17 @@ pub(crate) const WINUI_REF_LIGHT_ACCENT_FILL_SECONDARY: Argb = Argb::from_u32(0x
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_LIGHT_ACCENT_FILL_TERTIARY: Argb = Argb::from_u32(0xCC005FB8);
 #[allow(dead_code)]
+pub(crate) const WINUI_REF_LIGHT_ACRYLIC_BG_BASE: Argb = Argb::from_u32(0xE6F3F3F3);
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_LIGHT_ACRYLIC_BG_DEFAULT: Argb = Argb::from_u32(0xD9FCFCFC);
+#[allow(dead_code)]
 pub(crate) const WINUI_REF_LIGHT_CARD_BG_DEFAULT: Argb = Argb::from_u32(0xB3FFFFFF);
 #[allow(dead_code)]
+pub(crate) const WINUI_REF_LIGHT_CARD_BG_DEFAULT_SOLID: Argb = Argb::from_u32(0xFFFBFBFB);
+#[allow(dead_code)]
 pub(crate) const WINUI_REF_LIGHT_CARD_BG_SECONDARY: Argb = Argb::from_u32(0x80F6F6F6);
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_LIGHT_CARD_STROKE_DEFAULT_SOLID: Argb = Argb::from_u32(0xFFEBEBEB);
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_LIGHT_CONTROL_ALT_FILL_QUARTERNARY: Argb = Argb::from_u32(0x18000000);
 #[allow(dead_code)]
@@ -744,7 +923,13 @@ pub(crate) const WINUI_REF_LIGHT_CONTROL_FILL_SECONDARY: Argb = Argb::from_u32(0
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_LIGHT_CONTROL_FILL_TERTIARY: Argb = Argb::from_u32(0x4DF9F9F9);
 #[allow(dead_code)]
+pub(crate) const WINUI_REF_LIGHT_CONTROL_ON_IMAGE_FILL_DEFAULT: Argb = Argb::from_u32(0xC9FFFFFF);
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_LIGHT_CONTROL_ON_IMAGE_FILL_TERTIARY: Argb = Argb::from_u32(0xFFEBEBEB);
+#[allow(dead_code)]
 pub(crate) const WINUI_REF_LIGHT_CONTROL_STROKE_DEFAULT: Argb = Argb::from_u32(0x0F000000);
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_LIGHT_CONTROL_STROKE_FOR_STRONG_FILL_WHEN_ON_IMAGE: Argb = Argb::from_u32(0x59FFFFFF);
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_LIGHT_CONTROL_STROKE_ON_ACCENT_SECONDARY: Argb = Argb::from_u32(0x66000000);
 #[allow(dead_code)]
@@ -762,11 +947,17 @@ pub(crate) const WINUI_REF_LIGHT_FOCUS_STROKE_INNER: Argb = Argb::from_u32(0xB3F
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_LIGHT_LAYER_FILL_DEFAULT: Argb = Argb::from_u32(0x80FFFFFF);
 #[allow(dead_code)]
+pub(crate) const WINUI_REF_LIGHT_LAYER_ON_ACRYLIC_DEFAULT: Argb = Argb::from_u32(0x40FFFFFF);
+#[allow(dead_code)]
 pub(crate) const WINUI_REF_LIGHT_LAYER_ON_MICA_BASE_ALT_DEFAULT: Argb = Argb::from_u32(0xB3FFFFFF);
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_LIGHT_LAYER_ON_MICA_BASE_ALT_SECONDARY: Argb = Argb::from_u32(0x0A000000);
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_LIGHT_SOLID_BG_BASE: Argb = Argb::from_u32(0xFFF3F3F3);
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_LIGHT_SOLID_BG_BASE_ALT: Argb = Argb::from_u32(0xFFDADADA);
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_LIGHT_SOLID_BG_QUINARY: Argb = Argb::from_u32(0xFFFDFDFD);
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_LIGHT_SOLID_BG_SECONDARY: Argb = Argb::from_u32(0xFFEEEEEE);
 #[allow(dead_code)]
@@ -812,9 +1003,17 @@ pub(crate) const WINUI_REF_MOTION_DURATION_FASTER: u16 = 83;
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_MOTION_DURATION_NORMAL: u16 = 250;
 #[allow(dead_code)]
+pub(crate) const WINUI_REF_MOTION_DURATION_SLOW: u16 = 367;
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_MOTION_DURATION_SLOWER: u16 = 500;
+#[allow(dead_code)]
 pub(crate) const WINUI_REF_MOTION_EASING_FAST_OUT_SLOW_IN: CubicBezier = CubicBezier { x1: 0.0, y1: 0.0, x2: 0.0, y2: 1.0 };
 #[allow(dead_code)]
+pub(crate) const WINUI_REF_MOTION_EASING_GRAVITY: CubicBezier = CubicBezier { x1: 0.5, y1: 0.0, x2: 1.0, y2: 1.0 };
+#[allow(dead_code)]
 pub(crate) const WINUI_REF_MOTION_EASING_LINEAR: CubicBezier = CubicBezier { x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0 };
+#[allow(dead_code)]
+pub(crate) const WINUI_REF_MOTION_EASING_POINT_TO_POINT: CubicBezier = CubicBezier { x1: 0.55, y1: 0.55, x2: 0.0, y2: 1.0 };
 #[allow(dead_code)]
 pub(crate) const WINUI_REF_MOTION_EASING_SLOW_OUT_FAST_IN: CubicBezier = CubicBezier { x1: 1.0, y1: 0.0, x2: 1.0, y2: 1.0 };
 #[allow(dead_code)]
@@ -846,15 +1045,31 @@ pub(crate) const WINUI_SYS_COLOR_ACCENT_TEXT_FILL_SECONDARY: ColorRole = ColorRo
 #[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_ACCENT_TEXT_FILL_TERTIARY: ColorRole = ColorRole::AccentTextFillTertiary;
 #[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_ACRYLIC_BACKGROUND_FILL_BASE: ColorRole = ColorRole::AcrylicBackgroundFillBase;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_ACRYLIC_BACKGROUND_FILL_BASE_FALLBACK: ColorRole = ColorRole::AcrylicBackgroundFillBaseFallback;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_ACRYLIC_BACKGROUND_FILL_DEFAULT: ColorRole = ColorRole::AcrylicBackgroundFillDefault;
+#[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_ACRYLIC_BACKGROUND_FILL_DEFAULT_FALLBACK: ColorRole = ColorRole::AcrylicBackgroundFillDefaultFallback;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_ACRYLIC_IN_APP_FILL_BASE: ColorRole = ColorRole::AcrylicInAppFillBase;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_ACRYLIC_IN_APP_FILL_BASE_FALLBACK: ColorRole = ColorRole::AcrylicInAppFillBaseFallback;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_ACRYLIC_IN_APP_FILL_DEFAULT: ColorRole = ColorRole::AcrylicInAppFillDefault;
 #[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_ACRYLIC_IN_APP_FILL_DEFAULT_FALLBACK: ColorRole = ColorRole::AcrylicInAppFillDefaultFallback;
 #[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_CARD_BACKGROUND_FILL_DEFAULT: ColorRole = ColorRole::CardBackgroundFillDefault;
 #[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_CARD_BACKGROUND_FILL_DEFAULT_SOLID: ColorRole = ColorRole::CardBackgroundFillDefaultSolid;
+#[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_CARD_BACKGROUND_FILL_SECONDARY: ColorRole = ColorRole::CardBackgroundFillSecondary;
 #[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_CARD_STROKE_DEFAULT: ColorRole = ColorRole::CardStrokeDefault;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_CARD_STROKE_DEFAULT_SOLID: ColorRole = ColorRole::CardStrokeDefaultSolid;
 #[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_CONTROL_ALT_FILL_DISABLED: ColorRole = ColorRole::ControlAltFillDisabled;
 #[allow(dead_code)]
@@ -878,7 +1093,17 @@ pub(crate) const WINUI_SYS_COLOR_CONTROL_FILL_TERTIARY: ColorRole = ColorRole::C
 #[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_CONTROL_FILL_TRANSPARENT: ColorRole = ColorRole::ControlFillTransparent;
 #[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_CONTROL_ON_IMAGE_FILL_DEFAULT: ColorRole = ColorRole::ControlOnImageFillDefault;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_CONTROL_ON_IMAGE_FILL_DISABLED: ColorRole = ColorRole::ControlOnImageFillDisabled;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_CONTROL_ON_IMAGE_FILL_SECONDARY: ColorRole = ColorRole::ControlOnImageFillSecondary;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_CONTROL_ON_IMAGE_FILL_TERTIARY: ColorRole = ColorRole::ControlOnImageFillTertiary;
+#[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_CONTROL_STROKE_DEFAULT: ColorRole = ColorRole::ControlStrokeDefault;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_CONTROL_STROKE_FOR_STRONG_FILL_WHEN_ON_IMAGE: ColorRole = ColorRole::ControlStrokeForStrongFillWhenOnImage;
 #[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_CONTROL_STROKE_ON_ACCENT_DEFAULT: ColorRole = ColorRole::ControlStrokeOnAccentDefault;
 #[allow(dead_code)]
@@ -908,7 +1133,19 @@ pub(crate) const WINUI_SYS_COLOR_LAYER_FILL_ALT: ColorRole = ColorRole::LayerFil
 #[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_LAYER_FILL_DEFAULT: ColorRole = ColorRole::LayerFillDefault;
 #[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_LAYER_ON_ACRYLIC_FILL_DEFAULT: ColorRole = ColorRole::LayerOnAcrylicFillDefault;
+#[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_LAYER_ON_MICA_BASE_ALT_FILL_DEFAULT: ColorRole = ColorRole::LayerOnMicaBaseAltFillDefault;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_LAYER_ON_MICA_BASE_ALT_FILL_SECONDARY: ColorRole = ColorRole::LayerOnMicaBaseAltFillSecondary;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_LAYER_ON_MICA_BASE_ALT_FILL_TERTIARY: ColorRole = ColorRole::LayerOnMicaBaseAltFillTertiary;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_LAYER_ON_MICA_BASE_ALT_FILL_TRANSPARENT: ColorRole = ColorRole::LayerOnMicaBaseAltFillTransparent;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_MICA_BACKGROUND_FILL_BASE: ColorRole = ColorRole::MicaBackgroundFillBase;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_MICA_BACKGROUND_FILL_BASE_ALT: ColorRole = ColorRole::MicaBackgroundFillBaseAlt;
 #[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_SMOKE_FILL_DEFAULT: ColorRole = ColorRole::SmokeFillDefault;
 #[allow(dead_code)]
@@ -918,7 +1155,11 @@ pub(crate) const WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_BASE_ALT: ColorRole = Col
 #[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_QUARTERNARY: ColorRole = ColorRole::SolidBackgroundFillQuarternary;
 #[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_QUINARY: ColorRole = ColorRole::SolidBackgroundFillQuinary;
+#[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_SECONDARY: ColorRole = ColorRole::SolidBackgroundFillSecondary;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_SENARY: ColorRole = ColorRole::SolidBackgroundFillSenary;
 #[allow(dead_code)]
 pub(crate) const WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_TERTIARY: ColorRole = ColorRole::SolidBackgroundFillTertiary;
 #[allow(dead_code)]
@@ -1020,11 +1261,33 @@ pub(crate) const WINUI_SYS_MOTION_DURATION_FASTER: u16 = WINUI_REF_MOTION_DURATI
 #[allow(dead_code)]
 pub(crate) const WINUI_SYS_MOTION_DURATION_NORMAL: u16 = WINUI_REF_MOTION_DURATION_NORMAL;
 #[allow(dead_code)]
+pub(crate) const WINUI_SYS_MOTION_DURATION_SLOW: u16 = WINUI_REF_MOTION_DURATION_SLOW;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_MOTION_DURATION_SLOWER: u16 = WINUI_REF_MOTION_DURATION_SLOWER;
+#[allow(dead_code)]
 pub(crate) const WINUI_SYS_MOTION_EASING_FAST_OUT_SLOW_IN: CubicBezier = WINUI_REF_MOTION_EASING_FAST_OUT_SLOW_IN;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_MOTION_EASING_GRAVITY: CubicBezier = WINUI_REF_MOTION_EASING_GRAVITY;
 #[allow(dead_code)]
 pub(crate) const WINUI_SYS_MOTION_EASING_LINEAR: CubicBezier = WINUI_REF_MOTION_EASING_LINEAR;
 #[allow(dead_code)]
+pub(crate) const WINUI_SYS_MOTION_EASING_POINT_TO_POINT: CubicBezier = WINUI_REF_MOTION_EASING_POINT_TO_POINT;
+#[allow(dead_code)]
 pub(crate) const WINUI_SYS_MOTION_EASING_SLOW_OUT_FAST_IN: CubicBezier = WINUI_REF_MOTION_EASING_SLOW_OUT_FAST_IN;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_SPACING_LG: f32 = 16.0;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_SPACING_MD: f32 = 12.0;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_SPACING_SM: f32 = 8.0;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_SPACING_XL: f32 = 20.0;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_SPACING_XS: f32 = 4.0;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_SPACING_XXL: f32 = 24.0;
+#[allow(dead_code)]
+pub(crate) const WINUI_SYS_SPACING_XXXL: f32 = 32.0;
 #[allow(dead_code)]
 pub(crate) const WINUI_SYS_TYPE_BODY: TextStyleSpec = TextStyleSpec { size: 14.0, line_height: 20.0, weight: 400, optical: OpticalRamp::Text };
 #[allow(dead_code)]
@@ -1100,7 +1363,10 @@ pub(crate) static TOKENS: &[(&str, TokenValue)] = &[
     ("winui.ref.dark.accent-fill-disabled", TokenValue::Color(WINUI_REF_DARK_ACCENT_FILL_DISABLED)),
     ("winui.ref.dark.accent-fill-secondary", TokenValue::Color(WINUI_REF_DARK_ACCENT_FILL_SECONDARY)),
     ("winui.ref.dark.accent-fill-tertiary", TokenValue::Color(WINUI_REF_DARK_ACCENT_FILL_TERTIARY)),
+    ("winui.ref.dark.acrylic-bg-base", TokenValue::Color(WINUI_REF_DARK_ACRYLIC_BG_BASE)),
+    ("winui.ref.dark.acrylic-bg-default", TokenValue::Color(WINUI_REF_DARK_ACRYLIC_BG_DEFAULT)),
     ("winui.ref.dark.card-bg-default", TokenValue::Color(WINUI_REF_DARK_CARD_BG_DEFAULT)),
+    ("winui.ref.dark.card-bg-default-solid", TokenValue::Color(WINUI_REF_DARK_CARD_BG_DEFAULT_SOLID)),
     ("winui.ref.dark.card-bg-secondary", TokenValue::Color(WINUI_REF_DARK_CARD_BG_SECONDARY)),
     ("winui.ref.dark.card-stroke-default", TokenValue::Color(WINUI_REF_DARK_CARD_STROKE_DEFAULT)),
     ("winui.ref.dark.control-alt-fill-quarternary", TokenValue::Color(WINUI_REF_DARK_CONTROL_ALT_FILL_QUARTERNARY)),
@@ -1111,7 +1377,12 @@ pub(crate) static TOKENS: &[(&str, TokenValue)] = &[
     ("winui.ref.dark.control-fill-input-active", TokenValue::Color(WINUI_REF_DARK_CONTROL_FILL_INPUT_ACTIVE)),
     ("winui.ref.dark.control-fill-secondary", TokenValue::Color(WINUI_REF_DARK_CONTROL_FILL_SECONDARY)),
     ("winui.ref.dark.control-fill-tertiary", TokenValue::Color(WINUI_REF_DARK_CONTROL_FILL_TERTIARY)),
+    ("winui.ref.dark.control-on-image-fill-default", TokenValue::Color(WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_DEFAULT)),
+    ("winui.ref.dark.control-on-image-fill-disabled", TokenValue::Color(WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_DISABLED)),
+    ("winui.ref.dark.control-on-image-fill-secondary", TokenValue::Color(WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_SECONDARY)),
+    ("winui.ref.dark.control-on-image-fill-tertiary", TokenValue::Color(WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_TERTIARY)),
     ("winui.ref.dark.control-stroke-default", TokenValue::Color(WINUI_REF_DARK_CONTROL_STROKE_DEFAULT)),
+    ("winui.ref.dark.control-stroke-for-strong-fill-when-on-image", TokenValue::Color(WINUI_REF_DARK_CONTROL_STROKE_FOR_STRONG_FILL_WHEN_ON_IMAGE)),
     ("winui.ref.dark.control-stroke-on-accent-disabled", TokenValue::Color(WINUI_REF_DARK_CONTROL_STROKE_ON_ACCENT_DISABLED)),
     ("winui.ref.dark.control-stroke-on-accent-secondary", TokenValue::Color(WINUI_REF_DARK_CONTROL_STROKE_ON_ACCENT_SECONDARY)),
     ("winui.ref.dark.control-stroke-secondary", TokenValue::Color(WINUI_REF_DARK_CONTROL_STROKE_SECONDARY)),
@@ -1123,11 +1394,15 @@ pub(crate) static TOKENS: &[(&str, TokenValue)] = &[
     ("winui.ref.dark.focus-stroke-inner", TokenValue::Color(WINUI_REF_DARK_FOCUS_STROKE_INNER)),
     ("winui.ref.dark.layer-fill-alt", TokenValue::Color(WINUI_REF_DARK_LAYER_FILL_ALT)),
     ("winui.ref.dark.layer-fill-default", TokenValue::Color(WINUI_REF_DARK_LAYER_FILL_DEFAULT)),
+    ("winui.ref.dark.layer-on-acrylic-default", TokenValue::Color(WINUI_REF_DARK_LAYER_ON_ACRYLIC_DEFAULT)),
     ("winui.ref.dark.layer-on-mica-base-alt-default", TokenValue::Color(WINUI_REF_DARK_LAYER_ON_MICA_BASE_ALT_DEFAULT)),
+    ("winui.ref.dark.layer-on-mica-base-alt-secondary", TokenValue::Color(WINUI_REF_DARK_LAYER_ON_MICA_BASE_ALT_SECONDARY)),
     ("winui.ref.dark.solid-bg-base", TokenValue::Color(WINUI_REF_DARK_SOLID_BG_BASE)),
     ("winui.ref.dark.solid-bg-base-alt", TokenValue::Color(WINUI_REF_DARK_SOLID_BG_BASE_ALT)),
     ("winui.ref.dark.solid-bg-quarternary", TokenValue::Color(WINUI_REF_DARK_SOLID_BG_QUARTERNARY)),
+    ("winui.ref.dark.solid-bg-quinary", TokenValue::Color(WINUI_REF_DARK_SOLID_BG_QUINARY)),
     ("winui.ref.dark.solid-bg-secondary", TokenValue::Color(WINUI_REF_DARK_SOLID_BG_SECONDARY)),
+    ("winui.ref.dark.solid-bg-senary", TokenValue::Color(WINUI_REF_DARK_SOLID_BG_SENARY)),
     ("winui.ref.dark.solid-bg-tertiary", TokenValue::Color(WINUI_REF_DARK_SOLID_BG_TERTIARY)),
     ("winui.ref.dark.subtle-fill-secondary", TokenValue::Color(WINUI_REF_DARK_SUBTLE_FILL_SECONDARY)),
     ("winui.ref.dark.subtle-fill-tertiary", TokenValue::Color(WINUI_REF_DARK_SUBTLE_FILL_TERTIARY)),
@@ -1160,8 +1435,12 @@ pub(crate) static TOKENS: &[(&str, TokenValue)] = &[
     ("winui.ref.light.accent-fill-disabled", TokenValue::Color(WINUI_REF_LIGHT_ACCENT_FILL_DISABLED)),
     ("winui.ref.light.accent-fill-secondary", TokenValue::Color(WINUI_REF_LIGHT_ACCENT_FILL_SECONDARY)),
     ("winui.ref.light.accent-fill-tertiary", TokenValue::Color(WINUI_REF_LIGHT_ACCENT_FILL_TERTIARY)),
+    ("winui.ref.light.acrylic-bg-base", TokenValue::Color(WINUI_REF_LIGHT_ACRYLIC_BG_BASE)),
+    ("winui.ref.light.acrylic-bg-default", TokenValue::Color(WINUI_REF_LIGHT_ACRYLIC_BG_DEFAULT)),
     ("winui.ref.light.card-bg-default", TokenValue::Color(WINUI_REF_LIGHT_CARD_BG_DEFAULT)),
+    ("winui.ref.light.card-bg-default-solid", TokenValue::Color(WINUI_REF_LIGHT_CARD_BG_DEFAULT_SOLID)),
     ("winui.ref.light.card-bg-secondary", TokenValue::Color(WINUI_REF_LIGHT_CARD_BG_SECONDARY)),
+    ("winui.ref.light.card-stroke-default-solid", TokenValue::Color(WINUI_REF_LIGHT_CARD_STROKE_DEFAULT_SOLID)),
     ("winui.ref.light.control-alt-fill-quarternary", TokenValue::Color(WINUI_REF_LIGHT_CONTROL_ALT_FILL_QUARTERNARY)),
     ("winui.ref.light.control-alt-fill-secondary", TokenValue::Color(WINUI_REF_LIGHT_CONTROL_ALT_FILL_SECONDARY)),
     ("winui.ref.light.control-alt-fill-tertiary", TokenValue::Color(WINUI_REF_LIGHT_CONTROL_ALT_FILL_TERTIARY)),
@@ -1169,7 +1448,10 @@ pub(crate) static TOKENS: &[(&str, TokenValue)] = &[
     ("winui.ref.light.control-fill-disabled", TokenValue::Color(WINUI_REF_LIGHT_CONTROL_FILL_DISABLED)),
     ("winui.ref.light.control-fill-secondary", TokenValue::Color(WINUI_REF_LIGHT_CONTROL_FILL_SECONDARY)),
     ("winui.ref.light.control-fill-tertiary", TokenValue::Color(WINUI_REF_LIGHT_CONTROL_FILL_TERTIARY)),
+    ("winui.ref.light.control-on-image-fill-default", TokenValue::Color(WINUI_REF_LIGHT_CONTROL_ON_IMAGE_FILL_DEFAULT)),
+    ("winui.ref.light.control-on-image-fill-tertiary", TokenValue::Color(WINUI_REF_LIGHT_CONTROL_ON_IMAGE_FILL_TERTIARY)),
     ("winui.ref.light.control-stroke-default", TokenValue::Color(WINUI_REF_LIGHT_CONTROL_STROKE_DEFAULT)),
+    ("winui.ref.light.control-stroke-for-strong-fill-when-on-image", TokenValue::Color(WINUI_REF_LIGHT_CONTROL_STROKE_FOR_STRONG_FILL_WHEN_ON_IMAGE)),
     ("winui.ref.light.control-stroke-on-accent-secondary", TokenValue::Color(WINUI_REF_LIGHT_CONTROL_STROKE_ON_ACCENT_SECONDARY)),
     ("winui.ref.light.control-stroke-secondary", TokenValue::Color(WINUI_REF_LIGHT_CONTROL_STROKE_SECONDARY)),
     ("winui.ref.light.control-strong-fill-default", TokenValue::Color(WINUI_REF_LIGHT_CONTROL_STRONG_FILL_DEFAULT)),
@@ -1178,9 +1460,12 @@ pub(crate) static TOKENS: &[(&str, TokenValue)] = &[
     ("winui.ref.light.control-strong-stroke-disabled", TokenValue::Color(WINUI_REF_LIGHT_CONTROL_STRONG_STROKE_DISABLED)),
     ("winui.ref.light.focus-stroke-inner", TokenValue::Color(WINUI_REF_LIGHT_FOCUS_STROKE_INNER)),
     ("winui.ref.light.layer-fill-default", TokenValue::Color(WINUI_REF_LIGHT_LAYER_FILL_DEFAULT)),
+    ("winui.ref.light.layer-on-acrylic-default", TokenValue::Color(WINUI_REF_LIGHT_LAYER_ON_ACRYLIC_DEFAULT)),
     ("winui.ref.light.layer-on-mica-base-alt-default", TokenValue::Color(WINUI_REF_LIGHT_LAYER_ON_MICA_BASE_ALT_DEFAULT)),
+    ("winui.ref.light.layer-on-mica-base-alt-secondary", TokenValue::Color(WINUI_REF_LIGHT_LAYER_ON_MICA_BASE_ALT_SECONDARY)),
     ("winui.ref.light.solid-bg-base", TokenValue::Color(WINUI_REF_LIGHT_SOLID_BG_BASE)),
     ("winui.ref.light.solid-bg-base-alt", TokenValue::Color(WINUI_REF_LIGHT_SOLID_BG_BASE_ALT)),
+    ("winui.ref.light.solid-bg-quinary", TokenValue::Color(WINUI_REF_LIGHT_SOLID_BG_QUINARY)),
     ("winui.ref.light.solid-bg-secondary", TokenValue::Color(WINUI_REF_LIGHT_SOLID_BG_SECONDARY)),
     ("winui.ref.light.solid-bg-tertiary", TokenValue::Color(WINUI_REF_LIGHT_SOLID_BG_TERTIARY)),
     ("winui.ref.light.subtle-fill-secondary", TokenValue::Color(WINUI_REF_LIGHT_SUBTLE_FILL_SECONDARY)),
@@ -1203,8 +1488,12 @@ pub(crate) static TOKENS: &[(&str, TokenValue)] = &[
     ("winui.ref.motion.duration.fast", TokenValue::Milliseconds(WINUI_REF_MOTION_DURATION_FAST)),
     ("winui.ref.motion.duration.faster", TokenValue::Milliseconds(WINUI_REF_MOTION_DURATION_FASTER)),
     ("winui.ref.motion.duration.normal", TokenValue::Milliseconds(WINUI_REF_MOTION_DURATION_NORMAL)),
+    ("winui.ref.motion.duration.slow", TokenValue::Milliseconds(WINUI_REF_MOTION_DURATION_SLOW)),
+    ("winui.ref.motion.duration.slower", TokenValue::Milliseconds(WINUI_REF_MOTION_DURATION_SLOWER)),
     ("winui.ref.motion.easing.fast-out-slow-in", TokenValue::Easing(WINUI_REF_MOTION_EASING_FAST_OUT_SLOW_IN)),
+    ("winui.ref.motion.easing.gravity", TokenValue::Easing(WINUI_REF_MOTION_EASING_GRAVITY)),
     ("winui.ref.motion.easing.linear", TokenValue::Easing(WINUI_REF_MOTION_EASING_LINEAR)),
+    ("winui.ref.motion.easing.point-to-point", TokenValue::Easing(WINUI_REF_MOTION_EASING_POINT_TO_POINT)),
     ("winui.ref.motion.easing.slow-out-fast-in", TokenValue::Easing(WINUI_REF_MOTION_EASING_SLOW_OUT_FAST_IN)),
     ("winui.ref.smoke-default", TokenValue::Color(WINUI_REF_SMOKE_DEFAULT)),
     ("winui.ref.surface-stroke-default", TokenValue::Color(WINUI_REF_SURFACE_STROKE_DEFAULT)),
@@ -1220,11 +1509,19 @@ pub(crate) static TOKENS: &[(&str, TokenValue)] = &[
     ("winui.sys.color.accent-text-fill-primary", TokenValue::ColorRole(WINUI_SYS_COLOR_ACCENT_TEXT_FILL_PRIMARY)),
     ("winui.sys.color.accent-text-fill-secondary", TokenValue::ColorRole(WINUI_SYS_COLOR_ACCENT_TEXT_FILL_SECONDARY)),
     ("winui.sys.color.accent-text-fill-tertiary", TokenValue::ColorRole(WINUI_SYS_COLOR_ACCENT_TEXT_FILL_TERTIARY)),
+    ("winui.sys.color.acrylic-background-fill-base", TokenValue::ColorRole(WINUI_SYS_COLOR_ACRYLIC_BACKGROUND_FILL_BASE)),
+    ("winui.sys.color.acrylic-background-fill-base-fallback", TokenValue::ColorRole(WINUI_SYS_COLOR_ACRYLIC_BACKGROUND_FILL_BASE_FALLBACK)),
+    ("winui.sys.color.acrylic-background-fill-default", TokenValue::ColorRole(WINUI_SYS_COLOR_ACRYLIC_BACKGROUND_FILL_DEFAULT)),
     ("winui.sys.color.acrylic-background-fill-default-fallback", TokenValue::ColorRole(WINUI_SYS_COLOR_ACRYLIC_BACKGROUND_FILL_DEFAULT_FALLBACK)),
+    ("winui.sys.color.acrylic-in-app-fill-base", TokenValue::ColorRole(WINUI_SYS_COLOR_ACRYLIC_IN_APP_FILL_BASE)),
+    ("winui.sys.color.acrylic-in-app-fill-base-fallback", TokenValue::ColorRole(WINUI_SYS_COLOR_ACRYLIC_IN_APP_FILL_BASE_FALLBACK)),
+    ("winui.sys.color.acrylic-in-app-fill-default", TokenValue::ColorRole(WINUI_SYS_COLOR_ACRYLIC_IN_APP_FILL_DEFAULT)),
     ("winui.sys.color.acrylic-in-app-fill-default-fallback", TokenValue::ColorRole(WINUI_SYS_COLOR_ACRYLIC_IN_APP_FILL_DEFAULT_FALLBACK)),
     ("winui.sys.color.card-background-fill-default", TokenValue::ColorRole(WINUI_SYS_COLOR_CARD_BACKGROUND_FILL_DEFAULT)),
+    ("winui.sys.color.card-background-fill-default-solid", TokenValue::ColorRole(WINUI_SYS_COLOR_CARD_BACKGROUND_FILL_DEFAULT_SOLID)),
     ("winui.sys.color.card-background-fill-secondary", TokenValue::ColorRole(WINUI_SYS_COLOR_CARD_BACKGROUND_FILL_SECONDARY)),
     ("winui.sys.color.card-stroke-default", TokenValue::ColorRole(WINUI_SYS_COLOR_CARD_STROKE_DEFAULT)),
+    ("winui.sys.color.card-stroke-default-solid", TokenValue::ColorRole(WINUI_SYS_COLOR_CARD_STROKE_DEFAULT_SOLID)),
     ("winui.sys.color.control-alt-fill-disabled", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_ALT_FILL_DISABLED)),
     ("winui.sys.color.control-alt-fill-quarternary", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_ALT_FILL_QUARTERNARY)),
     ("winui.sys.color.control-alt-fill-secondary", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_ALT_FILL_SECONDARY)),
@@ -1236,7 +1533,12 @@ pub(crate) static TOKENS: &[(&str, TokenValue)] = &[
     ("winui.sys.color.control-fill-secondary", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_FILL_SECONDARY)),
     ("winui.sys.color.control-fill-tertiary", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_FILL_TERTIARY)),
     ("winui.sys.color.control-fill-transparent", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_FILL_TRANSPARENT)),
+    ("winui.sys.color.control-on-image-fill-default", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_ON_IMAGE_FILL_DEFAULT)),
+    ("winui.sys.color.control-on-image-fill-disabled", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_ON_IMAGE_FILL_DISABLED)),
+    ("winui.sys.color.control-on-image-fill-secondary", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_ON_IMAGE_FILL_SECONDARY)),
+    ("winui.sys.color.control-on-image-fill-tertiary", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_ON_IMAGE_FILL_TERTIARY)),
     ("winui.sys.color.control-stroke-default", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_STROKE_DEFAULT)),
+    ("winui.sys.color.control-stroke-for-strong-fill-when-on-image", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_STROKE_FOR_STRONG_FILL_WHEN_ON_IMAGE)),
     ("winui.sys.color.control-stroke-on-accent-default", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_STROKE_ON_ACCENT_DEFAULT)),
     ("winui.sys.color.control-stroke-on-accent-disabled", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_STROKE_ON_ACCENT_DISABLED)),
     ("winui.sys.color.control-stroke-on-accent-secondary", TokenValue::ColorRole(WINUI_SYS_COLOR_CONTROL_STROKE_ON_ACCENT_SECONDARY)),
@@ -1251,12 +1553,20 @@ pub(crate) static TOKENS: &[(&str, TokenValue)] = &[
     ("winui.sys.color.focus-stroke-outer", TokenValue::ColorRole(WINUI_SYS_COLOR_FOCUS_STROKE_OUTER)),
     ("winui.sys.color.layer-fill-alt", TokenValue::ColorRole(WINUI_SYS_COLOR_LAYER_FILL_ALT)),
     ("winui.sys.color.layer-fill-default", TokenValue::ColorRole(WINUI_SYS_COLOR_LAYER_FILL_DEFAULT)),
+    ("winui.sys.color.layer-on-acrylic-fill-default", TokenValue::ColorRole(WINUI_SYS_COLOR_LAYER_ON_ACRYLIC_FILL_DEFAULT)),
     ("winui.sys.color.layer-on-mica-base-alt-fill-default", TokenValue::ColorRole(WINUI_SYS_COLOR_LAYER_ON_MICA_BASE_ALT_FILL_DEFAULT)),
+    ("winui.sys.color.layer-on-mica-base-alt-fill-secondary", TokenValue::ColorRole(WINUI_SYS_COLOR_LAYER_ON_MICA_BASE_ALT_FILL_SECONDARY)),
+    ("winui.sys.color.layer-on-mica-base-alt-fill-tertiary", TokenValue::ColorRole(WINUI_SYS_COLOR_LAYER_ON_MICA_BASE_ALT_FILL_TERTIARY)),
+    ("winui.sys.color.layer-on-mica-base-alt-fill-transparent", TokenValue::ColorRole(WINUI_SYS_COLOR_LAYER_ON_MICA_BASE_ALT_FILL_TRANSPARENT)),
+    ("winui.sys.color.mica-background-fill-base", TokenValue::ColorRole(WINUI_SYS_COLOR_MICA_BACKGROUND_FILL_BASE)),
+    ("winui.sys.color.mica-background-fill-base-alt", TokenValue::ColorRole(WINUI_SYS_COLOR_MICA_BACKGROUND_FILL_BASE_ALT)),
     ("winui.sys.color.smoke-fill-default", TokenValue::ColorRole(WINUI_SYS_COLOR_SMOKE_FILL_DEFAULT)),
     ("winui.sys.color.solid-background-fill-base", TokenValue::ColorRole(WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_BASE)),
     ("winui.sys.color.solid-background-fill-base-alt", TokenValue::ColorRole(WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_BASE_ALT)),
     ("winui.sys.color.solid-background-fill-quarternary", TokenValue::ColorRole(WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_QUARTERNARY)),
+    ("winui.sys.color.solid-background-fill-quinary", TokenValue::ColorRole(WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_QUINARY)),
     ("winui.sys.color.solid-background-fill-secondary", TokenValue::ColorRole(WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_SECONDARY)),
+    ("winui.sys.color.solid-background-fill-senary", TokenValue::ColorRole(WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_SENARY)),
     ("winui.sys.color.solid-background-fill-tertiary", TokenValue::ColorRole(WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_TERTIARY)),
     ("winui.sys.color.subtle-fill-disabled", TokenValue::ColorRole(WINUI_SYS_COLOR_SUBTLE_FILL_DISABLED)),
     ("winui.sys.color.subtle-fill-secondary", TokenValue::ColorRole(WINUI_SYS_COLOR_SUBTLE_FILL_SECONDARY)),
@@ -1307,9 +1617,20 @@ pub(crate) static TOKENS: &[(&str, TokenValue)] = &[
     ("winui.sys.motion.duration.fast", TokenValue::Milliseconds(WINUI_SYS_MOTION_DURATION_FAST)),
     ("winui.sys.motion.duration.faster", TokenValue::Milliseconds(WINUI_SYS_MOTION_DURATION_FASTER)),
     ("winui.sys.motion.duration.normal", TokenValue::Milliseconds(WINUI_SYS_MOTION_DURATION_NORMAL)),
+    ("winui.sys.motion.duration.slow", TokenValue::Milliseconds(WINUI_SYS_MOTION_DURATION_SLOW)),
+    ("winui.sys.motion.duration.slower", TokenValue::Milliseconds(WINUI_SYS_MOTION_DURATION_SLOWER)),
     ("winui.sys.motion.easing.fast-out-slow-in", TokenValue::Easing(WINUI_SYS_MOTION_EASING_FAST_OUT_SLOW_IN)),
+    ("winui.sys.motion.easing.gravity", TokenValue::Easing(WINUI_SYS_MOTION_EASING_GRAVITY)),
     ("winui.sys.motion.easing.linear", TokenValue::Easing(WINUI_SYS_MOTION_EASING_LINEAR)),
+    ("winui.sys.motion.easing.point-to-point", TokenValue::Easing(WINUI_SYS_MOTION_EASING_POINT_TO_POINT)),
     ("winui.sys.motion.easing.slow-out-fast-in", TokenValue::Easing(WINUI_SYS_MOTION_EASING_SLOW_OUT_FAST_IN)),
+    ("winui.sys.spacing.lg", TokenValue::Epx(WINUI_SYS_SPACING_LG)),
+    ("winui.sys.spacing.md", TokenValue::Epx(WINUI_SYS_SPACING_MD)),
+    ("winui.sys.spacing.sm", TokenValue::Epx(WINUI_SYS_SPACING_SM)),
+    ("winui.sys.spacing.xl", TokenValue::Epx(WINUI_SYS_SPACING_XL)),
+    ("winui.sys.spacing.xs", TokenValue::Epx(WINUI_SYS_SPACING_XS)),
+    ("winui.sys.spacing.xxl", TokenValue::Epx(WINUI_SYS_SPACING_XXL)),
+    ("winui.sys.spacing.xxxl", TokenValue::Epx(WINUI_SYS_SPACING_XXXL)),
     ("winui.sys.type.body", TokenValue::TypeStyle(WINUI_SYS_TYPE_BODY)),
     ("winui.sys.type.body-large", TokenValue::TypeStyle(WINUI_SYS_TYPE_BODY_LARGE)),
     ("winui.sys.type.body-large-strong", TokenValue::TypeStyle(WINUI_SYS_TYPE_BODY_LARGE_STRONG)),

@@ -165,11 +165,23 @@ struct ElevationInput {
 #[serde(deny_unknown_fields)]
 struct DensityMetricsInput {
     control_height: f32,
+    control_min_width: f32,
     list_item_height: f32,
     nav_item_height: f32,
+    tree_item_height: f32,
+    menu_item_height: f32,
+    expander_header_height: f32,
     item_spacing: f32,
     padding_horizontal: f32,
     padding_vertical: f32,
+    input_padding_horizontal: f32,
+    input_padding_vertical: f32,
+    checkbox_size: f32,
+    radio_size: f32,
+    toggle_width: f32,
+    toggle_height: f32,
+    slider_thumb_size: f32,
+    slider_track_thickness: f32,
     font_size_delta: f32,
 }
 
@@ -555,20 +567,48 @@ fn compile_literal(token: &Token, value: &Value, tokens: &TokenMap<'_>) -> Resul
             let m: DensityMetricsInput = serde_json::from_value(value.clone())
                 .map_err(|e| format!("{}: invalid density-metrics: {e}", token.name))?;
             ensure_positive_f32(token, "control_height", m.control_height)?;
+            ensure_positive_f32(token, "control_min_width", m.control_min_width)?;
             ensure_positive_f32(token, "list_item_height", m.list_item_height)?;
             ensure_positive_f32(token, "nav_item_height", m.nav_item_height)?;
+            ensure_positive_f32(token, "tree_item_height", m.tree_item_height)?;
+            ensure_positive_f32(token, "menu_item_height", m.menu_item_height)?;
+            ensure_positive_f32(token, "expander_header_height", m.expander_header_height)?;
             ensure_non_negative_f32(token, "item_spacing", m.item_spacing)?;
             ensure_non_negative_f32(token, "padding_horizontal", m.padding_horizontal)?;
             ensure_non_negative_f32(token, "padding_vertical", m.padding_vertical)?;
+            ensure_non_negative_f32(
+                token,
+                "input_padding_horizontal",
+                m.input_padding_horizontal,
+            )?;
+            ensure_non_negative_f32(token, "input_padding_vertical", m.input_padding_vertical)?;
+            ensure_positive_f32(token, "checkbox_size", m.checkbox_size)?;
+            ensure_positive_f32(token, "radio_size", m.radio_size)?;
+            ensure_positive_f32(token, "toggle_width", m.toggle_width)?;
+            ensure_positive_f32(token, "toggle_height", m.toggle_height)?;
+            ensure_positive_f32(token, "slider_thumb_size", m.slider_thumb_size)?;
+            ensure_positive_f32(token, "slider_track_thickness", m.slider_track_thickness)?;
             ensure_finite_f32(token, "font_size_delta", m.font_size_delta)?;
             Ok(format!(
-                "DensityMetrics {{ control_height: {:?}, list_item_height: {:?}, nav_item_height: {:?}, item_spacing: {:?}, padding_horizontal: {:?}, padding_vertical: {:?}, font_size_delta: {:?} }}",
+                "DensityMetrics {{ control_height: {:?}, control_min_width: {:?}, list_item_height: {:?}, nav_item_height: {:?}, tree_item_height: {:?}, menu_item_height: {:?}, expander_header_height: {:?}, item_spacing: {:?}, padding_horizontal: {:?}, padding_vertical: {:?}, input_padding_horizontal: {:?}, input_padding_vertical: {:?}, checkbox_size: {:?}, radio_size: {:?}, toggle_width: {:?}, toggle_height: {:?}, slider_thumb_size: {:?}, slider_track_thickness: {:?}, font_size_delta: {:?} }}",
                 m.control_height,
+                m.control_min_width,
                 m.list_item_height,
                 m.nav_item_height,
+                m.tree_item_height,
+                m.menu_item_height,
+                m.expander_header_height,
                 m.item_spacing,
                 m.padding_horizontal,
                 m.padding_vertical,
+                m.input_padding_horizontal,
+                m.input_padding_vertical,
+                m.checkbox_size,
+                m.radio_size,
+                m.toggle_width,
+                m.toggle_height,
+                m.slider_thumb_size,
+                m.slider_track_thickness,
                 m.font_size_delta
             ))
         }

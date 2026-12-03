@@ -35,7 +35,7 @@ WinUI 3 theme resources map cleanly onto three unidirectional token layers:
 | Typography | `BodyStrongTextBlockStyle` | `TypeRole::BodyStrong` | Composite token holding size, line height, weight, and optical ramp category. |
 | Corner radius | `ControlCornerRadius` / `OverlayCornerRadius` | `CornerRadiusRole::Control` / `CornerRadiusRole::Overlay` | `4.0 epx` and `8.0 epx` defaults, mirrored logically in RTL. |
 | Elevation tier | ThemeShadow (`2`, `8`, `16`, `32`, `128`) | `ElevationLevel::{Layer, Control, Card, Tooltip, Flyout, Dialog}` | Maps to calibrated Light/Dark GPUI two-layer shadow specs. |
-| Motion timing | `ControlFastAnimationDuration` | `MotionDuration::Fast` | `83 ms` (`Faster`), `167 ms` (`Fast`), `250 ms` (`Normal`). |
+| Motion timing | `ControlFastAnimationDuration` | `MotionDuration::Fast` | `83 ms` (`Faster`), `167 ms` (`Fast`), `250 ms` (`Normal`), `367 ms` (`Slow`), `500 ms` (`Slower`). |
 | Compact density | `ControlContentThemeFontSize` / `TextControlThemeMinHeight` (`Compact.xaml`) | `DensityMetrics::{STANDARD, COMPACT}` | Selected by `WinUiTheme::density` or `ThemeScope::density`. |
 
 <a id="生成与校验规则"></a>
@@ -54,7 +54,7 @@ When `tokens/winui.json` and the `xtask` token generator are introduced, generat
 
 ## Generated token index
 
-Generated from `tokens/winui.json` by `cargo xtask tokens` (245 tokens).
+Generated from `tokens/winui.json` by `cargo xtask tokens` (303 tokens).
 
 | Token | Rust constant | Upstream symbol | Source |
 | --- | --- | --- | --- |
@@ -84,7 +84,10 @@ Generated from `tokens/winui.json` by `cargo xtask tokens` (245 tokens).
 | `winui.ref.dark.accent-fill-disabled` | `WINUI_REF_DARK_ACCENT_FILL_DISABLED` | `AccentFillColorDisabled (Dark)` | [S2][s2] |
 | `winui.ref.dark.accent-fill-secondary` | `WINUI_REF_DARK_ACCENT_FILL_SECONDARY` | `AccentFillColorSecondary (Dark 90% AccentLight2)` | [S2][s2] |
 | `winui.ref.dark.accent-fill-tertiary` | `WINUI_REF_DARK_ACCENT_FILL_TERTIARY` | `AccentFillColorTertiary (Dark 80% AccentLight2)` | [S2][s2] |
+| `winui.ref.dark.acrylic-bg-base` | `WINUI_REF_DARK_ACRYLIC_BG_BASE` | `AcrylicBackgroundFillColorBase (Dark TintColor #202020 @ 0.96 luminosity)` | [S2][s2] |
+| `winui.ref.dark.acrylic-bg-default` | `WINUI_REF_DARK_ACRYLIC_BG_DEFAULT` | `AcrylicBackgroundFillColorDefault (Dark TintColor #2C2C2C @ 0.96 luminosity)` | [S2][s2] |
 | `winui.ref.dark.card-bg-default` | `WINUI_REF_DARK_CARD_BG_DEFAULT` | `CardBackgroundFillColorDefault (Dark)` | [S2][s2] |
+| `winui.ref.dark.card-bg-default-solid` | `WINUI_REF_DARK_CARD_BG_DEFAULT_SOLID` | `CardBackgroundFillColorDefaultSolid (Dark opaque composite over SolidBackgroundFillBase)` | [S2][s2] |
 | `winui.ref.dark.card-bg-secondary` | `WINUI_REF_DARK_CARD_BG_SECONDARY` | `CardBackgroundFillColorSecondary (Dark)` | [S2][s2] |
 | `winui.ref.dark.card-stroke-default` | `WINUI_REF_DARK_CARD_STROKE_DEFAULT` | `CardStrokeColorDefault (Dark)` | [S2][s2] |
 | `winui.ref.dark.control-alt-fill-quarternary` | `WINUI_REF_DARK_CONTROL_ALT_FILL_QUARTERNARY` | `ControlAltFillColorQuarternary (Dark)` | [S2][s2] |
@@ -95,7 +98,12 @@ Generated from `tokens/winui.json` by `cargo xtask tokens` (245 tokens).
 | `winui.ref.dark.control-fill-input-active` | `WINUI_REF_DARK_CONTROL_FILL_INPUT_ACTIVE` | `ControlFillColorInputActive (Dark)` | [S2][s2] |
 | `winui.ref.dark.control-fill-secondary` | `WINUI_REF_DARK_CONTROL_FILL_SECONDARY` | `ControlFillColorSecondary (Dark)` | [S2][s2] |
 | `winui.ref.dark.control-fill-tertiary` | `WINUI_REF_DARK_CONTROL_FILL_TERTIARY` | `ControlFillColorTertiary (Dark)` | [S2][s2] |
+| `winui.ref.dark.control-on-image-fill-default` | `WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_DEFAULT` | `ControlOnImageFillColorDefault (Dark)` | [S2][s2] |
+| `winui.ref.dark.control-on-image-fill-disabled` | `WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_DISABLED` | `ControlOnImageFillColorDisabled (Dark)` | [S2][s2] |
+| `winui.ref.dark.control-on-image-fill-secondary` | `WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_SECONDARY` | `ControlOnImageFillColorSecondary (Dark)` | [S2][s2] |
+| `winui.ref.dark.control-on-image-fill-tertiary` | `WINUI_REF_DARK_CONTROL_ON_IMAGE_FILL_TERTIARY` | `ControlOnImageFillColorTertiary (Dark)` | [S2][s2] |
 | `winui.ref.dark.control-stroke-default` | `WINUI_REF_DARK_CONTROL_STROKE_DEFAULT` | `ControlStrokeColorDefault (Dark)` | [S2][s2] |
+| `winui.ref.dark.control-stroke-for-strong-fill-when-on-image` | `WINUI_REF_DARK_CONTROL_STROKE_FOR_STRONG_FILL_WHEN_ON_IMAGE` | `ControlStrokeColorForStrongFillWhenOnImage (Dark)` | [S2][s2] |
 | `winui.ref.dark.control-stroke-on-accent-disabled` | `WINUI_REF_DARK_CONTROL_STROKE_ON_ACCENT_DISABLED` | `ControlStrokeColorOnAccentDisabled (Dark)` | [S2][s2] |
 | `winui.ref.dark.control-stroke-on-accent-secondary` | `WINUI_REF_DARK_CONTROL_STROKE_ON_ACCENT_SECONDARY` | `ControlStrokeColorOnAccentSecondary (Dark)` | [S2][s2] |
 | `winui.ref.dark.control-stroke-secondary` | `WINUI_REF_DARK_CONTROL_STROKE_SECONDARY` | `ControlStrokeColorSecondary (Dark)` | [S2][s2] |
@@ -107,11 +115,15 @@ Generated from `tokens/winui.json` by `cargo xtask tokens` (245 tokens).
 | `winui.ref.dark.focus-stroke-inner` | `WINUI_REF_DARK_FOCUS_STROKE_INNER` | `FocusStrokeColorInner (Dark)` | [S2][s2] |
 | `winui.ref.dark.layer-fill-alt` | `WINUI_REF_DARK_LAYER_FILL_ALT` | `LayerFillColorAlt (Dark)` | [S2][s2] |
 | `winui.ref.dark.layer-fill-default` | `WINUI_REF_DARK_LAYER_FILL_DEFAULT` | `LayerFillColorDefault (Dark)` | [S2][s2] |
+| `winui.ref.dark.layer-on-acrylic-default` | `WINUI_REF_DARK_LAYER_ON_ACRYLIC_DEFAULT` | `LayerOnAcrylicFillColorDefault (Dark)` | [S2][s2] |
 | `winui.ref.dark.layer-on-mica-base-alt-default` | `WINUI_REF_DARK_LAYER_ON_MICA_BASE_ALT_DEFAULT` | `LayerOnMicaBaseAltFillColorDefault (Dark)` | [S2][s2] |
+| `winui.ref.dark.layer-on-mica-base-alt-secondary` | `WINUI_REF_DARK_LAYER_ON_MICA_BASE_ALT_SECONDARY` | `LayerOnMicaBaseAltFillColorSecondary (Dark)` | [S2][s2] |
 | `winui.ref.dark.solid-bg-base` | `WINUI_REF_DARK_SOLID_BG_BASE` | `SolidBackgroundFillColorBase (Dark)` | [S2][s2] |
 | `winui.ref.dark.solid-bg-base-alt` | `WINUI_REF_DARK_SOLID_BG_BASE_ALT` | `SolidBackgroundFillColorBaseAlt (Dark)` | [S2][s2] |
 | `winui.ref.dark.solid-bg-quarternary` | `WINUI_REF_DARK_SOLID_BG_QUARTERNARY` | `SolidBackgroundFillColorQuarternary (Dark)` | [S2][s2] |
+| `winui.ref.dark.solid-bg-quinary` | `WINUI_REF_DARK_SOLID_BG_QUINARY` | `SolidBackgroundFillColorQuinary (Dark)` | [S2][s2] |
 | `winui.ref.dark.solid-bg-secondary` | `WINUI_REF_DARK_SOLID_BG_SECONDARY` | `SolidBackgroundFillColorSecondary (Dark)` | [S2][s2] |
+| `winui.ref.dark.solid-bg-senary` | `WINUI_REF_DARK_SOLID_BG_SENARY` | `SolidBackgroundFillColorSenary (Dark)` | [S2][s2] |
 | `winui.ref.dark.solid-bg-tertiary` | `WINUI_REF_DARK_SOLID_BG_TERTIARY` | `SolidBackgroundFillColorTertiary (Dark)` | [S2][s2] |
 | `winui.ref.dark.subtle-fill-secondary` | `WINUI_REF_DARK_SUBTLE_FILL_SECONDARY` | `SubtleFillColorSecondary (Dark)` | [S2][s2] |
 | `winui.ref.dark.subtle-fill-tertiary` | `WINUI_REF_DARK_SUBTLE_FILL_TERTIARY` | `SubtleFillColorTertiary (Dark)` | [S2][s2] |
@@ -144,8 +156,12 @@ Generated from `tokens/winui.json` by `cargo xtask tokens` (245 tokens).
 | `winui.ref.light.accent-fill-disabled` | `WINUI_REF_LIGHT_ACCENT_FILL_DISABLED` | `AccentFillColorDisabled (Light)` | [S2][s2] |
 | `winui.ref.light.accent-fill-secondary` | `WINUI_REF_LIGHT_ACCENT_FILL_SECONDARY` | `AccentFillColorSecondary (Light 90% AccentDark1)` | [S2][s2] |
 | `winui.ref.light.accent-fill-tertiary` | `WINUI_REF_LIGHT_ACCENT_FILL_TERTIARY` | `AccentFillColorTertiary (Light 80% AccentDark1)` | [S2][s2] |
+| `winui.ref.light.acrylic-bg-base` | `WINUI_REF_LIGHT_ACRYLIC_BG_BASE` | `AcrylicBackgroundFillColorBase (Light TintColor #F3F3F3 @ 0.90 luminosity)` | [S2][s2] |
+| `winui.ref.light.acrylic-bg-default` | `WINUI_REF_LIGHT_ACRYLIC_BG_DEFAULT` | `AcrylicBackgroundFillColorDefault (Light TintColor #FCFCFC @ 0.85 luminosity)` | [S2][s2] |
 | `winui.ref.light.card-bg-default` | `WINUI_REF_LIGHT_CARD_BG_DEFAULT` | `CardBackgroundFillColorDefault (Light)` | [S2][s2] |
+| `winui.ref.light.card-bg-default-solid` | `WINUI_REF_LIGHT_CARD_BG_DEFAULT_SOLID` | `CardBackgroundFillColorDefaultSolid (Light opaque composite over SolidBackgroundFillBase)` | [S2][s2] |
 | `winui.ref.light.card-bg-secondary` | `WINUI_REF_LIGHT_CARD_BG_SECONDARY` | `CardBackgroundFillColorSecondary (Light)` | [S2][s2] |
+| `winui.ref.light.card-stroke-default-solid` | `WINUI_REF_LIGHT_CARD_STROKE_DEFAULT_SOLID` | `CardStrokeColorDefaultSolid (Light)` | [S2][s2] |
 | `winui.ref.light.control-alt-fill-quarternary` | `WINUI_REF_LIGHT_CONTROL_ALT_FILL_QUARTERNARY` | `ControlAltFillColorQuarternary (Light)` | [S2][s2] |
 | `winui.ref.light.control-alt-fill-secondary` | `WINUI_REF_LIGHT_CONTROL_ALT_FILL_SECONDARY` | `ControlAltFillColorSecondary (Light)` | [S2][s2] |
 | `winui.ref.light.control-alt-fill-tertiary` | `WINUI_REF_LIGHT_CONTROL_ALT_FILL_TERTIARY` | `ControlAltFillColorTertiary (Light)` | [S2][s2] |
@@ -153,7 +169,10 @@ Generated from `tokens/winui.json` by `cargo xtask tokens` (245 tokens).
 | `winui.ref.light.control-fill-disabled` | `WINUI_REF_LIGHT_CONTROL_FILL_DISABLED` | `ControlFillColorDisabled (Light)` | [S2][s2] |
 | `winui.ref.light.control-fill-secondary` | `WINUI_REF_LIGHT_CONTROL_FILL_SECONDARY` | `ControlFillColorSecondary (Light)` | [S2][s2] |
 | `winui.ref.light.control-fill-tertiary` | `WINUI_REF_LIGHT_CONTROL_FILL_TERTIARY` | `ControlFillColorTertiary (Light)` | [S2][s2] |
+| `winui.ref.light.control-on-image-fill-default` | `WINUI_REF_LIGHT_CONTROL_ON_IMAGE_FILL_DEFAULT` | `ControlOnImageFillColorDefault (Light)` | [S2][s2] |
+| `winui.ref.light.control-on-image-fill-tertiary` | `WINUI_REF_LIGHT_CONTROL_ON_IMAGE_FILL_TERTIARY` | `ControlOnImageFillColorTertiary (Light)` | [S2][s2] |
 | `winui.ref.light.control-stroke-default` | `WINUI_REF_LIGHT_CONTROL_STROKE_DEFAULT` | `ControlStrokeColorDefault (Light)` | [S2][s2] |
+| `winui.ref.light.control-stroke-for-strong-fill-when-on-image` | `WINUI_REF_LIGHT_CONTROL_STROKE_FOR_STRONG_FILL_WHEN_ON_IMAGE` | `ControlStrokeColorForStrongFillWhenOnImage (Light)` | [S2][s2] |
 | `winui.ref.light.control-stroke-on-accent-secondary` | `WINUI_REF_LIGHT_CONTROL_STROKE_ON_ACCENT_SECONDARY` | `ControlStrokeColorOnAccentSecondary (Light)` | [S2][s2] |
 | `winui.ref.light.control-stroke-secondary` | `WINUI_REF_LIGHT_CONTROL_STROKE_SECONDARY` | `ControlStrokeColorSecondary (Light)` | [S2][s2] |
 | `winui.ref.light.control-strong-fill-default` | `WINUI_REF_LIGHT_CONTROL_STRONG_FILL_DEFAULT` | `ControlStrongFillColorDefault (Light)` | [S2][s2] |
@@ -162,9 +181,12 @@ Generated from `tokens/winui.json` by `cargo xtask tokens` (245 tokens).
 | `winui.ref.light.control-strong-stroke-disabled` | `WINUI_REF_LIGHT_CONTROL_STRONG_STROKE_DISABLED` | `ControlStrongStrokeColorDisabled (Light)` | [S2][s2] |
 | `winui.ref.light.focus-stroke-inner` | `WINUI_REF_LIGHT_FOCUS_STROKE_INNER` | `FocusStrokeColorInner (Light)` | [S2][s2] |
 | `winui.ref.light.layer-fill-default` | `WINUI_REF_LIGHT_LAYER_FILL_DEFAULT` | `LayerFillColorDefault (Light)` | [S2][s2] |
+| `winui.ref.light.layer-on-acrylic-default` | `WINUI_REF_LIGHT_LAYER_ON_ACRYLIC_DEFAULT` | `LayerOnAcrylicFillColorDefault (Light)` | [S2][s2] |
 | `winui.ref.light.layer-on-mica-base-alt-default` | `WINUI_REF_LIGHT_LAYER_ON_MICA_BASE_ALT_DEFAULT` | `LayerOnMicaBaseAltFillColorDefault (Light)` | [S2][s2] |
+| `winui.ref.light.layer-on-mica-base-alt-secondary` | `WINUI_REF_LIGHT_LAYER_ON_MICA_BASE_ALT_SECONDARY` | `LayerOnMicaBaseAltFillColorSecondary (Light)` | [S2][s2] |
 | `winui.ref.light.solid-bg-base` | `WINUI_REF_LIGHT_SOLID_BG_BASE` | `SolidBackgroundFillColorBase (Light)` | [S2][s2] |
 | `winui.ref.light.solid-bg-base-alt` | `WINUI_REF_LIGHT_SOLID_BG_BASE_ALT` | `SolidBackgroundFillColorBaseAlt (Light)` | [S2][s2] |
+| `winui.ref.light.solid-bg-quinary` | `WINUI_REF_LIGHT_SOLID_BG_QUINARY` | `SolidBackgroundFillColorQuinary (Light)` | [S2][s2] |
 | `winui.ref.light.solid-bg-secondary` | `WINUI_REF_LIGHT_SOLID_BG_SECONDARY` | `SolidBackgroundFillColorSecondary (Light)` | [S2][s2] |
 | `winui.ref.light.solid-bg-tertiary` | `WINUI_REF_LIGHT_SOLID_BG_TERTIARY` | `SolidBackgroundFillColorTertiary (Light)` | [S2][s2] |
 | `winui.ref.light.subtle-fill-secondary` | `WINUI_REF_LIGHT_SUBTLE_FILL_SECONDARY` | `SubtleFillColorSecondary (Light)` | [S2][s2] |
@@ -187,8 +209,12 @@ Generated from `tokens/winui.json` by `cargo xtask tokens` (245 tokens).
 | `winui.ref.motion.duration.fast` | `WINUI_REF_MOTION_DURATION_FAST` | `ControlFastAnimationDuration` | [S5][s5] |
 | `winui.ref.motion.duration.faster` | `WINUI_REF_MOTION_DURATION_FASTER` | `ControlFasterAnimationDuration` | [S5][s5] |
 | `winui.ref.motion.duration.normal` | `WINUI_REF_MOTION_DURATION_NORMAL` | `ControlNormalAnimationDuration` | [S5][s5] |
+| `winui.ref.motion.duration.slow` | `WINUI_REF_MOTION_DURATION_SLOW` | `ControlSlowAnimationDuration (Connected / long transitions)` | [S5][s5] |
+| `winui.ref.motion.duration.slower` | `WINUI_REF_MOTION_DURATION_SLOWER` | `ThemeTransitionSlowDuration (500 ms emphasis)` | [S5][s5] |
 | `winui.ref.motion.easing.fast-out-slow-in` | `WINUI_REF_MOTION_EASING_FAST_OUT_SLOW_IN` | `ControlFastOutSlowInKeySpline` | [S5][s5] |
+| `winui.ref.motion.easing.gravity` | `WINUI_REF_MOTION_EASING_GRAVITY` | `GravityConnectedAnimationKeySpline (0.5,0,1,1)` | [S5][s5] |
 | `winui.ref.motion.easing.linear` | `WINUI_REF_MOTION_EASING_LINEAR` | `LinearKeySpline` | [S5][s5] |
+| `winui.ref.motion.easing.point-to-point` | `WINUI_REF_MOTION_EASING_POINT_TO_POINT` | `PointToPointKeySpline (0.55,0.55,0,1)` | [S5][s5] |
 | `winui.ref.motion.easing.slow-out-fast-in` | `WINUI_REF_MOTION_EASING_SLOW_OUT_FAST_IN` | `ControlSlowOutFastInKeySpline (Accelerate exit)` | [S5][s5] |
 | `winui.ref.smoke-default` | `WINUI_REF_SMOKE_DEFAULT` | `SmokeFillColorDefault (Light/Dark)` | [S2][s2] |
 | `winui.ref.surface-stroke-default` | `WINUI_REF_SURFACE_STROKE_DEFAULT` | `SurfaceStrokeColorDefault (Light/Dark)` | [S2][s2] |
@@ -204,11 +230,19 @@ Generated from `tokens/winui.json` by `cargo xtask tokens` (245 tokens).
 | `winui.sys.color.accent-text-fill-primary` | `WINUI_SYS_COLOR_ACCENT_TEXT_FILL_PRIMARY` | `AccentTextFillColorPrimaryBrush` | [S2][s2] |
 | `winui.sys.color.accent-text-fill-secondary` | `WINUI_SYS_COLOR_ACCENT_TEXT_FILL_SECONDARY` | `AccentTextFillColorSecondaryBrush` | [S2][s2] |
 | `winui.sys.color.accent-text-fill-tertiary` | `WINUI_SYS_COLOR_ACCENT_TEXT_FILL_TERTIARY` | `AccentTextFillColorTertiaryBrush` | [S2][s2] |
+| `winui.sys.color.acrylic-background-fill-base` | `WINUI_SYS_COLOR_ACRYLIC_BACKGROUND_FILL_BASE` | `AcrylicBackgroundFillColorBaseBrush` | [S2][s2] |
+| `winui.sys.color.acrylic-background-fill-base-fallback` | `WINUI_SYS_COLOR_ACRYLIC_BACKGROUND_FILL_BASE_FALLBACK` | `AcrylicBackgroundFillColorBaseFallbackBrush` | [S2][s2] |
+| `winui.sys.color.acrylic-background-fill-default` | `WINUI_SYS_COLOR_ACRYLIC_BACKGROUND_FILL_DEFAULT` | `AcrylicBackgroundFillColorDefaultBrush` | [S2][s2] |
 | `winui.sys.color.acrylic-background-fill-default-fallback` | `WINUI_SYS_COLOR_ACRYLIC_BACKGROUND_FILL_DEFAULT_FALLBACK` | `AcrylicBackgroundFillColorDefaultFallbackBrush` | [S2][s2] |
+| `winui.sys.color.acrylic-in-app-fill-base` | `WINUI_SYS_COLOR_ACRYLIC_IN_APP_FILL_BASE` | `AcrylicInAppFillColorBaseBrush` | [S2][s2] |
+| `winui.sys.color.acrylic-in-app-fill-base-fallback` | `WINUI_SYS_COLOR_ACRYLIC_IN_APP_FILL_BASE_FALLBACK` | `AcrylicInAppFillColorBaseFallbackBrush` | [S2][s2] |
+| `winui.sys.color.acrylic-in-app-fill-default` | `WINUI_SYS_COLOR_ACRYLIC_IN_APP_FILL_DEFAULT` | `AcrylicInAppFillColorDefaultBrush` | [S2][s2] |
 | `winui.sys.color.acrylic-in-app-fill-default-fallback` | `WINUI_SYS_COLOR_ACRYLIC_IN_APP_FILL_DEFAULT_FALLBACK` | `AcrylicInAppFillColorDefaultFallbackBrush` | [S2][s2] |
 | `winui.sys.color.card-background-fill-default` | `WINUI_SYS_COLOR_CARD_BACKGROUND_FILL_DEFAULT` | `CardBackgroundFillColorDefaultBrush` | [S2][s2] |
+| `winui.sys.color.card-background-fill-default-solid` | `WINUI_SYS_COLOR_CARD_BACKGROUND_FILL_DEFAULT_SOLID` | `CardBackgroundFillColorDefaultSolidBrush` | [S2][s2] |
 | `winui.sys.color.card-background-fill-secondary` | `WINUI_SYS_COLOR_CARD_BACKGROUND_FILL_SECONDARY` | `CardBackgroundFillColorSecondaryBrush` | [S2][s2] |
 | `winui.sys.color.card-stroke-default` | `WINUI_SYS_COLOR_CARD_STROKE_DEFAULT` | `CardStrokeColorDefaultBrush` | [S2][s2] |
+| `winui.sys.color.card-stroke-default-solid` | `WINUI_SYS_COLOR_CARD_STROKE_DEFAULT_SOLID` | `CardStrokeColorDefaultSolidBrush` | [S2][s2] |
 | `winui.sys.color.control-alt-fill-disabled` | `WINUI_SYS_COLOR_CONTROL_ALT_FILL_DISABLED` | `ControlAltFillColorDisabledBrush` | [S2][s2] |
 | `winui.sys.color.control-alt-fill-quarternary` | `WINUI_SYS_COLOR_CONTROL_ALT_FILL_QUARTERNARY` | `ControlAltFillColorQuarternaryBrush` | [S2][s2] |
 | `winui.sys.color.control-alt-fill-secondary` | `WINUI_SYS_COLOR_CONTROL_ALT_FILL_SECONDARY` | `ControlAltFillColorSecondaryBrush` | [S2][s2] |
@@ -220,7 +254,12 @@ Generated from `tokens/winui.json` by `cargo xtask tokens` (245 tokens).
 | `winui.sys.color.control-fill-secondary` | `WINUI_SYS_COLOR_CONTROL_FILL_SECONDARY` | `ControlFillColorSecondaryBrush` | [S2][s2] |
 | `winui.sys.color.control-fill-tertiary` | `WINUI_SYS_COLOR_CONTROL_FILL_TERTIARY` | `ControlFillColorTertiaryBrush` | [S2][s2] |
 | `winui.sys.color.control-fill-transparent` | `WINUI_SYS_COLOR_CONTROL_FILL_TRANSPARENT` | `ControlFillColorTransparentBrush` | [S2][s2] |
+| `winui.sys.color.control-on-image-fill-default` | `WINUI_SYS_COLOR_CONTROL_ON_IMAGE_FILL_DEFAULT` | `ControlOnImageFillColorDefaultBrush` | [S2][s2] |
+| `winui.sys.color.control-on-image-fill-disabled` | `WINUI_SYS_COLOR_CONTROL_ON_IMAGE_FILL_DISABLED` | `ControlOnImageFillColorDisabledBrush` | [S2][s2] |
+| `winui.sys.color.control-on-image-fill-secondary` | `WINUI_SYS_COLOR_CONTROL_ON_IMAGE_FILL_SECONDARY` | `ControlOnImageFillColorSecondaryBrush` | [S2][s2] |
+| `winui.sys.color.control-on-image-fill-tertiary` | `WINUI_SYS_COLOR_CONTROL_ON_IMAGE_FILL_TERTIARY` | `ControlOnImageFillColorTertiaryBrush` | [S2][s2] |
 | `winui.sys.color.control-stroke-default` | `WINUI_SYS_COLOR_CONTROL_STROKE_DEFAULT` | `ControlStrokeColorDefaultBrush` | [S2][s2] |
+| `winui.sys.color.control-stroke-for-strong-fill-when-on-image` | `WINUI_SYS_COLOR_CONTROL_STROKE_FOR_STRONG_FILL_WHEN_ON_IMAGE` | `ControlStrokeColorForStrongFillWhenOnImageBrush` | [S2][s2] |
 | `winui.sys.color.control-stroke-on-accent-default` | `WINUI_SYS_COLOR_CONTROL_STROKE_ON_ACCENT_DEFAULT` | `ControlStrokeColorOnAccentDefaultBrush` | [S2][s2] |
 | `winui.sys.color.control-stroke-on-accent-disabled` | `WINUI_SYS_COLOR_CONTROL_STROKE_ON_ACCENT_DISABLED` | `ControlStrokeColorOnAccentDisabledBrush` | [S2][s2] |
 | `winui.sys.color.control-stroke-on-accent-secondary` | `WINUI_SYS_COLOR_CONTROL_STROKE_ON_ACCENT_SECONDARY` | `ControlStrokeColorOnAccentSecondaryBrush` | [S2][s2] |
@@ -235,12 +274,20 @@ Generated from `tokens/winui.json` by `cargo xtask tokens` (245 tokens).
 | `winui.sys.color.focus-stroke-outer` | `WINUI_SYS_COLOR_FOCUS_STROKE_OUTER` | `FocusStrokeColorOuterBrush` | [S2][s2] |
 | `winui.sys.color.layer-fill-alt` | `WINUI_SYS_COLOR_LAYER_FILL_ALT` | `LayerFillColorAltBrush` | [S2][s2] |
 | `winui.sys.color.layer-fill-default` | `WINUI_SYS_COLOR_LAYER_FILL_DEFAULT` | `LayerFillColorDefaultBrush` | [S2][s2] |
+| `winui.sys.color.layer-on-acrylic-fill-default` | `WINUI_SYS_COLOR_LAYER_ON_ACRYLIC_FILL_DEFAULT` | `LayerOnAcrylicFillColorDefaultBrush` | [S2][s2] |
 | `winui.sys.color.layer-on-mica-base-alt-fill-default` | `WINUI_SYS_COLOR_LAYER_ON_MICA_BASE_ALT_FILL_DEFAULT` | `LayerOnMicaBaseAltFillColorDefaultBrush` | [S2][s2] |
+| `winui.sys.color.layer-on-mica-base-alt-fill-secondary` | `WINUI_SYS_COLOR_LAYER_ON_MICA_BASE_ALT_FILL_SECONDARY` | `LayerOnMicaBaseAltFillColorSecondaryBrush` | [S2][s2] |
+| `winui.sys.color.layer-on-mica-base-alt-fill-tertiary` | `WINUI_SYS_COLOR_LAYER_ON_MICA_BASE_ALT_FILL_TERTIARY` | `LayerOnMicaBaseAltFillColorTertiaryBrush` | [S2][s2] |
+| `winui.sys.color.layer-on-mica-base-alt-fill-transparent` | `WINUI_SYS_COLOR_LAYER_ON_MICA_BASE_ALT_FILL_TRANSPARENT` | `LayerOnMicaBaseAltFillColorTransparentBrush` | [S2][s2] |
+| `winui.sys.color.mica-background-fill-base` | `WINUI_SYS_COLOR_MICA_BACKGROUND_FILL_BASE` | `MicaBackgroundFillColorBaseBrush` | [S2][s2] |
+| `winui.sys.color.mica-background-fill-base-alt` | `WINUI_SYS_COLOR_MICA_BACKGROUND_FILL_BASE_ALT` | `MicaBackgroundFillColorBaseAltBrush` | [S2][s2] |
 | `winui.sys.color.smoke-fill-default` | `WINUI_SYS_COLOR_SMOKE_FILL_DEFAULT` | `SmokeFillColorDefaultBrush` | [S2][s2] |
 | `winui.sys.color.solid-background-fill-base` | `WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_BASE` | `SolidBackgroundFillColorBaseBrush` | [S2][s2] |
 | `winui.sys.color.solid-background-fill-base-alt` | `WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_BASE_ALT` | `SolidBackgroundFillColorBaseAltBrush` | [S2][s2] |
 | `winui.sys.color.solid-background-fill-quarternary` | `WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_QUARTERNARY` | `SolidBackgroundFillColorQuarternaryBrush` | [S2][s2] |
+| `winui.sys.color.solid-background-fill-quinary` | `WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_QUINARY` | `SolidBackgroundFillColorQuinaryBrush` | [S2][s2] |
 | `winui.sys.color.solid-background-fill-secondary` | `WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_SECONDARY` | `SolidBackgroundFillColorSecondaryBrush` | [S2][s2] |
+| `winui.sys.color.solid-background-fill-senary` | `WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_SENARY` | `SolidBackgroundFillColorSenaryBrush` | [S2][s2] |
 | `winui.sys.color.solid-background-fill-tertiary` | `WINUI_SYS_COLOR_SOLID_BACKGROUND_FILL_TERTIARY` | `SolidBackgroundFillColorTertiaryBrush` | [S2][s2] |
 | `winui.sys.color.subtle-fill-disabled` | `WINUI_SYS_COLOR_SUBTLE_FILL_DISABLED` | `SubtleFillColorDisabledBrush` | [S2][s2] |
 | `winui.sys.color.subtle-fill-secondary` | `WINUI_SYS_COLOR_SUBTLE_FILL_SECONDARY` | `SubtleFillColorSecondaryBrush` | [S2][s2] |
@@ -291,9 +338,20 @@ Generated from `tokens/winui.json` by `cargo xtask tokens` (245 tokens).
 | `winui.sys.motion.duration.fast` | `WINUI_SYS_MOTION_DURATION_FAST` | `ControlFastAnimationDuration` | [S5][s5] |
 | `winui.sys.motion.duration.faster` | `WINUI_SYS_MOTION_DURATION_FASTER` | `ControlFasterAnimationDuration` | [S5][s5] |
 | `winui.sys.motion.duration.normal` | `WINUI_SYS_MOTION_DURATION_NORMAL` | `ControlNormalAnimationDuration` | [S5][s5] |
+| `winui.sys.motion.duration.slow` | `WINUI_SYS_MOTION_DURATION_SLOW` | `ControlSlowAnimationDuration` | [S5][s5] |
+| `winui.sys.motion.duration.slower` | `WINUI_SYS_MOTION_DURATION_SLOWER` | `ThemeTransitionSlowDuration` | [S5][s5] |
 | `winui.sys.motion.easing.fast-out-slow-in` | `WINUI_SYS_MOTION_EASING_FAST_OUT_SLOW_IN` | `ControlFastOutSlowInKeySpline` | [S5][s5] |
+| `winui.sys.motion.easing.gravity` | `WINUI_SYS_MOTION_EASING_GRAVITY` | `GravityConnectedAnimationKeySpline` | [S5][s5] |
 | `winui.sys.motion.easing.linear` | `WINUI_SYS_MOTION_EASING_LINEAR` | `LinearKeySpline` | [S5][s5] |
+| `winui.sys.motion.easing.point-to-point` | `WINUI_SYS_MOTION_EASING_POINT_TO_POINT` | `PointToPointKeySpline` | [S5][s5] |
 | `winui.sys.motion.easing.slow-out-fast-in` | `WINUI_SYS_MOTION_EASING_SLOW_OUT_FAST_IN` | `ControlSlowOutFastInKeySpline` | [S5][s5] |
+| `winui.sys.spacing.lg` | `WINUI_SYS_SPACING_LG` | `WinUI 3 4 epx grid (4 units)` | [S1][s1] |
+| `winui.sys.spacing.md` | `WINUI_SYS_SPACING_MD` | `WinUI 3 4 epx grid (3 units)` | [S1][s1] |
+| `winui.sys.spacing.sm` | `WINUI_SYS_SPACING_SM` | `WinUI 3 4 epx grid (2 units)` | [S1][s1] |
+| `winui.sys.spacing.xl` | `WINUI_SYS_SPACING_XL` | `WinUI 3 4 epx grid (5 units)` | [S1][s1] |
+| `winui.sys.spacing.xs` | `WINUI_SYS_SPACING_XS` | `WinUI 3 4 epx grid (1 unit)` | [S1][s1] |
+| `winui.sys.spacing.xxl` | `WINUI_SYS_SPACING_XXL` | `WinUI 3 4 epx grid (6 units)` | [S1][s1] |
+| `winui.sys.spacing.xxxl` | `WINUI_SYS_SPACING_XXXL` | `WinUI 3 4 epx grid (8 units)` | [S1][s1] |
 | `winui.sys.type.body` | `WINUI_SYS_TYPE_BODY` | `BodyTextBlockStyle` | [S7][s7] |
 | `winui.sys.type.body-large` | `WINUI_SYS_TYPE_BODY_LARGE` | `BodyLargeTextBlockStyle` | [S7][s7] |
 | `winui.sys.type.body-large-strong` | `WINUI_SYS_TYPE_BODY_LARGE_STRONG` | `BodyLargeStrongTextBlockStyle` | [S7][s7] |
@@ -306,7 +364,7 @@ Generated from `tokens/winui.json` by `cargo xtask tokens` (245 tokens).
 
 [s1]: theme.md
 [s2]: https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/CommonStyles/Common_themeresources_any.xaml
-[s3]: https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/CommonStyles/DensityStyles/Compact.xaml
+[s3]: https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/dll/DensityStyles/Compact.xaml
 [s4]: https://learn.microsoft.com/en-us/windows/apps/design/layout/screen-sizes-and-breakpoints-for-responsive-design
 [s5]: https://learn.microsoft.com/en-us/windows/apps/design/motion/timing-and-easing
 [s6]: https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/layering

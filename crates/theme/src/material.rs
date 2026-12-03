@@ -1,5 +1,118 @@
 use crate::{ColorRole, ThemeMode};
 
+/// Distinguishes WinUI 3 Desktop (background) Acrylic from In-App Acrylic.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum AcrylicKind {
+    /// Background Acrylic sampling desktop wallpaper behind the window
+    /// (`DesktopAcrylicBackdrop` / `AcrylicBackgroundFillColor*`).
+    #[default]
+    Desktop,
+    /// In-App Acrylic sampling content behind a transient pane or overlay within the app
+    /// (`AcrylicBrush` / `AcrylicInAppFillColor*`).
+    InApp,
+}
+
+impl AcrylicKind {
+    /// Returns the default translucent tint [`ColorRole`] for this Acrylic kind.
+    pub const fn tint_role(self) -> ColorRole {
+        match self {
+            Self::Desktop => ColorRole::AcrylicBackgroundFillDefault,
+            Self::InApp => ColorRole::AcrylicInAppFillDefault,
+        }
+    }
+
+    /// Returns the base-layer translucent tint [`ColorRole`] for this Acrylic kind.
+    pub const fn base_tint_role(self) -> ColorRole {
+        match self {
+            Self::Desktop => ColorRole::AcrylicBackgroundFillBase,
+            Self::InApp => ColorRole::AcrylicInAppFillBase,
+        }
+    }
+
+    /// Returns the opaque default fallback [`ColorRole`] for this Acrylic kind.
+    pub const fn fallback_role(self) -> ColorRole {
+        match self {
+            Self::Desktop => ColorRole::AcrylicBackgroundFillDefaultFallback,
+            Self::InApp => ColorRole::AcrylicInAppFillDefaultFallback,
+        }
+    }
+
+    /// Returns the opaque base-layer fallback [`ColorRole`] for this Acrylic kind.
+    pub const fn base_fallback_role(self) -> ColorRole {
+        match self {
+            Self::Desktop => ColorRole::AcrylicBackgroundFillBaseFallback,
+            Self::InApp => ColorRole::AcrylicInAppFillBaseFallback,
+        }
+    }
+
+    /// Returns the official WinUI 3 `TintLuminosityOpacity` for default surfaces in `mode`.
+    pub const fn luminosity_opacity(self, mode: ThemeMode) -> f32 {
+        match mode {
+            ThemeMode::Light => 0.85,
+            ThemeMode::Dark => 0.96,
+            ThemeMode::HighContrast => 1.0,
+        }
+    }
+
+    /// Returns the official WinUI 3 `TintLuminosityOpacity` for base surfaces in `mode`.
+    pub const fn base_luminosity_opacity(self, mode: ThemeMode) -> f32 {
+        match mode {
+            ThemeMode::Light => 0.90,
+            ThemeMode::Dark => 0.96,
+            ThemeMode::HighContrast => 1.0,
+        }
+    }
+
+    /// Resolves a default Acrylic surface of this kind against `mode` and runtime `context`.
+    pub const fn resolve(self, mode: ThemeMode, context: MaterialContext) -> MaterialFallback {
+        let fallback_fill = self.fallback_role();
+        if matches!(mode, ThemeMode::HighContrast) {
+            return MaterialFallback::Solid {
+                fill: fallback_fill,
+                border: Some(ColorRole::SurfaceStrokeFlyout),
+            };
+        }
+        if context.active_window && context.transparency_enabled {
+            MaterialFallback::AcrylicSurface {
+                tint: self.tint_role(),
+                fallback_fill,
+                border: ColorRole::SurfaceStrokeFlyout,
+                opacity: self.luminosity_opacity(mode),
+            }
+        } else {
+            MaterialFallback::Solid {
+                fill: fallback_fill,
+                border: Some(ColorRole::SurfaceStrokeFlyout),
+            }
+        }
+    }
+
+    /// Resolves a base-layer Acrylic surface of this kind against `mode` and runtime `context`.
+    pub const fn resolve_base(self, mode: ThemeMode, context: MaterialContext) -> MaterialFallback {
+        let fallback_fill = self.base_fallback_role();
+        if matches!(mode, ThemeMode::HighContrast) {
+            return MaterialFallback::Solid {
+                fill: fallback_fill,
+                border: Some(ColorRole::SurfaceStrokeFlyout),
+            };
+        }
+        if context.active_window && context.transparency_enabled {
+            MaterialFallback::AcrylicSurface {
+                tint: self.base_tint_role(),
+                fallback_fill,
+                border: ColorRole::SurfaceStrokeFlyout,
+                opacity: self.base_luminosity_opacity(mode),
+            }
+        } else {
+            MaterialFallback::Solid {
+                fill: fallback_fill,
+                border: Some(ColorRole::SurfaceStrokeFlyout),
+            }
+        }
+    }
+}
+
 /// Preferred WinUI 3 backdrop material for windows or transient surfaces.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -10,6 +123,10 @@ pub enum MaterialBackdrop {
     /// Windows 11 Mica Alt backdrop for tabbed windows (`TabView` in `TitleBar`).
     MicaAlt,
     /// Frosted translucent Acrylic material for transient overlays (`Flyout`, `MenuFlyout`, `ToolTip`).
+    ///
+    /// Use [`AcrylicKind::Desktop`] / [`Self::resolve_desktop_acrylic`] or
+    /// [`AcrylicKind::InApp`] / [`Self::resolve_in_app_acrylic`] when distinguishing Desktop
+    /// background Acrylic from In-App Acrylic surfaces.
     Acrylic,
     /// Solid tinted surface using `SolidBackgroundFillBase`.
     Solid,
@@ -110,6 +227,49 @@ impl MaterialBackdrop {
         }
     }
 
+    /// Returns the WinUI 3 Mica tint [`ColorRole`] when `self` is [`Self::Mica`] or [`Self::MicaAlt`].
+    pub const fn mica_tint_role(self) -> Option<ColorRole> {
+        match self {
+            Self::Mica => Some(ColorRole::MicaBackgroundFillBase),
+            Self::MicaAlt => Some(ColorRole::MicaBackgroundFillBaseAlt),
+            Self::Acrylic | Self::Solid => None,
+        }
+    }
+
+    /// Resolves a default Acrylic surface for `kind` (`Desktop` or `InApp`).
+    pub const fn resolve_acrylic(
+        kind: AcrylicKind,
+        mode: ThemeMode,
+        context: MaterialContext,
+    ) -> MaterialFallback {
+        kind.resolve(mode, context)
+    }
+
+    /// Resolves a base-layer Acrylic surface for `kind` (`Desktop` or `InApp`).
+    pub const fn resolve_acrylic_base(
+        kind: AcrylicKind,
+        mode: ThemeMode,
+        context: MaterialContext,
+    ) -> MaterialFallback {
+        kind.resolve_base(mode, context)
+    }
+
+    /// Resolves a Desktop Acrylic (`DesktopAcrylicBackdrop` / `AcrylicBackgroundFill*`) surface.
+    pub const fn resolve_desktop_acrylic(
+        mode: ThemeMode,
+        context: MaterialContext,
+    ) -> MaterialFallback {
+        AcrylicKind::Desktop.resolve(mode, context)
+    }
+
+    /// Resolves an In-App Acrylic (`AcrylicBrush` / `AcrylicInAppFill*`) surface.
+    pub const fn resolve_in_app_acrylic(
+        mode: ThemeMode,
+        context: MaterialContext,
+    ) -> MaterialFallback {
+        AcrylicKind::InApp.resolve(mode, context)
+    }
+
     /// Resolves this material preference against `mode` and runtime `context`.
     ///
     /// Follows WinUI 3 fallback precedence:
@@ -152,26 +312,7 @@ impl MaterialBackdrop {
                     }
                 }
             }
-            Self::Acrylic => {
-                if context.active_window && context.transparency_enabled {
-                    let opacity = match mode {
-                        ThemeMode::Light => 0.85,
-                        ThemeMode::Dark => 0.90,
-                        ThemeMode::HighContrast => 1.0,
-                    };
-                    MaterialFallback::AcrylicSurface {
-                        tint: ColorRole::AcrylicInAppFillDefaultFallback,
-                        fallback_fill,
-                        border: ColorRole::SurfaceStrokeFlyout,
-                        opacity,
-                    }
-                } else {
-                    MaterialFallback::Solid {
-                        fill: fallback_fill,
-                        border: Some(ColorRole::SurfaceStrokeFlyout),
-                    }
-                }
-            }
+            Self::Acrylic => AcrylicKind::Desktop.resolve(mode, context),
         }
     }
 
