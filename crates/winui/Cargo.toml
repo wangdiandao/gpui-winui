@@ -14,6 +14,7 @@ full = [
     "actions",
     "selection",
     "inputs",
+    "layout",
     "surfaces",
     "feedback",
     "overlays",
@@ -23,6 +24,7 @@ display = ["dep:gpui-winui-components", "gpui-winui-components/display"]
 actions = ["dep:gpui-winui-components", "gpui-winui-components/actions"]
 selection = ["dep:gpui-winui-components", "gpui-winui-components/selection"]
 inputs = ["dep:gpui-winui-components", "gpui-winui-components/inputs"]
+layout = ["dep:gpui-winui-components", "gpui-winui-components/layout"]
 surfaces = ["dep:gpui-winui-components", "gpui-winui-components/surfaces"]
 feedback = ["dep:gpui-winui-components", "gpui-winui-components/feedback"]
 overlays = ["dep:gpui-winui-components", "gpui-winui-components/overlays"]

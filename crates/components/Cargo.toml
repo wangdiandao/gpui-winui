@@ -14,6 +14,7 @@ full = [
     "actions",
     "selection",
     "inputs",
+    "layout",
     "surfaces",
     "feedback",
     "overlays",
@@ -23,6 +24,7 @@ display = []
 actions = ["display"]
 selection = ["display"]
 inputs = ["display", "surfaces"]
+layout = []
 surfaces = ["display"]
 feedback = ["display"]
 overlays = ["display", "surfaces"]
