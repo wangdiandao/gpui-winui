@@ -55,7 +55,10 @@ pub use date_time::{
 };
 
 #[cfg(feature = "rich-text")]
-pub use rich_text::{MarkdownView, RichParagraph, RichSpan, RichTextBlock, winui_markdown_style};
+pub use rich_text::{
+    MarkdownView, RichEditBox, RichEditBoxState, RichEditDocument, RichEditSpan, RichParagraph,
+    RichSpan, RichTextAlignment, RichTextBlock, RichTextFormat, winui_markdown_style,
+};
 
 #[cfg(feature = "window-chrome")]
 pub use window_chrome::{

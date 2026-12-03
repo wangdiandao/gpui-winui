@@ -157,7 +157,8 @@ pub use gpui_winui_extras::date_time::{
 };
 #[cfg(feature = "rich-text")]
 pub use gpui_winui_extras::rich_text::{
-    MarkdownView, RichParagraph, RichSpan, RichTextBlock, winui_markdown_style,
+    MarkdownView, RichEditBox, RichEditBoxState, RichEditDocument, RichEditSpan, RichParagraph,
+    RichSpan, RichTextAlignment, RichTextBlock, RichTextFormat, winui_markdown_style,
 };
 #[cfg(feature = "window-chrome")]
 pub use gpui_winui_extras::window_chrome::{
