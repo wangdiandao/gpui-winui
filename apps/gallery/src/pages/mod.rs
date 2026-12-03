@@ -4,6 +4,10 @@
 //! and individual Gallery pages so downstream PRs can plug dedicated implementations into
 //! `pages/{home,all_controls,settings}.rs` and `pages/design/*.rs` cleanly with zero shell churn.
 
+pub mod all_controls;
+pub mod home;
+pub mod settings;
+
 use std::rc::Rc;
 
 use gpui::{
@@ -12,17 +16,17 @@ use gpui::{
 };
 use gpui_base::LogicalStyledExt as _;
 use gpui_winui::{
-    AccentPalette, Argb, Button, Card, ColorRole, Density, Direction, ElementSoundPlayerState,
-    Icon, IconName, MaterialBackdrop, PageTransitionKind, ReduceMotionPreference, SettingsCard,
-    SoundSettings, StackPanel, Surface, TextBlock, ThemeMode, ToggleSwitch, WinUiTheme, WrapPanel,
-    current_winui_theme, resolve_color_role, set_reduce_motion_preference, set_winui_theme,
-    system_accent_palette, system_theme_mode,
+    AccentPalette, Argb, Card, ColorRole, ColorScheme, Density, Direction, HighContrastPalette,
+    Icon, IconName, MaterialBackdrop, PageTransitionKind, ReduceMotionPreference, SoundSettings,
+    StackPanel, Surface, TextBlock, ThemeMode, WinUiTheme, WrapPanel, current_winui_theme,
+    set_reduce_motion_preference, set_winui_theme, system_accent_palette, system_theme_mode,
+    theme::AcrylicKind,
 };
 
 use crate::{
     catalog::{
-        CatalogItem, DesignTopic, GalleryCategory, control_count, design_guidance_items,
-        featured_catalog_items, find_catalog_item, items_in_category, new_catalog_items,
+        CatalogItem, DesignTopic, GalleryCategory, design_guidance_items, find_catalog_item,
+        items_in_category,
     },
     control_example::{ControlExample, RelatedControl},
     stories,
@@ -103,6 +107,123 @@ impl AccentPreset {
     }
 }
 
+/// Windows 11 High Contrast palette presets selectable when High Contrast mode is active.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum HighContrastPreset {
+    /// Windows 11 Aquatic dark high-contrast palette (default).
+    #[default]
+    Aquatic,
+    /// Windows 11 Desert light high-contrast palette.
+    Desert,
+    /// Windows 11 Dusk dark high-contrast palette.
+    Dusk,
+    /// Windows 11 Night Sky black high-contrast palette.
+    NightSky,
+}
+
+impl HighContrastPreset {
+    /// All four official Windows 11 High Contrast theme presets.
+    pub const ALL: &'static [Self] = &[Self::Aquatic, Self::Desert, Self::Dusk, Self::NightSky];
+
+    /// Display label matching Windows 11 Accessibility Contrast Themes.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Aquatic => "Aquatic",
+            Self::Desert => "Desert",
+            Self::Dusk => "Dusk",
+            Self::NightSky => "Night Sky",
+        }
+    }
+
+    /// Lowercase kebab-case slug used for element and accessibility IDs.
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::Aquatic => "aquatic",
+            Self::Desert => "desert",
+            Self::Dusk => "dusk",
+            Self::NightSky => "night-sky",
+        }
+    }
+
+    /// Resolves this preset to its 8-color opaque [`HighContrastPalette`].
+    pub const fn palette(self) -> HighContrastPalette {
+        match self {
+            Self::Aquatic => HighContrastPalette::AQUATIC,
+            Self::Desert => HighContrastPalette::DESERT,
+            Self::Dusk => HighContrastPalette::DUSK,
+            Self::NightSky => HighContrastPalette::NIGHT_SKY,
+        }
+    }
+}
+
+/// Window backdrop material choices exposed in Gallery Settings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum WindowBackdropChoice {
+    /// Windows 11 Mica wallpaper-tinted backdrop.
+    #[default]
+    Mica,
+    /// Windows 11 Mica Alt backdrop for tabbed chrome.
+    MicaAlt,
+    /// Background Desktop Acrylic (`DesktopAcrylicBackdrop`).
+    DesktopAcrylic,
+    /// Transient In-App Acrylic (`AcrylicBrush` / `AcrylicInAppFillDefault`).
+    InAppAcrylic,
+    /// Solid opaque `SolidBackgroundFillBase` backdrop.
+    Solid,
+}
+
+impl WindowBackdropChoice {
+    /// All five WinUI 3 backdrop material choices in Settings display order.
+    pub const ALL: &'static [Self] = &[
+        Self::Mica,
+        Self::MicaAlt,
+        Self::DesktopAcrylic,
+        Self::InAppAcrylic,
+        Self::Solid,
+    ];
+
+    /// Human-readable label shown in the Settings UI.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Mica => "Mica",
+            Self::MicaAlt => "Mica Alt",
+            Self::DesktopAcrylic => "Desktop Acrylic",
+            Self::InAppAcrylic => "In-App Acrylic",
+            Self::Solid => "Solid",
+        }
+    }
+
+    /// Lowercase kebab-case slug used for element and accessibility IDs.
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::Mica => "mica",
+            Self::MicaAlt => "mica-alt",
+            Self::DesktopAcrylic => "desktop-acrylic",
+            Self::InAppAcrylic => "in-app-acrylic",
+            Self::Solid => "solid",
+        }
+    }
+
+    /// Maps this choice to the underlying [`MaterialBackdrop`].
+    pub const fn to_material_backdrop(self) -> MaterialBackdrop {
+        match self {
+            Self::Mica => MaterialBackdrop::Mica,
+            Self::MicaAlt => MaterialBackdrop::MicaAlt,
+            Self::DesktopAcrylic | Self::InAppAcrylic => MaterialBackdrop::Acrylic,
+            Self::Solid => MaterialBackdrop::Solid,
+        }
+    }
+
+    /// Returns the [`AcrylicKind`] when an Acrylic variant is selected.
+    pub const fn acrylic_kind(self) -> Option<AcrylicKind> {
+        match self {
+            Self::DesktopAcrylic => Some(AcrylicKind::Desktop),
+            Self::InAppAcrylic => Some(AcrylicKind::InApp),
+            Self::Mica | Self::MicaAlt | Self::Solid => None,
+        }
+    }
+}
+
 /// Live application-wide settings model owned by [`crate::shell::GalleryShell`] and shared with
 /// Settings and Design Guidance pages so every toggle drives the entire application live.
 #[derive(Clone, Debug, PartialEq)]
@@ -111,12 +232,16 @@ pub struct GalleryAppState {
     pub theme_preference: AppThemePreference,
     /// Resolved active [`ThemeMode`].
     pub mode: ThemeMode,
+    /// Active Windows 11 High Contrast preset applied when `mode == ThemeMode::HighContrast`.
+    pub high_contrast_preset: HighContrastPreset,
     /// Active accent color preset or custom seed.
     pub accent_preset: AccentPreset,
     /// Active 7-step [`AccentPalette`].
     pub accent: AccentPalette,
     /// Active window [`MaterialBackdrop`] (`Mica`, `MicaAlt`, `Acrylic`, or `Solid`).
     pub backdrop: MaterialBackdrop,
+    /// Active [`AcrylicKind`] (`Desktop` vs `InApp`) when `backdrop == MaterialBackdrop::Acrylic`.
+    pub acrylic_kind: AcrylicKind,
     /// Active layout [`Density`] (`Standard` or `Compact`).
     pub density: Density,
     /// Active layout [`Direction`] (`Ltr` or `Rtl`).
@@ -148,9 +273,11 @@ impl GalleryAppState {
                 ThemeMode::HighContrast => AppThemePreference::HighContrast,
             },
             mode,
+            high_contrast_preset: HighContrastPreset::Aquatic,
             accent_preset: AccentPreset::System,
             accent: system_accent_palette(),
             backdrop: theme.backdrop,
+            acrylic_kind: AcrylicKind::Desktop,
             density: theme.layout.density,
             direction: theme.layout.direction,
             reduce_motion,
@@ -167,8 +294,14 @@ impl GalleryAppState {
 
     /// Constructs the [`WinUiTheme`] corresponding to the current application settings.
     pub fn build_theme(&self) -> WinUiTheme {
-        WinUiTheme::with_accent(self.mode, self.accent)
-            .backdrop(self.backdrop)
+        let base = if self.mode == ThemeMode::HighContrast {
+            WinUiTheme::high_contrast().colors(ColorScheme::high_contrast_with_palette(
+                self.high_contrast_preset.palette(),
+            ))
+        } else {
+            WinUiTheme::with_accent(self.mode, self.accent)
+        };
+        base.backdrop(self.backdrop)
             .density(self.density)
             .direction(self.direction)
             .reduced_motion(self.is_reduced_motion())
@@ -199,6 +332,11 @@ impl GalleryAppState {
         };
     }
 
+    /// Updates [`Self::high_contrast_preset`] (applied whenever [`ThemeMode::HighContrast`] is active).
+    pub fn set_high_contrast_preset(&mut self, preset: HighContrastPreset) {
+        self.high_contrast_preset = preset;
+    }
+
     /// Updates [`Self::accent_preset`] and resolves [`Self::accent`].
     pub fn set_accent_preset(&mut self, preset: AccentPreset) {
         self.accent_preset = preset;
@@ -213,6 +351,27 @@ impl GalleryAppState {
     /// Updates [`Self::backdrop`].
     pub fn set_backdrop(&mut self, backdrop: MaterialBackdrop) {
         self.backdrop = backdrop;
+    }
+
+    /// Returns the combined [`WindowBackdropChoice`] derived from [`Self::backdrop`] and [`Self::acrylic_kind`].
+    pub const fn backdrop_choice(&self) -> WindowBackdropChoice {
+        match self.backdrop {
+            MaterialBackdrop::Mica => WindowBackdropChoice::Mica,
+            MaterialBackdrop::MicaAlt => WindowBackdropChoice::MicaAlt,
+            MaterialBackdrop::Acrylic => match self.acrylic_kind {
+                AcrylicKind::Desktop => WindowBackdropChoice::DesktopAcrylic,
+                AcrylicKind::InApp => WindowBackdropChoice::InAppAcrylic,
+            },
+            MaterialBackdrop::Solid => WindowBackdropChoice::Solid,
+        }
+    }
+
+    /// Updates [`Self::backdrop`] and [`Self::acrylic_kind`] from a [`WindowBackdropChoice`].
+    pub fn set_backdrop_choice(&mut self, choice: WindowBackdropChoice) {
+        self.backdrop = choice.to_material_backdrop();
+        if let Some(kind) = choice.acrylic_kind() {
+            self.acrylic_kind = kind;
+        }
     }
 
     /// Updates [`Self::density`].
@@ -562,23 +721,23 @@ pub fn build_page(
     }
 }
 
-/// Factory hook for the Gallery Home page (`pages/home.rs` drop-in point for Wave 4B).
-pub fn build_home_page(page_ctx: PageContext, _window: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| HomeOverviewPage { page_ctx }).into()
+/// Factory hook for the Gallery Home page ([`home::HomePage`]).
+pub fn build_home_page(page_ctx: PageContext, window: &mut Window, cx: &mut App) -> AnyView {
+    home::build(page_ctx, window, cx)
 }
 
-/// Factory hook for the All Controls page (`pages/all_controls.rs` drop-in point for Wave 4B).
+/// Factory hook for the All Controls page ([`all_controls::AllControlsPage`]).
 pub fn build_all_controls_page(
     page_ctx: PageContext,
-    _window: &mut Window,
+    window: &mut Window,
     cx: &mut App,
 ) -> AnyView {
-    cx.new(|_| AllControlsOverviewPage { page_ctx }).into()
+    all_controls::build(page_ctx, window, cx)
 }
 
-/// Factory hook for the live Settings page (`pages/settings.rs` drop-in point for Wave 4B).
-pub fn build_settings_page(page_ctx: PageContext, _window: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| SettingsPlaceholderPage { page_ctx }).into()
+/// Factory hook for the live Settings page ([`settings::SettingsPage`]).
+pub fn build_settings_page(page_ctx: PageContext, window: &mut Window, cx: &mut App) -> AnyView {
+    settings::build(page_ctx, window, cx)
 }
 
 /// Factory hook for the Design Guidance overview & 9 topic pages (`pages/design/*.rs` drop-in point for Wave 4C).
@@ -703,146 +862,6 @@ fn render_catalog_tile(
         )
 }
 
-struct HomeOverviewPage {
-    page_ctx: PageContext,
-}
-
-impl Render for HomeOverviewPage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = current_winui_theme(window, cx);
-        let accent_subtle = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
-        let ctx_all = self.page_ctx.clone();
-        let ctx_design = self.page_ctx.clone();
-        let ctx_settings = self.page_ctx.clone();
-
-        let hero = Card::new()
-            .w_full()
-            .padding(px(24.0))
-            .bg(accent_subtle)
-            .child(
-                StackPanel::vertical()
-                    .spacing(px(12.0))
-                    .child(TextBlock::subtitle("Explore WinUI 3 controls & Fluent Design"))
-                    .child(
-                        TextBlock::body(format!(
-                            "Browse {} WinUI 3 controls and 9 Fluent Design System guidance topics rendered natively with GPUI.",
-                            control_count()
-                        ))
-                        .wrap(true),
-                    )
-                    .child(
-                        WrapPanel::new()
-                            .horizontal_spacing(px(8.0))
-                            .vertical_spacing(px(8.0))
-                            .child(
-                                Button::new("home-browse-all")
-                                    .accent()
-                                    .leading_icon(IconName::AllApps)
-                                    .label("Browse all controls")
-                                    .accessibility_id("gallery.home.browse-all")
-                                    .on_click(move |_, window, cx| {
-                                        ctx_all.navigate_to(GalleryRoute::AllControls, window, cx);
-                                    }),
-                            )
-                            .child(
-                                Button::new("home-design-guidance")
-                                    .leading_icon(IconName::Design)
-                                    .label("Design guidance")
-                                    .accessibility_id("gallery.home.design-guidance")
-                                    .on_click(move |_, window, cx| {
-                                        ctx_design.navigate_to(
-                                            GalleryRoute::DesignGuidance,
-                                            window,
-                                            cx,
-                                        );
-                                    }),
-                            )
-                            .child(
-                                Button::new("home-settings")
-                                    .subtle()
-                                    .leading_icon(IconName::Settings)
-                                    .label("Appearance & Settings")
-                                    .accessibility_id("gallery.home.settings")
-                                    .on_click(move |_, window, cx| {
-                                        ctx_settings.navigate_to(
-                                            GalleryRoute::Settings,
-                                            window,
-                                            cx,
-                                        );
-                                    }),
-                            ),
-                    ),
-            );
-
-        let featured_tiles = featured_catalog_items()
-            .into_iter()
-            .map(|item| render_catalog_tile("home-featured", item, &self.page_ctx, cx));
-
-        let new_tiles = new_catalog_items()
-            .into_iter()
-            .take(8)
-            .map(|item| render_catalog_tile("home-new", item, &self.page_ctx, cx));
-
-        StackPanel::vertical()
-            .spacing(px(20.0))
-            .w_full()
-            .child(hero)
-            .child(
-                StackPanel::vertical()
-                    .spacing(px(10.0))
-                    .child(TextBlock::subtitle("Featured"))
-                    .child(
-                        WrapPanel::new()
-                            .horizontal_spacing(px(12.0))
-                            .vertical_spacing(px(12.0))
-                            .children(featured_tiles),
-                    ),
-            )
-            .child(
-                StackPanel::vertical()
-                    .spacing(px(10.0))
-                    .child(TextBlock::subtitle("Recently added"))
-                    .child(
-                        WrapPanel::new()
-                            .horizontal_spacing(px(12.0))
-                            .vertical_spacing(px(12.0))
-                            .children(new_tiles),
-                    ),
-            )
-    }
-}
-
-struct AllControlsOverviewPage {
-    page_ctx: PageContext,
-}
-
-impl Render for AllControlsOverviewPage {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut sections = StackPanel::vertical().spacing(px(20.0)).w_full();
-        for &category in GalleryCategory::CONTROL_CATEGORIES {
-            let items = items_in_category(category);
-            if items.is_empty() {
-                continue;
-            }
-            let tiles = items
-                .into_iter()
-                .map(|item| render_catalog_tile("all-controls", item, &self.page_ctx, cx));
-            sections = sections.child(
-                StackPanel::vertical()
-                    .spacing(px(10.0))
-                    .child(TextBlock::subtitle(category.title()))
-                    .child(
-                        WrapPanel::new()
-                            .horizontal_spacing(px(12.0))
-                            .vertical_spacing(px(12.0))
-                            .children(tiles),
-                    ),
-            );
-        }
-        sections
-    }
-}
-
 struct DesignGuidancePlaceholderPage {
     topic: Option<DesignTopic>,
     page_ctx: PageContext,
@@ -913,238 +932,6 @@ impl Render for DesignGuidancePlaceholderPage {
             )
             .children(self.embedded.clone())
             .into_any_element()
-    }
-}
-
-struct SettingsPlaceholderPage {
-    page_ctx: PageContext,
-}
-
-impl Render for SettingsPlaceholderPage {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let state = self.page_ctx.app_state.read(cx).clone();
-        let app_state = self.page_ctx.app_state.clone();
-
-        let theme_buttons = {
-            let modes = [
-                ("Light", ThemeMode::Light, "light"),
-                ("Dark", ThemeMode::Dark, "dark"),
-                ("High Contrast", ThemeMode::HighContrast, "hc"),
-            ];
-            let mut row = WrapPanel::new()
-                .horizontal_spacing(px(6.0))
-                .vertical_spacing(px(6.0));
-            for (label, mode, slug) in modes {
-                let entity = app_state.clone();
-                let mut btn = Button::new(SharedString::from(format!("settings-mode-{slug}")))
-                    .label(label)
-                    .accessibility_id(format!("gallery.settings.theme.{slug}"))
-                    .on_click(move |_, _, cx| {
-                        entity.update(cx, |s, cx| {
-                            s.set_mode(mode);
-                            s.apply(cx);
-                            cx.notify();
-                        });
-                    });
-                if state.mode == mode {
-                    btn = btn.accent();
-                }
-                row = row.child(btn);
-            }
-            row
-        };
-
-        let accent_buttons = {
-            let mut row = WrapPanel::new()
-                .horizontal_spacing(px(6.0))
-                .vertical_spacing(px(6.0));
-            for &(preset, label) in AccentPreset::PRESETS {
-                let entity = app_state.clone();
-                let slug = label.to_ascii_lowercase();
-                let mut btn = Button::new(SharedString::from(format!("settings-accent-{slug}")))
-                    .label(label)
-                    .accessibility_id(format!("gallery.settings.accent.{slug}"))
-                    .on_click(move |_, _, cx| {
-                        entity.update(cx, |s, cx| {
-                            s.set_accent_preset(preset);
-                            s.apply(cx);
-                            cx.notify();
-                        });
-                    });
-                if state.accent_preset == preset {
-                    btn = btn.accent();
-                }
-                row = row.child(btn);
-            }
-            row
-        };
-
-        let backdrop_buttons = {
-            let options = [
-                ("Mica", MaterialBackdrop::Mica, "mica"),
-                ("MicaAlt", MaterialBackdrop::MicaAlt, "mica-alt"),
-                ("Acrylic", MaterialBackdrop::Acrylic, "acrylic"),
-                ("Solid", MaterialBackdrop::Solid, "solid"),
-            ];
-            let mut row = WrapPanel::new()
-                .horizontal_spacing(px(6.0))
-                .vertical_spacing(px(6.0));
-            for (label, backdrop, slug) in options {
-                let entity = app_state.clone();
-                let mut btn = Button::new(SharedString::from(format!("settings-backdrop-{slug}")))
-                    .label(label)
-                    .accessibility_id(format!("gallery.settings.backdrop.{slug}"))
-                    .on_click(move |_, _, cx| {
-                        entity.update(cx, |s, cx| {
-                            s.set_backdrop(backdrop);
-                            s.apply(cx);
-                            cx.notify();
-                        });
-                    });
-                if state.backdrop == backdrop {
-                    btn = btn.accent();
-                }
-                row = row.child(btn);
-            }
-            row
-        };
-
-        let density_entity = app_state.clone();
-        let rtl_entity = app_state.clone();
-        let motion_entity = app_state.clone();
-        let sound_entity = app_state.clone();
-
-        StackPanel::vertical()
-            .spacing(px(8.0))
-            .w_full()
-            .child(
-                SettingsCard::new("settings-card-theme", "App theme")
-                    .header_icon(IconName::DarkTheme)
-                    .description(
-                        "Switch live between Windows 11 Light, Dark, and High Contrast modes.",
-                    )
-                    .accessibility_id("gallery.settings.card.theme")
-                    .content(theme_buttons),
-            )
-            .child(
-                SettingsCard::new("settings-card-accent", "Accent color")
-                    .header_icon(IconName::Color)
-                    .description("Select a curated Fluent accent ramp applied across all controls.")
-                    .accessibility_id("gallery.settings.card.accent")
-                    .content(accent_buttons),
-            )
-            .child(
-                SettingsCard::new("settings-card-backdrop", "Window backdrop")
-                    .header_icon(IconName::Layers)
-                    .description("Choose Mica, MicaAlt, Acrylic, or Solid window material.")
-                    .accessibility_id("gallery.settings.card.backdrop")
-                    .content(backdrop_buttons),
-            )
-            .child(
-                SettingsCard::new("settings-card-density", "Compact density")
-                    .header_icon(IconName::Layout)
-                    .description(
-                        "Toggle between Standard (32 epx) and Compact (24 epx) control sizing.",
-                    )
-                    .accessibility_id("gallery.settings.card.density")
-                    .content(
-                        ToggleSwitch::new("settings-toggle-density")
-                            .checked(state.density == Density::Compact)
-                            .on_content("Compact")
-                            .off_content("Standard")
-                            .accessibility_label("Toggle Compact Density")
-                            .accessibility_id("gallery.settings.toggle.density")
-                            .on_change(move |compact, _, _, cx| {
-                                density_entity.update(cx, |s, cx| {
-                                    s.set_density(if compact {
-                                        Density::Compact
-                                    } else {
-                                        Density::Standard
-                                    });
-                                    s.apply(cx);
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
-            .child(
-                SettingsCard::new("settings-card-rtl", "Right-to-left layout")
-                    .header_icon(IconName::AlignRight)
-                    .description(
-                        "Mirror logical layout direction, chevrons, and slide transitions.",
-                    )
-                    .accessibility_id("gallery.settings.card.rtl")
-                    .content(
-                        ToggleSwitch::new("settings-toggle-rtl")
-                            .checked(state.direction == Direction::Rtl)
-                            .on_content("RTL")
-                            .off_content("LTR")
-                            .accessibility_label("Toggle Right to Left Layout")
-                            .accessibility_id("gallery.settings.toggle.rtl")
-                            .on_change(move |rtl, _, _, cx| {
-                                rtl_entity.update(cx, |s, cx| {
-                                    s.set_direction(if rtl {
-                                        Direction::Rtl
-                                    } else {
-                                        Direction::Ltr
-                                    });
-                                    s.apply(cx);
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
-            .child(
-                SettingsCard::new("settings-card-motion", "Reduce motion")
-                    .header_icon(IconName::Animation)
-                    .description(
-                        "Collapse page transitions and control animations to instant updates.",
-                    )
-                    .accessibility_id("gallery.settings.card.motion")
-                    .content(
-                        ToggleSwitch::new("settings-toggle-motion")
-                            .checked(state.is_reduced_motion())
-                            .on_content("Reduced")
-                            .off_content("Full")
-                            .accessibility_label("Toggle Reduce Motion")
-                            .accessibility_id("gallery.settings.toggle.motion")
-                            .on_change(move |reduced, _, _, cx| {
-                                motion_entity.update(cx, |s, cx| {
-                                    s.set_reduce_motion(if reduced {
-                                        ReduceMotionPreference::Reduce
-                                    } else {
-                                        ReduceMotionPreference::Allow
-                                    });
-                                    s.apply(cx);
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
-            .child(
-                SettingsCard::new("settings-card-sound", "UI sound effects")
-                    .header_icon(IconName::Volume)
-                    .description("Enable opt-in Fluent ElementSoundPlayer feedback on desktop.")
-                    .accessibility_id("gallery.settings.card.sound")
-                    .content(
-                        ToggleSwitch::new("settings-toggle-sound")
-                            .checked(state.sound.state == ElementSoundPlayerState::On)
-                            .accessibility_label("Toggle UI Sound Effects")
-                            .accessibility_id("gallery.settings.toggle.sound")
-                            .on_change(move |enabled, _, _, cx| {
-                                sound_entity.update(cx, |s, cx| {
-                                    let next = s.sound.with_state(if enabled {
-                                        ElementSoundPlayerState::On
-                                    } else {
-                                        ElementSoundPlayerState::Off
-                                    });
-                                    s.set_sound(next);
-                                    s.apply(cx);
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
     }
 }
 
