@@ -17,6 +17,14 @@ use gpui_winui_icons::IconName;
 
 use super::{CaptionButtonAction, CaptionButtons, platform};
 
+fn row_for_direction<T: Styled>(el: T, direction: Direction) -> T {
+    let el = el.flex();
+    match direction {
+        Direction::Ltr => el.flex_row(),
+        Direction::Rtl => el.flex_row_reverse(),
+    }
+}
+
 /// Standard WinUI 3 tall title bar height (`48 epx`, recommended when hosting search/tabs).
 pub const TITLE_BAR_STANDARD_HEIGHT: f32 = 48.0;
 /// Compact WinUI 3 title bar height (`32 epx`).
@@ -45,11 +53,14 @@ impl TitleBarHeight {
 }
 
 type BackCallback = Rc<dyn Fn(&(), &mut Window, &mut App)>;
+type PaneToggleCallback = Rc<dyn Fn(&(), &mut Window, &mut App)>;
 type CaptionActionCallback = Rc<dyn Fn(&CaptionButtonAction, &mut Window, &mut App)>;
 
-/// WinUI 3 custom window title bar integrating with Mica/MicaAlt backdrops, drag regions,
-/// optional back button, app icon, title (`Caption`), subtitle, custom content slot,
-/// platform caption buttons, macOS traffic-light insets, and Linux CSD/SSD routing.
+/// WinUI 3 custom window title bar (Windows App SDK 1.6+) integrating with Mica/MicaAlt
+/// backdrops, drag regions, optional Back and NavigationView Pane Toggle buttons, `left_header`
+/// and `right_header` custom content slots, app icon, title (`Caption`), subtitle, central custom
+/// content slot, seamless `TabView` chrome integration mode, platform caption buttons, macOS
+/// traffic-light insets, and Linux CSD/SSD routing.
 ///
 /// Compiles cleanly with zero dependency on `gpui-winui-components`.
 #[derive(IntoElement)]
@@ -60,13 +71,22 @@ pub struct TitleBar {
     subtitle: Option<SharedString>,
     icon: Option<IconName>,
     custom_icon: Option<AnyElement>,
+    left_header: Option<AnyElement>,
     content: Option<AnyElement>,
+    right_header: Option<AnyElement>,
     center_content: bool,
+    tab_view_integration: bool,
     show_back_button: bool,
     back_disabled: bool,
     on_back: Option<BackCallback>,
     back_accessibility_label: Option<SharedString>,
     back_accessibility_id: Option<SharedString>,
+    is_pane_toggle_button_visible: bool,
+    is_pane_open: bool,
+    pane_toggle_disabled: bool,
+    on_pane_toggle_requested: Option<PaneToggleCallback>,
+    pane_toggle_accessibility_label: Option<SharedString>,
+    pane_toggle_accessibility_id: Option<SharedString>,
     show_caption_buttons: Option<bool>,
     preview_caption_buttons: bool,
     maximized_override: Option<bool>,
@@ -90,13 +110,22 @@ impl TitleBar {
             subtitle: None,
             icon: None,
             custom_icon: None,
+            left_header: None,
             content: None,
+            right_header: None,
             center_content: false,
+            tab_view_integration: false,
             show_back_button: false,
             back_disabled: false,
             on_back: None,
             back_accessibility_label: None,
             back_accessibility_id: None,
+            is_pane_toggle_button_visible: false,
+            is_pane_open: false,
+            pane_toggle_disabled: false,
+            on_pane_toggle_requested: None,
+            pane_toggle_accessibility_label: None,
+            pane_toggle_accessibility_id: None,
             show_caption_buttons: None,
             preview_caption_buttons: false,
             maximized_override: None,
@@ -149,15 +178,51 @@ impl TitleBar {
         self
     }
 
+    /// Hosts custom interactive content in the WinUI 3 `TitleBar.LeftHeader` slot (immediately
+    /// after the optional Back and Pane Toggle buttons, before the title/identity cluster).
+    pub fn left_header(mut self, content: impl IntoElement) -> Self {
+        self.left_header = Some(content.into_any_element());
+        self
+    }
+
     /// Hosts custom interactive content (e.g. a search box or tab strip) inside the title bar.
     pub fn content(mut self, content: impl IntoElement) -> Self {
         self.content = Some(content.into_any_element());
         self
     }
 
+    /// Hosts custom interactive content in the WinUI 3 `TitleBar.RightHeader` slot (immediately
+    /// before the trailing platform caption buttons, e.g. a `PersonPicture` or quick actions).
+    pub fn right_header(mut self, content: impl IntoElement) -> Self {
+        self.right_header = Some(content.into_any_element());
+        self
+    }
+
     /// Centers the custom content slot horizontally within the title bar (default: inline start).
     pub fn center_content(mut self, centered: bool) -> Self {
         self.center_content = centered;
+        self
+    }
+
+    /// Enables seamless WinUI 3 `TabView`-in-`TitleBar` chrome integration mode.
+    ///
+    /// When enabled:
+    /// - Empty identity padding is omitted when no icon, title, or subtitle is set so tabs sit
+    ///   flush against the leading edge (or `left_header` / Back / Pane Toggle buttons).
+    /// - The content region aligns bottom-flush with the title bar bottom edge so active tab
+    ///   chrome seamlessly connects to the tab body below.
+    /// - A dedicated trailing drag grab strip (`>= 48 epx`) is preserved between the tab strip and
+    ///   `right_header` / caption buttons so the window remains draggable even when tabs are wide.
+    pub fn tab_view_integration(mut self, enabled: bool) -> Self {
+        self.tab_view_integration = enabled;
+        self
+    }
+
+    /// Convenience builder hosting a tab strip (e.g. `TabView` header) inside the title bar with
+    /// [`Self::tab_view_integration`] enabled.
+    pub fn tab_strip(mut self, strip: impl IntoElement) -> Self {
+        self.tab_view_integration = true;
+        self.content = Some(strip.into_any_element());
         self
     }
 
@@ -188,6 +253,48 @@ impl TitleBar {
     /// Sets a custom Windows UIA `AutomationId` for the leading Back button.
     pub fn back_accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
         self.back_accessibility_id = Some(id.into());
+        self
+    }
+
+    /// Shows or hides the WinUI 3 `TitleBar.IsPaneToggleButtonVisible` hamburger button
+    /// (designed to pair with `NavigationView` when hosting its pane toggle in the title bar).
+    pub fn is_pane_toggle_button_visible(mut self, visible: bool) -> Self {
+        self.is_pane_toggle_button_visible = visible;
+        self
+    }
+
+    /// Reflects the associated `NavigationView` pane open state for `aria_expanded` and the
+    /// default localized accessible label (`WinUiStrings::close_navigation` vs `open_navigation`).
+    pub fn is_pane_open(mut self, open: bool) -> Self {
+        self.is_pane_open = open;
+        self
+    }
+
+    /// Sets whether the pane toggle button is disabled.
+    pub fn pane_toggle_disabled(mut self, disabled: bool) -> Self {
+        self.pane_toggle_disabled = disabled;
+        self
+    }
+
+    /// Callback invoked when the user activates the pane toggle button (WinUI 3
+    /// `TitleBar.PaneToggleRequested`).
+    pub fn on_pane_toggle_requested(
+        mut self,
+        handler: impl Fn(&(), &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_pane_toggle_requested = Some(Rc::new(handler));
+        self
+    }
+
+    /// Sets a custom Windows UIA accessible name for the pane toggle button.
+    pub fn pane_toggle_accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.pane_toggle_accessibility_label = Some(label.into());
+        self
+    }
+
+    /// Sets a custom Windows UIA `AutomationId` for the pane toggle button.
+    pub fn pane_toggle_accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
+        self.pane_toggle_accessibility_id = Some(id.into());
         self
     }
 
@@ -289,7 +396,8 @@ impl RenderOnce for TitleBar {
         let strings = current_winui_strings(window, cx);
         let height = self.height.pixels();
         let is_active = window.is_window_active();
-        let is_rtl = theme.layout.direction == Direction::Rtl;
+        let direction = theme.layout.direction;
+        let is_rtl = direction == Direction::Rtl;
         let is_hc = theme.mode() == ThemeMode::HighContrast;
 
         let backdrop = Backdrop::resolve_window(&theme, window);
@@ -310,9 +418,13 @@ impl RenderOnce for TitleBar {
             resolve_color_role(ColorRole::TextFillSecondary, &theme)
         };
 
-        let resolved_title = self
-            .title
-            .or_else(|| platform::read_native_window_title(window));
+        let resolved_title = self.title.or_else(|| {
+            if self.tab_view_integration {
+                None
+            } else {
+                platform::read_native_window_title(window)
+            }
+        });
 
         let traffic_inset = self
             .traffic_light_inset
@@ -328,19 +440,40 @@ impl RenderOnce for TitleBar {
             })
             .read(cx)
             .clone();
+        let pane_toggle_focus = window
+            .use_keyed_state(
+                (self.id.clone(), "titlebar-pane-toggle-focus"),
+                cx,
+                |_, cx| cx.focus_handle(),
+            )
+            .read(cx)
+            .clone();
 
-        let mut root = div()
-            .id(self.id.clone())
-            .test_support()
-            .w_full()
-            .h(height)
-            .flex_row_dir(cx)
-            .items_center()
-            .bg(bg)
-            .text_color(title_fg)
-            .flex_shrink_0();
+        let btn_w = if self.height == TitleBarHeight::Compact {
+            px(36.0)
+        } else {
+            px(40.0)
+        };
+        let btn_h = if self.height == TitleBarHeight::Compact {
+            px(28.0)
+        } else {
+            px(36.0)
+        };
 
-        if is_hc {
+        let mut root = row_for_direction(
+            div()
+                .id(self.id.clone())
+                .test_support()
+                .w_full()
+                .h(height)
+                .items_center()
+                .bg(bg)
+                .text_color(title_fg)
+                .flex_shrink_0(),
+            direction,
+        );
+
+        if is_hc && !self.tab_view_integration {
             root = root
                 .border_b_1()
                 .border_color(resolve_color_role(ColorRole::ControlStrokeDefault, &theme));
@@ -364,16 +497,6 @@ impl RenderOnce for TitleBar {
             let focus_visual = FocusVisual::from_theme(&theme);
             let focus_visible =
                 !back_disabled && back_focus.is_focused(window) && window.last_input_was_keyboard();
-            let btn_w = if self.height == TitleBarHeight::Compact {
-                px(36.0)
-            } else {
-                px(40.0)
-            };
-            let btn_h = if self.height == TitleBarHeight::Compact {
-                px(28.0)
-            } else {
-                px(36.0)
-            };
             let rest_fg = if back_disabled {
                 resolve_color_role(ColorRole::TextFillDisabled, &theme)
             } else {
@@ -465,87 +588,289 @@ impl RenderOnce for TitleBar {
             root = root.child(back_btn.a11y_disabled(back_disabled));
         }
 
-        // Leading icon + title + subtitle cluster (participates in drag region when enabled).
-        let mut identity_cluster = div()
-            .id((self.id.clone(), "identity"))
-            .flex_row_dir(cx)
-            .items_center()
-            .gap(px(8.0))
-            .ps(px(if self.show_back_button { 8.0 } else { 16.0 }), cx)
-            .pe(px(12.0), cx)
-            .h_full()
-            .flex_shrink_0();
+        // Leading NavigationView pane toggle button (WinUI 3 TitleBar.IsPaneToggleButtonVisible).
+        if self.is_pane_toggle_button_visible {
+            let pane_disabled = self.disabled || self.pane_toggle_disabled;
+            let focus_visual = FocusVisual::from_theme(&theme);
+            let focus_visible = !pane_disabled
+                && pane_toggle_focus.is_focused(window)
+                && window.last_input_was_keyboard();
+            let rest_fg = if pane_disabled {
+                resolve_color_role(ColorRole::TextFillDisabled, &theme)
+            } else {
+                resolve_color_role(ColorRole::TextFillPrimary, &theme)
+            };
+            let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
+            let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
 
-        if self.enable_drag_region {
-            identity_cluster = identity_cluster.window_control_area(WindowControlArea::Drag);
-        }
+            let pane_label = self.pane_toggle_accessibility_label.unwrap_or_else(|| {
+                let s = if self.is_pane_open {
+                    strings.close_navigation.as_ref()
+                } else {
+                    strings.open_navigation.as_ref()
+                };
+                SharedString::from(s.to_owned())
+            });
 
-        if let Some(custom) = self.custom_icon {
-            identity_cluster = identity_cluster.child(custom);
-        } else if let Some(icon_name) = self.icon {
-            let mut graphic = svg()
-                .data(icon_name.svg_bytes(false))
-                .size(px(16.0))
+            let pane_icon = svg()
+                .data(IconName::Navigation.svg_bytes(false))
+                .size(px(14.0))
                 .flex_shrink_0()
-                .text_color(title_fg);
-            if is_rtl && icon_name.default_mirror_in_rtl() {
-                graphic = graphic.with_transformation(Transformation::scale(size(-1.0, 1.0)));
+                .text_color(rest_fg);
+
+            let mut pane_btn = div()
+                .id((self.id.clone(), "pane-toggle"))
+                .test_support()
+                .relative()
+                .role(Role::Button)
+                .aria_label(pane_label)
+                .aria_expanded(self.is_pane_open)
+                .ms(px(if self.show_back_button { 2.0 } else { 4.0 }), cx)
+                .w(btn_w)
+                .h(btn_h)
+                .rounded(px(4.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_color(rest_fg)
+                .flex_shrink_0();
+
+            if let Some(id) = self.pane_toggle_accessibility_id {
+                pane_btn = pane_btn.accessibility_id(id);
             }
-            identity_cluster = identity_cluster.child(graphic);
+
+            if !pane_disabled {
+                let on_toggle_click = self.on_pane_toggle_requested.clone();
+                let on_toggle_a11y = self.on_pane_toggle_requested.clone();
+                let on_toggle_key = self.on_pane_toggle_requested;
+                pane_btn = pane_btn
+                    .track_focus(&pane_toggle_focus)
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(hover_bg))
+                    .active(move |s| s.bg(active_bg))
+                    .on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        if let Some(ref cb) = on_toggle_click {
+                            cb(&(), window, cx);
+                        }
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        if let Some(ref cb) = on_toggle_a11y {
+                            cb(&(), window, cx);
+                        }
+                    })
+                    .on_key_down(move |event, window, cx| {
+                        if !event.keystroke.modifiers.modified()
+                            && matches!(event.keystroke.key.as_str(), "enter" | "space")
+                        {
+                            cx.stop_propagation();
+                            if let Some(ref cb) = on_toggle_key {
+                                cb(&(), window, cx);
+                            }
+                        }
+                    });
+            }
+
+            pane_btn = pane_btn.child(pane_icon);
+
+            if focus_visible {
+                pane_btn = pane_btn.child(
+                    canvas(
+                        move |bounds, _window, _cx| bounds,
+                        move |bounds, _, window, _cx| {
+                            focus_visual.paint(bounds, Corners::all(px(4.0)), window);
+                        },
+                    )
+                    .absolute()
+                    .inset_0(),
+                );
+            }
+
+            root = root.child(pane_btn.a11y_disabled(pane_disabled));
         }
 
-        if let Some(title) = resolved_title {
-            identity_cluster = identity_cluster.child(
-                text_style(div().truncate(), TypeRole::Caption, window, cx)
-                    .text_color(title_fg)
-                    .child(title),
+        // Optional WinUI 3 LeftHeader custom content slot (interactive, non-drag).
+        let has_leading_controls = self.show_back_button || self.is_pane_toggle_button_visible;
+        if let Some(left_header) = self.left_header {
+            let left_slot = row_for_direction(
+                div()
+                    .id((self.id.clone(), "left-header"))
+                    .test_support()
+                    .h_full()
+                    .items_center()
+                    .gap(px(4.0))
+                    .ps(px(if has_leading_controls { 4.0 } else { 8.0 }), cx)
+                    .pe(px(4.0), cx)
+                    .flex_shrink_0(),
+                direction,
+            )
+            .child(left_header);
+            root = root.child(left_slot);
+        }
+
+        // Leading icon + title + subtitle cluster (participates in drag region when enabled).
+        let has_identity = self.custom_icon.is_some()
+            || self.icon.is_some()
+            || resolved_title.is_some()
+            || self.subtitle.is_some();
+        if has_identity || !self.tab_view_integration {
+            let mut identity_cluster = row_for_direction(
+                div()
+                    .id((self.id.clone(), "identity"))
+                    .items_center()
+                    .gap(px(8.0))
+                    .ps(px(if has_leading_controls { 8.0 } else { 16.0 }), cx)
+                    .pe(px(12.0), cx)
+                    .h_full()
+                    .flex_shrink_0(),
+                direction,
             );
+
+            if self.enable_drag_region {
+                identity_cluster = identity_cluster.window_control_area(WindowControlArea::Drag);
+            }
+
+            if let Some(custom) = self.custom_icon {
+                identity_cluster = identity_cluster.child(custom);
+            } else if let Some(icon_name) = self.icon {
+                let mut graphic = svg()
+                    .data(icon_name.svg_bytes(false))
+                    .size(px(16.0))
+                    .flex_shrink_0()
+                    .text_color(title_fg);
+                if is_rtl && icon_name.default_mirror_in_rtl() {
+                    graphic = graphic.with_transformation(Transformation::scale(size(-1.0, 1.0)));
+                }
+                identity_cluster = identity_cluster.child(graphic);
+            }
+
+            if let Some(title) = resolved_title {
+                identity_cluster = identity_cluster.child(
+                    text_style(div().truncate(), TypeRole::Caption, window, cx)
+                        .text_color(title_fg)
+                        .child(title),
+                );
+            }
+
+            if let Some(subtitle) = self.subtitle {
+                identity_cluster = identity_cluster.child(
+                    text_style(div().truncate(), TypeRole::Caption, window, cx)
+                        .text_color(subtitle_fg)
+                        .child(subtitle),
+                );
+            }
+
+            root = root.child(identity_cluster);
         }
 
-        if let Some(subtitle) = self.subtitle {
-            identity_cluster = identity_cluster.child(
-                text_style(div().truncate(), TypeRole::Caption, window, cx)
-                    .text_color(subtitle_fg)
-                    .child(subtitle),
+        // Middle drag spacer + optional custom content slot (or seamless TabView strip).
+        if self.tab_view_integration {
+            let top_pad = if self.height == TitleBarHeight::Compact {
+                px(2.0)
+            } else {
+                px(6.0)
+            };
+            let mut tab_region = row_for_direction(
+                div()
+                    .id((self.id.clone(), "drag-region"))
+                    .test_support()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .items_end(),
+                direction,
             );
+
+            if let Some(content) = self.content {
+                tab_region = tab_region.child(
+                    div()
+                        .id((self.id.clone(), "tab-strip-host"))
+                        .test_support()
+                        .h_full()
+                        .pt(top_pad)
+                        .flex()
+                        .items_end()
+                        .min_w_0()
+                        .child(content),
+                );
+            }
+
+            let mut drag_strip = div()
+                .id((self.id.clone(), "tab-drag-strip"))
+                .test_support()
+                .flex_1()
+                .min_w(px(48.0))
+                .h_full();
+            if self.enable_drag_region {
+                drag_strip = drag_strip
+                    .window_control_area(WindowControlArea::Drag)
+                    .on_mouse_down(MouseButton::Left, |event, window, _cx| {
+                        if event.click_count >= 2 {
+                            platform::toggle_maximize_or_restore(window);
+                        } else if cfg!(target_os = "linux") {
+                            window.start_window_move();
+                        }
+                    })
+                    .on_mouse_down(MouseButton::Right, |event, window, _cx| {
+                        window.show_window_menu(event.position);
+                    });
+            }
+            tab_region = tab_region.child(drag_strip);
+            root = root.child(tab_region);
+        } else {
+            let mut middle = row_for_direction(
+                div()
+                    .id((self.id.clone(), "drag-region"))
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .items_center()
+                    .px(px(8.0)),
+                direction,
+            );
+
+            if self.center_content {
+                middle = middle.justify_center();
+            }
+
+            if self.enable_drag_region {
+                middle = middle
+                    .window_control_area(WindowControlArea::Drag)
+                    .on_mouse_down(MouseButton::Left, |event, window, _cx| {
+                        if event.click_count >= 2 {
+                            platform::toggle_maximize_or_restore(window);
+                        } else if cfg!(target_os = "linux") {
+                            window.start_window_move();
+                        }
+                    })
+                    .on_mouse_down(MouseButton::Right, |event, window, _cx| {
+                        window.show_window_menu(event.position);
+                    });
+            }
+
+            if let Some(content) = self.content {
+                middle = middle.child(content);
+            }
+
+            root = root.child(middle);
         }
 
-        root = root.child(identity_cluster);
-
-        // Middle drag spacer + optional custom content slot.
-        let mut middle = div()
-            .id((self.id.clone(), "drag-region"))
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .flex_row_dir(cx)
-            .items_center()
-            .px(px(8.0));
-
-        if self.center_content {
-            middle = middle.justify_center();
+        // Optional WinUI 3 RightHeader custom content slot (interactive, non-drag, before captions).
+        if let Some(right_header) = self.right_header {
+            let right_slot = row_for_direction(
+                div()
+                    .id((self.id.clone(), "right-header"))
+                    .test_support()
+                    .h_full()
+                    .items_center()
+                    .gap(px(4.0))
+                    .px(px(8.0))
+                    .flex_shrink_0(),
+                direction,
+            )
+            .child(right_header);
+            root = root.child(right_slot);
         }
-
-        if self.enable_drag_region {
-            middle = middle
-                .window_control_area(WindowControlArea::Drag)
-                .on_mouse_down(MouseButton::Left, |event, window, _cx| {
-                    if event.click_count >= 2 {
-                        platform::toggle_maximize_or_restore(window);
-                    } else if cfg!(target_os = "linux") {
-                        window.start_window_move();
-                    }
-                })
-                .on_mouse_down(MouseButton::Right, |event, window, _cx| {
-                    window.show_window_menu(event.position);
-                });
-        }
-
-        if let Some(content) = self.content {
-            middle = middle.child(content);
-        }
-
-        root = root.child(middle);
 
         // Trailing caption buttons (Windows / Linux CSD / explicit override).
         if show_captions {

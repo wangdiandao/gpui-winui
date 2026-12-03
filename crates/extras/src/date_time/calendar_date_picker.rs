@@ -3,14 +3,15 @@
 use std::rc::Rc;
 
 use gpui::{
-    AccessibleAction, Anchor, App, ElementId, InteractiveElement, IntoElement, ParentElement,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    AccessibleAction, Anchor, App, ElementId, InteractiveElement, IntoElement, KeyDownEvent,
+    ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, div,
+    px,
 };
-use gpui_base::{LogicalStyledExt as _, Popover, TestSupportExt as _};
+use gpui_base::{Popover, TestSupportExt as _};
 use gpui_winui_components::display::Icon;
 use gpui_winui_foundation::{
-    ColorRole, FocusVisual, MaterialSurface, ThemeScope, TypeRole, current_winui_theme,
-    logical_anchor, resolve_color_role, text_style,
+    ColorRole, FocusVisual, MaterialSurface, ThemeScope, TypeRole, current_winui_strings,
+    current_winui_theme, logical_anchor, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 use jiff::civil::{Date, Weekday};
@@ -19,7 +20,7 @@ use super::{
     CalendarSelectionMode, CalendarView,
     helpers::{
         chrome_overlay, finish_a11y_disabled, format_date_short, picker_trigger_colors,
-        render_picker_header,
+        render_picker_header, row_for_direction,
     },
 };
 
@@ -33,7 +34,7 @@ type BlackoutPredicate = Rc<dyn Fn(Date) -> bool>;
 pub struct CalendarDatePicker {
     id: ElementId,
     header: Option<SharedString>,
-    placeholder: SharedString,
+    placeholder: Option<SharedString>,
     date: Option<Date>,
     today: Option<Date>,
     min_date: Option<Date>,
@@ -54,7 +55,7 @@ impl CalendarDatePicker {
         Self {
             id: id.into(),
             header: None,
-            placeholder: SharedString::new_static("Pick a date"),
+            placeholder: None,
             date: None,
             today: None,
             min_date: None,
@@ -76,9 +77,10 @@ impl CalendarDatePicker {
         self
     }
 
-    /// Sets the placeholder text displayed when no date is selected (default `"Pick a date"`).
+    /// Sets the placeholder text displayed when no date is selected (defaults to
+    /// `WinUiStrings::select_date`).
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
-        self.placeholder = placeholder.into();
+        self.placeholder = Some(placeholder.into());
         self
     }
 
@@ -161,6 +163,8 @@ impl CalendarDatePicker {
 impl RenderOnce for CalendarDatePicker {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = (*current_winui_theme(window, cx)).clone();
+        let strings = current_winui_strings(window, cx);
+        let direction = theme.layout.direction;
         let height = px(theme.layout.metrics().control_height);
         let disabled = self.disabled;
         let (rest, hover, press) = picker_trigger_colors(&theme, disabled);
@@ -179,13 +183,23 @@ impl RenderOnce for CalendarDatePicker {
             })
             .read(cx)
             .clone();
+        let cal_grid_focus = window
+            .use_keyed_state((self.id.clone(), "cdp-cal-focus"), cx, |_, cx| {
+                cx.focus_handle()
+            })
+            .read(cx)
+            .clone();
         let focus_visible =
             !disabled && trigger_focus.is_focused(window) && window.last_input_was_keyboard();
 
+        let resolved_placeholder = self
+            .placeholder
+            .clone()
+            .unwrap_or_else(|| SharedString::from(strings.select_date.as_ref().to_owned()));
         let display_text: SharedString = self
             .date
             .map(|d| SharedString::from(format_date_short(d)))
-            .unwrap_or_else(|| self.placeholder.clone());
+            .unwrap_or_else(|| resolved_placeholder.clone());
         let text_color = if disabled || self.date.is_some() {
             rest.foreground
         } else {
@@ -201,7 +215,7 @@ impl RenderOnce for CalendarDatePicker {
             .accessibility_label
             .clone()
             .or_else(|| self.header.clone())
-            .unwrap_or_else(|| SharedString::new_static("Calendar Date Picker"));
+            .unwrap_or_else(|| SharedString::from(strings.select_date.as_ref().to_owned()));
 
         let build_trigger = {
             let id = self.id.clone();
@@ -212,40 +226,43 @@ impl RenderOnce for CalendarDatePicker {
             let on_open_change = self.on_open_change.clone();
             let controlled_open = self.open;
             let trigger_focus = trigger_focus.clone();
+            let cal_grid_focus = cal_grid_focus.clone();
 
             move |expanded: bool, window: &Window, cx: &App| {
-                let mut btn = div()
-                    .id(id.clone())
-                    .test_support()
-                    .relative()
-                    .role(Role::ComboBox)
-                    .aria_label(label.clone())
-                    .aria_expanded(expanded)
-                    .aria_value(display_text.clone())
-                    .min_w(px(160.0))
-                    .h(height)
-                    .px(px(12.0))
-                    .rounded(px(4.0))
-                    .bg(rest.background)
-                    .flex_row_dir(cx)
-                    .items_center()
-                    .justify_between()
-                    .gap(px(10.0))
-                    .child(
-                        text_style(div().truncate().flex_1(), TypeRole::Body, window, cx)
-                            .text_color(text_color)
-                            .child(display_text.clone()),
-                    )
-                    .child(
-                        Icon::new(IconName::Calendar)
-                            .size(px(16.0))
-                            .color(icon_color),
-                    )
-                    .child(chrome_overlay(
-                        rest.border,
-                        px(4.0),
-                        focus_visible.then_some(focus_visual),
-                    ));
+                let mut btn = row_for_direction(
+                    div()
+                        .id(id.clone())
+                        .test_support()
+                        .relative()
+                        .role(Role::ComboBox)
+                        .aria_label(label.clone())
+                        .aria_expanded(expanded)
+                        .aria_value(display_text.clone())
+                        .min_w(px(160.0))
+                        .h(height)
+                        .px(px(12.0))
+                        .rounded(px(4.0))
+                        .bg(rest.background)
+                        .items_center()
+                        .justify_between()
+                        .gap(px(10.0)),
+                    direction,
+                )
+                .child(
+                    text_style(div().truncate().flex_1(), TypeRole::Body, window, cx)
+                        .text_color(text_color)
+                        .child(display_text.clone()),
+                )
+                .child(
+                    Icon::new(IconName::Calendar)
+                        .size(px(16.0))
+                        .color(icon_color),
+                )
+                .child(chrome_overlay(
+                    rest.border,
+                    px(4.0),
+                    focus_visible.then_some(focus_visual),
+                ));
 
                 if let Some(ref aid) = a11y_id {
                     btn = btn.accessibility_id(aid.clone());
@@ -255,7 +272,8 @@ impl RenderOnce for CalendarDatePicker {
                     let set_open = Rc::new({
                         let open_state = open_state.clone();
                         let on_open_change = on_open_change.clone();
-                        move |next: bool, window: &mut Window, cx: &mut App| {
+                        let cal_grid_focus = cal_grid_focus.clone();
+                        move |next: bool, focus_grid: bool, window: &mut Window, cx: &mut App| {
                             if controlled_open.is_none() {
                                 open_state.update(cx, |s, cx| {
                                     *s = next;
@@ -265,25 +283,45 @@ impl RenderOnce for CalendarDatePicker {
                             if let Some(ref cb) = on_open_change {
                                 cb(&next, window, cx);
                             }
+                            if next && focus_grid {
+                                cal_grid_focus.focus(window, cx);
+                            }
                             window.refresh();
                         }
                     });
                     let set_click = set_open.clone();
                     let set_expand = set_open.clone();
-                    let set_collapse = set_open;
+                    let set_collapse = set_open.clone();
+                    let set_key = set_open;
                     btn = btn
                         .track_focus(&trigger_focus)
                         .cursor_pointer()
                         .hover(move |s| s.bg(hover.background))
                         .active(move |s| s.bg(press.background))
                         .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                            set_click(!expanded, window, cx);
+                            set_click(!expanded, false, window, cx);
                         })
                         .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
-                            set_expand(true, window, cx);
+                            set_expand(true, false, window, cx);
                         })
                         .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
-                            set_collapse(false, window, cx);
+                            set_collapse(false, false, window, cx);
+                        })
+                        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                            if event.keystroke.modifiers.modified() {
+                                return;
+                            }
+                            match event.keystroke.key.as_str() {
+                                "enter" | "space" | "down" => {
+                                    cx.stop_propagation();
+                                    set_key(true, true, window, cx);
+                                }
+                                "escape" if expanded => {
+                                    cx.stop_propagation();
+                                    set_key(false, false, window, cx);
+                                }
+                                _ => {}
+                            }
                         });
                 }
 
@@ -296,7 +334,7 @@ impl RenderOnce for CalendarDatePicker {
         let picker_control = if disabled {
             build_trigger(false, window, cx)
         } else {
-            let anchor = logical_anchor(Anchor::BottomLeft, theme.layout.direction);
+            let anchor = logical_anchor(Anchor::BottomLeft, direction);
             let open_state_change = open_state.clone();
             let on_open_change = self.on_open_change.clone();
             let controlled_open = self.open;
@@ -316,6 +354,10 @@ impl RenderOnce for CalendarDatePicker {
             let max_date = self.max_date;
             let first_dow = self.first_day_of_week;
             let blackout = self.blackout;
+            let trigger_focus_flyout = trigger_focus.clone();
+            let cal_grid_focus_flyout = cal_grid_focus.clone();
+
+            let cal_grid_focus_open = cal_grid_focus.clone();
 
             Popover::new((self.id.clone(), "popover"))
                 .anchor(anchor)
@@ -332,17 +374,26 @@ impl RenderOnce for CalendarDatePicker {
                     if let Some(ref cb) = on_open_change {
                         cb(&next, window, cx);
                     }
+                    if next {
+                        cal_grid_focus_open.focus(window, cx);
+                    }
                     window.refresh();
                 })
                 .trigger_with(move |expanded, window, cx| build_trigger(expanded, window, cx))
                 .content(move |popover_state, window, cx| {
                     let flyout_theme = current_winui_theme(window, cx);
                     let pop_entity = cx.entity().downgrade();
+                    let pop_entity_esc = pop_entity.clone();
                     let open_state_select = open_state_select.clone();
+                    let open_state_esc = open_state_select.clone();
                     let on_open_change_select = on_open_change_select.clone();
+                    let on_open_change_esc = on_open_change_select.clone();
                     let on_change = on_change.clone();
+                    let trigger_focus_select = trigger_focus_flyout.clone();
+                    let trigger_focus_esc = trigger_focus_flyout.clone();
 
                     let mut cal = CalendarView::new(cal_id.clone())
+                        .track_focus(&cal_grid_focus_flyout)
                         .selection_mode(CalendarSelectionMode::Single)
                         .selected_date(selected_date)
                         .first_day_of_week(first_dow)
@@ -361,6 +412,7 @@ impl RenderOnce for CalendarDatePicker {
                                 cb(&false, window, cx);
                             }
                             let _ = pop_entity.update(cx, |st, cx| st.dismiss(window, cx));
+                            trigger_focus_select.focus(window, cx);
                             window.refresh();
                         });
                     if let Some(t) = today {
@@ -382,7 +434,33 @@ impl RenderOnce for CalendarDatePicker {
                     let _ = popover_state;
 
                     ThemeScope::inherit(
-                        MaterialSurface::flyout(div().p(px(4.0)), &flyout_theme, window).child(cal),
+                        MaterialSurface::flyout(
+                            div().p(px(4.0)).on_key_down(
+                                move |event: &KeyDownEvent, window, cx| {
+                                    if !event.keystroke.modifiers.modified()
+                                        && event.keystroke.key.as_str() == "escape"
+                                    {
+                                        cx.stop_propagation();
+                                        if controlled_open.is_none() {
+                                            open_state_esc.update(cx, |s, cx| {
+                                                *s = false;
+                                                cx.notify();
+                                            });
+                                        }
+                                        if let Some(ref cb) = on_open_change_esc {
+                                            cb(&false, window, cx);
+                                        }
+                                        let _ = pop_entity_esc
+                                            .update(cx, |st, cx| st.dismiss(window, cx));
+                                        trigger_focus_esc.focus(window, cx);
+                                        window.refresh();
+                                    }
+                                },
+                            ),
+                            &flyout_theme,
+                            window,
+                        )
+                        .child(cal),
                         window,
                         cx,
                     )

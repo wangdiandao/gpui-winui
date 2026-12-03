@@ -1,26 +1,31 @@
-//! WinUI 3 `AppBarButton`, `AppBarToggleButton`, and `AppBarSeparator` toolbar controls.
+//! WinUI 3 `AppBarButton`, `AppBarToggleButton`, `AppBarSeparator`, and `AppBarElementContainer`
+//! toolbar controls.
 
-use std::rc::Rc;
+use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    AccessibleAction, App, ElementId, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Toggled,
-    Window, div, px,
+    AccessibleAction, AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement,
+    KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement, Styled, Toggled, Window, div, px,
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_components::display::{Icon, TextBlock};
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, ControlColors, Density, TypeRole, current_winui_theme,
-    resolve_color_role,
+    A11yDisabledExt as _, ColorRole, ControlColors, Density, TypeRole, current_winui_strings,
+    current_winui_theme, resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
-use crate::support::{
-    apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+use crate::{
+    menus_toolbars::commands::{CommandBinding, StandardUICommand, XamlUICommand},
+    support::{
+        apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+    },
 };
 
 type ClickHandler = Rc<dyn Fn(&(), &mut Window, &mut App)>;
 type ToggleHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+type ElementBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
 /// Label placement for [`AppBarButton`], [`AppBarToggleButton`], and [`super::CommandBar`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -34,13 +39,17 @@ pub enum DefaultLabelPosition {
     Collapsed,
 }
 
-/// WinUI 3 Fluent toolbar action button with icon, optional label placement, subtle hover/press
-/// chrome, and two-layer keyboard focus visual.
+/// WinUI 3 Fluent toolbar action button with icon, optional label placement, optional
+/// [`XamlUICommand`] / [`StandardUICommand`] binding, subtle hover/press chrome, and two-layer
+/// keyboard focus visual.
 #[derive(IntoElement)]
 pub struct AppBarButton {
     id: ElementId,
-    label: SharedString,
+    label: Option<SharedString>,
+    description: Option<SharedString>,
     icon: Option<IconName>,
+    keyboard_accelerator: Option<SharedString>,
+    command: Option<CommandBinding>,
     label_position: DefaultLabelPosition,
     is_compact: bool,
     disabled: bool,
@@ -55,8 +64,11 @@ impl AppBarButton {
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
-            label: label.into(),
+            label: Some(label.into()),
+            description: None,
             icon: None,
+            keyboard_accelerator: None,
+            command: None,
             label_position: DefaultLabelPosition::Bottom,
             is_compact: false,
             disabled: false,
@@ -67,9 +79,72 @@ impl AppBarButton {
         }
     }
 
-    /// Sets the Fluent icon displayed inside the button.
+    /// Creates a new [`AppBarButton`] bound to a [`XamlUICommand`].
+    pub fn from_command(id: impl Into<ElementId>, command: XamlUICommand) -> Self {
+        Self {
+            id: id.into(),
+            label: None,
+            description: None,
+            icon: None,
+            keyboard_accelerator: None,
+            command: Some(CommandBinding::Xaml(command)),
+            label_position: DefaultLabelPosition::Bottom,
+            is_compact: false,
+            disabled: false,
+            focus_handle: None,
+            accessibility_label: None,
+            accessibility_id: None,
+            on_click: None,
+        }
+    }
+
+    /// Creates a new [`AppBarButton`] bound to a localized [`StandardUICommand`].
+    pub fn from_standard_command(id: impl Into<ElementId>, command: StandardUICommand) -> Self {
+        Self {
+            id: id.into(),
+            label: None,
+            description: None,
+            icon: None,
+            keyboard_accelerator: None,
+            command: Some(CommandBinding::Standard(command)),
+            label_position: DefaultLabelPosition::Bottom,
+            is_compact: false,
+            disabled: false,
+            focus_handle: None,
+            accessibility_label: None,
+            accessibility_id: None,
+            on_click: None,
+        }
+    }
+
+    /// Binds a [`XamlUICommand`] supplying default label, description, icon, accelerator,
+    /// executability, and execution callback.
+    pub fn command(mut self, command: XamlUICommand) -> Self {
+        self.command = Some(CommandBinding::Xaml(command));
+        self
+    }
+
+    /// Binds a localized [`StandardUICommand`] resolved from `WinUiStrings` at render time.
+    pub fn standard_command(mut self, command: StandardUICommand) -> Self {
+        self.command = Some(CommandBinding::Standard(command));
+        self
+    }
+
+    /// Sets the Fluent icon displayed inside the button (overrides any bound command icon).
     pub fn icon(mut self, icon: IconName) -> Self {
         self.icon = Some(icon);
+        self
+    }
+
+    /// Sets an accessible description for this button (overrides any bound command description).
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// Sets a keyboard accelerator hint exposed via UIA `aria_keyshortcuts`.
+    pub fn keyboard_accelerator(mut self, accelerator: impl Into<SharedString>) -> Self {
+        self.keyboard_accelerator = Some(accelerator.into());
         self
     }
 
@@ -119,6 +194,7 @@ impl AppBarButton {
 impl RenderOnce for AppBarButton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = (*current_winui_theme(window, cx)).clone();
+        let strings = current_winui_strings(window, cx);
         let direction = theme.layout.direction;
         let dense = theme.layout.density == Density::Compact;
         let effective_pos = if self.is_compact {
@@ -126,6 +202,27 @@ impl RenderOnce for AppBarButton {
         } else {
             self.label_position
         };
+
+        let resolved_cmd = self.command.as_ref().map(|c| c.resolve(&strings));
+        let label = self
+            .label
+            .or_else(|| resolved_cmd.as_ref().map(|c| c.label_text().clone()))
+            .unwrap_or_default();
+        let icon = self
+            .icon
+            .or_else(|| resolved_cmd.as_ref().and_then(XamlUICommand::icon_name));
+        let description = self.description.or_else(|| {
+            resolved_cmd
+                .as_ref()
+                .and_then(|c| c.description_text().cloned())
+        });
+        let accelerator = self
+            .keyboard_accelerator
+            .or_else(|| resolved_cmd.as_ref().and_then(|c| c.accelerator().cloned()));
+        let cmd_can_execute = resolved_cmd
+            .as_ref()
+            .is_none_or(|cmd| cmd.is_executable(cx));
+        let disabled = self.disabled || !cmd_can_execute;
 
         let focus_handle = self.focus_handle.unwrap_or_else(|| {
             window
@@ -137,26 +234,24 @@ impl RenderOnce for AppBarButton {
                 .read(cx)
                 .clone()
         });
-        let focus_visible = !self.disabled && is_keyboard_focused(&focus_handle, window);
+        let focus_visible = !disabled && is_keyboard_focused(&focus_handle, window);
 
-        let rest = ControlColors::subtle(&theme, false, false, self.disabled);
-        let hover = ControlColors::subtle(&theme, true, false, self.disabled);
-        let active = ControlColors::subtle(&theme, false, true, self.disabled);
-        let fg_role = if self.disabled {
+        let rest = ControlColors::subtle(&theme, false, false, disabled);
+        let hover = ControlColors::subtle(&theme, true, false, disabled);
+        let active = ControlColors::subtle(&theme, false, true, disabled);
+        let fg_role = if disabled {
             ColorRole::TextFillDisabled
         } else {
             ColorRole::TextFillPrimary
         };
 
-        let a11y_label = self
-            .accessibility_label
-            .unwrap_or_else(|| self.label.clone());
+        let a11y_label = self.accessibility_label.unwrap_or_else(|| label.clone());
 
         let mut el = apply_a11y(
             div().id(self.id).test_support(),
             Role::Button,
             Some(a11y_label),
-            None,
+            description,
             self.accessibility_id,
         )
         .relative()
@@ -167,6 +262,10 @@ impl RenderOnce for AppBarButton {
         .border_color(rest.border.top)
         .items_center()
         .justify_center();
+
+        if let Some(shortcut) = accelerator {
+            el = el.aria_keyshortcuts(shortcut);
+        }
 
         el = match effective_pos {
             DefaultLabelPosition::Bottom => el
@@ -189,28 +288,28 @@ impl RenderOnce for AppBarButton {
                 .flex(),
         };
 
-        if let Some(icon) = self.icon {
+        if let Some(icon) = icon {
             el = el.child(Icon::new(icon).size(px(16.0)).color_spec(fg_role));
         }
         match effective_pos {
             DefaultLabelPosition::Bottom => {
                 el = el.child(
-                    TextBlock::new(self.label)
+                    TextBlock::new(label)
                         .type_role(TypeRole::Caption)
                         .color(fg_role),
                 );
             }
             DefaultLabelPosition::Right => {
                 el = el.child(
-                    TextBlock::new(self.label)
+                    TextBlock::new(label)
                         .type_role(TypeRole::Body)
                         .color(fg_role),
                 );
             }
             DefaultLabelPosition::Collapsed => {
-                if self.icon.is_none() {
+                if icon.is_none() {
                     el = el.child(
-                        TextBlock::new(self.label)
+                        TextBlock::new(label)
                             .type_role(TypeRole::Caption)
                             .color(fg_role),
                     );
@@ -218,33 +317,35 @@ impl RenderOnce for AppBarButton {
             }
         }
 
-        if !self.disabled {
-            let on_click = self.on_click.clone();
-            let on_a11y = self.on_click.clone();
-            let on_key = self.on_click;
+        if !disabled {
+            let cmd_exec = resolved_cmd;
+            let explicit_click = self.on_click;
+            let invoke: ClickHandler = Rc::new(move |ev, window, cx| {
+                if let Some(cmd) = cmd_exec.as_ref() {
+                    cmd.execute(window, cx);
+                }
+                if let Some(cb) = explicit_click.as_ref() {
+                    cb(ev, window, cx);
+                }
+                window.refresh();
+            });
+            let on_click = invoke.clone();
+            let on_a11y = invoke.clone();
+            let on_key = invoke;
             el = el
                 .track_focus(&focus_handle)
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover.background))
                 .active(move |s| s.bg(active.background))
                 .on_click(move |_, window, cx| {
-                    if let Some(cb) = on_click.as_ref() {
-                        cb(&(), window, cx);
-                    }
-                    window.refresh();
+                    on_click(&(), window, cx);
                 })
                 .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                    if let Some(cb) = on_a11y.as_ref() {
-                        cb(&(), window, cx);
-                    }
-                    window.refresh();
+                    on_a11y(&(), window, cx);
                 })
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
                     if is_activation_key(event.keystroke.key.as_str()) {
-                        if let Some(cb) = on_key.as_ref() {
-                            cb(&(), window, cx);
-                        }
-                        window.refresh();
+                        on_key(&(), window, cx);
                         cx.stop_propagation();
                     }
                 });
@@ -254,7 +355,7 @@ impl RenderOnce for AppBarButton {
             el = el.child(overlay);
         }
 
-        el.a11y_disabled(self.disabled)
+        el.a11y_disabled(disabled)
     }
 }
 
@@ -547,5 +648,145 @@ impl RenderOnce for AppBarSeparator {
             .mx(px(4.0))
             .flex_shrink_0()
             .bg(divider)
+    }
+}
+
+#[derive(Clone)]
+enum ElementContainerSource {
+    Once(Rc<RefCell<Option<AnyElement>>>),
+    Factory(ElementBuilder),
+}
+
+/// WinUI 3 `AppBarElementContainer` allowing arbitrary custom controls (e.g., search boxes,
+/// sliders, status badges, or custom combos) to participate cleanly in a [`super::CommandBar`]
+/// primary or secondary command collection.
+#[derive(Clone, IntoElement)]
+pub struct AppBarElementContainer {
+    id: ElementId,
+    content: ElementContainerSource,
+    is_compact: bool,
+    min_width: Option<Pixels>,
+    disabled: bool,
+    accessibility_label: Option<SharedString>,
+    accessibility_id: Option<SharedString>,
+}
+
+impl AppBarElementContainer {
+    /// Creates a new [`AppBarElementContainer`] wrapping a single custom element.
+    pub fn new(id: impl Into<ElementId>, content: impl IntoElement) -> Self {
+        Self {
+            id: id.into(),
+            content: ElementContainerSource::Once(Rc::new(RefCell::new(Some(
+                content.into_any_element(),
+            )))),
+            is_compact: false,
+            min_width: None,
+            disabled: false,
+            accessibility_label: None,
+            accessibility_id: None,
+        }
+    }
+
+    /// Creates a new [`AppBarElementContainer`] backed by a reusable element builder closure.
+    ///
+    /// Prefer this constructor when the enclosing [`super::CommandBarItem`] may be cloned and
+    /// rendered multiple times.
+    pub fn with_builder(
+        id: impl Into<ElementId>,
+        builder: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            content: ElementContainerSource::Factory(Rc::new(builder)),
+            is_compact: false,
+            min_width: None,
+            disabled: false,
+            accessibility_label: None,
+            accessibility_id: None,
+        }
+    }
+
+    /// Hints whether the hosted control should use compact vertical spacing.
+    pub fn is_compact(mut self, compact: bool) -> Self {
+        self.is_compact = compact;
+        self
+    }
+
+    /// Sets an explicit minimum width used both for layout and [`super::CommandBar`] dynamic
+    /// overflow width estimation.
+    pub fn min_width(mut self, width: impl Into<Pixels>) -> Self {
+        self.min_width = Some(width.into());
+        self
+    }
+
+    /// Marks the container disabled in the accessibility tree.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Sets an optional Windows UIA accessible label on the container group.
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.accessibility_label = Some(label.into());
+        self
+    }
+
+    /// Sets the Windows UIA `AutomationId` on the container group.
+    pub fn accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
+        self.accessibility_id = Some(id.into());
+        self
+    }
+
+    pub(crate) fn estimated_width_px(&self) -> f32 {
+        self.min_width
+            .map(f32::from)
+            .unwrap_or(if self.is_compact { 88.0 } else { 120.0 })
+    }
+
+    pub(crate) fn into_element_with_disabled(
+        self,
+        parent_disabled: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let theme = current_winui_theme(window, cx);
+        let dense = self.is_compact || theme.layout.density == Density::Compact;
+        let disabled = self.disabled || parent_disabled;
+        let child = match self.content {
+            ElementContainerSource::Once(slot) => slot.borrow_mut().take(),
+            ElementContainerSource::Factory(builder) => Some(builder(window, cx)),
+        };
+
+        let mut container = div()
+            .id(self.id)
+            .test_support()
+            .flex()
+            .items_center()
+            .flex_shrink_0()
+            .px(px(if dense { 2.0 } else { 4.0 }));
+
+        if let Some(min_w) = self.min_width {
+            container = container.min_w(min_w);
+        }
+        if self.accessibility_label.is_some() || self.accessibility_id.is_some() {
+            container = apply_a11y(
+                container,
+                Role::Group,
+                self.accessibility_label,
+                None,
+                self.accessibility_id,
+            );
+        }
+        if let Some(el) = child {
+            container = container.child(el);
+        }
+
+        container.a11y_disabled(disabled).into_any_element()
+    }
+}
+
+impl RenderOnce for AppBarElementContainer {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        self.into_element_with_disabled(false, window, cx)
     }
 }

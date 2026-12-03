@@ -40,16 +40,17 @@ pub use collections::{
 
 #[cfg(feature = "menus-toolbars")]
 pub use menus_toolbars::{
-    AppBarButton, AppBarSeparator, AppBarToggleButton, CommandBar, CommandBarButtonItem,
-    CommandBarFlyout, CommandBarItem, CommandBarToggleItem, DefaultLabelPosition, MenuBar,
-    MenuBarAction, MenuBarEntry, MenuBarItem, MenuBarSubMenu,
+    AppBarButton, AppBarElementContainer, AppBarSeparator, AppBarToggleButton, CommandBar,
+    CommandBarButtonItem, CommandBarFlyout, CommandBarItem, CommandBarToggleItem,
+    DefaultLabelPosition, MenuBar, MenuBarAction, MenuBarEntry, MenuBarItem, MenuBarSubMenu,
+    StandardUICommand, StandardUICommandKind, XamlUICommand,
 };
 
 #[cfg(feature = "settings")]
 pub use settings::{SettingsCard, SettingsExpander, SettingsExpanderItem};
 
 #[cfg(feature = "color-picker")]
-pub use color_picker::{ColorChannelMode, ColorPicker, Hsv};
+pub use color_picker::{ColorChannelMode, ColorPicker, ColorSpectrumShape, Hsv};
 
 #[cfg(feature = "date-time")]
 pub use date_time::{

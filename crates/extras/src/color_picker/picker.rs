@@ -1,24 +1,27 @@
-//! WinUI 3 `ColorPicker` with 2D color spectrum, Hue & Alpha sliders, RGB/HSV/Hex inputs, and preview swatch.
+//! WinUI 3 `ColorPicker` with 2D color spectrum (`Box` / `Ring`), Hue/Value & Alpha sliders,
+//! collapsible RGB/HSV/Hex details (`is_more_button_visible`), and live preview swatch.
 
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, f32::consts::TAU, rc::Rc};
 
 use gpui::{
     AccessibleAction, App, AppContext as _, Axis, BorderStyle, Bounds, Corners, Edges, ElementId,
-    Entity, Focusable as _, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels,
-    Point, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Subscription,
-    Window, canvas, div, linear_color_stop, linear_gradient, point, px, quad, size,
-    transparent_black,
+    Entity, Focusable as _, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
+    ParentElement, PathBuilder, Pixels, Point, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement, Styled, Subscription, Window, canvas, div, linear_color_stop,
+    linear_gradient, point, px, quad, size, transparent_black,
 };
 use gpui_base::{
-    A11yDisabledExt as _, LogicalStyledExt as _, TestSupportExt as _,
+    A11yDisabledExt as _, TestSupportExt as _,
     input::{Input, InputAccessibility, InputEvent, InputState},
     slider::{SliderEvent, SliderState},
 };
+use gpui_winui_components::display::Icon;
 use gpui_winui_foundation::{
-    Argb, ColorRole, ControlColors, Density, ElevationBorder, ElevationBorderRole, FocusVisual,
-    RangeThumb, ThemeMode, TypeRole, argb_to_hsla, current_winui_theme, range_semantics,
-    resolve_color_role, text_style,
+    Argb, ColorRole, ControlColors, Density, Direction, ElevationBorder, ElevationBorderRole,
+    FocusVisual, RangeThumb, ThemeMode, TypeRole, argb_to_hsla, current_winui_strings,
+    current_winui_theme, range_semantics, resolve_color_role, text_style,
 };
+use gpui_winui_icons::IconName;
 
 use super::color_math::{Hsv, argb_to_hsv, format_hex, hsv_to_argb, parse_hex};
 
@@ -32,6 +35,23 @@ pub enum ColorChannelMode {
     Hsv,
 }
 
+/// Geometry shape of the 2D HSV color spectrum in [`ColorPicker`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ColorSpectrumShape {
+    /// Rectangular 2D Saturation × Value gradient box paired with a Hue rainbow slider (default).
+    #[default]
+    Box,
+    /// Circular Hue (angle) × Saturation (radius) color wheel paired with a Value brightness slider.
+    Ring,
+}
+
+fn row_for_direction<E: Styled>(el: E, direction: Direction) -> E {
+    match direction {
+        Direction::Ltr => el.flex().flex_row(),
+        Direction::Rtl => el.flex().flex_row_reverse(),
+    }
+}
+
 type ColorChangeCallback = Rc<dyn Fn(&Argb, &mut Window, &mut App)>;
 
 struct ColorPickerInternal {
@@ -39,13 +59,17 @@ struct ColorPickerInternal {
     alpha: u8,
     last_color: Argb,
     mode: ColorChannelMode,
+    more_expanded: bool,
     dragging_spectrum: bool,
     dragging_hue: bool,
+    dragging_value: bool,
     dragging_alpha: bool,
     spectrum_bounds: Rc<Cell<Bounds<Pixels>>>,
     hue_bounds: Rc<Cell<Bounds<Pixels>>>,
+    value_bounds: Rc<Cell<Bounds<Pixels>>>,
     alpha_bounds: Rc<Cell<Bounds<Pixels>>>,
     hue_slider: Entity<SliderState>,
+    value_slider: Entity<SliderState>,
     alpha_slider: Entity<SliderState>,
     hex_input: Entity<InputState>,
     c1_input: Entity<InputState>,
@@ -79,6 +103,13 @@ impl ColorPickerInternal {
                 .max(360.0)
                 .step(1.0)
                 .default_value(hsv.h)
+        });
+        let value_slider = cx.new(|_| {
+            SliderState::new()
+                .min(0.0)
+                .max(100.0)
+                .step(1.0)
+                .default_value((hsv.v * 100.0).round())
         });
         let alpha_slider = cx.new(|_| {
             SliderState::new()
@@ -115,6 +146,22 @@ impl ColorPickerInternal {
                 if let SliderEvent::Change(_) = event {
                     let next_h = slider.read(cx).value().start().clamp(0.0, 360.0);
                     this.hsv.h = next_h;
+                    this.commit_current(window, cx);
+                }
+            },
+        ));
+
+        // Value (brightness) slider subscription (used in Ring mode)
+        subs.push(cx.subscribe_in(
+            &value_slider,
+            window,
+            |this, slider, event: &SliderEvent, window, cx| {
+                if this.suppress_sync.get() {
+                    return;
+                }
+                if let SliderEvent::Change(_) = event {
+                    let next_v = slider.read(cx).value().start().clamp(0.0, 100.0) / 100.0;
+                    this.hsv.v = next_v;
                     this.commit_current(window, cx);
                 }
             },
@@ -184,13 +231,17 @@ impl ColorPickerInternal {
             alpha,
             last_color: initial,
             mode,
+            more_expanded: false,
             dragging_spectrum: false,
             dragging_hue: false,
+            dragging_value: false,
             dragging_alpha: false,
             spectrum_bounds: Rc::new(Cell::new(Bounds::default())),
             hue_bounds: Rc::new(Cell::new(Bounds::default())),
+            value_bounds: Rc::new(Cell::new(Bounds::default())),
             alpha_bounds: Rc::new(Cell::new(Bounds::default())),
             hue_slider,
+            value_slider,
             alpha_slider,
             hex_input,
             c1_input,
@@ -251,6 +302,9 @@ impl ColorPickerInternal {
         let alpha_enabled = self.alpha_enabled.get();
         self.hue_slider
             .update(cx, |s, cx| s.set_value(self.hsv.h, window, cx));
+        let value_pct = (self.hsv.v * 100.0).round();
+        self.value_slider
+            .update(cx, |s, cx| s.set_value(value_pct, window, cx));
         let alpha_pct = (f32::from(self.alpha) / 255.0 * 100.0).round();
         self.alpha_slider
             .update(cx, |s, cx| s.set_value(alpha_pct, window, cx));
@@ -354,6 +408,31 @@ impl ColorPickerInternal {
         self.commit_current(window, cx);
     }
 
+    fn set_ring_hs_from_position(
+        &mut self,
+        position: Point<Pixels>,
+        is_rtl: bool,
+        window: &mut Window,
+        cx: &mut gpui::Context<Self>,
+    ) {
+        let bounds = self.spectrum_bounds.get();
+        if bounds.size.width <= px(0.0) || bounds.size.height <= px(0.0) {
+            return;
+        }
+        let radius = (f32::from(bounds.size.width.min(bounds.size.height)) * 0.5 - 2.0).max(1.0);
+        let cx_px = f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
+        let cy_px = f32::from(bounds.origin.y) + f32::from(bounds.size.height) * 0.5;
+        let raw_dx = f32::from(position.x) - cx_px;
+        let dx = if is_rtl { -raw_dx } else { raw_dx };
+        let dy = f32::from(position.y) - cy_px;
+        let dist = (dx * dx + dy * dy).sqrt();
+        let sat = (dist / radius).clamp(0.0, 1.0);
+        let hue = dy.atan2(dx).to_degrees().rem_euclid(360.0);
+        self.hsv.h = hue;
+        self.hsv.s = sat;
+        self.commit_current(window, cx);
+    }
+
     fn set_hue_from_position(
         &mut self,
         position: Point<Pixels>,
@@ -368,6 +447,23 @@ impl ColorPickerInternal {
         let raw_x = ((position.x - bounds.origin.x) / bounds.size.width).clamp(0.0, 1.0);
         let ratio = if is_rtl { 1.0 - raw_x } else { raw_x };
         self.hsv.h = (ratio * 360.0).round().clamp(0.0, 360.0);
+        self.commit_current(window, cx);
+    }
+
+    fn set_value_from_position(
+        &mut self,
+        position: Point<Pixels>,
+        is_rtl: bool,
+        window: &mut Window,
+        cx: &mut gpui::Context<Self>,
+    ) {
+        let bounds = self.value_bounds.get();
+        if bounds.size.width <= px(0.0) {
+            return;
+        }
+        let raw_x = ((position.x - bounds.origin.x) / bounds.size.width).clamp(0.0, 1.0);
+        let ratio = if is_rtl { 1.0 - raw_x } else { raw_x };
+        self.hsv.v = ratio.clamp(0.0, 1.0);
         self.commit_current(window, cx);
     }
 
@@ -404,16 +500,20 @@ fn channel_strings(color: Argb, hsv: Hsv, mode: ColorChannelMode) -> (String, St
     }
 }
 
-/// WinUI 3 `ColorPicker` with 2D HSV color spectrum, live color preview swatch,
-/// Hue & Alpha sliders, RGB / HSV mode selector, and editable Hex / channel inputs.
+/// WinUI 3 `ColorPicker` with smooth 2D HSV color spectrum ([`ColorSpectrumShape::Box`] or
+/// [`ColorSpectrumShape::Ring`]), live color preview swatch, Hue / Value & Alpha sliders,
+/// collapsible RGB / HSV / Hex details (`is_more_button_visible`), and editable numeric inputs.
 #[derive(IntoElement)]
 pub struct ColorPicker {
     id: ElementId,
     color: Argb,
+    spectrum_shape: ColorSpectrumShape,
     is_alpha_enabled: bool,
     is_hex_input_visible: bool,
     is_color_channel_text_input_visible: bool,
     is_color_preview_visible: bool,
+    is_more_button_visible: bool,
+    is_more_expanded: Option<bool>,
     disabled: bool,
     accessibility_label: Option<SharedString>,
     accessibility_id: Option<SharedString>,
@@ -421,15 +521,19 @@ pub struct ColorPicker {
 }
 
 impl ColorPicker {
-    /// Creates a new WinUI 3 [`ColorPicker`] defaulting to Windows 11 blue (`#0078D4`).
+    /// Creates a new WinUI 3 [`ColorPicker`] defaulting to Windows 11 blue (`#0078D4`) and
+    /// [`ColorSpectrumShape::Box`].
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
             color: Argb::from_rgb(0x00, 0x78, 0xD4),
+            spectrum_shape: ColorSpectrumShape::Box,
             is_alpha_enabled: false,
             is_hex_input_visible: true,
             is_color_channel_text_input_visible: true,
             is_color_preview_visible: true,
+            is_more_button_visible: false,
+            is_more_expanded: None,
             disabled: false,
             accessibility_label: None,
             accessibility_id: None,
@@ -440,6 +544,12 @@ impl ColorPicker {
     /// Sets the controlled selected [`Argb`] color.
     pub fn color(mut self, color: Argb) -> Self {
         self.color = color;
+        self
+    }
+
+    /// Selects [`ColorSpectrumShape::Box`] (default) or [`ColorSpectrumShape::Ring`].
+    pub fn color_spectrum_shape(mut self, shape: ColorSpectrumShape) -> Self {
+        self.spectrum_shape = shape;
         self
     }
 
@@ -467,6 +577,20 @@ impl ColorPicker {
         self
     }
 
+    /// Shows or hides the WinUI 3 "More / Less" button that collapses and expands the RGB/HSV/Hex
+    /// numeric channel editor (default `false`).
+    pub fn is_more_button_visible(mut self, visible: bool) -> Self {
+        self.is_more_button_visible = visible;
+        self
+    }
+
+    /// Optionally controls whether the collapsible details section is expanded when
+    /// [`Self::is_more_button_visible`] is `true`.
+    pub fn is_more_expanded(mut self, expanded: bool) -> Self {
+        self.is_more_expanded = Some(expanded);
+        self
+    }
+
     /// Disables all interactive spectrum, slider, and text-input controls.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
@@ -486,11 +610,72 @@ impl ColorPicker {
     }
 
     /// Callback invoked with the updated [`Argb`] whenever the user drags the spectrum, adjusts
-    /// Hue/Alpha sliders, or commits Hex/RGB/HSV edits.
+    /// Hue/Value/Alpha sliders, or commits Hex/RGB/HSV edits.
     pub fn on_change(mut self, handler: impl Fn(&Argb, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(handler));
         self
     }
+}
+
+/// Paints a smooth anti-aliased HSV circular color wheel (Hue = angle, Saturation = radius, at `v`).
+fn paint_hsv_ring(
+    bounds: Bounds<Pixels>,
+    v: f32,
+    is_rtl: bool,
+    control_stroke: gpui::Hsla,
+    window: &mut Window,
+) {
+    let min_side = f32::from(bounds.size.width.min(bounds.size.height));
+    let radius = (min_side * 0.5 - 2.0).max(1.0);
+    let cx = f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
+    let cy = f32::from(bounds.origin.y) + f32::from(bounds.size.height) * 0.5;
+
+    let sectors: usize = 72;
+    let rings: usize = 12;
+
+    for ring_idx in 0..rings {
+        let r0 = radius * (ring_idx as f32) / (rings as f32);
+        let r1 = radius * ((ring_idx + 1) as f32) / (rings as f32);
+        let sat = ((ring_idx as f32) + 0.5) / (rings as f32);
+
+        for sec_idx in 0..sectors {
+            let a0 = TAU * (sec_idx as f32) / (sectors as f32);
+            // Slight overlap (0.008 rad) eliminates hairline seams between wedges.
+            let a1 = TAU * ((sec_idx + 1) as f32) / (sectors as f32) + 0.008;
+            let mid_deg = ((sec_idx as f32) + 0.5) * (360.0 / sectors as f32);
+            let fill = argb_to_hsla(hsv_to_argb(Hsv::new(mid_deg, sat, v), 255));
+
+            let x_sign = if is_rtl { -1.0 } else { 1.0 };
+            let p0 = point(px(cx + x_sign * r0 * a0.cos()), px(cy + r0 * a0.sin()));
+            let p1 = point(px(cx + x_sign * r1 * a0.cos()), px(cy + r1 * a0.sin()));
+            let p2 = point(px(cx + x_sign * r1 * a1.cos()), px(cy + r1 * a1.sin()));
+            let p3 = point(px(cx + x_sign * r0 * a1.cos()), px(cy + r0 * a1.sin()));
+
+            let mut pb = PathBuilder::fill();
+            pb.move_to(p0);
+            pb.line_to(p1);
+            pb.line_to(p2);
+            pb.line_to(p3);
+            pb.close();
+            if let Ok(path) = pb.build() {
+                window.paint_path(path, fill);
+            }
+        }
+    }
+
+    // Smooth circular perimeter border.
+    let diameter = px(radius * 2.0);
+    window.paint_quad(quad(
+        Bounds::new(
+            point(px(cx - radius), px(cy - radius)),
+            size(diameter, diameter),
+        ),
+        Corners::all(px(radius)),
+        transparent_black(),
+        Edges::all(px(1.0)),
+        control_stroke,
+        BorderStyle::Solid,
+    ));
 }
 
 fn paint_checkerboard(bounds: Bounds<Pixels>, tile: Pixels, window: &mut Window) {
@@ -619,11 +804,14 @@ fn render_channel_field(
 impl RenderOnce for ColorPicker {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = (*current_winui_theme(window, cx)).clone();
+        let strings = current_winui_strings(window, cx);
+        let direction = theme.layout.direction;
         let compact = theme.layout.density == Density::Compact;
-        let is_rtl = theme.layout.direction == gpui_winui_foundation::Direction::Rtl;
+        let is_rtl = direction == Direction::Rtl;
         let is_hc = theme.mode() == ThemeMode::HighContrast;
         let disabled = self.disabled;
         let alpha_enabled = self.is_alpha_enabled;
+        let spectrum_shape = self.spectrum_shape;
 
         let internal = window.use_keyed_state((self.id.clone(), "cp-state"), cx, |window, cx| {
             ColorPickerInternal::new(self.color, alpha_enabled, ColorChannelMode::Rgb, window, cx)
@@ -639,10 +827,13 @@ impl RenderOnce for ColorPicker {
         let alpha = snapshot.alpha;
         let current_argb = snapshot.current_argb();
         let mode = snapshot.mode;
+        let more_expanded = self.is_more_expanded.unwrap_or(snapshot.more_expanded);
         let spectrum_bounds = snapshot.spectrum_bounds.clone();
         let hue_bounds = snapshot.hue_bounds.clone();
+        let value_bounds = snapshot.value_bounds.clone();
         let alpha_bounds = snapshot.alpha_bounds.clone();
         let hue_slider_entity = snapshot.hue_slider.clone();
+        let value_slider_entity = snapshot.value_slider.clone();
         let alpha_slider_entity = snapshot.alpha_slider.clone();
         let hex_input = snapshot.hex_input.clone();
         let c1_input = snapshot.c1_input.clone();
@@ -653,7 +844,7 @@ impl RenderOnce for ColorPicker {
         let label_prefix = self
             .accessibility_label
             .clone()
-            .unwrap_or_else(|| SharedString::new_static("Color Picker"));
+            .unwrap_or_else(|| SharedString::from(strings.select_color.as_ref().to_owned()));
         let a11y_prefix = self.accessibility_id.clone();
         let make_a11y_id = |suffix: &str| -> Option<SharedString> {
             a11y_prefix
@@ -666,13 +857,19 @@ impl RenderOnce for ColorPicker {
         let control_stroke = resolve_color_role(ColorRole::ControlStrokeDefault, &theme);
         let focus_visual = FocusVisual::from_theme(&theme);
 
-        let spectrum_w = px(if compact { 216.0 } else { 256.0 });
-        let spectrum_h = px(if compact { 164.0 } else { 200.0 });
+        let spectrum_w = match spectrum_shape {
+            ColorSpectrumShape::Box => px(if compact { 216.0 } else { 256.0 }),
+            ColorSpectrumShape::Ring => px(if compact { 188.0 } else { 220.0 }),
+        };
+        let spectrum_h = match spectrum_shape {
+            ColorSpectrumShape::Box => px(if compact { 164.0 } else { 200.0 }),
+            ColorSpectrumShape::Ring => px(if compact { 188.0 } else { 220.0 }),
+        };
         let preview_w = px(if compact { 32.0 } else { 40.0 });
         let track_h = px(if compact { 12.0 } else { 14.0 });
         let pad = px(if compact { 10.0 } else { 14.0 });
 
-        // 1. 2D Color Spectrum Box
+        // 1. 2D Color Spectrum (continuous smooth GPU Box gradient or anti-aliased Ring wheel)
         let spectrum_focus = window
             .use_keyed_state((self.id.clone(), "cp-spec-focus"), cx, |_, cx| {
                 cx.focus_handle()
@@ -681,6 +878,7 @@ impl RenderOnce for ColorPicker {
             .clone();
         let spec_focus_visible =
             !disabled && spectrum_focus.is_focused(window) && window.last_input_was_keyboard();
+        let pure_hue_hsla = argb_to_hsla(hsv_to_argb(Hsv::new(hsv.h, 1.0, 1.0), 255));
 
         let spectrum_canvas = canvas(
             {
@@ -691,51 +889,71 @@ impl RenderOnce for ColorPicker {
                 }
             },
             move |bounds, _, window, _cx| {
-                let steps = 20usize;
-                let cell_w = bounds.size.width / (steps as f32);
-                let cell_h = bounds.size.height / (steps as f32);
-                for row in 0..steps {
-                    let v = 1.0 - (row as f32 + 0.5) / (steps as f32);
-                    for col in 0..steps {
-                        let raw_s = (col as f32 + 0.5) / (steps as f32);
-                        let s = if is_rtl { 1.0 - raw_s } else { raw_s };
-                        let fill = argb_to_hsla(hsv_to_argb(Hsv::new(hsv.h, s, v), 255));
-                        let cell_bounds = Bounds::new(
-                            point(
-                                bounds.origin.x + cell_w * (col as f32),
-                                bounds.origin.y + cell_h * (row as f32),
-                            ),
-                            size(cell_w + px(0.5), cell_h + px(0.5)),
-                        );
+                let outer_r = px(8.0);
+                let inner_r = px(6.0);
+                let (cx_pt, cy_pt) = match spectrum_shape {
+                    ColorSpectrumShape::Box => {
+                        // Mathematically exact continuous HSV Box spectrum:
+                        // Layer 1: horizontal white -> pure hue (S axis at V = 1).
+                        let (left_c, right_c) = if is_rtl {
+                            (pure_hue_hsla, gpui::white())
+                        } else {
+                            (gpui::white(), pure_hue_hsla)
+                        };
                         window.paint_quad(quad(
-                            cell_bounds,
-                            Corners::all(px(0.0)),
-                            fill,
+                            bounds,
+                            Corners::all(px(4.0)),
+                            linear_gradient(
+                                90.0,
+                                linear_color_stop(left_c, 0.0),
+                                linear_color_stop(right_c, 1.0),
+                            ),
                             Edges::all(px(0.0)),
                             transparent_black(),
                             BorderStyle::Solid,
                         ));
+                        // Layer 2: vertical transparent -> black (V axis).
+                        window.paint_quad(quad(
+                            bounds,
+                            Corners::all(px(4.0)),
+                            linear_gradient(
+                                180.0,
+                                linear_color_stop(gpui::black().opacity(0.0), 0.0),
+                                linear_color_stop(gpui::black(), 1.0),
+                            ),
+                            Edges::all(px(1.0)),
+                            control_stroke,
+                            BorderStyle::Solid,
+                        ));
+
+                        let ix = if is_rtl { 1.0 - hsv.s } else { hsv.s };
+                        let iy = 1.0 - hsv.v;
+                        let thumb_inset = outer_r + px(1.0);
+                        let usable_w = (bounds.size.width - thumb_inset * 2.0).max(px(0.0));
+                        let usable_h = (bounds.size.height - thumb_inset * 2.0).max(px(0.0));
+                        (
+                            bounds.origin.x + thumb_inset + usable_w * ix,
+                            bounds.origin.y + thumb_inset + usable_h * iy,
+                        )
                     }
-                }
-                // Perimeter border
-                window.paint_quad(quad(
-                    bounds,
-                    Corners::all(px(4.0)),
-                    transparent_black(),
-                    Edges::all(px(1.0)),
-                    control_stroke,
-                    BorderStyle::Solid,
-                ));
-                // Selection indicator circle (inset by outer radius + 1px border so it never clips at 0%/100%)
-                let ix = if is_rtl { 1.0 - hsv.s } else { hsv.s };
-                let iy = 1.0 - hsv.v;
-                let outer_r = px(8.0);
-                let inner_r = px(6.0);
-                let thumb_inset = outer_r + px(1.0);
-                let usable_w = (bounds.size.width - thumb_inset * 2.0).max(px(0.0));
-                let usable_h = (bounds.size.height - thumb_inset * 2.0).max(px(0.0));
-                let cx_pt = bounds.origin.x + thumb_inset + usable_w * ix;
-                let cy_pt = bounds.origin.y + thumb_inset + usable_h * iy;
+                    ColorSpectrumShape::Ring => {
+                        paint_hsv_ring(bounds, hsv.v, is_rtl, control_stroke, window);
+                        let min_side = f32::from(bounds.size.width.min(bounds.size.height));
+                        let max_r = (min_side * 0.5 - f32::from(outer_r) - 3.0).max(1.0);
+                        let center_x =
+                            f32::from(bounds.origin.x) + f32::from(bounds.size.width) * 0.5;
+                        let center_y =
+                            f32::from(bounds.origin.y) + f32::from(bounds.size.height) * 0.5;
+                        let angle = hsv.h.to_radians();
+                        let x_sign = if is_rtl { -1.0 } else { 1.0 };
+                        (
+                            px(center_x + x_sign * max_r * hsv.s * angle.cos()),
+                            px(center_y + max_r * hsv.s * angle.sin()),
+                        )
+                    }
+                };
+
+                // Selection indicator circle
                 window.paint_quad(quad(
                     Bounds::new(
                         point(cx_pt - outer_r, cy_pt - outer_r),
@@ -759,23 +977,36 @@ impl RenderOnce for ColorPicker {
                     BorderStyle::Solid,
                 ));
                 if spec_focus_visible {
-                    focus_visual.paint(bounds, Corners::all(px(4.0)), window);
+                    let focus_radius = match spectrum_shape {
+                        ColorSpectrumShape::Box => px(4.0),
+                        ColorSpectrumShape::Ring => bounds.size.width.min(bounds.size.height) * 0.5,
+                    };
+                    focus_visual.paint(bounds, Corners::all(focus_radius), window);
                 }
             },
         )
         .w_full()
         .h_full();
 
+        let spectrum_value_text = match spectrum_shape {
+            ColorSpectrumShape::Box => SharedString::from(format!(
+                "Saturation {}%, Value {}%",
+                (hsv.s * 100.0).round() as u8,
+                (hsv.v * 100.0).round() as u8
+            )),
+            ColorSpectrumShape::Ring => SharedString::from(format!(
+                "Hue {}°, Saturation {}%",
+                hsv.h.round() as u16,
+                (hsv.s * 100.0).round() as u8
+            )),
+        };
+
         let mut spectrum_box = div()
             .id((self.id.clone(), "spectrum"))
             .test_support()
             .role(Role::Slider)
             .aria_label(SharedString::from(format!("{label_prefix} Spectrum")))
-            .aria_value(SharedString::from(format!(
-                "Saturation {}%, Value {}%",
-                (hsv.s * 100.0).round() as u8,
-                (hsv.v * 100.0).round() as u8
-            )))
+            .aria_value(spectrum_value_text)
             .w(spectrum_w)
             .h(spectrum_h)
             .rounded(px(4.0))
@@ -802,13 +1033,25 @@ impl RenderOnce for ColorPicker {
                     focus_for_down.focus(window, cx);
                     st_down.update(cx, |s, cx| {
                         s.dragging_spectrum = true;
-                        s.set_sv_from_position(event.position, is_rtl, window, cx);
+                        match spectrum_shape {
+                            ColorSpectrumShape::Box => {
+                                s.set_sv_from_position(event.position, is_rtl, window, cx);
+                            }
+                            ColorSpectrumShape::Ring => {
+                                s.set_ring_hs_from_position(event.position, is_rtl, window, cx);
+                            }
+                        }
                     });
                 })
                 .on_mouse_move(move |event, window, cx| {
                     if event.dragging() && st_move.read(cx).dragging_spectrum {
-                        st_move.update(cx, |s, cx| {
-                            s.set_sv_from_position(event.position, is_rtl, window, cx);
+                        st_move.update(cx, |s, cx| match spectrum_shape {
+                            ColorSpectrumShape::Box => {
+                                s.set_sv_from_position(event.position, is_rtl, window, cx);
+                            }
+                            ColorSpectrumShape::Ring => {
+                                s.set_ring_hs_from_position(event.position, is_rtl, window, cx);
+                            }
                         });
                     }
                 })
@@ -822,22 +1065,43 @@ impl RenderOnce for ColorPicker {
                     if event.keystroke.modifiers.modified() {
                         return;
                     }
-                    let step = 0.05f32;
                     let dir = if is_rtl { -1.0 } else { 1.0 };
-                    let delta = match event.keystroke.key.as_str() {
-                        "left" => Some((-step * dir, 0.0)),
-                        "right" => Some((step * dir, 0.0)),
-                        "up" => Some((0.0, step)),
-                        "down" => Some((0.0, -step)),
-                        _ => None,
-                    };
-                    if let Some((ds, dv)) = delta {
-                        cx.stop_propagation();
-                        st_key.update(cx, |s, cx| {
-                            s.hsv.s = (s.hsv.s + ds).clamp(0.0, 1.0);
-                            s.hsv.v = (s.hsv.v + dv).clamp(0.0, 1.0);
-                            s.commit_current(window, cx);
-                        });
+                    match spectrum_shape {
+                        ColorSpectrumShape::Box => {
+                            let step = 0.05f32;
+                            let delta = match event.keystroke.key.as_str() {
+                                "left" => Some((-step * dir, 0.0)),
+                                "right" => Some((step * dir, 0.0)),
+                                "up" => Some((0.0, step)),
+                                "down" => Some((0.0, -step)),
+                                _ => None,
+                            };
+                            if let Some((ds, dv)) = delta {
+                                cx.stop_propagation();
+                                st_key.update(cx, |s, cx| {
+                                    s.hsv.s = (s.hsv.s + ds).clamp(0.0, 1.0);
+                                    s.hsv.v = (s.hsv.v + dv).clamp(0.0, 1.0);
+                                    s.commit_current(window, cx);
+                                });
+                            }
+                        }
+                        ColorSpectrumShape::Ring => {
+                            let delta = match event.keystroke.key.as_str() {
+                                "left" => Some((-5.0 * dir, 0.0)),
+                                "right" => Some((5.0 * dir, 0.0)),
+                                "up" => Some((0.0, 0.05f32)),
+                                "down" => Some((0.0, -0.05f32)),
+                                _ => None,
+                            };
+                            if let Some((dh, ds)) = delta {
+                                cx.stop_propagation();
+                                st_key.update(cx, |s, cx| {
+                                    s.hsv.h = (s.hsv.h + dh).rem_euclid(360.0);
+                                    s.hsv.s = (s.hsv.s + ds).clamp(0.0, 1.0);
+                                    s.commit_current(window, cx);
+                                });
+                            }
+                        }
                     }
                 });
         }
@@ -878,139 +1142,266 @@ impl RenderOnce for ColorPicker {
             None
         };
 
-        // 3. Hue Slider (rainbow track + RangeValue UIA semantics + pointer drag)
-        let hue_focus = window
-            .use_keyed_state((self.id.clone(), "cp-hue-focus"), cx, |_, cx| {
-                cx.focus_handle()
-            })
-            .read(cx)
-            .clone();
-        let hue_focus_visible =
-            !disabled && hue_focus.is_focused(window) && window.last_input_was_keyboard();
-        let pure_hue_hsla = argb_to_hsla(hsv_to_argb(Hsv::new(hsv.h, 1.0, 1.0), 255));
-        let hue_ratio = (hsv.h / 360.0).clamp(0.0, 1.0);
+        // 3. Primary Channel Slider: Hue rainbow slider (Box) OR Value brightness slider (Ring)
+        let primary_slider = match spectrum_shape {
+            ColorSpectrumShape::Box => {
+                let hue_focus = window
+                    .use_keyed_state((self.id.clone(), "cp-hue-focus"), cx, |_, cx| {
+                        cx.focus_handle()
+                    })
+                    .read(cx)
+                    .clone();
+                let hue_focus_visible =
+                    !disabled && hue_focus.is_focused(window) && window.last_input_was_keyboard();
+                let hue_ratio = (hsv.h / 360.0).clamp(0.0, 1.0);
 
-        let hue_canvas = canvas(
-            {
-                let cell = hue_bounds.clone();
-                move |b, _, _| {
-                    cell.set(b);
-                    b
-                }
-            },
-            move |bounds, _, window, _| {
-                let stops = [
-                    gpui::rgb(0xFF0000),
-                    gpui::rgb(0xFFFF00),
-                    gpui::rgb(0x00FF00),
-                    gpui::rgb(0x00FFFF),
-                    gpui::rgb(0x0000FF),
-                    gpui::rgb(0xFF00FF),
-                    gpui::rgb(0xFF0000),
-                ];
-                let seg_w = bounds.size.width / 6.0;
-                for i in 0..6usize {
-                    let (left_c, right_c) = if is_rtl {
-                        (stops[6 - i], stops[5 - i])
-                    } else {
-                        (stops[i], stops[i + 1])
-                    };
-                    let seg_bounds = Bounds::new(
-                        point(
-                            bounds.origin.x + seg_w * (i as f32),
-                            bounds.origin.y + px(3.0),
-                        ),
-                        size(seg_w + px(0.5), track_h),
-                    );
-                    window.paint_quad(quad(
-                        seg_bounds,
-                        Corners::all(if i == 0 || i == 5 { px(6.0) } else { px(0.0) }),
-                        linear_gradient(
-                            90.0,
-                            linear_color_stop(left_c, 0.0),
-                            linear_color_stop(right_c, 1.0),
-                        ),
-                        Edges::all(px(0.0)),
-                        transparent_black(),
-                        BorderStyle::Solid,
-                    ));
-                }
-                let thumb_x = bounds.origin.x
-                    + bounds.size.width * (if is_rtl { 1.0 - hue_ratio } else { hue_ratio });
-                let thumb_y = bounds.origin.y + bounds.size.height * 0.5;
-                let r = px(9.0);
-                window.paint_quad(quad(
-                    Bounds::new(point(thumb_x - r, thumb_y - r), size(r * 2.0, r * 2.0)),
-                    Corners::all(r),
-                    pure_hue_hsla,
-                    Edges::all(px(2.5)),
-                    gpui::white(),
-                    BorderStyle::Solid,
-                ));
-                window.paint_quad(quad(
-                    Bounds::new(point(thumb_x - r, thumb_y - r), size(r * 2.0, r * 2.0)),
-                    Corners::all(r),
-                    transparent_black(),
-                    Edges::all(px(1.0)),
-                    control_stroke,
-                    BorderStyle::Solid,
-                ));
-                if hue_focus_visible {
-                    focus_visual.paint(bounds, Corners::all(px(6.0)), window);
-                }
-            },
-        )
-        .w_full()
-        .h_full();
+                let hue_canvas = canvas(
+                    {
+                        let cell = hue_bounds.clone();
+                        move |b, _, _| {
+                            cell.set(b);
+                            b
+                        }
+                    },
+                    move |bounds, _, window, _| {
+                        let stops = [
+                            gpui::rgb(0xFF0000),
+                            gpui::rgb(0xFFFF00),
+                            gpui::rgb(0x00FF00),
+                            gpui::rgb(0x00FFFF),
+                            gpui::rgb(0x0000FF),
+                            gpui::rgb(0xFF00FF),
+                            gpui::rgb(0xFF0000),
+                        ];
+                        let seg_w = bounds.size.width / 6.0;
+                        for i in 0..6usize {
+                            let (left_c, right_c) = if is_rtl {
+                                (stops[6 - i], stops[5 - i])
+                            } else {
+                                (stops[i], stops[i + 1])
+                            };
+                            let seg_bounds = Bounds::new(
+                                point(
+                                    bounds.origin.x + seg_w * (i as f32),
+                                    bounds.origin.y + px(3.0),
+                                ),
+                                size(seg_w + px(0.5), track_h),
+                            );
+                            window.paint_quad(quad(
+                                seg_bounds,
+                                Corners::all(if i == 0 || i == 5 { px(6.0) } else { px(0.0) }),
+                                linear_gradient(
+                                    90.0,
+                                    linear_color_stop(left_c, 0.0),
+                                    linear_color_stop(right_c, 1.0),
+                                ),
+                                Edges::all(px(0.0)),
+                                transparent_black(),
+                                BorderStyle::Solid,
+                            ));
+                        }
+                        let thumb_x = bounds.origin.x
+                            + bounds.size.width
+                                * (if is_rtl { 1.0 - hue_ratio } else { hue_ratio });
+                        let thumb_y = bounds.origin.y + bounds.size.height * 0.5;
+                        let r = px(9.0);
+                        window.paint_quad(quad(
+                            Bounds::new(point(thumb_x - r, thumb_y - r), size(r * 2.0, r * 2.0)),
+                            Corners::all(r),
+                            pure_hue_hsla,
+                            Edges::all(px(2.5)),
+                            gpui::white(),
+                            BorderStyle::Solid,
+                        ));
+                        window.paint_quad(quad(
+                            Bounds::new(point(thumb_x - r, thumb_y - r), size(r * 2.0, r * 2.0)),
+                            Corners::all(r),
+                            transparent_black(),
+                            Edges::all(px(1.0)),
+                            control_stroke,
+                            BorderStyle::Solid,
+                        ));
+                        if hue_focus_visible {
+                            focus_visual.paint(bounds, Corners::all(px(6.0)), window);
+                        }
+                    },
+                )
+                .w_full()
+                .h_full();
 
-        let mut hue_slider = div()
-            .id((self.id.clone(), "hue-slider"))
-            .w_full()
-            .h(px(20.0))
-            .child(hue_canvas);
+                let mut hue_slider = div()
+                    .id((self.id.clone(), "hue-slider"))
+                    .w_full()
+                    .h(px(20.0))
+                    .child(hue_canvas);
 
-        if !disabled {
-            let st_down = internal.clone();
-            let st_move = internal.clone();
-            let st_up = internal.clone();
-            let st_up_out = internal.clone();
-            hue_slider = range_semantics(
-                hue_slider,
-                &hue_slider_entity,
-                RangeThumb::Start,
-                Axis::Horizontal,
-                cx,
-            )
-            .track_focus(&hue_focus)
-            .cursor_pointer()
-            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
-                cx.stop_propagation();
-                st_down.update(cx, |s, cx| {
-                    s.dragging_hue = true;
-                    s.set_hue_from_position(event.position, is_rtl, window, cx);
-                });
-            })
-            .on_mouse_move(move |event, window, cx| {
-                if event.dragging() && st_move.read(cx).dragging_hue {
-                    st_move.update(cx, |s, cx| {
-                        s.set_hue_from_position(event.position, is_rtl, window, cx);
+                if !disabled {
+                    let st_down = internal.clone();
+                    let st_move = internal.clone();
+                    let st_up = internal.clone();
+                    let st_up_out = internal.clone();
+                    hue_slider = range_semantics(
+                        hue_slider,
+                        &hue_slider_entity,
+                        RangeThumb::Start,
+                        Axis::Horizontal,
+                        cx,
+                    )
+                    .track_focus(&hue_focus)
+                    .cursor_pointer()
+                    .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                        cx.stop_propagation();
+                        st_down.update(cx, |s, cx| {
+                            s.dragging_hue = true;
+                            s.set_hue_from_position(event.position, is_rtl, window, cx);
+                        });
+                    })
+                    .on_mouse_move(move |event, window, cx| {
+                        if event.dragging() && st_move.read(cx).dragging_hue {
+                            st_move.update(cx, |s, cx| {
+                                s.set_hue_from_position(event.position, is_rtl, window, cx);
+                            });
+                        }
+                    })
+                    .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+                        st_up.update(cx, |s, _| s.dragging_hue = false);
+                    })
+                    .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
+                        st_up_out.update(cx, |s, _| s.dragging_hue = false);
                     });
+                } else {
+                    hue_slider = hue_slider.role(Role::Slider);
                 }
-            })
-            .on_mouse_up(MouseButton::Left, move |_, _, cx| {
-                st_up.update(cx, |s, _| s.dragging_hue = false);
-            })
-            .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
-                st_up_out.update(cx, |s, _| s.dragging_hue = false);
-            });
-        } else {
-            hue_slider = hue_slider.role(Role::Slider);
-        }
-        hue_slider = hue_slider.aria_label(SharedString::from(format!("{label_prefix} Hue")));
-        if let Some(aid) = make_a11y_id("hue") {
-            hue_slider = hue_slider.accessibility_id(aid);
-        }
-        let hue_slider = hue_slider.test_support();
+                hue_slider =
+                    hue_slider.aria_label(SharedString::from(format!("{label_prefix} Hue")));
+                if let Some(aid) = make_a11y_id("hue") {
+                    hue_slider = hue_slider.accessibility_id(aid);
+                }
+                hue_slider.test_support().a11y_disabled(disabled)
+            }
+            ColorSpectrumShape::Ring => {
+                let val_focus = window
+                    .use_keyed_state((self.id.clone(), "cp-val-focus"), cx, |_, cx| {
+                        cx.focus_handle()
+                    })
+                    .read(cx)
+                    .clone();
+                let val_focus_visible =
+                    !disabled && val_focus.is_focused(window) && window.last_input_was_keyboard();
+                let full_val_hsla = argb_to_hsla(hsv_to_argb(Hsv::new(hsv.h, hsv.s, 1.0), 255));
+                let cur_val_hsla = argb_to_hsla(hsv_to_argb(hsv, 255));
+                let val_ratio = hsv.v.clamp(0.0, 1.0);
+
+                let val_canvas = canvas(
+                    {
+                        let cell = value_bounds.clone();
+                        move |b, _, _| {
+                            cell.set(b);
+                            b
+                        }
+                    },
+                    move |bounds, _, window, _| {
+                        let track_bounds = Bounds::new(
+                            point(bounds.origin.x, bounds.origin.y + px(3.0)),
+                            size(bounds.size.width, track_h),
+                        );
+                        let (start_c, end_c) = if is_rtl {
+                            (full_val_hsla, gpui::black())
+                        } else {
+                            (gpui::black(), full_val_hsla)
+                        };
+                        window.paint_quad(quad(
+                            track_bounds,
+                            Corners::all(px(6.0)),
+                            linear_gradient(
+                                90.0,
+                                linear_color_stop(start_c, 0.0),
+                                linear_color_stop(end_c, 1.0),
+                            ),
+                            Edges::all(px(1.0)),
+                            control_stroke,
+                            BorderStyle::Solid,
+                        ));
+                        let thumb_x = bounds.origin.x
+                            + bounds.size.width
+                                * (if is_rtl { 1.0 - val_ratio } else { val_ratio });
+                        let thumb_y = bounds.origin.y + bounds.size.height * 0.5;
+                        let r = px(9.0);
+                        window.paint_quad(quad(
+                            Bounds::new(point(thumb_x - r, thumb_y - r), size(r * 2.0, r * 2.0)),
+                            Corners::all(r),
+                            cur_val_hsla,
+                            Edges::all(px(2.5)),
+                            gpui::white(),
+                            BorderStyle::Solid,
+                        ));
+                        window.paint_quad(quad(
+                            Bounds::new(point(thumb_x - r, thumb_y - r), size(r * 2.0, r * 2.0)),
+                            Corners::all(r),
+                            transparent_black(),
+                            Edges::all(px(1.0)),
+                            control_stroke,
+                            BorderStyle::Solid,
+                        ));
+                        if val_focus_visible {
+                            focus_visual.paint(bounds, Corners::all(px(6.0)), window);
+                        }
+                    },
+                )
+                .w_full()
+                .h_full();
+
+                let mut val_slider = div()
+                    .id((self.id.clone(), "value-slider"))
+                    .w_full()
+                    .h(px(20.0))
+                    .child(val_canvas);
+
+                if !disabled {
+                    let st_down = internal.clone();
+                    let st_move = internal.clone();
+                    let st_up = internal.clone();
+                    let st_up_out = internal.clone();
+                    val_slider = range_semantics(
+                        val_slider,
+                        &value_slider_entity,
+                        RangeThumb::Start,
+                        Axis::Horizontal,
+                        cx,
+                    )
+                    .track_focus(&val_focus)
+                    .cursor_pointer()
+                    .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                        cx.stop_propagation();
+                        st_down.update(cx, |s, cx| {
+                            s.dragging_value = true;
+                            s.set_value_from_position(event.position, is_rtl, window, cx);
+                        });
+                    })
+                    .on_mouse_move(move |event, window, cx| {
+                        if event.dragging() && st_move.read(cx).dragging_value {
+                            st_move.update(cx, |s, cx| {
+                                s.set_value_from_position(event.position, is_rtl, window, cx);
+                            });
+                        }
+                    })
+                    .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+                        st_up.update(cx, |s, _| s.dragging_value = false);
+                    })
+                    .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
+                        st_up_out.update(cx, |s, _| s.dragging_value = false);
+                    });
+                } else {
+                    val_slider = val_slider.role(Role::Slider);
+                }
+                val_slider =
+                    val_slider.aria_label(SharedString::from(format!("{label_prefix} Value")));
+                if let Some(aid) = make_a11y_id("value") {
+                    val_slider = val_slider.accessibility_id(aid);
+                }
+                val_slider.test_support().a11y_disabled(disabled)
+            }
+        };
 
         // 4. Optional Alpha Slider
         let alpha_slider_el = if alpha_enabled {
@@ -1146,15 +1537,117 @@ impl RenderOnce for ColorPicker {
             None
         };
 
+        let has_detail_inputs =
+            self.is_hex_input_visible || self.is_color_channel_text_input_visible;
+        let show_details = has_detail_inputs && (!self.is_more_button_visible || more_expanded);
+
+        // 4b. Optional WinUI 3 "More / Less" button toggling RGB/HSV/Hex channel details
+        let more_button_el = if self.is_more_button_visible && has_detail_inputs {
+            let more_focus = window
+                .use_keyed_state((self.id.clone(), "cp-more-focus"), cx, |_, cx| {
+                    cx.focus_handle()
+                })
+                .read(cx)
+                .clone();
+            let more_focus_visible =
+                !disabled && more_focus.is_focused(window) && window.last_input_was_keyboard();
+            let rest_c = ControlColors::subtle(&theme, false, false, disabled);
+            let hover_c = ControlColors::subtle(&theme, true, false, disabled);
+            let active_c = ControlColors::subtle(&theme, false, true, disabled);
+            let btn_text = if more_expanded {
+                SharedString::from(strings.collapse.as_ref().to_owned())
+            } else {
+                SharedString::from(strings.expand.as_ref().to_owned())
+            };
+            let chevron = if more_expanded {
+                IconName::ChevronUp
+            } else {
+                IconName::ChevronDown
+            };
+
+            let mut btn = row_for_direction(
+                div()
+                    .id((self.id.clone(), "more-button"))
+                    .test_support()
+                    .relative()
+                    .role(Role::Button)
+                    .aria_label(SharedString::from(format!("{label_prefix} {btn_text}")))
+                    .aria_expanded(more_expanded)
+                    .w_full()
+                    .h(px(theme.layout.metrics().control_height))
+                    .px(px(8.0))
+                    .rounded(px(4.0))
+                    .bg(rest_c.background)
+                    .text_color(rest_c.foreground)
+                    .items_center()
+                    .justify_between()
+                    .gap(px(6.0)),
+                direction,
+            )
+            .child(text_style(div(), TypeRole::Body, window, cx).child(btn_text))
+            .child(Icon::new(chevron).size(px(12.0)).color(rest_c.foreground));
+
+            if let Some(aid) = make_a11y_id("more") {
+                btn = btn.accessibility_id(aid);
+            }
+            if !disabled && self.is_more_expanded.is_none() {
+                let st_click = internal.clone();
+                let st_a11y = internal.clone();
+                let st_key = internal.clone();
+                btn = btn
+                    .track_focus(&more_focus)
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(hover_c.background))
+                    .active(move |s| s.bg(active_c.background))
+                    .on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        st_click.update(cx, |s, cx| {
+                            s.more_expanded = !s.more_expanded;
+                            cx.notify();
+                        });
+                        window.refresh();
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        st_a11y.update(cx, |s, cx| {
+                            s.more_expanded = !s.more_expanded;
+                            cx.notify();
+                        });
+                        window.refresh();
+                    })
+                    .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                        if !event.keystroke.modifiers.modified()
+                            && matches!(event.keystroke.key.as_str(), "enter" | "space")
+                        {
+                            cx.stop_propagation();
+                            st_key.update(cx, |s, cx| {
+                                s.more_expanded = !s.more_expanded;
+                                cx.notify();
+                            });
+                            window.refresh();
+                        }
+                    });
+            }
+            if more_focus_visible {
+                btn = btn.child(
+                    canvas(
+                        move |b, _, _| b,
+                        move |b, _, w, _| focus_visual.paint(b, Corners::all(px(4.0)), w),
+                    )
+                    .absolute()
+                    .inset_0(),
+                );
+            }
+            Some(btn.a11y_disabled(disabled))
+        } else {
+            None
+        };
+
         // 5. RGB / HSV Mode Switcher + Hex & Channel Inputs
         let mut inputs_section = div().flex().flex_col().gap(px(8.0)).w_full();
 
-        if self.is_hex_input_visible || self.is_color_channel_text_input_visible {
-            let mut top_row = div()
-                .flex_row_dir(cx)
-                .items_end()
-                .justify_between()
-                .gap(px(8.0));
+        if show_details {
+            let mut top_row =
+                row_for_direction(div().items_end().justify_between().gap(px(8.0)), direction);
 
             if self.is_color_channel_text_input_visible {
                 let make_mode_btn = |target: ColorChannelMode, text: &'static str, suffix: &str| {
@@ -1222,9 +1715,7 @@ impl RenderOnce for ColorPicker {
                 };
 
                 top_row = top_row.child(
-                    div()
-                        .flex_row_dir(cx)
-                        .gap(px(4.0))
+                    row_for_direction(div().gap(px(4.0)), direction)
                         .child(make_mode_btn(ColorChannelMode::Rgb, "RGB", "rgb"))
                         .child(make_mode_btn(ColorChannelMode::Hsv, "HSV", "hsv")),
                 );
@@ -1248,15 +1739,12 @@ impl RenderOnce for ColorPicker {
             inputs_section = inputs_section.child(top_row);
         }
 
-        if self.is_color_channel_text_input_visible {
+        if show_details && self.is_color_channel_text_input_visible {
             let (l1, l2, l3) = match mode {
                 ColorChannelMode::Rgb => ("Red", "Green", "Blue"),
                 ColorChannelMode::Hsv => ("Hue", "Sat %", "Val %"),
             };
-            let mut ch_row = div()
-                .flex_row_dir(cx)
-                .items_end()
-                .gap(px(8.0))
+            let mut ch_row = row_for_direction(div().items_end().gap(px(8.0)), direction)
                 .child(render_channel_field(
                     (self.id.clone(), "c1-field").into(),
                     l1,
@@ -1312,9 +1800,7 @@ impl RenderOnce for ColorPicker {
             inputs_section = inputs_section.child(ch_row);
         }
 
-        let mut spectrum_row = div()
-            .flex_row_dir(cx)
-            .gap(px(10.0))
+        let mut spectrum_row = row_for_direction(div().gap(px(10.0)), direction)
             .child(spectrum_box.a11y_disabled(disabled));
         if let Some(swatch) = preview_swatch {
             spectrum_row = spectrum_row.child(swatch);
@@ -1335,13 +1821,17 @@ impl RenderOnce for ColorPicker {
             .gap(px(12.0))
             .flex_shrink_0()
             .child(spectrum_row)
-            .child(hue_slider.a11y_disabled(disabled));
+            .child(primary_slider);
 
         if let Some(a_slider) = alpha_slider_el {
             root = root.child(a_slider);
         }
 
-        if self.is_hex_input_visible || self.is_color_channel_text_input_visible {
+        if let Some(more_btn) = more_button_el {
+            root = root.child(more_btn);
+        }
+
+        if show_details {
             root = root.child(inputs_section);
         }
 

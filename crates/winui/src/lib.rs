@@ -152,16 +152,17 @@ pub use gpui_winui_extras::collections::{
 
 #[cfg(feature = "menus-toolbars")]
 pub use gpui_winui_extras::menus_toolbars::{
-    AppBarButton, AppBarSeparator, AppBarToggleButton, CommandBar, CommandBarButtonItem,
-    CommandBarFlyout, CommandBarItem, CommandBarToggleItem, DefaultLabelPosition, MenuBar,
-    MenuBarAction, MenuBarEntry, MenuBarItem, MenuBarSubMenu,
+    AppBarButton, AppBarElementContainer, AppBarSeparator, AppBarToggleButton, CommandBar,
+    CommandBarButtonItem, CommandBarFlyout, CommandBarItem, CommandBarToggleItem,
+    DefaultLabelPosition, MenuBar, MenuBarAction, MenuBarEntry, MenuBarItem, MenuBarSubMenu,
+    StandardUICommand, StandardUICommandKind, XamlUICommand,
 };
 
 #[cfg(feature = "settings")]
 pub use gpui_winui_extras::settings::{SettingsCard, SettingsExpander, SettingsExpanderItem};
 
 #[cfg(feature = "color-picker")]
-pub use gpui_winui_extras::color_picker::{ColorChannelMode, ColorPicker, Hsv};
+pub use gpui_winui_extras::color_picker::{ColorChannelMode, ColorPicker, ColorSpectrumShape, Hsv};
 #[cfg(feature = "date-time")]
 pub use gpui_winui_extras::date_time::{
     CalendarDatePicker, CalendarSelectionMode, CalendarView, CalendarZoomMode, ClockIdentifier,

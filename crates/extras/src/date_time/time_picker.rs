@@ -3,19 +3,21 @@
 use std::rc::Rc;
 
 use gpui::{
-    AccessibleAction, Anchor, App, ElementId, InteractiveElement, IntoElement, ParentElement,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    AccessibleAction, Anchor, App, ElementId, FocusHandle, InteractiveElement, IntoElement,
+    KeyDownEvent, ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement,
+    Styled, Window, div, px,
 };
-use gpui_base::{LogicalStyledExt as _, Popover, TestSupportExt as _};
+use gpui_base::{Popover, TestSupportExt as _};
 use gpui_winui_foundation::{
-    ColorRole, FocusVisual, MaterialSurface, ThemeScope, TypeRole, current_winui_theme,
-    logical_anchor, resolve_color_role, text_style,
+    ColorRole, Direction, FocusVisual, MaterialSurface, ThemeScope, TypeRole,
+    current_winui_strings, current_winui_theme, logical_anchor, resolve_color_role, text_style,
 };
 use jiff::civil::Time;
 
 use super::helpers::{
-    chrome_overlay, finish_a11y_disabled, format_time, from_12_hour, picker_action_bar,
-    picker_looping_column, picker_trigger_colors, render_picker_header, to_12_hour, wrap_index,
+    chrome_overlay, finish_a11y_disabled, format_time, from_12_hour, meridiem_label,
+    picker_action_bar, picker_looping_column, picker_trigger_colors, render_picker_header,
+    row_for_direction, to_12_hour, wrap_index,
 };
 
 /// Clock display mode for a WinUI 3 [`TimePicker`].
@@ -139,6 +141,9 @@ fn nearest_stop_index(minute: i8, stops: &[i8]) -> usize {
 impl RenderOnce for TimePicker {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = (*current_winui_theme(window, cx)).clone();
+        let strings = current_winui_strings(window, cx);
+        let direction = theme.layout.direction;
+        let is_rtl = direction == Direction::Rtl;
         let height = px(theme.layout.metrics().control_height);
         let disabled = self.disabled;
         let (rest, hover, press) = picker_trigger_colors(&theme, disabled);
@@ -162,6 +167,24 @@ impl RenderOnce for TimePicker {
             .use_keyed_state((self.id.clone(), "tp-focus"), cx, |_, cx| cx.focus_handle())
             .read(cx)
             .clone();
+        let hour_focus = window
+            .use_keyed_state((self.id.clone(), "tp-hour-focus"), cx, |_, cx| {
+                cx.focus_handle()
+            })
+            .read(cx)
+            .clone();
+        let minute_focus = window
+            .use_keyed_state((self.id.clone(), "tp-minute-focus"), cx, |_, cx| {
+                cx.focus_handle()
+            })
+            .read(cx)
+            .clone();
+        let period_focus = window
+            .use_keyed_state((self.id.clone(), "tp-period-focus"), cx, |_, cx| {
+                cx.focus_handle()
+            })
+            .read(cx)
+            .clone();
         let focus_visible =
             !disabled && trigger_focus.is_focused(window) && window.last_input_was_keyboard();
 
@@ -169,12 +192,12 @@ impl RenderOnce for TimePicker {
             .accessibility_label
             .clone()
             .or_else(|| self.header.clone())
-            .unwrap_or_else(|| SharedString::new_static("Time Picker"));
+            .unwrap_or_else(|| SharedString::from(strings.select_time.as_ref().to_owned()));
 
         let value_str: SharedString = self
             .time
-            .map(|t| SharedString::from(format_time(t, clock)))
-            .unwrap_or_else(|| SharedString::new_static("Select a time"));
+            .map(|t| SharedString::from(format_time(t, clock, &strings)))
+            .unwrap_or_else(|| SharedString::from(strings.select_time.as_ref().to_owned()));
 
         let (hour_text, min_text, meridiem_text): (
             SharedString,
@@ -182,11 +205,11 @@ impl RenderOnce for TimePicker {
             Option<SharedString>,
         ) = match (self.time, clock) {
             (Some(t), ClockIdentifier::TwelveHour) => {
-                let (h12, ampm) = to_12_hour(t.hour());
+                let (h12, is_pm) = to_12_hour(t.hour());
                 (
                     SharedString::from(format!("{h12}")),
                     SharedString::from(format!("{:02}", t.minute())),
-                    Some(SharedString::new_static(ampm)),
+                    Some(meridiem_label(is_pm, &strings)),
                 )
             }
             (Some(t), ClockIdentifier::TwentyFourHour) => (
@@ -195,13 +218,13 @@ impl RenderOnce for TimePicker {
                 None,
             ),
             (None, ClockIdentifier::TwelveHour) => (
-                SharedString::new_static("hour"),
-                SharedString::new_static("minute"),
-                Some(SharedString::new_static("AM")),
+                SharedString::from(strings.hour.as_ref().to_owned()),
+                SharedString::from(strings.minute.as_ref().to_owned()),
+                Some(meridiem_label(false, &strings)),
             ),
             (None, ClockIdentifier::TwentyFourHour) => (
-                SharedString::new_static("hour"),
-                SharedString::new_static("minute"),
+                SharedString::from(strings.hour.as_ref().to_owned()),
+                SharedString::from(strings.minute.as_ref().to_owned()),
                 None,
             ),
         };
@@ -212,6 +235,12 @@ impl RenderOnce for TimePicker {
             secondary_fg
         };
 
+        let mut col_handles: Vec<FocusHandle> = vec![hour_focus.clone(), minute_focus.clone()];
+        if clock == ClockIdentifier::TwelveHour {
+            col_handles.push(period_focus.clone());
+        }
+        let first_col_focus = hour_focus.clone();
+
         let build_trigger = {
             let id = self.id.clone();
             let a11y_id = self.accessibility_id.clone();
@@ -219,6 +248,7 @@ impl RenderOnce for TimePicker {
             let value_str = value_str.clone();
             let state = state.clone();
             let trigger_focus = trigger_focus.clone();
+            let first_col_focus = first_col_focus.clone();
 
             move |expanded: bool, window: &Window, cx: &App| {
                 let mut segments = vec![
@@ -267,25 +297,27 @@ impl RenderOnce for TimePicker {
                     );
                 }
 
-                let mut btn = div()
-                    .id(id.clone())
-                    .test_support()
-                    .relative()
-                    .role(Role::Button)
-                    .aria_label(label.clone())
-                    .aria_expanded(expanded)
-                    .aria_value(value_str.clone())
-                    .h(height)
-                    .rounded(px(4.0))
-                    .bg(rest.background)
-                    .flex_row_dir(cx)
-                    .items_stretch()
-                    .children(segments)
-                    .child(chrome_overlay(
-                        rest.border,
-                        px(4.0),
-                        focus_visible.then_some(focus_visual),
-                    ));
+                let mut btn = row_for_direction(
+                    div()
+                        .id(id.clone())
+                        .test_support()
+                        .relative()
+                        .role(Role::Button)
+                        .aria_label(label.clone())
+                        .aria_expanded(expanded)
+                        .aria_value(value_str.clone())
+                        .h(height)
+                        .rounded(px(4.0))
+                        .bg(rest.background)
+                        .items_stretch(),
+                    direction,
+                )
+                .children(segments)
+                .child(chrome_overlay(
+                    rest.border,
+                    px(4.0),
+                    focus_visible.then_some(focus_visual),
+                ));
 
                 if let Some(ref aid) = a11y_id {
                     btn = btn.accessibility_id(aid.clone());
@@ -294,7 +326,8 @@ impl RenderOnce for TimePicker {
                 if !disabled {
                     let set_open = Rc::new({
                         let state = state.clone();
-                        move |next: bool, window: &mut Window, cx: &mut App| {
+                        let first_col_focus = first_col_focus.clone();
+                        move |next: bool, focus_col: bool, window: &mut Window, cx: &mut App| {
                             state.update(cx, |s, cx| {
                                 s.open = next;
                                 if s.open {
@@ -302,25 +335,45 @@ impl RenderOnce for TimePicker {
                                 }
                                 cx.notify();
                             });
+                            if next && focus_col {
+                                first_col_focus.focus(window, cx);
+                            }
                             window.refresh();
                         }
                     });
                     let set_click = set_open.clone();
                     let set_expand = set_open.clone();
-                    let set_collapse = set_open;
+                    let set_collapse = set_open.clone();
+                    let set_key = set_open;
                     btn = btn
                         .track_focus(&trigger_focus)
                         .cursor_pointer()
                         .hover(move |s| s.bg(hover.background))
                         .active(move |s| s.bg(press.background))
                         .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                            set_click(!expanded, window, cx);
+                            set_click(!expanded, false, window, cx);
                         })
                         .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
-                            set_expand(true, window, cx);
+                            set_expand(true, false, window, cx);
                         })
                         .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
-                            set_collapse(false, window, cx);
+                            set_collapse(false, false, window, cx);
+                        })
+                        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                            if event.keystroke.modifiers.modified() {
+                                return;
+                            }
+                            match event.keystroke.key.as_str() {
+                                "enter" | "space" | "down" => {
+                                    cx.stop_propagation();
+                                    set_key(true, true, window, cx);
+                                }
+                                "escape" if expanded => {
+                                    cx.stop_propagation();
+                                    set_key(false, false, window, cx);
+                                }
+                                _ => {}
+                            }
                         });
                 }
 
@@ -333,12 +386,19 @@ impl RenderOnce for TimePicker {
         let control = if disabled {
             build_trigger(false, window, cx)
         } else {
-            let anchor = logical_anchor(Anchor::BottomLeft, theme.layout.direction);
+            let anchor = logical_anchor(Anchor::BottomLeft, direction);
             let state_open = state.clone();
             let state_content = state.clone();
             let on_change = self.on_change;
             let id = self.id.clone();
             let a11y_id = self.accessibility_id.clone();
+            let trigger_focus_flyout = trigger_focus.clone();
+            let hour_focus_flyout = hour_focus.clone();
+            let minute_focus_flyout = minute_focus.clone();
+            let period_focus_flyout = period_focus.clone();
+            let col_handles_flyout = col_handles.clone();
+
+            let first_col_focus_open = first_col_focus.clone();
 
             Popover::new((self.id.clone(), "popover"))
                 .anchor(anchor)
@@ -353,11 +413,16 @@ impl RenderOnce for TimePicker {
                         }
                         cx.notify();
                     });
+                    if next {
+                        first_col_focus_open.focus(window, cx);
+                    }
                     window.refresh();
                 })
                 .trigger_with(move |expanded, window, cx| build_trigger(expanded, window, cx))
                 .content(move |_popover_state, window, cx| {
                     let flyout_theme = (*current_winui_theme(window, cx)).clone();
+                    let flyout_strings = current_winui_strings(window, cx);
+                    let flyout_dir = flyout_theme.layout.direction;
                     let pending = state_content.read(cx).pending;
                     let divider_c =
                         resolve_color_role(ColorRole::DividerStrokeDefault, &flyout_theme);
@@ -392,19 +457,19 @@ impl RenderOnce for TimePicker {
                     let hour_prefix = a11y_id.as_ref().map(|p| format!("{p}.hour"));
                     let hour_col = picker_looping_column(
                         (id.clone(), "col-hour").into(),
-                        &format!("{label} Hour"),
+                        &format!("{label} {}", flyout_strings.hour),
                         hour_prefix.as_deref(),
                         prev_h_lbl,
                         cur_h_lbl,
                         next_h_lbl,
                         px(76.0),
                         &flyout_theme,
+                        Some(hour_focus_flyout.clone()),
                         move |delta, window, cx| {
                             st_hour.update(cx, |s, cx| {
                                 let next_hour24 = match clock {
                                     ClockIdentifier::TwelveHour => {
-                                        let (h12, ampm) = to_12_hour(s.pending.hour());
-                                        let is_pm = ampm == "PM";
+                                        let (h12, is_pm) = to_12_hour(s.pending.hour());
                                         let idx = (h12 - 1) as usize;
                                         let next_h12 = (wrap_index(idx, delta, 12) + 1) as i8;
                                         from_12_hour(next_h12, is_pm)
@@ -435,13 +500,14 @@ impl RenderOnce for TimePicker {
                     let min_prefix = a11y_id.as_ref().map(|p| format!("{p}.minute"));
                     let min_col = picker_looping_column(
                         (id.clone(), "col-minute").into(),
-                        &format!("{label} Minute"),
+                        &format!("{label} {}", flyout_strings.minute),
                         min_prefix.as_deref(),
                         SharedString::from(format!("{prev_m:02}")),
                         SharedString::from(format!("{cur_m:02}")),
                         SharedString::from(format!("{next_m:02}")),
                         px(76.0),
                         &flyout_theme,
+                        Some(minute_focus_flyout.clone()),
                         move |delta, window, cx| {
                             st_min.update(cx, |s, cx| {
                                 let cur_idx = nearest_stop_index(s.pending.minute(), &stops_for_cb);
@@ -464,26 +530,27 @@ impl RenderOnce for TimePicker {
                     ];
 
                     if clock == ClockIdentifier::TwelveHour {
-                        let (_, ampm) = to_12_hour(pending.hour());
-                        let other = if ampm == "AM" { "PM" } else { "AM" };
+                        let (_, is_pm) = to_12_hour(pending.hour());
+                        let cur_lbl = meridiem_label(is_pm, &flyout_strings);
+                        let other_lbl = meridiem_label(!is_pm, &flyout_strings);
                         let st_ampm = state_content.clone();
                         let ampm_prefix = a11y_id.as_ref().map(|p| format!("{p}.period"));
                         cols.push(div().w(px(1.0)).bg(divider_c).into_any_element());
                         cols.push(picker_looping_column(
                             (id.clone(), "col-period").into(),
-                            &format!("{label} Period"),
+                            &format!("{label} {}/{}", flyout_strings.am, flyout_strings.pm),
                             ampm_prefix.as_deref(),
-                            SharedString::new_static(other),
-                            SharedString::new_static(ampm),
-                            SharedString::new_static(other),
+                            other_lbl.clone(),
+                            cur_lbl,
+                            other_lbl,
                             px(72.0),
                             &flyout_theme,
+                            Some(period_focus_flyout.clone()),
                             move |delta, window, cx| {
                                 if delta != 0 {
                                     st_ampm.update(cx, |s, cx| {
-                                        let (h12, cur_ampm) = to_12_hour(s.pending.hour());
-                                        let next_pm = cur_ampm == "AM";
-                                        let next_h24 = from_12_hour(h12, next_pm);
+                                        let (h12, cur_is_pm) = to_12_hour(s.pending.hour());
+                                        let next_h24 = from_12_hour(h12, !cur_is_pm);
                                         s.pending = Time::new(next_h24, s.pending.minute(), 0, 0)
                                             .expect("valid time");
                                         cx.notify();
@@ -496,18 +563,12 @@ impl RenderOnce for TimePicker {
                         ));
                     }
 
-                    let st_accept = state_content.clone();
-                    let pop_accept = pop_entity.clone();
-                    let on_change = on_change.clone();
-                    let st_dismiss = state_content.clone();
-                    let pop_dismiss = pop_entity;
-
-                    let actions = picker_action_bar(
-                        (id.clone(), "actions").into(),
-                        &label,
-                        a11y_id.as_deref(),
-                        &flyout_theme,
-                        move |window, cx| {
+                    let accept_action = Rc::new({
+                        let st_accept = state_content.clone();
+                        let pop_accept = pop_entity.clone();
+                        let on_change = on_change.clone();
+                        let trigger_focus = trigger_focus_flyout.clone();
+                        move |window: &mut Window, cx: &mut App| {
                             let committed = st_accept.read(cx).pending;
                             st_accept.update(cx, |s, cx| {
                                 s.open = false;
@@ -517,23 +578,79 @@ impl RenderOnce for TimePicker {
                                 cb(&committed, window, cx);
                             }
                             let _ = pop_accept.update(cx, |p, cx| p.dismiss(window, cx));
+                            trigger_focus.focus(window, cx);
                             window.refresh();
-                        },
-                        move |window, cx| {
+                        }
+                    });
+                    let dismiss_action = Rc::new({
+                        let st_dismiss = state_content.clone();
+                        let pop_dismiss = pop_entity;
+                        let trigger_focus = trigger_focus_flyout.clone();
+                        move |window: &mut Window, cx: &mut App| {
                             st_dismiss.update(cx, |s, cx| {
                                 s.open = false;
                                 cx.notify();
                             });
                             let _ = pop_dismiss.update(cx, |p, cx| p.dismiss(window, cx));
+                            trigger_focus.focus(window, cx);
                             window.refresh();
-                        },
+                        }
+                    });
+
+                    let accept_btn_cb = accept_action.clone();
+                    let dismiss_btn_cb = dismiss_action.clone();
+                    let actions = picker_action_bar(
+                        (id.clone(), "actions").into(),
+                        &label,
+                        a11y_id.as_deref(),
+                        &flyout_theme,
+                        &flyout_strings,
+                        move |window, cx| accept_btn_cb(window, cx),
+                        move |window, cx| dismiss_btn_cb(window, cx),
                         window,
                         cx,
                     );
 
+                    let col_handles_key = col_handles_flyout.clone();
+                    let flyout_body = div().flex().flex_col().on_key_down(
+                        move |event: &KeyDownEvent, window, cx| {
+                            if event.keystroke.modifiers.modified() {
+                                return;
+                            }
+                            match event.keystroke.key.as_str() {
+                                "enter" => {
+                                    cx.stop_propagation();
+                                    accept_action(window, cx);
+                                }
+                                "escape" => {
+                                    cx.stop_propagation();
+                                    dismiss_action(window, cx);
+                                }
+                                "left" | "right" if col_handles_key.len() > 1 => {
+                                    cx.stop_propagation();
+                                    let is_right = event.keystroke.key.as_str() == "right";
+                                    let delta: isize = match (is_right, is_rtl) {
+                                        (true, false) | (false, true) => 1,
+                                        (false, false) | (true, true) => -1,
+                                    };
+                                    let cur = col_handles_key
+                                        .iter()
+                                        .position(|h| h.is_focused(window))
+                                        .unwrap_or(0);
+                                    let next = wrap_index(cur, delta, col_handles_key.len());
+                                    col_handles_key[next].focus(window, cx);
+                                    window.refresh();
+                                }
+                                _ => {}
+                            }
+                        },
+                    );
+
                     ThemeScope::inherit(
-                        MaterialSurface::flyout(div().flex().flex_col(), &flyout_theme, window)
-                            .child(div().flex_row_dir(cx).items_stretch().children(cols))
+                        MaterialSurface::flyout(flyout_body, &flyout_theme, window)
+                            .child(
+                                row_for_direction(div().items_stretch(), flyout_dir).children(cols),
+                            )
                             .child(actions),
                         window,
                         cx,

@@ -6,19 +6,24 @@ use std::rc::Rc;
 use gpui::{
     AccessibleAction, Anchor, AnyElement, App, Axis, ElementId, InteractiveElement, IntoElement,
     KeyDownEvent, ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement,
-    Styled, Toggled, Window, div, px,
+    Styled, Toggled, Window, canvas, div, px,
 };
 use gpui_base::{Popup, TestSupportExt as _, Toolbar};
 use gpui_winui_components::display::{Icon, TextBlock};
 use gpui_winui_foundation::{
     A11yDisabledExt as _, ColorRole, ControlColors, Density, Direction, ThemeScope, TypeRole,
-    WinUiTheme, current_winui_theme, logical_anchor, resolve_color_role,
+    WinUiStrings, WinUiTheme, current_winui_strings, current_winui_theme, logical_anchor,
+    resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
 use crate::{
-    menus_toolbars::app_bar::{
-        AppBarButton, AppBarSeparator, AppBarToggleButton, DefaultLabelPosition,
+    menus_toolbars::{
+        app_bar::{
+            AppBarButton, AppBarElementContainer, AppBarSeparator, AppBarToggleButton,
+            DefaultLabelPosition,
+        },
+        commands::{CommandBinding, StandardUICommand, XamlUICommand},
     },
     support::{
         apply_a11y, fluent_menu_surface, focus_visual_overlay, is_activation_key,
@@ -37,8 +42,10 @@ type BoolSetter = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 pub struct CommandBarButtonItem {
     /// Stable command identifier.
     pub id: SharedString,
-    /// Command label.
+    /// Command label (when empty and bound to a command, resolved from the command / `WinUiStrings`).
     pub label: SharedString,
+    /// Optional accessible description.
+    pub description: Option<SharedString>,
     /// Optional Fluent icon.
     pub icon: Option<IconName>,
     /// Optional keyboard shortcut hint shown when rendered inside an overflow or flyout menu.
@@ -49,6 +56,7 @@ pub struct CommandBarButtonItem {
     pub accessibility_label: Option<SharedString>,
     /// Optional Windows UIA `AutomationId`.
     pub accessibility_id: Option<SharedString>,
+    command: Option<CommandBinding>,
     on_click: Option<ClickHandler>,
 }
 
@@ -58,13 +66,65 @@ impl CommandBarButtonItem {
         Self {
             id: id.into(),
             label: label.into(),
+            description: None,
             icon: None,
             shortcut: None,
             disabled: false,
             accessibility_label: None,
             accessibility_id: None,
+            command: None,
             on_click: None,
         }
+    }
+
+    /// Creates a new [`CommandBarButtonItem`] bound to a [`XamlUICommand`].
+    pub fn from_command(id: impl Into<SharedString>, command: XamlUICommand) -> Self {
+        Self {
+            id: id.into(),
+            label: command.label_text().clone(),
+            description: command.description_text().cloned(),
+            icon: command.icon_name(),
+            shortcut: command.accelerator().cloned(),
+            disabled: false,
+            accessibility_label: None,
+            accessibility_id: None,
+            command: Some(CommandBinding::Xaml(command)),
+            on_click: None,
+        }
+    }
+
+    /// Creates a new [`CommandBarButtonItem`] bound to a localized [`StandardUICommand`].
+    pub fn from_standard_command(id: impl Into<SharedString>, command: StandardUICommand) -> Self {
+        Self {
+            id: id.into(),
+            label: SharedString::default(),
+            description: None,
+            icon: None,
+            shortcut: None,
+            disabled: false,
+            accessibility_label: None,
+            accessibility_id: None,
+            command: Some(CommandBinding::Standard(command)),
+            on_click: None,
+        }
+    }
+
+    /// Binds a [`XamlUICommand`] to this command bar button item.
+    pub fn command(mut self, command: XamlUICommand) -> Self {
+        self.command = Some(CommandBinding::Xaml(command));
+        self
+    }
+
+    /// Binds a localized [`StandardUICommand`] to this command bar button item.
+    pub fn standard_command(mut self, command: StandardUICommand) -> Self {
+        self.command = Some(CommandBinding::Standard(command));
+        self
+    }
+
+    /// Sets an accessible description for this command.
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        self.description = Some(description.into());
+        self
     }
 
     /// Sets the Fluent icon.
@@ -101,6 +161,41 @@ impl CommandBarButtonItem {
     pub fn on_click(mut self, callback: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(Rc::new(callback));
         self
+    }
+
+    fn resolved_parts(
+        &self,
+        strings: &WinUiStrings,
+        cx: &App,
+    ) -> (
+        SharedString,
+        Option<SharedString>,
+        Option<IconName>,
+        Option<SharedString>,
+        bool,
+        Option<XamlUICommand>,
+    ) {
+        let cmd = self.command.as_ref().map(|c| c.resolve(strings));
+        let label = if !self.label.is_empty() {
+            self.label.clone()
+        } else {
+            cmd.as_ref()
+                .map(|c| c.label_text().clone())
+                .unwrap_or_default()
+        };
+        let description = self
+            .description
+            .clone()
+            .or_else(|| cmd.as_ref().and_then(|c| c.description_text().cloned()));
+        let icon = self
+            .icon
+            .or_else(|| cmd.as_ref().and_then(XamlUICommand::icon_name));
+        let shortcut = self
+            .shortcut
+            .clone()
+            .or_else(|| cmd.as_ref().and_then(|c| c.accelerator().cloned()));
+        let can_exec = cmd.as_ref().is_none_or(|c| c.is_executable(cx));
+        (label, description, icon, shortcut, can_exec, cmd)
     }
 }
 
@@ -183,6 +278,8 @@ pub enum CommandBarItem {
     Button(CommandBarButtonItem),
     /// Toggle button command.
     Toggle(CommandBarToggleItem),
+    /// Arbitrary custom control hosted inside an [`AppBarElementContainer`].
+    Element(AppBarElementContainer),
     /// Visual separator.
     Separator,
 }
@@ -193,14 +290,81 @@ impl CommandBarItem {
         Self::Button(item)
     }
 
+    /// Shorthand for creating a [`CommandBarItem::Button`] bound to a [`XamlUICommand`].
+    pub fn command(id: impl Into<SharedString>, command: XamlUICommand) -> Self {
+        Self::Button(CommandBarButtonItem::from_command(id, command))
+    }
+
+    /// Shorthand for creating a [`CommandBarItem::Button`] bound to a localized
+    /// [`StandardUICommand`].
+    pub fn standard_command(id: impl Into<SharedString>, command: StandardUICommand) -> Self {
+        Self::Button(CommandBarButtonItem::from_standard_command(id, command))
+    }
+
     /// Shorthand for [`CommandBarItem::Toggle`].
     pub fn toggle(item: CommandBarToggleItem) -> Self {
         Self::Toggle(item)
     }
 
+    /// Shorthand for [`CommandBarItem::Element`].
+    pub fn element(container: AppBarElementContainer) -> Self {
+        Self::Element(container)
+    }
+
     /// Shorthand for [`CommandBarItem::Separator`].
     pub fn separator() -> Self {
         Self::Separator
+    }
+
+    fn estimated_primary_width_px(
+        &self,
+        label_position: DefaultLabelPosition,
+        dense: bool,
+        strings: &WinUiStrings,
+        cx: &App,
+    ) -> f32 {
+        match self {
+            Self::Separator => 9.0,
+            Self::Element(container) => container.estimated_width_px(),
+            Self::Button(btn) => {
+                let (label, _, icon, _, _, _) = btn.resolved_parts(strings, cx);
+                estimate_app_bar_button_width(label.as_ref(), icon.is_some(), label_position, dense)
+            }
+            Self::Toggle(toggle) => estimate_app_bar_button_width(
+                toggle.label.as_ref(),
+                toggle.icon.is_some(),
+                label_position,
+                dense,
+            ),
+        }
+    }
+}
+
+fn estimate_app_bar_button_width(
+    label: &str,
+    has_icon: bool,
+    label_position: DefaultLabelPosition,
+    dense: bool,
+) -> f32 {
+    let chars = label.chars().count() as f32;
+    match label_position {
+        DefaultLabelPosition::Collapsed => {
+            if has_icon {
+                if dense { 32.0 } else { 38.0 }
+            } else {
+                (chars * 6.5 + 12.0).max(if dense { 32.0 } else { 38.0 })
+            }
+        }
+        DefaultLabelPosition::Bottom => {
+            let min_w = if dense { 46.0 } else { 56.0 };
+            let pad = if dense { 12.0 } else { 16.0 };
+            (chars * 6.5 + pad).max(min_w)
+        }
+        DefaultLabelPosition::Right => {
+            let icon_w = if has_icon { 22.0 } else { 0.0 };
+            let pad = if dense { 16.0 } else { 20.0 };
+            icon_w + chars * 7.5 + pad
+        }
     }
 }
 
@@ -211,8 +375,11 @@ fn render_secondary_menu_items(
     items: &[CommandBarItem],
     parent_disabled: bool,
     theme: &WinUiTheme,
+    strings: &WinUiStrings,
     direction: Direction,
     on_close: Option<WindowCallback>,
+    window: &mut Window,
+    cx: &mut App,
 ) -> Vec<AnyElement> {
     let divider = resolve_color_role(ColorRole::DividerStrokeDefault, theme);
     let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, theme);
@@ -234,8 +401,27 @@ fn render_secondary_menu_items(
                 .my(px(3.0))
                 .bg(divider)
                 .into_any_element(),
+            CommandBarItem::Element(container) => div()
+                .id(ElementId::Name(format!("{prefix}-el-{ix}").into()))
+                .w_full()
+                .px(px(6.0))
+                .py(px(2.0))
+                .child(
+                    container
+                        .clone()
+                        .into_element_with_disabled(parent_disabled, window, cx),
+                )
+                .into_any_element(),
             CommandBarItem::Button(btn) => {
-                let disabled = parent_disabled || btn.disabled;
+                let (
+                    resolved_label,
+                    resolved_desc,
+                    resolved_icon,
+                    resolved_shortcut,
+                    can_exec,
+                    cmd,
+                ) = btn.resolved_parts(strings, cx);
+                let disabled = parent_disabled || btn.disabled || !can_exec;
                 let fg_role = if disabled {
                     ColorRole::TextFillDisabled
                 } else {
@@ -244,7 +430,7 @@ fn render_secondary_menu_items(
                 let label = btn
                     .accessibility_label
                     .clone()
-                    .unwrap_or_else(|| btn.label.clone());
+                    .unwrap_or_else(|| resolved_label.clone());
                 let a11y_id = btn
                     .accessibility_id
                     .clone()
@@ -256,7 +442,7 @@ fn render_secondary_menu_items(
                         .test_support(),
                     Role::MenuItem,
                     Some(label),
-                    None,
+                    resolved_desc,
                     Some(a11y_id),
                 )
                 .w_full()
@@ -267,23 +453,23 @@ fn render_secondary_menu_items(
                 .justify_between()
                 .gap(px(12.0));
 
-                if let Some(shortcut) = &btn.shortcut {
+                if let Some(shortcut) = &resolved_shortcut {
                     row = row.aria_keyshortcuts(shortcut.clone());
                 }
                 row = row_for_direction(row, direction);
 
                 let mut leading = row_for_direction(div().items_center().gap(px(8.0)), direction);
-                if let Some(icon) = btn.icon {
+                if let Some(icon) = resolved_icon {
                     leading = leading.child(Icon::new(icon).size(px(14.0)).color_spec(fg_role));
                 }
                 leading = leading.child(
-                    TextBlock::new(btn.label.clone())
+                    TextBlock::new(resolved_label)
                         .type_role(TypeRole::Body)
                         .color(fg_role),
                 );
                 row = row.child(leading);
 
-                if let Some(shortcut) = &btn.shortcut {
+                if let Some(shortcut) = &resolved_shortcut {
                     row = row.child(
                         TextBlock::new(shortcut.clone())
                             .type_role(TypeRole::Caption)
@@ -297,8 +483,18 @@ fn render_secondary_menu_items(
 
                 if !disabled {
                     let on_click = btn.on_click.clone();
-                    let on_click_a11y = on_click.clone();
-                    let on_click_key = on_click.clone();
+                    let cmd_exec = cmd;
+                    let invoke: ClickHandler = Rc::new(move |ev, window, cx| {
+                        if let Some(cmd) = cmd_exec.as_ref() {
+                            cmd.execute(window, cx);
+                        }
+                        if let Some(cb) = on_click.as_ref() {
+                            cb(ev, window, cx);
+                        }
+                    });
+                    let on_click = invoke.clone();
+                    let on_click_a11y = invoke.clone();
+                    let on_click_key = invoke;
                     let close = on_close.clone();
                     let close_a11y = close.clone();
                     let close_key = close.clone();
@@ -309,18 +505,14 @@ fn render_secondary_menu_items(
                         .active(move |s| s.bg(active_bg))
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
-                            if let Some(cb) = on_click.as_ref() {
-                                cb(&(), window, cx);
-                            }
+                            on_click(&(), window, cx);
                             if let Some(close) = close.as_ref() {
                                 close(window, cx);
                             }
                             window.refresh();
                         })
                         .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                            if let Some(cb) = on_click_a11y.as_ref() {
-                                cb(&(), window, cx);
-                            }
+                            on_click_a11y(&(), window, cx);
                             if let Some(close) = close_a11y.as_ref() {
                                 close(window, cx);
                             }
@@ -328,9 +520,7 @@ fn render_secondary_menu_items(
                         })
                         .on_key_down(move |event: &KeyDownEvent, window, cx| {
                             if is_activation_key(event.keystroke.key.as_str()) {
-                                if let Some(cb) = on_click_key.as_ref() {
-                                    cb(&(), window, cx);
-                                }
+                                on_click_key(&(), window, cx);
                                 if let Some(close) = close_key.as_ref() {
                                     close(window, cx);
                                 }
@@ -461,40 +651,63 @@ fn render_secondary_menu_items(
         .collect()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_primary_item(
     prefix: &str,
     a11y_prefix: &str,
     item: &CommandBarItem,
     label_position: DefaultLabelPosition,
     parent_disabled: bool,
+    strings: &WinUiStrings,
+    window: &mut Window,
+    cx: &mut App,
 ) -> AnyElement {
     match item {
         CommandBarItem::Separator => AppBarSeparator::new()
             .compact(label_position == DefaultLabelPosition::Collapsed)
             .into_any_element(),
+        CommandBarItem::Element(container) => container
+            .clone()
+            .is_compact(label_position == DefaultLabelPosition::Collapsed)
+            .into_element_with_disabled(parent_disabled, window, cx),
         CommandBarItem::Button(btn) => {
+            let (resolved_label, resolved_desc, resolved_icon, resolved_shortcut, can_exec, cmd) =
+                btn.resolved_parts(strings, cx);
             let mut el = AppBarButton::new(
                 ElementId::Name(format!("{prefix}-btn-{}", btn.id).into()),
-                btn.label.clone(),
+                resolved_label.clone(),
             )
             .label_position(label_position)
-            .disabled(parent_disabled || btn.disabled)
+            .disabled(parent_disabled || btn.disabled || !can_exec)
             .accessibility_label(
                 btn.accessibility_label
                     .clone()
-                    .unwrap_or_else(|| btn.label.clone()),
+                    .unwrap_or_else(|| resolved_label.clone()),
             )
             .accessibility_id(
                 btn.accessibility_id
                     .clone()
                     .unwrap_or_else(|| SharedString::from(format!("{a11y_prefix}.{}", btn.id))),
             );
-            if let Some(icon) = btn.icon {
+            if let Some(desc) = resolved_desc {
+                el = el.description(desc);
+            }
+            if let Some(icon) = resolved_icon {
                 el = el.icon(icon);
             }
-            if let Some(cb) = &btn.on_click {
-                let cb = cb.clone();
-                el = el.on_click(move |ev, window, cx| cb(ev, window, cx));
+            if let Some(shortcut) = resolved_shortcut {
+                el = el.keyboard_accelerator(shortcut);
+            }
+            if cmd.is_some() || btn.on_click.is_some() {
+                let explicit_cb = btn.on_click.clone();
+                el = el.on_click(move |ev, window, cx| {
+                    if let Some(cmd) = cmd.as_ref() {
+                        cmd.execute(window, cx);
+                    }
+                    if let Some(cb) = explicit_cb.as_ref() {
+                        cb(ev, window, cx);
+                    }
+                });
             }
             el.into_any_element()
         }
@@ -530,8 +743,93 @@ fn render_primary_item(
     }
 }
 
-/// WinUI 3 `CommandBar` hosting primary toolbar commands (`DefaultLabelPosition::{Bottom, Right, Collapsed}`)
-/// with automatic overflow into a `...` Acrylic popover alongside secondary commands.
+#[derive(Clone, Debug, Default)]
+struct CommandBarState {
+    open: bool,
+    measured_toolbar_width: Option<f32>,
+    measured_content_width: Option<f32>,
+}
+
+/// Computes the count of leading primary commands that fit inside `available_width` alongside
+/// an optional `max_visible_primary` cap.
+#[allow(clippy::too_many_arguments)]
+fn partition_primary_commands(
+    primary_commands: Vec<CommandBarItem>,
+    max_visible_primary: Option<usize>,
+    available_width: Option<f32>,
+    has_secondary: bool,
+    label_position: DefaultLabelPosition,
+    dense: bool,
+    strings: &WinUiStrings,
+    cx: &App,
+) -> (Vec<CommandBarItem>, Vec<CommandBarItem>) {
+    let mut visible_primary: Vec<CommandBarItem> = Vec::new();
+    let mut overflowed_primary: Vec<CommandBarItem> = Vec::new();
+
+    // First check if all items fit without reserving space for an overflow button when no
+    // secondary commands or explicit cap force one.
+    let item_widths: Vec<f32> = primary_commands
+        .iter()
+        .map(|item| item.estimated_primary_width_px(label_position, dense, strings, cx))
+        .collect();
+    let item_gap = 2.0_f32;
+    let total_width: f32 = item_widths.iter().sum::<f32>()
+        + item_gap * (primary_commands.len().saturating_sub(1) as f32);
+
+    let needs_overflow_slot = has_secondary
+        || max_visible_primary.is_some()
+        || label_position == DefaultLabelPosition::Collapsed
+        || available_width.is_some_and(|w| total_width > w);
+
+    let budget = available_width.map(|w| {
+        if needs_overflow_slot {
+            (w - 40.0).max(0.0)
+        } else {
+            w.max(0.0)
+        }
+    });
+
+    let mut used_width = 0.0_f32;
+    let mut action_count = 0usize;
+    let mut overflowing = false;
+
+    for (item, width) in primary_commands.into_iter().zip(item_widths) {
+        let next_used = if visible_primary.is_empty() {
+            width
+        } else {
+            used_width + item_gap + width
+        };
+        let exceeds_count = max_visible_primary
+            .is_some_and(|max| !matches!(item, CommandBarItem::Separator) && action_count >= max);
+        let exceeds_width = budget.is_some_and(|b| !visible_primary.is_empty() && next_used > b);
+
+        if overflowing || exceeds_count || exceeds_width {
+            overflowing = true;
+            if !matches!(item, CommandBarItem::Separator) {
+                overflowed_primary.push(item);
+            }
+        } else {
+            if !matches!(item, CommandBarItem::Separator) {
+                action_count += 1;
+            }
+            used_width = next_used;
+            visible_primary.push(item);
+        }
+    }
+
+    // Trim trailing separator from the visible primary strip if the following items overflowed.
+    while matches!(visible_primary.last(), Some(CommandBarItem::Separator))
+        && !overflowed_primary.is_empty()
+    {
+        visible_primary.pop();
+    }
+
+    (visible_primary, overflowed_primary)
+}
+
+/// WinUI 3 `CommandBar` hosting primary toolbar commands (`DefaultLabelPosition::{Bottom, Right, Collapsed}`),
+/// custom [`AppBarElementContainer`] controls, dynamic width-measured overflow, and `is_open`
+/// label expansion + secondary `...` Acrylic popover.
 #[derive(IntoElement)]
 pub struct CommandBar {
     id: ElementId,
@@ -540,6 +838,7 @@ pub struct CommandBar {
     secondary_commands: Vec<CommandBarItem>,
     default_label_position: DefaultLabelPosition,
     max_visible_primary: Option<usize>,
+    is_dynamic_overflow_enabled: bool,
     overflow_open: Option<bool>,
     overflow_button_label: Option<SharedString>,
     disabled: bool,
@@ -549,7 +848,8 @@ pub struct CommandBar {
 }
 
 impl CommandBar {
-    /// Creates a new [`CommandBar`] with [`DefaultLabelPosition::Bottom`].
+    /// Creates a new [`CommandBar`] with [`DefaultLabelPosition::Bottom`] and dynamic overflow
+    /// enabled.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
@@ -558,6 +858,7 @@ impl CommandBar {
             secondary_commands: Vec::new(),
             default_label_position: DefaultLabelPosition::Bottom,
             max_visible_primary: None,
+            is_dynamic_overflow_enabled: true,
             overflow_open: None,
             overflow_button_label: None,
             disabled: false,
@@ -609,7 +910,20 @@ impl CommandBar {
         self
     }
 
-    /// Controls whether the `...` overflow popover is open. When omitted, managed internally.
+    /// Enables or disables responsive width-measured overflow calculation (default `true`).
+    pub fn is_dynamic_overflow_enabled(mut self, enabled: bool) -> Self {
+        self.is_dynamic_overflow_enabled = enabled;
+        self
+    }
+
+    /// Controls WinUI 3 `CommandBar.IsOpen`: when `true`, expands collapsed primary button labels
+    /// and reveals the secondary/overflow `...` menu. When omitted, managed internally.
+    pub fn is_open(mut self, open: bool) -> Self {
+        self.overflow_open = Some(open);
+        self
+    }
+
+    /// Controls whether the `...` overflow popover is open (equivalent to [`Self::is_open`]).
     pub fn overflow_open(mut self, open: bool) -> Self {
         self.overflow_open = Some(open);
         self
@@ -639,6 +953,15 @@ impl CommandBar {
         self
     }
 
+    /// Registers a callback invoked when `is_open` / the `...` overflow menu opens or closes.
+    pub fn on_is_open_change(
+        mut self,
+        callback: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_overflow_open_change = Some(Rc::new(callback));
+        self
+    }
+
     /// Registers a callback invoked when the `...` overflow menu opens or closes.
     pub fn on_overflow_open_change(
         mut self,
@@ -652,7 +975,9 @@ impl CommandBar {
 impl RenderOnce for CommandBar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = (*current_winui_theme(window, cx)).clone();
+        let strings = current_winui_strings(window, cx);
         let direction = theme.layout.direction;
+        let dense = theme.layout.density == Density::Compact;
         let card_bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &theme);
         let card_border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
         let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
@@ -663,21 +988,22 @@ impl RenderOnce for CommandBar {
             .clone()
             .unwrap_or_else(|| SharedString::from(format!("{}", self.id)));
 
-        let open_state = window.use_keyed_state(
-            ElementId::Name(format!("{}-cb-overflow", self.id).into()),
+        let cb_state = window.use_keyed_state(
+            ElementId::Name(format!("{}-cb-state", self.id).into()),
             cx,
-            |_, _| false,
+            |_, _| CommandBarState::default(),
         );
         let controlled = self.overflow_open.is_some();
-        let is_open = self.overflow_open.unwrap_or_else(|| *open_state.read(cx));
+        let snapshot = cb_state.read(cx).clone();
+        let is_open = self.overflow_open.unwrap_or(snapshot.open);
 
         let set_open: BoolSetter = {
-            let open_state = open_state.clone();
+            let cb_state = cb_state.clone();
             let on_change = self.on_overflow_open_change.clone();
             Rc::new(move |next, window, cx| {
                 if !controlled {
-                    open_state.update(cx, |s, cx| {
-                        *s = next;
+                    cb_state.update(cx, |s, cx| {
+                        s.open = next;
                         cx.notify();
                     });
                 }
@@ -688,31 +1014,38 @@ impl RenderOnce for CommandBar {
             })
         };
 
-        // Partition primary commands into visible vs. overflowed when max_visible_primary is set.
-        let mut visible_primary: Vec<CommandBarItem> = Vec::new();
-        let mut overflowed_primary: Vec<CommandBarItem> = Vec::new();
-        if let Some(max) = self.max_visible_primary {
-            let mut action_count = 0usize;
-            for item in self.primary_commands {
-                match item {
-                    CommandBarItem::Separator => {
-                        if action_count < max {
-                            visible_primary.push(CommandBarItem::Separator);
-                        }
-                    }
-                    other => {
-                        if action_count < max {
-                            visible_primary.push(other);
-                        } else {
-                            overflowed_primary.push(other);
-                        }
-                        action_count += 1;
-                    }
-                }
-            }
+        // WinUI 3 `IsOpen` expands collapsed primary command labels to `Bottom`.
+        let effective_label_position =
+            if is_open && self.default_label_position == DefaultLabelPosition::Collapsed {
+                DefaultLabelPosition::Bottom
+            } else {
+                self.default_label_position
+            };
+
+        let available_primary_width = if self.is_dynamic_overflow_enabled {
+            snapshot.measured_toolbar_width.map(|toolbar_w| {
+                let content_w = if self.content.is_some() {
+                    snapshot.measured_content_width.unwrap_or(0.0) + 8.0
+                } else {
+                    0.0
+                };
+                // Subtract horizontal padding (16px) + border (2px) + leading content.
+                (toolbar_w - 18.0 - content_w).max(0.0)
+            })
         } else {
-            visible_primary = self.primary_commands;
-        }
+            None
+        };
+
+        let (visible_primary, overflowed_primary) = partition_primary_commands(
+            self.primary_commands,
+            self.max_visible_primary,
+            available_primary_width,
+            !self.secondary_commands.is_empty(),
+            effective_label_position,
+            dense,
+            &strings,
+            cx,
+        );
 
         let mut overflow_items = overflowed_primary;
         if !overflow_items.is_empty() && !self.secondary_commands.is_empty() {
@@ -720,19 +1053,26 @@ impl RenderOnce for CommandBar {
         }
         overflow_items.extend(self.secondary_commands);
 
+        let show_more_button = !overflow_items.is_empty()
+            || (self.default_label_position == DefaultLabelPosition::Collapsed
+                && !visible_primary.is_empty());
+
         let mut primary_strip =
-            row_for_direction(div().items_center().gap(px(2.0)).flex_wrap(), direction);
+            row_for_direction(div().items_center().gap(px(2.0)).flex_shrink_0(), direction);
         for item in &visible_primary {
             primary_strip = primary_strip.child(render_primary_item(
                 &format!("{}", self.id),
                 &id_prefix,
                 item,
-                self.default_label_position,
+                effective_label_position,
                 self.disabled,
+                &strings,
+                window,
+                cx,
             ));
         }
 
-        let overflow_control = if !overflow_items.is_empty() {
+        let overflow_control = if show_more_button {
             let overflow_focus = window
                 .use_keyed_state(
                     ElementId::Name(format!("{}-overflow-focus", self.id).into()),
@@ -745,7 +1085,7 @@ impl RenderOnce for CommandBar {
             let colors = ControlColors::subtle(&theme, false, false, self.disabled);
             let btn_label = self
                 .overflow_button_label
-                .unwrap_or_else(|| SharedString::from(format!("{} more commands", self.id)));
+                .unwrap_or_else(|| SharedString::from(strings.more_actions.as_ref().to_owned()));
 
             let mut more_btn = apply_a11y(
                 div()
@@ -766,6 +1106,7 @@ impl RenderOnce for CommandBar {
             .flex()
             .items_center()
             .justify_center()
+            .flex_shrink_0()
             .child(Icon::new(IconName::MoreHorizontal).size(px(16.0)));
 
             if !self.disabled {
@@ -814,7 +1155,7 @@ impl RenderOnce for CommandBar {
             .anchor(logical_anchor(Anchor::TopRight, direction))
             .offset(px(4.0));
 
-            if is_open && !self.disabled {
+            if is_open && !self.disabled && !overflow_items.is_empty() {
                 let close_cb: WindowCallback = {
                     let set_open = set_open.clone();
                     Rc::new(move |window, cx| set_open(false, window, cx))
@@ -827,15 +1168,18 @@ impl RenderOnce for CommandBar {
                     &overflow_items,
                     self.disabled,
                     &theme,
+                    &strings,
                     direction,
                     Some(close_cb),
+                    window,
+                    cx,
                 );
                 let mut menu = apply_a11y(
                     div()
                         .id(ElementId::Name(format!("{}-overflow-menu", self.id).into()))
                         .test_support(),
                     Role::Menu,
-                    Some(SharedString::from("More commands")),
+                    Some(SharedString::from(strings.more_actions.as_ref().to_owned())),
                     None,
                     Some(SharedString::from(format!("{id_prefix}.overflow.menu"))),
                 )
@@ -862,9 +1206,30 @@ impl RenderOnce for CommandBar {
             None
         };
 
+        // Responsive width observer for dynamic primary overflow.
+        let state_measure = cb_state.clone();
+        let width_observer = canvas(
+            move |bounds, window, cx| {
+                let width = f32::from(bounds.size.width);
+                if width > 0.0 {
+                    let prev = state_measure.read(cx).measured_toolbar_width;
+                    if prev.is_none_or(|p| (p - width).abs() > 1.0) {
+                        state_measure.update(cx, |s, _| {
+                            s.measured_toolbar_width = Some(width);
+                        });
+                        window.request_animation_frame();
+                    }
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .inset_0();
+
         let mut toolbar = Toolbar::new(self.id)
             .axis(Axis::Horizontal)
             .disabled(self.disabled)
+            .relative()
             .w_full()
             .px(px(8.0))
             .py(px(4.0))
@@ -883,13 +1248,39 @@ impl RenderOnce for CommandBar {
             toolbar = toolbar.accessibility_id(a11y_id);
         }
 
-        let right_group = row_for_direction(div().items_center().gap(px(4.0)), direction)
-            .child(primary_strip)
-            .children(overflow_control);
+        let right_group =
+            row_for_direction(div().items_center().gap(px(4.0)).flex_shrink_0(), direction)
+                .child(primary_strip)
+                .children(overflow_control);
 
-        toolbar = row_for_direction(toolbar, direction);
+        toolbar = row_for_direction(toolbar, direction).child(width_observer);
         if let Some(content) = self.content {
-            toolbar = toolbar.child(div().flex_1().min_w_0().child(content));
+            let state_content_measure = cb_state;
+            let content_observer = canvas(
+                move |bounds, window, cx| {
+                    let width = f32::from(bounds.size.width);
+                    if width > 0.0 {
+                        let prev = state_content_measure.read(cx).measured_content_width;
+                        if prev.is_none_or(|p| (p - width).abs() > 1.0) {
+                            state_content_measure.update(cx, |s, _| {
+                                s.measured_content_width = Some(width);
+                            });
+                            window.request_animation_frame();
+                        }
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .inset_0();
+            toolbar = toolbar.child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .child(content_observer)
+                    .child(content),
+            );
         } else {
             toolbar = toolbar.child(div());
         }
@@ -1010,14 +1401,17 @@ impl CommandBarFlyout {
         self
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn render_flyout_surface(
         &self,
         theme: &WinUiTheme,
+        strings: &WinUiStrings,
         direction: Direction,
         expanded: bool,
         set_expanded: BoolSetter,
         close_cb: Option<WindowCallback>,
         window: &mut Window,
+        cx: &mut App,
     ) -> AnyElement {
         let divider = resolve_color_role(ColorRole::DividerStrokeDefault, theme);
         let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, theme);
@@ -1042,6 +1436,9 @@ impl CommandBarFlyout {
                 item,
                 DefaultLabelPosition::Collapsed,
                 self.disabled,
+                strings,
+                window,
+                cx,
             ));
         }
 
@@ -1052,7 +1449,7 @@ impl CommandBarFlyout {
                     .id(ElementId::Name(format!("{}-cbf-expand", self.id).into()))
                     .test_support(),
                 Role::Button,
-                Some(SharedString::from("See more options")),
+                Some(SharedString::from(strings.more_actions.as_ref().to_owned())),
                 None,
                 Some(SharedString::from(format!("{id_prefix}.expand"))),
             )
@@ -1128,8 +1525,11 @@ impl CommandBarFlyout {
                 &self.secondary_commands,
                 self.disabled,
                 theme,
+                strings,
                 direction,
                 close_cb.clone(),
+                window,
+                cx,
             );
             surface = surface
                 .child(div().w_full().h(px(1.0)).bg(divider))
@@ -1157,6 +1557,7 @@ impl CommandBarFlyout {
 impl RenderOnce for CommandBarFlyout {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = (*current_winui_theme(window, cx)).clone();
+        let strings = current_winui_strings(window, cx);
         let direction = theme.layout.direction;
 
         let expanded_state = window.use_keyed_state(
@@ -1191,17 +1592,28 @@ impl RenderOnce for CommandBarFlyout {
             if self.open {
                 let surface = self.render_flyout_surface(
                     &theme,
+                    &strings,
                     direction,
                     expanded,
                     set_expanded,
                     close_cb,
                     window,
+                    cx,
                 );
                 popup = popup.content(ThemeScope::inherit(surface, window, cx));
             }
             popup.into_any_element()
         } else if self.open {
-            self.render_flyout_surface(&theme, direction, expanded, set_expanded, close_cb, window)
+            self.render_flyout_surface(
+                &theme,
+                &strings,
+                direction,
+                expanded,
+                set_expanded,
+                close_cb,
+                window,
+                cx,
+            )
         } else {
             div().id(self.id).into_any_element()
         }
