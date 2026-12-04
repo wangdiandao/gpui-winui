@@ -16,8 +16,8 @@ use jiff::civil::Time;
 
 use super::helpers::{
     chrome_overlay, finish_a11y_disabled, format_time, from_12_hour, meridiem_label,
-    picker_action_bar, picker_looping_column, picker_trigger_colors, render_picker_header,
-    row_for_direction, to_12_hour, wrap_index,
+    picker_action_bar, picker_looping_column, picker_selector_column, picker_trigger_colors,
+    render_picker_header, row_for_direction, to_12_hour, wrap_index,
 };
 
 /// Clock display mode for a WinUI 3 [`TimePicker`].
@@ -531,18 +531,26 @@ impl RenderOnce for TimePicker {
 
                     if clock == ClockIdentifier::TwelveHour {
                         let (_, is_pm) = to_12_hour(pending.hour());
-                        let cur_lbl = meridiem_label(is_pm, &flyout_strings);
-                        let other_lbl = meridiem_label(!is_pm, &flyout_strings);
+                        let am_lbl = meridiem_label(false, &flyout_strings);
+                        let pm_lbl = meridiem_label(true, &flyout_strings);
+                        // WinUI TimePicker's AM/PM column is a bounded 2-item list (AM above PM,
+                        // `ShouldLoop="False"`): when AM is selected only PM sits below; when PM
+                        // is selected only AM sits above.
+                        let (prev_lbl, cur_lbl, next_lbl) = if is_pm {
+                            (Some(am_lbl), pm_lbl, None)
+                        } else {
+                            (None, am_lbl, Some(pm_lbl))
+                        };
                         let st_ampm = state_content.clone();
                         let ampm_prefix = a11y_id.as_ref().map(|p| format!("{p}.period"));
                         cols.push(div().w(px(1.0)).bg(divider_c).into_any_element());
-                        cols.push(picker_looping_column(
+                        cols.push(picker_selector_column(
                             (id.clone(), "col-period").into(),
                             &format!("{label} {}/{}", flyout_strings.am, flyout_strings.pm),
                             ampm_prefix.as_deref(),
-                            other_lbl.clone(),
+                            prev_lbl,
                             cur_lbl,
-                            other_lbl,
+                            next_lbl,
                             px(72.0),
                             &flyout_theme,
                             Some(period_focus_flyout.clone()),
@@ -550,10 +558,14 @@ impl RenderOnce for TimePicker {
                                 if delta != 0 {
                                     st_ampm.update(cx, |s, cx| {
                                         let (h12, cur_is_pm) = to_12_hour(s.pending.hour());
-                                        let next_h24 = from_12_hour(h12, !cur_is_pm);
-                                        s.pending = Time::new(next_h24, s.pending.minute(), 0, 0)
-                                            .expect("valid time");
-                                        cx.notify();
+                                        let next_is_pm = delta > 0;
+                                        if next_is_pm != cur_is_pm {
+                                            let next_h24 = from_12_hour(h12, next_is_pm);
+                                            s.pending =
+                                                Time::new(next_h24, s.pending.minute(), 0, 0)
+                                                    .expect("valid time");
+                                            cx.notify();
+                                        }
                                     });
                                     window.refresh();
                                 }

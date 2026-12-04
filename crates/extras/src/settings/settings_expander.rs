@@ -11,8 +11,9 @@ use gpui::{
 use gpui_base::{Collapsible, TestSupportExt as _};
 use gpui_winui_components::display::{Icon, TextBlock};
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, CornerRadiusRole, Density, EasingCurve, MotionDuration,
-    TypeRole, animate_with_status, current_winui_theme, resolve_color_role,
+    A11yDisabledExt as _, ColorRole, CornerRadiusRole, Density, EasingCurve,
+    FOCUS_STROKE_INNER_WIDTH, FOCUS_STROKE_OUTER_OFFSET, MotionDuration, TypeRole,
+    animate_with_status, current_winui_theme, resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
@@ -340,7 +341,7 @@ impl RenderOnce for SettingsExpander {
         )
         .aria_expanded(is_expanded)
         .relative()
-        .flex_1()
+        .w_full()
         .min_w_0()
         .min_h(header_min_h)
         .px(pad_x)
@@ -357,6 +358,7 @@ impl RenderOnce for SettingsExpander {
             let set_expand = set_expanded.clone();
             let set_collapse = set_expanded.clone();
             let set_key = set_expanded;
+            let key_focus = focus_handle.clone();
             header_trigger = header_trigger
                 .track_focus(&focus_handle)
                 .cursor_pointer()
@@ -378,7 +380,11 @@ impl RenderOnce for SettingsExpander {
                     set_collapse(false, window, cx);
                 })
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                    if is_activation_key(event.keystroke.key.as_str()) {
+                    // Only the header itself toggles; activation keys pressed on a focused
+                    // control inside the header content slot belong to that control.
+                    if key_focus.is_focused(window)
+                        && is_activation_key(event.keystroke.key.as_str())
+                    {
                         set_key(!is_expanded, window, cx);
                         cx.stop_propagation();
                     }
@@ -415,6 +421,8 @@ impl RenderOnce for SettingsExpander {
         header_trigger = header_trigger.child(leading);
 
         let chevron_box = div()
+            .id(ElementId::Name(format!("{}-chevron", self.id).into()))
+            .test_support()
             .size(px(28.0))
             .flex_shrink_0()
             .rounded(radius)
@@ -429,31 +437,37 @@ impl RenderOnce for SettingsExpander {
                     .with_transformation(Transformation::rotate(radians(chevron_angle))),
             );
 
-        // If header_content is present, place it beside the trigger so clicks on nested header controls
-        // don't accidentally toggle the expander, while the chevron stays inside the toggle region.
-        let header_row = if let Some(header_content) = self.header_content {
-            header_trigger = header_trigger.child(chevron_box);
-            if let Some(overlay) = focus_visual_overlay(focus_visible, radius, &theme) {
-                header_trigger = header_trigger.child(overlay);
-            }
-            let mut row = row_for_direction(
-                div().w_full().bg(card_bg).items_center().gap(px(8.0)),
-                direction,
+        // WinUI `SettingsExpander` header: `[icon] [header/description] … [content] [chevron]`.
+        // The whole header row is the expand toggle, so the trailing content sits between the
+        // text and the chevron (chevron at the far end). Pointer presses inside the content
+        // slot stop propagation so nested controls never toggle the expander.
+        if let Some(header_content) = self.header_content {
+            header_trigger = header_trigger.child(
+                div()
+                    .id(ElementId::Name(
+                        format!("{}-header-content", self.id).into(),
+                    ))
+                    .test_support()
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(|_, _, cx| cx.stop_propagation())
+                    .child(header_content),
             );
-            row = row
-                .child(header_trigger.a11y_disabled(self.disabled))
-                .child(div().flex_shrink_0().pr(pad_x).child(header_content));
-            row
-        } else {
-            header_trigger = header_trigger.child(chevron_box);
-            if let Some(overlay) = focus_visual_overlay(focus_visible, radius, &theme) {
-                header_trigger = header_trigger.child(overlay);
-            }
-            div()
-                .w_full()
-                .bg(card_bg)
-                .child(header_trigger.a11y_disabled(self.disabled))
-        };
+        }
+        header_trigger = header_trigger.child(chevron_box);
+        // FocusVisual paints outside its bounds; the card clips (`overflow_hidden`) for its
+        // rounded corners, so inset the overlay by the full stroke extent to keep the
+        // whole two-layer ring visible around the entire header.
+        if let Some(overlay) = focus_visual_overlay(focus_visible, radius, &theme) {
+            let extent = FOCUS_STROKE_OUTER_OFFSET + FOCUS_STROKE_INNER_WIDTH;
+            header_trigger = header_trigger.child(div().absolute().inset(extent).child(overlay));
+        }
+        let header_row = div()
+            .w_full()
+            .bg(card_bg)
+            .child(header_trigger.a11y_disabled(self.disabled));
 
         let nested_indent = px(if dense { 44.0 } else { 52.0 });
         let mut nested_stack = div().w_full().flex().flex_col();

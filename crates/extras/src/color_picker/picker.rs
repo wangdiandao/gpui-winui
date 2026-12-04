@@ -868,6 +868,17 @@ impl RenderOnce for ColorPicker {
         let preview_w = px(if compact { 32.0 } else { 40.0 });
         let track_h = px(if compact { 12.0 } else { 14.0 });
         let pad = px(if compact { 10.0 } else { 14.0 });
+        let border_w = px(if is_hc { 2.0 } else { 1.0 });
+        // WinUI sizes the sliders and the More row to the spectrum + preview column (~312–340
+        // epx overall) rather than stretching them across the host container. The column must
+        // still fit the widest details row (three or four 64px channel fields + 8px gaps).
+        let spectrum_row_w = if self.is_color_preview_visible {
+            spectrum_w + px(10.0) + preview_w
+        } else {
+            spectrum_w
+        };
+        let details_min_w = px(if alpha_enabled { 280.0 } else { 232.0 });
+        let content_w = spectrum_row_w.max(details_min_w);
 
         // 1. 2D Color Spectrum (continuous smooth GPU Box gradient or anti-aliased Ring wheel)
         let spectrum_focus = window
@@ -1173,23 +1184,46 @@ impl RenderOnce for ColorPicker {
                             gpui::rgb(0xFF00FF),
                             gpui::rgb(0xFF0000),
                         ];
-                        let seg_w = bounds.size.width / 6.0;
+                        // Six two-stop segments approximate the continuous hue ramp. Each segment
+                        // is snapped to whole device pixels and overlaps its right neighbour by
+                        // 1px so anti-aliased quad edges blend into the adjacent hue instead of
+                        // the card background (visible light seams otherwise). Only the outer
+                        // corners of the first/last segment are rounded so inner joins stay
+                        // square.
+                        let track_left = f32::from(bounds.origin.x);
+                        let track_right = track_left + f32::from(bounds.size.width);
+                        let seg_w = f32::from(bounds.size.width) / 6.0;
+                        let radius = track_h * 0.5;
                         for i in 0..6usize {
                             let (left_c, right_c) = if is_rtl {
                                 (stops[6 - i], stops[5 - i])
                             } else {
                                 (stops[i], stops[i + 1])
                             };
+                            let start = if i == 0 {
+                                track_left
+                            } else {
+                                (track_left + seg_w * (i as f32)).floor()
+                            };
+                            let end = if i == 5 {
+                                track_right
+                            } else {
+                                ((track_left + seg_w * ((i + 1) as f32)).ceil() + 1.0)
+                                    .min(track_right)
+                            };
                             let seg_bounds = Bounds::new(
-                                point(
-                                    bounds.origin.x + seg_w * (i as f32),
-                                    bounds.origin.y + px(3.0),
-                                ),
-                                size(seg_w + px(0.5), track_h),
+                                point(px(start), bounds.origin.y + px(3.0)),
+                                size(px((end - start).max(0.0)), track_h),
                             );
+                            let corners = Corners {
+                                top_left: if i == 0 { radius } else { px(0.0) },
+                                bottom_left: if i == 0 { radius } else { px(0.0) },
+                                top_right: if i == 5 { radius } else { px(0.0) },
+                                bottom_right: if i == 5 { radius } else { px(0.0) },
+                            };
                             window.paint_quad(quad(
                                 seg_bounds,
-                                Corners::all(if i == 0 || i == 5 { px(6.0) } else { px(0.0) }),
+                                corners,
                                 linear_gradient(
                                     90.0,
                                     linear_color_stop(left_c, 0.0),
@@ -1591,9 +1625,30 @@ impl RenderOnce for ColorPicker {
                 btn = btn.accessibility_id(aid);
             }
             if !disabled && self.is_more_expanded.is_none() {
-                let st_click = internal.clone();
-                let st_a11y = internal.clone();
-                let st_key = internal.clone();
+                // One shared state transition for pointer, keyboard and every UIA pattern:
+                // `aria_expanded` hides UIA Invoke, so desktop automation reaches this button
+                // through ExpandCollapse (Expand/Collapse) rather than Click, and gpui has no
+                // fallback for those actions.
+                let set_expanded = {
+                    let st = internal.clone();
+                    Rc::new(
+                        move |target: Option<bool>, window: &mut Window, cx: &mut App| {
+                            st.update(cx, |s, cx| {
+                                let next = target.unwrap_or(!s.more_expanded);
+                                if s.more_expanded != next {
+                                    s.more_expanded = next;
+                                    cx.notify();
+                                }
+                            });
+                            window.refresh();
+                        },
+                    )
+                };
+                let on_click = set_expanded.clone();
+                let on_a11y_click = set_expanded.clone();
+                let on_expand = set_expanded.clone();
+                let on_collapse = set_expanded.clone();
+                let on_key = set_expanded;
                 btn = btn
                     .track_focus(&more_focus)
                     .cursor_pointer()
@@ -1601,29 +1656,23 @@ impl RenderOnce for ColorPicker {
                     .active(move |s| s.bg(active_c.background))
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
-                        st_click.update(cx, |s, cx| {
-                            s.more_expanded = !s.more_expanded;
-                            cx.notify();
-                        });
-                        window.refresh();
+                        on_click(None, window, cx);
                     })
                     .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                        st_a11y.update(cx, |s, cx| {
-                            s.more_expanded = !s.more_expanded;
-                            cx.notify();
-                        });
-                        window.refresh();
+                        on_a11y_click(None, window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                        on_expand(Some(true), window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                        on_collapse(Some(false), window, cx);
                     })
                     .on_key_down(move |event: &KeyDownEvent, window, cx| {
                         if !event.keystroke.modifiers.modified()
                             && matches!(event.keystroke.key.as_str(), "enter" | "space")
                         {
                             cx.stop_propagation();
-                            st_key.update(cx, |s, cx| {
-                                s.more_expanded = !s.more_expanded;
-                                cx.notify();
-                            });
-                            window.refresh();
+                            on_key(None, window, cx);
                         }
                     });
             }
@@ -1812,9 +1861,10 @@ impl RenderOnce for ColorPicker {
             .role(Role::Group)
             .aria_label(label_prefix)
             .p(pad)
+            .w(content_w + pad * 2.0 + border_w * 2.0)
             .rounded(px(8.0))
             .bg(bg)
-            .border(px(if is_hc { 2.0 } else { 1.0 }))
+            .border(border_w)
             .border_color(border_color)
             .flex()
             .flex_col()
