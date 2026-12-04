@@ -355,3 +355,71 @@ fn materials_dark_theme_scope_resolves_dark_mica_and_mica_alt_colors(cx: &mut Te
     })
     .expect("verify Materials Dark ThemeScope Mica & MicaAlt colors");
 }
+
+#[gpui::test]
+fn design_icons_rtl_toggle_mirrors_font_icon_and_symbol_icon_previews(cx: &mut TestAppContext) {
+    cx.update(|cx| gpui_winui::init(WinUiTheme::light(), cx));
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(gallery_window_options(), cx, |window, cx| {
+                cx.new(|cx| GalleryShell::new(Some("design-icons"), window, cx))
+            })
+        })
+        .expect("open Icons Design Guidance page");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        // Default selection is IconName::Back (SegoeGlyph U+E72B, Symbol::Back).
+        // In LTR mode, neither FontIcon nor SymbolIcon mirrors.
+        let ltr_segoe = window
+            .find("design-icons-preview-segoe")
+            .label()
+            .expect("SegoeGlyph preview label")
+            .to_owned();
+        let ltr_symbol = window
+            .find("design-icons-preview-symbol")
+            .label()
+            .expect("SymbolIcon preview label")
+            .to_owned();
+        assert!(
+            ltr_segoe.contains("U+E72B") && ltr_segoe.contains("mirrored=false"),
+            "expected unmirrored U+E72B in LTR, got: {ltr_segoe}"
+        );
+        assert!(
+            ltr_symbol.contains("SymbolIcon Back") && ltr_symbol.contains("mirrored=false"),
+            "expected unmirrored Symbol::Back in LTR, got: {ltr_symbol}"
+        );
+
+        // Enable the RTL mirroring preview toggle.
+        window.click("design-icons-rtl-toggle", cx);
+        window.render_frame(cx);
+
+        // Both FontIcon (U+E72B Back -> U+E72A Forward) and SymbolIcon (Symbol::Back)
+        // must resolve inside the RTL ThemeScope and mirror.
+        let rtl_segoe = window
+            .find("design-icons-preview-segoe")
+            .label()
+            .expect("SegoeGlyph preview label after RTL toggle")
+            .to_owned();
+        let rtl_symbol = window
+            .find("design-icons-preview-symbol")
+            .label()
+            .expect("SymbolIcon preview label after RTL toggle")
+            .to_owned();
+        assert!(
+            rtl_segoe.contains("U+E72A")
+                && rtl_segoe.contains("dir=Rtl")
+                && rtl_segoe.contains("mirrored=true"),
+            "expected FontIcon U+E72B to mirror to U+E72A in RTL, got: {rtl_segoe}"
+        );
+        assert!(
+            rtl_symbol.contains("SymbolIcon Back")
+                && rtl_symbol.contains("dir=Rtl")
+                && rtl_symbol.contains("mirrored=true"),
+            "expected SymbolIcon::new(Symbol::Back) to mirror in RTL, got: {rtl_symbol}"
+        );
+    })
+    .expect("verify Icons page RTL mirroring for FontIcon and SymbolIcon");
+}

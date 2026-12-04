@@ -139,14 +139,24 @@ fn radio_button_unselected_ring_uses_control_strong_stroke_and_selects(cx: &mut 
             "Unselected RadioButton outer ring in Dark mode must use ControlStrongStrokeDefault"
         );
 
-        // Selecting the second option updates group state cleanly.
+        // Selecting the second option updates group state cleanly and exposes non-zero bounds.
+        let standalone = window.find("rb-unchecked");
+        assert_eq!(standalone.role(), Some(Role::RadioButton));
+        assert_eq!(standalone.label(), Some("Unchecked Radio"));
+        assert!(standalone.bounds().size.width > px(0.0));
+        assert!(standalone.bounds().size.height >= px(20.0));
+
         let item1 = child_id("rb-group", "item-1");
         assert_eq!(window.find(item1.clone()).role(), Some(Role::RadioButton));
         assert_eq!(window.find(item1.clone()).checked(), Some(false));
+        assert_eq!(window.find(item1.clone()).selected(), Some(false));
+        assert!(window.find(item1.clone()).bounds().size.width > px(0.0));
+        assert!(window.find(item1.clone()).bounds().size.height >= px(20.0));
         window.click(item1.clone(), cx);
         window.render_frame(cx);
         assert_eq!(harness.read(cx).selected, Some(1));
-        assert_eq!(window.find(item1).checked(), Some(true));
+        assert_eq!(window.find(item1.clone()).checked(), Some(true));
+        assert_eq!(window.find(item1).selected(), Some(true));
 
         // Light mode: unselected radio ring border also uses ControlStrongStrokeDefault.
         harness.update(cx, |this, cx| {
@@ -545,6 +555,7 @@ fn password_box_name_and_number_box_focus_semantics(cx: &mut TestAppContext) {
     struct InputA11yHarness {
         pw_default: Entity<TextBoxState>,
         pw_empty_label: Entity<TextBoxState>,
+        pw_explicit: Entity<TextBoxState>,
         nb_state: Entity<TextBoxState>,
     }
 
@@ -566,6 +577,12 @@ fn password_box_name_and_number_box_focus_semantics(cx: &mut TestAppContext) {
                         .header("Vault Passphrase"),
                 )
                 .child(
+                    PasswordBox::new("qa-pw-explicit", &self.pw_explicit)
+                        .header("Account Password")
+                        .accessibility_label("Account Password Box")
+                        .accessibility_id("gallery.text-inputs.password-peek"),
+                )
+                .child(
                     NumberBox::new("qa-nb", &self.nb_state)
                         .header("Quantity")
                         .accessibility_label("Quantity Spin"),
@@ -582,10 +599,16 @@ fn password_box_name_and_number_box_focus_semantics(cx: &mut TestAppContext) {
                         .default_value("secret")
                 });
                 let pw_empty_label = cx.new(|cx| TextBoxState::new(window, cx).masked(true));
+                let pw_explicit = cx.new(|cx| {
+                    TextBoxState::new(window, cx)
+                        .masked(true)
+                        .default_value("hunter2")
+                });
                 let nb_state = cx.new(|cx| TextBoxState::new(window, cx).default_value("12"));
                 cx.new(|_| InputA11yHarness {
                     pw_default,
                     pw_empty_label,
+                    pw_explicit,
                     nb_state,
                 })
             })
@@ -604,6 +627,11 @@ fn password_box_name_and_number_box_focus_semantics(cx: &mut TestAppContext) {
         assert_eq!(pw_hdr.role(), Some(Role::PasswordInput));
         assert_eq!(pw_hdr.label(), Some("Vault Passphrase"));
         assert_eq!(pw_hdr.value(), None);
+
+        let pw_exp = window.find("qa-pw-explicit");
+        assert_eq!(pw_exp.role(), Some(Role::PasswordInput));
+        assert_eq!(pw_exp.label(), Some("Account Password Box"));
+        assert_eq!(pw_exp.value(), None);
 
         let nb = window.find("qa-nb");
         assert_eq!(nb.role(), Some(Role::SpinButton));

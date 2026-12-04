@@ -3,15 +3,16 @@
 //! and WinUI 3 [`Symbol`] mappings.
 
 use gpui::{
-    AnyView, App, AppContext as _, ClipboardItem, Context, Entity, IntoElement, ParentElement as _,
-    Render, SharedString, Styled, Subscription, Window, div, px,
+    AnyView, App, AppContext as _, ClipboardItem, Context, Entity, InteractiveElement as _,
+    IntoElement, ParentElement as _, Render, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled, Subscription, Window, div, px,
 };
-use gpui_base::LogicalStyledExt as _;
+use gpui_base::{LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui::{
     Button, Card, ColorRole, Direction, Divider, FontIcon, Icon, IconCategory, IconName,
-    SelectorBar, SelectorBarItem, StackPanel, Surface, Symbol, SymbolIcon, TextBlock, TextBox,
-    TextBoxEvent, TextBoxState, ThemeScope, ToggleButton, ToggleSwitch, TypeRole, WrapPanel,
-    current_winui_theme, foundation::mono_text_style, resolve_color_role,
+    SegoeGlyph, SelectorBar, SelectorBarItem, StackPanel, Surface, Symbol, SymbolIcon, TextBlock,
+    TextBox, TextBoxEvent, TextBoxState, ThemeScope, ToggleButton, ToggleSwitch, TypeRole,
+    WrapPanel, current_winui_theme, foundation::mono_text_style, resolve_color_role,
 };
 
 use crate::{
@@ -76,6 +77,71 @@ pub fn filter_icons(query: &str, category: Option<IconCategory>) -> Vec<IconName
                 || glyph_matches
         })
         .collect()
+}
+
+/// Renders the `SegoeGlyph` preview inside the active [`ThemeScope`] so both the visual
+/// [`FontIcon`] and its headless test-support label reflect the live scoped [`Direction`].
+#[derive(IntoElement)]
+struct ScopedFontIconPreview {
+    glyph: char,
+    mirror_in_rtl: bool,
+}
+
+impl RenderOnce for ScopedFontIconPreview {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = current_winui_theme(window, cx).layout.direction;
+        let icon = FontIcon::new(self.glyph)
+            .size(px(20.0))
+            .mirror_in_rtl(self.mirror_in_rtl);
+        let resolved = icon.resolved_glyph(dir);
+        let resolved_hex = resolved
+            .chars()
+            .next()
+            .map(|ch| format!("U+{:04X}", ch as u32))
+            .unwrap_or_default();
+        let mirrored = icon.should_mirror_in(dir);
+
+        div()
+            .id("design-icons-preview-segoe")
+            .test_support()
+            .aria_label(format!(
+                "FontIcon {resolved_hex} · dir={dir:?} · mirrored={mirrored}"
+            ))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(icon)
+    }
+}
+
+/// Renders the WinUI [`SymbolIcon`] preview inside the active [`ThemeScope`] so both the visual
+/// [`SymbolIcon`] and its headless test-support label reflect the live scoped [`Direction`].
+#[derive(IntoElement)]
+struct ScopedSymbolIconPreview {
+    symbol: Symbol,
+    filled: bool,
+}
+
+impl RenderOnce for ScopedSymbolIconPreview {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let dir = current_winui_theme(window, cx).layout.direction;
+        let icon = SymbolIcon::new(self.symbol)
+            .filled(self.filled)
+            .size(px(20.0));
+        let mirrored = icon.should_mirror_in(dir);
+
+        div()
+            .id("design-icons-preview-symbol")
+            .test_support()
+            .aria_label(format!(
+                "SymbolIcon {:?} · dir={dir:?} · mirrored={mirrored}",
+                self.symbol
+            ))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(icon)
+    }
 }
 
 struct IconsGuidancePage {
@@ -237,21 +303,33 @@ impl Render for IconsGuidancePage {
                                             .spacing(px(4.0))
                                             .child(TextBlock::caption("SegoeGlyph"))
                                             .child(if let Some(glyph) = selected_glyph {
+                                                let mirrored_glyph = (preview_dir
+                                                    == Direction::Rtl
+                                                    && selected.default_mirror_in_rtl())
+                                                .then(|| SegoeGlyph::mirrored_rtl(glyph))
+                                                .flatten();
+                                                let codepoint_text =
+                                                    if let Some(mirrored) = mirrored_glyph {
+                                                        format!(
+                                                            "U+{:04X} → U+{:04X}",
+                                                            glyph as u32, mirrored as u32
+                                                        )
+                                                    } else {
+                                                        format!("U+{:04X}", glyph as u32)
+                                                    };
                                                 div()
                                                     .flex_row_dir(cx)
                                                     .items_center()
                                                     .gap(px(8.0))
                                                     .child(
-                                                        FontIcon::new(glyph)
-                                                            .size(px(20.0))
-                                                            .mirror_in_rtl(
-                                                                selected.default_mirror_in_rtl(),
-                                                            ),
+                                                        ThemeScope::new(ScopedFontIconPreview {
+                                                            glyph,
+                                                            mirror_in_rtl: selected
+                                                                .default_mirror_in_rtl(),
+                                                        })
+                                                        .direction(preview_dir),
                                                     )
-                                                    .child(TextBlock::body_strong(format!(
-                                                        "U+{:04X}",
-                                                        glyph as u32
-                                                    )))
+                                                    .child(TextBlock::body_strong(codepoint_text))
                                                     .into_any_element()
                                             } else {
                                                 TextBlock::caption("SVG only").into_any_element()
@@ -269,9 +347,11 @@ impl Render for IconsGuidancePage {
                                                     .items_center()
                                                     .gap(px(8.0))
                                                     .child(
-                                                        SymbolIcon::new(sym)
-                                                            .filled(self.filled)
-                                                            .size(px(20.0)),
+                                                        ThemeScope::new(ScopedSymbolIconPreview {
+                                                            symbol: sym,
+                                                            filled: self.filled,
+                                                        })
+                                                        .direction(preview_dir),
                                                     )
                                                     .child(TextBlock::body_strong(format!(
                                                         "Symbol::{sym:?}"
