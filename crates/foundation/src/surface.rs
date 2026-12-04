@@ -9,7 +9,7 @@ use gpui_winui_theme::{
     MaterialContext, MaterialFallback, ThemeMode, WinUiTheme,
 };
 
-use crate::root::{default_material_context, window_material_context};
+use crate::root::window_material_context;
 
 /// Cubic Bézier tangent factor `4/3 * (sqrt(2) - 1)` for quarter-circle arcs.
 const CIRCLE_KAPPA: f32 = 0.552_284_8;
@@ -1029,6 +1029,17 @@ impl MaterialSurface {
         }
     }
 
+    /// Resolves a sub-element Acrylic context that uses WinUI 3's opaque fallback fill because
+    /// GPUI sub-elements do not receive per-element GPU/DWM backdrop blur, preventing underlying
+    /// controls from bleeding through transient popup surfaces.
+    fn sub_element_acrylic_context(window: &Window) -> MaterialContext {
+        MaterialContext {
+            active_window: window.is_window_active(),
+            transparency_enabled: false,
+            native_backdrop_supported: false,
+        }
+    }
+
     /// Applies Acrylic chrome for `kind` (`AcrylicKind::Desktop` or `AcrylicKind::InApp`)
     /// with `SurfaceStrokeFlyout`, `OverlayCornerRadius`, and `ElevationLevel::Flyout` shadow.
     pub fn acrylic<E: Styled>(
@@ -1037,7 +1048,7 @@ impl MaterialSurface {
         theme: &WinUiTheme,
         window: &Window,
     ) -> E {
-        let context = default_material_context(window.is_window_active());
+        let context = Self::sub_element_acrylic_context(window);
         let resolved = Backdrop::resolve_acrylic(kind, theme, context);
         let mut element = element
             .bg(resolved.fill)
@@ -1057,7 +1068,7 @@ impl MaterialSurface {
         theme: &WinUiTheme,
         window: &Window,
     ) -> E {
-        let context = default_material_context(window.is_window_active());
+        let context = Self::sub_element_acrylic_context(window);
         let resolved = Backdrop::resolve_acrylic_base(kind, theme, context);
         let mut element = element
             .bg(resolved.fill)

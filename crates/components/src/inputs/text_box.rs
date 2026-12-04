@@ -1,22 +1,26 @@
 use gpui::{
     AnyElement, App, ElementId, Entity, FocusHandle, Focusable as _, InteractiveElement,
     IntoElement, MouseButton, ParentElement, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, div, px,
+    StatefulInteractiveElement as _, Styled, TextAlign, Window, div, px,
 };
 use gpui_base::{
     RoleOverride,
     input::{InputAccessibility, InputBase, InputState, TextareaState},
 };
 use gpui_winui_foundation::{
-    ColorRole, TypeRole, current_winui_strings, current_winui_theme, resolve_color_role, text_style,
+    ColorRole, Direction, TypeRole, current_winui_strings, current_winui_theme, resolve_color_role,
+    text_style,
 };
 use gpui_winui_icons::IconName;
 
-use crate::inputs::chrome::{
-    animated_text_control_border, apply_logical_row, derived_child_a11y_id, derived_child_label,
-    inline_icon_button, input_corner_radius, input_min_height, input_min_width,
-    input_shell_padding, input_slot_gap, input_surface_fills, text_control_border_overlay,
-    wrap_field_chrome,
+use crate::{
+    inputs::chrome::{
+        animated_text_control_border, apply_logical_row, derived_child_a11y_id,
+        derived_child_label, inline_icon_button, input_corner_radius, input_min_height,
+        input_min_width, input_shell_padding, input_slot_gap, input_surface_fills,
+        text_control_border_overlay, wrap_field_chrome,
+    },
+    popup_scope::take_pending_nav_search_focus,
 };
 
 enum TextBoxBacking {
@@ -189,6 +193,18 @@ impl RenderOnce for TextBox {
             Role::TextInput
         };
 
+        let is_rtl = theme.layout.direction == Direction::Rtl;
+        if !disabled && take_pending_nav_search_focus() {
+            match &self.backing {
+                TextBoxBacking::SingleLine(state) => {
+                    state.update(cx, |s, cx| s.focus(window, cx));
+                }
+                TextBoxBacking::MultiLine(state) => {
+                    state.update(cx, |s, cx| s.focus(window, cx));
+                }
+            }
+        }
+
         let (entity_id, is_focused, current_value, inner_editor) = match &self.backing {
             TextBoxBacking::SingleLine(state) => {
                 let placeholder_sync = self.placeholder.clone();
@@ -201,6 +217,14 @@ impl RenderOnce for TextBox {
                 state.update(cx, |s, cx| {
                     s.set_disabled(disabled, cx);
                     s.set_readonly(read_only, cx);
+                    s.set_text_align(
+                        if is_rtl {
+                            TextAlign::Right
+                        } else {
+                            TextAlign::Left
+                        },
+                        cx,
+                    );
                     if let Some(ref ph) = placeholder_sync
                         && s.presentation().placeholder() != ph
                     {
@@ -395,9 +419,12 @@ impl RenderOnce for TextBox {
             frame = frame.child(div().flex_shrink_0().flex().items_center().child(leading));
         }
 
-        let editor_wrap = text_style(div().flex_1().min_w_0(), TypeRole::Body, window, cx)
+        let mut editor_wrap = text_style(div().flex_1().min_w_0(), TypeRole::Body, window, cx)
             .text_color(text_color)
             .child(inner_editor);
+        if is_rtl {
+            editor_wrap = editor_wrap.text_right();
+        }
         frame = frame.child(editor_wrap);
 
         if let Some(clear) = clear_button {

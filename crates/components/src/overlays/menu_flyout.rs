@@ -1334,12 +1334,49 @@ impl RenderOnce for MenuFlyout {
         let controlled_open = self.open;
         let effective_open = controlled_open.unwrap_or_else(|| *open_state.read(cx));
 
+        let popup_owner = ElementId::NamedChild(self.id.clone().into(), "transient-popup".into());
+        let dismiss_self: crate::popup_scope::PopupDismissCallback = Rc::new({
+            let open_state = open_state.clone();
+            let nav_clear = nav_state.clone();
+            let on_open_change = self.on_open_change.clone();
+            let popup_owner = popup_owner.clone();
+            move |window, cx| {
+                crate::popup_scope::clear_active_transient_popup(&popup_owner, window, cx);
+                nav_clear.update(cx, |state, _| state.clear());
+                let was_open = controlled_open.unwrap_or_else(|| *open_state.read(cx));
+                if controlled_open.is_none() {
+                    open_state.update(cx, |open, _| *open = false);
+                }
+                if was_open && let Some(cb) = &on_open_change {
+                    cb(false, window, cx);
+                }
+                window.refresh();
+            }
+        });
+        crate::popup_scope::sync_active_transient_popup(
+            popup_owner.clone(),
+            effective_open,
+            dismiss_self.clone(),
+            window,
+            cx,
+        );
+
         let set_open: OpenChangeCallback = Rc::new({
             let open_state = open_state.clone();
             let nav_clear = nav_state.clone();
             let on_open_change = self.on_open_change;
+            let popup_owner = popup_owner.clone();
+            let dismiss_self = dismiss_self.clone();
             move |next_open, window, cx| {
-                if !next_open {
+                if next_open {
+                    crate::popup_scope::register_active_transient_popup(
+                        popup_owner.clone(),
+                        dismiss_self.clone(),
+                        window,
+                        cx,
+                    );
+                } else {
+                    crate::popup_scope::clear_active_transient_popup(&popup_owner, window, cx);
                     nav_clear.update(cx, |state, _| state.clear());
                 }
                 if controlled_open.is_none() {
@@ -1373,7 +1410,12 @@ impl RenderOnce for MenuFlyout {
             .open(effective_open)
             .overlay_closable(true)
             .track_focus(&menu_focus)
-            .trigger_with(move |is_open, window, cx| trigger(is_open, trigger_set_open, window, cx))
+            .trigger_with(move |is_open, window, cx| {
+                let scope_open = trigger_set_open.clone();
+                let child = trigger(is_open, trigger_set_open, window, cx);
+                crate::popup_scope::FlyoutTriggerScope::new(is_open, scope_open, child)
+                    .into_any_element()
+            })
             .on_open_change(move |open, window, cx| {
                 popover_set_open(*open, window, cx);
             });

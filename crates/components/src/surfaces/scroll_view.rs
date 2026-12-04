@@ -482,8 +482,10 @@ impl RenderOnce for ScrollView {
             .track_focus(&focus_handle.tab_stop(self.zoom_mode == ZoomMode::Enabled));
 
         viewport = match self.content_orientation {
-            ScrollingContentOrientation::Vertical => viewport.overflow_y_scroll(),
-            ScrollingContentOrientation::Horizontal => viewport.overflow_x_scroll(),
+            ScrollingContentOrientation::Vertical => viewport.overflow_hidden().overflow_y_scroll(),
+            ScrollingContentOrientation::Horizontal => {
+                viewport.overflow_hidden().overflow_x_scroll()
+            }
             ScrollingContentOrientation::Both => viewport.overflow_scroll(),
             ScrollingContentOrientation::None => viewport.overflow_hidden(),
         };
@@ -608,10 +610,11 @@ impl RenderOnce for ScrollView {
 
         let mut host = div()
             .relative()
+            .size_full()
             .min_w_0()
             .min_h_0()
-            .overflow_hidden()
             .refine_style(&self.style)
+            .overflow_hidden()
             .child(viewport.child(content_box));
 
         let show_vertical = matches!(

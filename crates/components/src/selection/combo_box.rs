@@ -5,7 +5,8 @@ use std::rc::Rc;
 use gpui::{
     AccessibleAction, Anchor, App, Corners, ElementId, Entity, FocusHandle, Focusable as _,
     InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, TextAlign, Window,
+    div, px,
 };
 use gpui_base::{
     Popup, TestSupportExt as _,
@@ -26,6 +27,10 @@ use crate::{
         overlay_radius, paint_control_chrome, record_interaction, resolve_focus_handle,
     },
     display::Icon,
+    popup_scope::{
+        PopupDismissCallback, clear_active_transient_popup, register_active_transient_popup,
+        sync_active_transient_popup,
+    },
 };
 
 type ComboSelectHandler = Rc<dyn Fn(usize, &ComboBoxItem, &mut Window, &mut App)>;
@@ -304,6 +309,14 @@ impl RenderOnce for ComboBox {
                 .map(|id| SharedString::from(format!("{id}.input")));
             input.update(cx, |state, cx| {
                 state.set_disabled(self.disabled, cx);
+                state.set_text_align(
+                    if is_rtl {
+                        TextAlign::Right
+                    } else {
+                        TextAlign::Left
+                    },
+                    cx,
+                );
                 state.set_accessibility(
                     InputAccessibility::new(Some(Role::TextInput))
                         .with_label(a11y_label)
@@ -359,12 +372,50 @@ impl RenderOnce for ComboBox {
             selected_label.clone().unwrap_or_default()
         };
 
+        let popup_owner = ElementId::NamedChild(self.id.clone().into(), "transient-popup".into());
+        let dismiss_self: PopupDismissCallback = Rc::new({
+            let runtime = runtime.clone();
+            let on_open_change = self.on_open_change.clone();
+            let popup_owner = popup_owner.clone();
+            move |window, cx| {
+                clear_active_transient_popup(&popup_owner, window, cx);
+                if controlled_open.is_none() {
+                    runtime.update(cx, |r, _| {
+                        r.uncontrolled_open = false;
+                    });
+                }
+                if let Some(cb) = &on_open_change {
+                    cb(false, window, cx);
+                }
+                window.refresh();
+            }
+        });
+        sync_active_transient_popup(
+            popup_owner.clone(),
+            is_open,
+            dismiss_self.clone(),
+            window,
+            cx,
+        );
+
         let set_open: ComboSetOpenFn = Rc::new({
             let runtime = runtime.clone();
             let on_open_change = self.on_open_change.clone();
             let restore_focus = trigger_focus.clone();
             let selected = self.selected_index;
+            let popup_owner = popup_owner.clone();
+            let dismiss_self = dismiss_self.clone();
             move |next_open, restore, window, cx| {
+                if next_open {
+                    register_active_transient_popup(
+                        popup_owner.clone(),
+                        dismiss_self.clone(),
+                        window,
+                        cx,
+                    );
+                } else {
+                    clear_active_transient_popup(&popup_owner, window, cx);
+                }
                 if controlled_open.is_none() {
                     runtime.update(cx, |r, _| {
                         r.uncontrolled_open = next_open;
@@ -738,14 +789,15 @@ impl RenderOnce for ComboBox {
                         .map(|prefix| SharedString::from(format!("{prefix}.option-{ix}")))
                 });
 
-                // Omit `aria_selected` so `accesskit_consumer::is_invocable()` exposes
-                // Windows UIA `InvokePattern` on `Role::ListBoxOption`, allowing headless
-                // `Invoke()` / `agent-desktop click` to commit selection reliably.
+                // Expose `aria_selected(is_selected)` alongside `AccessibleAction::Click` so
+                // Windows UIA exposes `SelectionItemPattern` (`states: ["selected"]` on the active
+                // option and `Select()` -> `AccessibleAction::Click` to commit selection).
                 let mut row = div()
                     .id(option_id)
                     .test_support()
                     .role(Role::ListBoxOption)
                     .aria_label(item.label.clone())
+                    .aria_selected(is_selected)
                     .relative()
                     .flex()
                     .items_center()

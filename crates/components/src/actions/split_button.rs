@@ -25,6 +25,10 @@ use crate::{
         record_interaction, resolve_focus_handle,
     },
     display::Icon,
+    popup_scope::{
+        FlyoutDismissScope, PopupDismissCallback, clear_active_transient_popup,
+        register_active_transient_popup, sync_active_transient_popup,
+    },
 };
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -626,10 +630,47 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
             .map(|id| SharedString::from(format!("{id}.flyout")))
     });
 
+    let popup_owner = ElementId::NamedChild(cfg.id.clone().into(), "transient-popup".into());
+    let dismiss_self: PopupDismissCallback = Rc::new({
+        let open_state = open_state.clone();
+        let on_open_change = cfg.on_open_change.clone();
+        let popup_owner = popup_owner.clone();
+        move |window, cx| {
+            clear_active_transient_popup(&popup_owner, window, cx);
+            let was_open = controlled_open.unwrap_or_else(|| *open_state.read(cx));
+            if controlled_open.is_none() {
+                open_state.update(cx, |open, _| *open = false);
+            }
+            if was_open && let Some(cb) = &on_open_change {
+                cb(false, window, cx);
+            }
+            window.refresh();
+        }
+    });
+    sync_active_transient_popup(
+        popup_owner.clone(),
+        effective_open,
+        dismiss_self.clone(),
+        window,
+        cx,
+    );
+
     let set_open: OpenChangeHandler = Rc::new({
         let open_state = open_state.clone();
         let on_open_change = cfg.on_open_change;
+        let popup_owner = popup_owner.clone();
+        let dismiss_self = dismiss_self.clone();
         move |next_open, window, cx| {
+            if next_open {
+                register_active_transient_popup(
+                    popup_owner.clone(),
+                    dismiss_self.clone(),
+                    window,
+                    cx,
+                );
+            } else {
+                clear_active_transient_popup(&popup_owner, window, cx);
+            }
             if controlled_open.is_none() {
                 open_state.update(cx, |open, _| *open = next_open);
             }
@@ -866,7 +907,11 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
         if let Some(flyout) = cfg.flyout {
             popover = popover.content(move |state, window, cx| {
                 let theme = current_winui_theme(window, cx);
-                let body = flyout(state, window, cx);
+                let popover_entity = cx.entity().downgrade();
+                let dismiss_item: PopupDismissCallback = Rc::new(move |window, cx| {
+                    let _ = popover_entity.update(cx, |pop, cx| pop.dismiss(window, cx));
+                });
+                let body = FlyoutDismissScope::new(dismiss_item, flyout(state, window, cx));
                 let surface = MaterialSurface::flyout(
                     div()
                         .min_w(px(160.0))

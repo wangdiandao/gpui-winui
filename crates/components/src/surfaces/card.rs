@@ -27,7 +27,7 @@ pub struct Card {
     corner_radius: CornerRadiusRole,
     padding: Option<Pixels>,
     solid: bool,
-    selected: bool,
+    selected: Option<bool>,
     disabled: bool,
     accessibility_label: Option<SharedString>,
     accessibility_id: Option<SharedString>,
@@ -49,7 +49,7 @@ impl Card {
             corner_radius: Self::DEFAULT_CORNER_RADIUS,
             padding: Some(px(16.0)),
             solid: false,
-            selected: false,
+            selected: None,
             disabled: false,
             accessibility_label: None,
             accessibility_id: None,
@@ -92,9 +92,13 @@ impl Card {
         self
     }
 
-    /// Marks an interactive card as selected (`aria_selected` + accent border highlight).
+    /// Marks an interactive card as selectable and sets its selected state
+    /// (`aria_selected` + `aria_toggled` + accent border highlight).
+    ///
+    /// Omit this method on action/navigation cards so they expose standard `Role::Button`
+    /// (`InvokePattern`) semantics without toggle state.
     pub fn selected(mut self, selected: bool) -> Self {
-        self.selected = selected;
+        self.selected = Some(selected);
         self
     }
 
@@ -161,10 +165,11 @@ impl RenderOnce for Card {
             },
             &theme,
         );
+        let is_selected = self.selected.unwrap_or(false);
         let bg = resolve_color_role(
             if self.disabled {
                 ColorRole::ControlFillDisabled
-            } else if self.selected {
+            } else if is_selected {
                 ColorRole::CardBackgroundFillSecondary
             } else if self.solid {
                 ColorRole::CardBackgroundFillDefaultSolid
@@ -174,7 +179,7 @@ impl RenderOnce for Card {
             &theme,
         );
         let stroke = resolve_color_role(
-            if self.selected && !self.disabled {
+            if is_selected && !self.disabled {
                 ColorRole::AccentFillDefault
             } else if self.solid {
                 ColorRole::CardStrokeDefaultSolid
@@ -231,7 +236,7 @@ impl RenderOnce for Card {
             .text_color(fg)
             .rounded(radius);
 
-        if self.selected {
+        if is_selected {
             el = el.border_2().border_color(stroke);
         } else {
             el = el.border_1().border_color(stroke);
@@ -245,14 +250,14 @@ impl RenderOnce for Card {
         }
 
         if is_clickable {
-            el = el
-                .role(Role::Button)
-                .aria_selected(self.selected)
-                .aria_toggled(if self.selected {
+            el = el.role(Role::Button);
+            if let Some(sel) = self.selected {
+                el = el.aria_selected(sel).aria_toggled(if sel {
                     Toggled::True
                 } else {
                     Toggled::False
                 });
+            }
             if !self.disabled {
                 el = el.track_focus(&focus_handle);
             }
@@ -288,7 +293,7 @@ impl RenderOnce for Card {
                 });
         }
 
-        if is_clickable && !self.selected {
+        if is_clickable && !is_selected {
             el = el.child(
                 canvas(
                     |bounds, _, _| bounds,

@@ -1033,7 +1033,7 @@ fn grid_splitter_pointer_drag_keyboard_double_click_disabled_and_rtl(cx: &mut Te
 
         // Accessibility role, label, disabled state
         let vert = window.find("gs-vert");
-        assert_eq!(vert.role(), Some(Role::Splitter));
+        assert_eq!(vert.role(), Some(Role::Slider));
         assert_eq!(vert.label(), Some("Column Splitter"));
         assert_eq!(window.find("gs-disabled").disabled(), Some(true));
 

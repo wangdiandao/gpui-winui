@@ -9,14 +9,14 @@ use gpui::{
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_foundation::{
-    ColorRole, Direction, ElevationBorder, ElevationBorderRole, FocusVisual, InteractionSource,
-    MotionSpec, TypeRole, animate, current_winui_theme, resolve_color_role, text_style,
+    ColorRole, Direction, FocusVisual, InteractionSource, MotionSpec, ThemeMode, TypeRole, animate,
+    current_winui_theme, resolve_color_role, text_style,
 };
 
 use crate::chrome::{
     PointerState, attach_pointer_tracking, control_corners, control_radius, fast_motion_spec,
-    faster_motion_spec, interaction_state, is_keyboard_focus_visible, lerp_elevation_border,
-    lerp_hsla, paint_control_chrome, pill_corners, record_interaction, resolve_focus_handle,
+    faster_motion_spec, interaction_state, is_keyboard_focus_visible, lerp_hsla,
+    paint_control_chrome, record_interaction, resolve_focus_handle,
 };
 
 type RadioChangeHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
@@ -192,15 +192,17 @@ impl RenderOnce for RadioButton {
             cx,
         );
 
-        let (outer_bg, dot_color) = if self.disabled {
+        let (outer_bg, outer_border, dot_color) = if self.disabled {
             if self.checked {
                 (
+                    resolve_color_role(ColorRole::AccentFillDisabled, &theme),
                     resolve_color_role(ColorRole::AccentFillDisabled, &theme),
                     resolve_color_role(ColorRole::TextOnAccentFillDisabled, &theme),
                 )
             } else {
                 (
                     resolve_color_role(ColorRole::ControlAltFillDisabled, &theme),
+                    resolve_color_role(ColorRole::ControlStrongStrokeDisabled, &theme),
                     resolve_color_role(ColorRole::TextFillDisabled, &theme),
                 )
             }
@@ -214,6 +216,8 @@ impl RenderOnce for RadioButton {
                 resolve_color_role(ColorRole::ControlAltFillQuarternary, &theme),
                 press_t,
             );
+            let unchecked_border =
+                resolve_color_role(ColorRole::ControlStrongStrokeDefault, &theme);
             let checked_bg = lerp_hsla(
                 lerp_hsla(
                     resolve_color_role(ColorRole::AccentFillDefault, &theme),
@@ -223,19 +227,15 @@ impl RenderOnce for RadioButton {
                 resolve_color_role(ColorRole::AccentFillTertiary, &theme),
                 press_t,
             );
+            let checked_border = if theme.mode() == ThemeMode::HighContrast {
+                resolve_color_role(ColorRole::ControlStrokeOnAccentDefault, &theme)
+            } else {
+                checked_bg
+            };
             (
                 lerp_hsla(unchecked_bg, checked_bg, checked_t),
+                lerp_hsla(unchecked_border, checked_border, checked_t),
                 resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme),
-            )
-        };
-
-        let circle_border = if self.disabled {
-            ElevationBorder::resolve(ElevationBorderRole::Circle, &theme, true)
-        } else {
-            lerp_elevation_border(
-                ElevationBorder::resolve(ElevationBorderRole::Circle, &theme, false),
-                ElevationBorder::resolve(ElevationBorderRole::Circle, &theme, true),
-                press_t,
             )
         };
 
@@ -260,7 +260,9 @@ impl RenderOnce for RadioButton {
             .flex_shrink_0()
             .size(px(radio_size))
             .rounded_full()
-            .bg(outer_bg);
+            .bg(outer_bg)
+            .border_1()
+            .border_color(outer_border);
 
         if dot_size > 0.25 {
             circle = circle.child(
@@ -272,11 +274,6 @@ impl RenderOnce for RadioButton {
                     .bg(dot_color),
             );
         }
-        circle = circle.child(paint_control_chrome(
-            Some(circle_border),
-            pill_corners(),
-            None,
-        ));
 
         let focus_visual = focus_visible.then(|| FocusVisual::from_theme(&theme));
         let a11y_label = self.accessibility_label.or_else(|| self.label.clone());
@@ -314,18 +311,23 @@ impl RenderOnce for RadioButton {
         if let Some(a11y_id) = self.accessibility_id {
             radio = radio.accessibility_id(a11y_id);
         }
+        let a11y_change = self.on_change.clone();
         if let Some(on_change) = self.on_change {
-            let a11y_change = on_change.clone();
             radio = radio.on_change(move |checked, ev, window, cx| {
                 on_change(checked, ev, window, cx);
             });
-            if !self.disabled && !self.checked {
-                radio = radio.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+        }
+        if !self.disabled {
+            let was_checked = self.checked;
+            let a11y_focus = focus_handle.clone();
+            radio = radio.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                a11y_focus.focus(window, cx);
+                if !was_checked && let Some(on_change) = &a11y_change {
                     let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
-                    a11y_change(true, &ev, window, cx);
-                    window.refresh();
-                });
-            }
+                    on_change(true, &ev, window, cx);
+                }
+                window.refresh();
+            });
         }
 
         radio = attach_pointer_tracking(radio, pointer_state, self.disabled);
@@ -501,7 +503,9 @@ impl RenderOnce for RadioButtons {
         } else {
             Axis::Vertical
         };
-        let mut group = gpui_base::RadioGroup::new((self.id.clone(), "group")).axis(axis);
+        let mut group = gpui_base::RadioGroup::new((self.id.clone(), "group"))
+            .axis(axis)
+            .aria_size_of_set(total);
         if let Some(label) = self.accessibility_label.or_else(|| self.header.clone()) {
             group = group.aria_label(label);
         }

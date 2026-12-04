@@ -1,11 +1,11 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, Corners, CursorStyle, ElementId, FocusHandle, InteractiveElement as _,
-    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement as _, Pixels, RenderOnce, Role, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, canvas, div, point, px,
-    relative,
+    AccessibleAction, App, Bounds, Corners, CursorStyle, ElementId, FocusHandle,
+    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, RenderOnce, Role, ScrollHandle,
+    SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Window, canvas, div,
+    point, px, relative,
 };
 use gpui_base::{StyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
@@ -347,7 +347,31 @@ impl RenderOnce for AnnotatedScrollBar {
             let item_label = item.content.clone();
             let click_handle = scroll_handle.clone();
             let click_cb = on_scroll.clone();
+            let a11y_handle = scroll_handle.clone();
+            let a11y_cb = on_scroll.clone();
+            let key_handle = scroll_handle.clone();
+            let key_cb = on_scroll.clone();
             let hover_state = rail_state.clone();
+            let btn_focus = window
+                .use_keyed_state(
+                    (
+                        self.id.clone(),
+                        format!("winui-annotated-label-focus-{idx}"),
+                    ),
+                    cx,
+                    |_, cx| cx.focus_handle(),
+                )
+                .read(cx)
+                .clone();
+            let btn_focus_visible =
+                btn_focus.is_focused(window) && window.last_input_was_keyboard();
+            let btn_focus_visual = btn_focus_visible.then(|| FocusVisual::from_theme(&theme));
+            let btn_a11y_id = match self.accessibility_id.as_ref() {
+                Some(base) => SharedString::from(format!("{base}.label-{idx}")),
+                None => SharedString::from(format!("{}.label-{idx}", self.id)),
+            };
+            let btn_focus_a11y = btn_focus.clone();
+            let btn_focus_click = btn_focus.clone();
             let label_ratio = if max_offset > f32::EPSILON {
                 (target_offset / max_offset).clamp(0.0, 1.0)
             } else if labels_rc.len() > 1 {
@@ -356,11 +380,14 @@ impl RenderOnce for AnnotatedScrollBar {
                 0.0
             };
 
-            let label_btn = div()
+            let mut label_btn = div()
                 .id((self.id.clone(), format!("label-{idx}")))
                 .test_support()
+                .relative()
                 .role(Role::Button)
                 .aria_label(item_label.clone())
+                .accessibility_id(btn_a11y_id)
+                .track_focus(&btn_focus.tab_stop(true))
                 .cursor(CursorStyle::PointingHand)
                 .rounded(control_radius)
                 .px(px(4.0))
@@ -377,8 +404,12 @@ impl RenderOnce for AnnotatedScrollBar {
                         window.refresh();
                     }
                 })
-                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                .on_mouse_down(MouseButton::Left, |_, _, cx| {
                     cx.stop_propagation();
+                })
+                .on_click(move |_, window, cx| {
+                    cx.stop_propagation();
+                    btn_focus_click.focus(window, cx);
                     dispatch_scroll_request(
                         target_offset,
                         max_offset,
@@ -388,11 +419,50 @@ impl RenderOnce for AnnotatedScrollBar {
                         cx,
                     );
                 })
+                .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        cx.stop_propagation();
+                        dispatch_scroll_request(
+                            target_offset,
+                            max_offset,
+                            key_handle.as_ref(),
+                            key_cb.as_ref(),
+                            window,
+                            cx,
+                        );
+                    }
+                })
+                .on_a11y_action(AccessibleAction::Focus, move |_, window, cx| {
+                    btn_focus_a11y.focus(window, cx);
+                    window.refresh();
+                })
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    dispatch_scroll_request(
+                        target_offset,
+                        max_offset,
+                        a11y_handle.as_ref(),
+                        a11y_cb.as_ref(),
+                        window,
+                        cx,
+                    );
+                })
                 .child(
                     text_style(div(), TypeRole::Caption, window, cx)
                         .text_color(if is_active { active_fg } else { label_fg })
                         .child(item_label),
                 );
+            if let Some(visual) = btn_focus_visual {
+                label_btn = label_btn.child(
+                    canvas(
+                        |bounds, _, _| bounds,
+                        move |bounds, _, window, _| {
+                            visual.paint(bounds, Corners::all(control_radius), window);
+                        },
+                    )
+                    .absolute()
+                    .inset_0(),
+                );
+            }
             label_column = label_column.child(label_btn);
         }
 

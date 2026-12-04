@@ -3,15 +3,15 @@ use std::rc::Rc;
 use gpui::{
     AccessibleAction, App, Corners, ElementId, Entity, FocusHandle, Focusable as _,
     InteractiveElement, IntoElement, KeyDownEvent, KeyUpEvent, MouseButton, ParentElement,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, Toggled, Window,
-    canvas, div, px,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, TextAlign, Toggled,
+    Window, canvas, div, px,
 };
 use gpui_base::{
     RoleOverride, TestSupportExt as _,
     input::{InputAccessibility, InputBase, InputState},
 };
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, FocusVisual, TypeRole, current_winui_strings,
+    A11yDisabledExt as _, ColorRole, Direction, FocusVisual, TypeRole, current_winui_strings,
     current_winui_theme, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
@@ -47,8 +47,10 @@ struct PasswordPeekState {
     key_held: bool,
     was_focused: bool,
     synced_label: Option<SharedString>,
+    synced_placeholder: Option<SharedString>,
     synced_id: Option<SharedString>,
     synced_disabled: bool,
+    synced_a11y_active: bool,
     synced_once: bool,
 }
 
@@ -209,10 +211,12 @@ impl RenderOnce for PasswordBox {
         let theme = current_winui_theme(window, cx);
         let strings = current_winui_strings(window, cx);
         let disabled = self.disabled;
+        let is_rtl = theme.layout.direction == Direction::Rtl;
         let explicit_label = self
             .accessibility_label
             .clone()
-            .or_else(|| self.header.clone());
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| self.header.clone().filter(|s| !s.trim().is_empty()));
         let effective_label = explicit_label
             .clone()
             .or_else(|| Some(SharedString::from(strings.password.as_ref().to_owned())));
@@ -297,20 +301,33 @@ impl RenderOnce for PasswordBox {
         let a11y_label = effective_label.clone();
         let a11y_id = self.accessibility_id.clone();
 
+        let a11y_active = window.is_a11y_active();
         let a11y_changed = peek_state.update(cx, |peek, _| {
             let changed = !peek.synced_once
                 || peek.synced_label != a11y_label
+                || peek.synced_placeholder != a11y_placeholder
                 || peek.synced_id != a11y_id
-                || peek.synced_disabled != disabled;
+                || peek.synced_disabled != disabled
+                || peek.synced_a11y_active != a11y_active;
             peek.synced_once = true;
             peek.synced_label = a11y_label.clone();
+            peek.synced_placeholder = a11y_placeholder.clone();
             peek.synced_id = a11y_id.clone();
             peek.synced_disabled = disabled;
+            peek.synced_a11y_active = a11y_active;
             changed
         });
 
         self.state.update(cx, |s, cx| {
             s.set_disabled(disabled, cx);
+            s.set_text_align(
+                if is_rtl {
+                    TextAlign::Right
+                } else {
+                    TextAlign::Left
+                },
+                cx,
+            );
             if s.presentation().is_masked() != should_mask {
                 s.set_masked(should_mask, window, cx);
             }
@@ -691,9 +708,12 @@ impl RenderOnce for PasswordBox {
             }
         }
 
-        let editor_wrap = text_style(div().flex_1().min_w_0(), TypeRole::Body, window, cx)
+        let mut editor_wrap = text_style(div().flex_1().min_w_0(), TypeRole::Body, window, cx)
             .text_color(text_color)
             .child(self.state);
+        if is_rtl {
+            editor_wrap = editor_wrap.text_right();
+        }
 
         frame = frame.child(editor_wrap);
         if let Some(btn) = reveal_button {

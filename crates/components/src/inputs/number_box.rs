@@ -3,11 +3,11 @@ use std::rc::Rc;
 use gpui::{
     AccessibleAction, App, ElementId, Entity, FocusHandle, Focusable as _, InteractiveElement,
     IntoElement, KeyDownEvent, MouseButton, ParentElement, RenderOnce, Role, ScrollDelta,
-    ScrollEvent, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    ScrollEvent, SharedString, StatefulInteractiveElement, Styled, TextAlign, Window, div, px,
 };
 use gpui_base::{
     TestSupportExt as _,
-    input::{Input, InputBase, InputState},
+    input::{Input, InputAccessibility, InputBase, InputState},
 };
 use gpui_winui_foundation::{
     A11yDisabledExt as _, ColorRole, Density, Direction, TypeRole, current_winui_strings,
@@ -278,8 +278,20 @@ impl RenderOnce for NumberBox {
             .or_else(|| self.header.clone());
 
         let placeholder_sync = self.placeholder.clone();
+        let is_rtl = direction == Direction::Rtl;
         self.state.update(cx, |s, cx| {
             s.set_disabled(disabled, cx);
+            s.set_text_align(
+                if is_rtl {
+                    TextAlign::Right
+                } else {
+                    TextAlign::Left
+                },
+                cx,
+            );
+            // Keep semantic ownership on the outer `Role::SpinButton` frame so no stray unnamed
+            // inner `TextInput` leaks into the accessibility tree.
+            s.set_accessibility(InputAccessibility::new(None));
             if let Some(ref ph) = placeholder_sync
                 && s.presentation().placeholder() != ph
             {
@@ -570,6 +582,7 @@ impl RenderOnce for NumberBox {
 
         if !disabled {
             let state_focus = self.state.clone();
+            let state_a11y_focus = self.state.clone();
             let step_key = step_by.clone();
             let step_wheel = step_by.clone();
             let step_a11y_inc = step_by.clone();
@@ -586,6 +599,9 @@ impl RenderOnce for NumberBox {
                     if !window.default_prevented() {
                         state_focus.update(cx, |s, cx| s.focus(window, cx));
                     }
+                })
+                .on_a11y_action(AccessibleAction::Focus, move |_, window, cx| {
+                    state_a11y_focus.update(cx, |s, cx| s.focus(window, cx));
                 })
                 .capture_key_down(move |event: &KeyDownEvent, window, cx| {
                     match event.keystroke.key.as_str() {

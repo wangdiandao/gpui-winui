@@ -20,6 +20,7 @@ use crate::{
         record_interaction, resolve_focus_handle,
     },
     display::Icon,
+    popup_scope::{current_flyout_dismiss, current_flyout_trigger},
 };
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -314,13 +315,66 @@ impl RenderOnce for Button {
                 gpui::CursorStyle::PointingHand
             });
 
+        let flyout_trigger = (!effective_disabled).then(current_flyout_trigger).flatten();
+        let flyout_dismiss = (!effective_disabled && flyout_trigger.is_none())
+            .then(current_flyout_dismiss)
+            .flatten();
+
         if let Some(label) = a11y_label {
             button = button.accessibility_label(label);
         }
         if let Some(a11y_id) = self.accessibility_id {
             button = button.accessibility_id(a11y_id);
         }
-        if let Some(on_click) = self.on_click {
+        if let Some(binding) = flyout_trigger {
+            let is_open = binding.is_open;
+            let on_click = self.on_click;
+            if let Some(pointer_click) = on_click.clone() {
+                button = button.on_click(move |event, window, cx| pointer_click(event, window, cx));
+            }
+            let a11y_toggle = binding.set_open.clone();
+            let a11y_expand = binding.set_open.clone();
+            let a11y_collapse = binding.set_open;
+            button = button
+                .aria_expanded(is_open)
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    if let Some(cb) = &on_click {
+                        let event = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                        cb(&event, window, cx);
+                    }
+                    a11y_toggle(!is_open, window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                    if !is_open {
+                        a11y_expand(true, window, cx);
+                    }
+                })
+                .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                    if is_open {
+                        a11y_collapse(false, window, cx);
+                    }
+                });
+        } else if let Some(dismiss) = flyout_dismiss {
+            let on_click = self.on_click;
+            let pointer_click = on_click.clone();
+            let pointer_dismiss = dismiss.clone();
+            let a11y_click = on_click;
+            let a11y_dismiss = dismiss;
+            button = button
+                .on_click(move |event, window, cx| {
+                    if let Some(cb) = &pointer_click {
+                        cb(event, window, cx);
+                    }
+                    pointer_dismiss(window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    if let Some(cb) = &a11y_click {
+                        let event = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                        cb(&event, window, cx);
+                    }
+                    a11y_dismiss(window, cx);
+                });
+        } else if let Some(on_click) = self.on_click {
             let a11y_click = on_click.clone();
             button = button.on_click(move |event, window, cx| on_click(event, window, cx));
             if !effective_disabled {

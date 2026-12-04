@@ -527,3 +527,66 @@ fn headless_materials_and_elevation_borders_render_cleanly_in_all_modes(cx: &mut
         .expect("render materials probe frame");
     }
 }
+
+#[gpui::test]
+fn sub_element_acrylic_surfaces_use_opaque_fallback_without_bleed_through(cx: &mut TestAppContext) {
+    cx.update(|cx| WinUiRoot::init(WinUiTheme::light(), cx));
+
+    struct EmptyView;
+    impl Render for EmptyView {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+        }
+    }
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| EmptyView))
+        })
+        .expect("open window");
+
+    cx.update_window(handle.into(), |_, window, _| {
+        for theme in [WinUiTheme::light(), WinUiTheme::dark()] {
+            let mut desktop = MaterialSurface::desktop_acrylic(div(), &theme, window);
+            let desktop_bg = solid_fill(desktop.style().background.as_ref())
+                .expect("desktop acrylic fill must be solid fallback");
+            assert!(
+                desktop_bg.a >= 0.99,
+                "MaterialSurface::desktop_acrylic must be opaque on sub-elements (got alpha={})",
+                desktop_bg.a
+            );
+            assert_eq!(
+                hsla_to_argb(desktop_bg),
+                theme.color(ColorRole::AcrylicBackgroundFillDefaultFallback)
+            );
+
+            let mut in_app = MaterialSurface::in_app_acrylic(div(), &theme, window);
+            let in_app_bg = solid_fill(in_app.style().background.as_ref())
+                .expect("in-app acrylic fill must be solid fallback");
+            assert!(
+                in_app_bg.a >= 0.99,
+                "MaterialSurface::in_app_acrylic must be opaque on sub-elements (got alpha={})",
+                in_app_bg.a
+            );
+            assert_eq!(
+                hsla_to_argb(in_app_bg),
+                theme.color(ColorRole::AcrylicInAppFillDefaultFallback)
+            );
+
+            let mut base =
+                MaterialSurface::acrylic_base(div(), AcrylicKind::Desktop, &theme, window);
+            let base_bg = solid_fill(base.style().background.as_ref())
+                .expect("base acrylic fill must be solid fallback");
+            assert!(
+                base_bg.a >= 0.99,
+                "MaterialSurface::acrylic_base must be opaque on sub-elements (got alpha={})",
+                base_bg.a
+            );
+            assert_eq!(
+                hsla_to_argb(base_bg),
+                theme.color(ColorRole::AcrylicBackgroundFillBaseFallback)
+            );
+        }
+    })
+    .expect("verify opaque sub-element acrylic");
+}
