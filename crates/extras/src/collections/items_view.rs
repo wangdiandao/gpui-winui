@@ -233,6 +233,10 @@ fn render_items_view_item(
         .clone()
         .unwrap_or_else(|| item.label.clone());
 
+    // Selectable items mirror `ListBox`: expose `aria_selected` so Windows UIA publishes
+    // `SelectionItemPattern` (`IsSelected` / `Select`, routed to the explicit AccessKit `Click`
+    // listener below) and reports `selected` on active items. `ItemsViewSelectionMode::None`
+    // keeps `aria_selected` unset so `InvokePattern` stays available for item invocation.
     let mut container = apply_a11y(
         div().id(el_id).test_support(),
         Role::ListItem,
@@ -242,6 +246,9 @@ fn render_items_view_item(
     )
     .aria_position_in_set(ix + 1)
     .aria_size_of_set(ctx.items.len())
+    .when(ctx.selection_mode != ItemsViewSelectionMode::None, |el| {
+        el.aria_selected(selected)
+    })
     .relative()
     .rounded(radius);
 

@@ -193,11 +193,14 @@ impl RenderOnce for PipsPager {
                 (Axis::Vertical, false) => IconName::ChevronDown,
             };
             let suffix = if is_prev { "prev" } else { "next" };
-            let btn_label = if is_prev {
-                SharedString::from(format!("Previous page ({})", self.id))
+            // WinUI `PipsPager` names its navigation buttons "Previous page" / "Next page";
+            // the derived `{id_prefix}.prev` / `.next` AutomationIds disambiguate multiple
+            // pagers, so the accessible name never leaks the internal GPUI element id.
+            let btn_label = SharedString::from(if is_prev {
+                "Previous page"
             } else {
-                SharedString::from(format!("Next page ({})", self.id))
-            };
+                "Next page"
+            });
             let colors = ControlColors::subtle(&theme, false, false, !can_step);
             let hover_colors = ControlColors::subtle(&theme, true, false, !can_step);
             let on_change = self.on_selected_index_changed.clone();

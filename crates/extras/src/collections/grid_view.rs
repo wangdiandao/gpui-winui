@@ -193,8 +193,10 @@ fn render_grid_tile(
         .accessibility_label
         .unwrap_or_else(|| item.title.clone());
 
-    // Omit `aria_selected` so `accesskit_consumer::is_invocable()` exposes Windows UIA
-    // `InvokePattern` on `Role::ListItem`, ensuring headless `Invoke()` / `click` activates tiles.
+    // Selectable tiles mirror `ListBox`: expose `aria_selected` so Windows UIA publishes
+    // `SelectionItemPattern` (`IsSelected` / `Select`, routed to the explicit AccessKit `Click`
+    // listener below) and reports `selected` on active tiles. `ListSelectionMode::None` keeps
+    // `aria_selected` unset so `accesskit_consumer::is_invocable()` exposes `InvokePattern`.
     let mut tile = apply_a11y(
         div().id(tile_id).test_support(),
         Role::ListItem,
@@ -204,6 +206,9 @@ fn render_grid_tile(
     )
     .aria_position_in_set(ix + 1)
     .aria_size_of_set(ctx.all_ids.len())
+    .when(ctx.selection_mode != ListSelectionMode::None, |tile| {
+        tile.aria_selected(selected)
+    })
     .relative()
     .w(ctx.tile_width)
     .min_h(ctx.tile_min_height)

@@ -365,6 +365,7 @@ impl MenuBar {
 fn render_menu_entries(
     menu_prefix: &str,
     a11y_prefix: &str,
+    menu_title: &str,
     entries: &[MenuBarEntry],
     open_submenu_id: Option<&SharedString>,
     theme: &WinUiTheme,
@@ -416,7 +417,9 @@ fn render_menu_entries(
             .id(ElementId::Name(format!("{menu_prefix}-menu").into()))
             .test_support(),
         Role::Menu,
-        Some(SharedString::from(format!("{menu_prefix} menu"))),
+        // Name the popup menu after its visible title (e.g. "File menu") instead of leaking the
+        // internal GPUI element-id prefix (e.g. "story-menubar-file menu").
+        Some(SharedString::from(format!("{menu_title} menu"))),
         None,
         Some(SharedString::from(format!("{a11y_prefix}.menu"))),
     )
@@ -743,6 +746,7 @@ fn render_menu_entries(
                     let sub_content = render_menu_entries(
                         &format!("{menu_prefix}-{}", sub.id),
                         &format!("{a11y_prefix}.{}", sub.id),
+                        &sub.label,
                         &sub.items,
                         None,
                         theme,
@@ -1045,6 +1049,7 @@ impl RenderOnce for MenuBar {
                 let menu_content = render_menu_entries(
                     &format!("{}-{}", self.id, item.id),
                     &item_a11y_id,
+                    &item.title,
                     &item.items,
                     open_submenu_id.as_ref(),
                     &theme,
