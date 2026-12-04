@@ -23,7 +23,7 @@ use gpui_winui_icons::IconName;
 
 #[cfg(feature = "feedback")]
 use crate::feedback::ToolTip;
-use crate::{display::Icon, overlays::focus_visual_overlay};
+use crate::{display::Icon, overlays::focus_visual_overlay, popup_scope::NavSearchFocusScope};
 
 type NavSelectCallback = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type NavVoidCallback = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -230,6 +230,7 @@ impl From<NavigationViewItemSeparator> for NavigationViewEntry {
 struct NavViewState {
     measured_width: Option<f32>,
     pane_open: Option<bool>,
+    pending_search_focus: bool,
     expanded_keys: HashSet<SharedString>,
     pane_scroll: ScrollHandle,
     item_bounds: HashMap<SharedString, Bounds<Pixels>>,
@@ -244,6 +245,7 @@ impl Default for NavViewState {
         Self {
             measured_width: None,
             pane_open: None,
+            pending_search_focus: false,
             expanded_keys: HashSet::new(),
             pane_scroll: ScrollHandle::new(),
             item_bounds: HashMap::new(),
@@ -1448,6 +1450,60 @@ impl RenderOnce for NavigationView {
                     .into_any_element();
             }
 
+            let compact_search_btn = (is_compact_rail && self.search_box.is_some()).then(|| {
+                let search_label = SharedString::from(strings.search.as_ref().to_owned());
+                let search_a11y_id =
+                    Self::derived_id(self.accessibility_id.as_ref(), "search-button");
+                let state_search = state.clone();
+                let on_pane_change_search = self.on_pane_open_change.clone();
+                let btn = nav_chrome_icon_button(
+                    (self.id.clone(), "search-button").into(),
+                    IconName::Search,
+                    search_label.clone(),
+                    search_a11y_id,
+                    false,
+                    &theme,
+                    window,
+                    cx,
+                    move |window, cx| {
+                        state_search.update(cx, |s, cx| {
+                            s.pane_open = Some(true);
+                            s.pending_search_focus = true;
+                            cx.notify();
+                        });
+                        if let Some(cb) = on_pane_change_search.as_ref() {
+                            cb(true, window, cx);
+                        }
+                        window.refresh();
+                    },
+                );
+                #[cfg(feature = "feedback")]
+                let btn = ToolTip::new((self.id.clone(), "search-button-tooltip"), btn)
+                    .text(search_label)
+                    .placement(TooltipPlacement::End)
+                    .into_any_element();
+                div()
+                    .w_full()
+                    .flex()
+                    .justify_center()
+                    .py(px(2.0))
+                    .child(btn)
+            });
+
+            let expanded_search_slot =
+                (!is_compact_rail)
+                    .then_some(self.search_box)
+                    .flatten()
+                    .map(|search| {
+                        let should_focus =
+                            state.update(cx, |s, _| std::mem::take(&mut s.pending_search_focus));
+                        div()
+                            .w_full()
+                            .px(px(4.0))
+                            .py(px(4.0))
+                            .child(NavSearchFocusScope::new(should_focus, search))
+                    });
+
             let state_escape = state.clone();
             let on_pane_change_escape = self.on_pane_open_change.clone();
             let pane_body = div()
@@ -1485,12 +1541,8 @@ impl RenderOnce for NavigationView {
                     }
                 })
                 .child(pane_top)
-                .children(
-                    (!is_compact_rail)
-                        .then_some(self.search_box)
-                        .flatten()
-                        .map(|search| div().w_full().px(px(4.0)).py(px(4.0)).child(search)),
-                )
+                .children(compact_search_btn)
+                .children(expanded_search_slot)
                 .child(
                     isolated_scroll((self.id.clone(), "pane-scroll"), &pane_scroll)
                         .flex_1()

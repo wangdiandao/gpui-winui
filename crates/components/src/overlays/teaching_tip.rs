@@ -11,7 +11,7 @@ use gpui_winui_foundation::{
     Backdrop, ColorRole, ControlColors, CornerRadiusRole, Density, Direction, FocusVisual,
     MaterialContext, MaterialSurface, PopupThemeTransition, ThemeMode, ThemeScope,
     TooltipPlacement, TypeRole, WinUiTheme, current_winui_strings, current_winui_theme,
-    resolve_color_role, system_transparency_enabled, text_style, with_popup_transition,
+    resolve_color_role, text_style, with_popup_transition,
 };
 use gpui_winui_icons::IconName;
 
@@ -268,7 +268,7 @@ fn paint_beak(
 ) -> AnyElement {
     let context = MaterialContext {
         active_window: window.is_window_active(),
-        transparency_enabled: system_transparency_enabled(),
+        transparency_enabled: false,
         native_backdrop_supported: false,
     };
     let resolved = Backdrop::resolve_desktop_acrylic(theme, context);

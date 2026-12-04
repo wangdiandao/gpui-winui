@@ -1071,7 +1071,7 @@ mod layout_headless {
 
             // GridSplitter role & drag interaction.
             let splitter = window.find("fac-splitter");
-            assert_eq!(splitter.role(), Some(Role::Splitter));
+            assert_eq!(splitter.role(), Some(Role::Slider));
             let center = splitter.bounds().center();
             window.drag(center, point(center.x + px(40.0), center.y), cx);
             assert_approx(entity.read(cx).split_width, 220.0, 2.0, "splitter drag");

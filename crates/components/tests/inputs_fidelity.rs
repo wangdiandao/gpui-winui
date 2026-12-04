@@ -725,7 +725,8 @@ fn autosuggestbox_flyout_acrylic_and_popup_theme_transition(cx: &mut TestAppCont
         let light = WinUiTheme::light();
         let mat_ctx = gpui_winui_foundation::MaterialContext {
             active_window: window.is_window_active(),
-            ..gpui_winui_foundation::MaterialContext::default()
+            transparency_enabled: false,
+            native_backdrop_supported: false,
         };
         let resolved_acrylic = gpui_winui_foundation::Backdrop::resolve_in_app_acrylic(&light, mat_ctx);
         let expected_fill = resolved_acrylic.fill;

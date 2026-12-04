@@ -5,6 +5,8 @@
 #[cfg(any(feature = "actions", feature = "selection"))]
 pub(crate) mod chrome;
 
+pub(crate) mod popup_scope;
+
 #[cfg(feature = "actions")]
 pub mod actions;
 #[cfg(feature = "display")]

@@ -11,6 +11,11 @@ use gpui_winui_foundation::{
     a11y::A11yDisabledExt as _, current_winui_theme, resolve_color_role, with_popup_transition,
 };
 
+use crate::popup_scope::{
+    FlyoutTriggerScope, PopupDismissCallback, clear_active_transient_popup,
+    register_active_transient_popup, sync_active_transient_popup,
+};
+
 use super::{flyout_to_tooltip_placement, resolve_popup_anchor};
 
 type FlyoutTriggerBuilder = Box<dyn FnOnce(bool, OpenChangeCallback, &Window, &App) -> AnyElement>;
@@ -280,10 +285,52 @@ impl RenderOnce for Flyout {
         let controlled_open = self.open;
         let effective_open = controlled_open.unwrap_or_else(|| *open_state.read(cx));
 
+        let popup_owner = ElementId::NamedChild(self.id.clone().into(), "transient-popup".into());
+        let light_dismiss = self.light_dismiss;
+        let dismiss_self: PopupDismissCallback = Rc::new({
+            let open_state = open_state.clone();
+            let on_open_change = self.on_open_change.clone();
+            let popup_owner = popup_owner.clone();
+            move |window, cx| {
+                clear_active_transient_popup(&popup_owner, window, cx);
+                let was_open = controlled_open.unwrap_or_else(|| *open_state.read(cx));
+                if controlled_open.is_none() {
+                    open_state.update(cx, |open, _| *open = false);
+                }
+                if was_open && let Some(cb) = &on_open_change {
+                    cb(false, window, cx);
+                }
+                window.refresh();
+            }
+        });
+        if light_dismiss {
+            sync_active_transient_popup(
+                popup_owner.clone(),
+                effective_open,
+                dismiss_self.clone(),
+                window,
+                cx,
+            );
+        }
+
         let set_open: OpenChangeCallback = Rc::new({
             let open_state = open_state.clone();
             let on_open_change = self.on_open_change;
+            let popup_owner = popup_owner.clone();
+            let dismiss_self = dismiss_self.clone();
             move |next_open, window, cx| {
+                if light_dismiss {
+                    if next_open {
+                        register_active_transient_popup(
+                            popup_owner.clone(),
+                            dismiss_self.clone(),
+                            window,
+                            cx,
+                        );
+                    } else {
+                        clear_active_transient_popup(&popup_owner, window, cx);
+                    }
+                }
                 if controlled_open.is_none() {
                     open_state.update(cx, |open, _| *open = next_open);
                 }
@@ -321,7 +368,11 @@ impl RenderOnce for Flyout {
             .offset(self.offset)
             .open(effective_open)
             .overlay_closable(self.light_dismiss)
-            .trigger_with(move |is_open, window, cx| trigger(is_open, trigger_set_open, window, cx))
+            .trigger_with(move |is_open, window, cx| {
+                let scope_open = trigger_set_open.clone();
+                let child = trigger(is_open, trigger_set_open, window, cx);
+                FlyoutTriggerScope::new(is_open, scope_open, child).into_any_element()
+            })
             .on_open_change(move |open, window, cx| {
                 popover_set_open(*open, window, cx);
             });

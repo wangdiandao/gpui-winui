@@ -382,11 +382,27 @@ pub(crate) fn inline_icon_button(
         .a11y_disabled(disabled)
 }
 
-/// Derives a unique child accessible label from the parent control's explicit label/header.
+/// Derives a unique child accessible label from the parent control's explicit label/header,
+/// avoiding duplicate prefixes such as `"Search Search ..."` when the parent label already
+/// equals or begins with `action`.
 pub(crate) fn derived_child_label(parent: Option<&SharedString>, action: &str) -> SharedString {
-    match parent {
-        Some(p) if !p.is_empty() => SharedString::from(format!("{action} {p}")),
-        _ => SharedString::from(action.to_owned()),
+    let action_trimmed = action.trim();
+    match parent.map(|p| p.trim()).filter(|p| !p.is_empty()) {
+        Some(trimmed) => {
+            if trimmed.eq_ignore_ascii_case(action_trimmed) {
+                return SharedString::from(trimmed.to_owned());
+            }
+            if !action_trimmed.is_empty()
+                && trimmed.len() > action_trimmed.len()
+                && trimmed.is_char_boundary(action_trimmed.len())
+                && trimmed[..action_trimmed.len()].eq_ignore_ascii_case(action_trimmed)
+                && trimmed[action_trimmed.len()..].starts_with(char::is_whitespace)
+            {
+                return SharedString::from(trimmed.to_owned());
+            }
+            SharedString::from(format!("{action} {trimmed}"))
+        }
+        None => SharedString::from(action.to_owned()),
     }
 }
 

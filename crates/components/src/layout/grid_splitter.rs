@@ -1,11 +1,11 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, BorderStyle, Bounds, Corners, CursorStyle, Edges, ElementId, Entity, FocusHandle,
-    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, RenderOnce, Role,
-    SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Window, canvas, div,
-    point, px, quad, size, transparent_black,
+    AccessibleAction, App, BorderStyle, Bounds, Corners, CursorStyle, Edges, ElementId, Entity,
+    FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Orientation as A11yOrientation, ParentElement as _, Pixels,
+    Point, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, StyleRefinement,
+    Styled, Window, canvas, div, point, px, quad, size, transparent_black,
 };
 use gpui_base::{StyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
@@ -45,7 +45,8 @@ struct SplitterDragState {
 ///   horizontal splitters, `Shift` for 3× coarse steps, RTL-aware horizontal mirroring).
 /// - Double-click reset invoking [`GridSplitter::on_reset`] (and restoring `default_value` when
 ///   controlled via [`GridSplitter::value`] / [`GridSplitter::on_value_change`]).
-/// - Windows UIA / AccessKit `Role::Splitter` semantics.
+/// - Windows UIA / AccessKit interactive `Role::Slider` semantics (`SetFocus`, orientation,
+///   range values, and `Increment`/`Decrement`/`SetValue` actions).
 #[derive(IntoElement)]
 pub struct GridSplitter {
     id: ElementId,
@@ -161,7 +162,7 @@ impl GridSplitter {
         self
     }
 
-    /// Sets the accessible name exposed to Windows UIA (`Role::Splitter`).
+    /// Sets the accessible name exposed to Windows UIA (`Role::Slider`).
     pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
         self.accessibility_label = Some(label.into());
         self
@@ -340,9 +341,68 @@ impl RenderOnce for GridSplitter {
         let label = self
             .accessibility_label
             .or_else(|| Some(SharedString::from("Resize splitter")));
-        root = apply_control_a11y(root, Role::Splitter, label, None, self.accessibility_id);
+        let a11y_orientation = match orientation {
+            Orientation::Vertical => A11yOrientation::Vertical,
+            Orientation::Horizontal => A11yOrientation::Horizontal,
+        };
+        // Expose interactive `Role::Slider` (UIA `SliderControlType`) so assistive technologies
+        // and UIA automation discover the splitter in interactive trees with `SetFocus` and
+        // range/step resize semantics (AccessKit maps `Role::Splitter` to non-interactive
+        // `UIA_SeparatorControlTypeId`).
+        root = apply_control_a11y(root, Role::Slider, label, None, self.accessibility_id)
+            .aria_orientation(a11y_orientation);
+        if let Some(val) = current_value {
+            root = root.aria_numeric_value(f64::from(val));
+        }
+        if let Some(min) = min_value {
+            root = root.aria_min_numeric_value(f64::from(min));
+        }
+        if let Some(max) = max_value {
+            root = root.aria_max_numeric_value(f64::from(max));
+        }
 
         if !disabled {
+            let a11y_focus = focus_handle.clone();
+            let a11y_inc = apply_delta.clone();
+            let a11y_dec = apply_delta.clone();
+            let a11y_set_value = on_value_change.clone();
+            let a11y_set_resize = on_resize.clone();
+            root = root
+                .on_a11y_action(AccessibleAction::Focus, move |_, window, cx| {
+                    a11y_focus.focus(window, cx);
+                    window.refresh();
+                })
+                .on_a11y_action(AccessibleAction::Increment, move |_, window, cx| {
+                    a11y_inc(increment, window, cx);
+                    window.refresh();
+                })
+                .on_a11y_action(AccessibleAction::Decrement, move |_, window, cx| {
+                    a11y_dec(-increment, window, cx);
+                    window.refresh();
+                })
+                .on_a11y_action(AccessibleAction::SetValue, move |data, window, cx| {
+                    let parsed = match data {
+                        Some(gpui::accesskit::ActionData::NumericValue(v)) => Some(*v as f32),
+                        Some(gpui::accesskit::ActionData::Value(s)) => s.trim().parse::<f32>().ok(),
+                        _ => None,
+                    };
+                    if let Some(target) = parsed {
+                        let clamped = clamp_value(target, min_value, max_value);
+                        if let Some(val) = current_value {
+                            let delta = px(clamped - val);
+                            if delta != px(0.0)
+                                && let Some(handler) = &a11y_set_resize
+                            {
+                                handler(delta, window, cx);
+                            }
+                        }
+                        if let Some(handler) = &a11y_set_value {
+                            handler(clamped, window, cx);
+                        }
+                        window.refresh();
+                    }
+                });
+
             // Hover tracking
             let drag_for_hover = drag_state.clone();
             root = root.on_hover(move |hovered, window, cx| {

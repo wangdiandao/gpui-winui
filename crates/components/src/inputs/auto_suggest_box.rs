@@ -3,16 +3,16 @@ use std::{ops::Range, rc::Rc};
 use gpui::{
     AccessibleAction, Anchor, App, Context, ElementId, Entity, FocusHandle, Focusable as _,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels, Render,
-    RenderOnce, Role, SharedString, Size, StatefulInteractiveElement, Styled, Window, canvas, div,
-    px, size,
+    RenderOnce, Role, SharedString, Size, StatefulInteractiveElement, Styled, TextAlign, Window,
+    canvas, div, px, size,
 };
 use gpui_base::{
-    Popup, RoleOverride, TestSupportExt as _, VirtualListScrollHandle,
+    Popup, TestSupportExt as _, VirtualListScrollHandle,
     input::{InputAccessibility, InputBase, InputState},
     v_virtual_list,
 };
 use gpui_winui_foundation::{
-    ColorRole, CornerRadiusRole, MaterialSurface, PopupThemeTransition, ThemeScope,
+    ColorRole, CornerRadiusRole, Direction, MaterialSurface, PopupThemeTransition, ThemeScope,
     TooltipPlacement, TypeRole, current_winui_strings, current_winui_theme, resolve_color_role,
     text_style, with_popup_transition,
 };
@@ -25,6 +25,10 @@ use crate::{
         derived_child_label, inline_icon_button, input_corner_radius, input_min_height,
         input_min_width, input_shell_padding, input_slot_gap, input_surface_fills,
         resolve_popup_anchor, text_control_border_overlay, wrap_field_chrome,
+    },
+    popup_scope::{
+        PopupDismissCallback, clear_active_transient_popup, sync_active_transient_popup,
+        take_pending_nav_search_focus,
     },
 };
 
@@ -113,6 +117,7 @@ struct SuggestPopupState {
     items: Rc<Vec<AutoSuggestItem>>,
     row_height: Pixels,
     max_list_height: Option<Pixels>,
+    parent_label: SharedString,
     parent_a11y_id: Option<SharedString>,
     on_choose: Option<ChooseIndexHandler>,
 }
@@ -130,6 +135,7 @@ impl Default for SuggestPopupState {
             items: Rc::new(Vec::new()),
             row_height: px(40.0),
             max_list_height: None,
+            parent_label: SharedString::default(),
             parent_a11y_id: None,
             on_choose: None,
         }
@@ -181,10 +187,29 @@ impl Render for SuggestPopupState {
         let view = cx.entity().clone();
         let scroll_handle = self.scroll_handle.clone();
 
-        div()
+        let listbox_label = if !self.parent_label.is_empty() {
+            self.parent_label.clone()
+        } else {
+            SharedString::from(strings.search.as_ref().to_owned())
+        };
+        let listbox_a11y_id = self
+            .parent_a11y_id
+            .as_ref()
+            .map(|id| SharedString::from(format!("{id}.listbox")));
+
+        let mut list_container = div()
+            .id("winui-autosuggest-listbox")
+            .test_support()
+            .role(Role::ListBox)
+            .aria_label(listbox_label)
             .w(width)
             .h(list_height)
-            .p(px(4.0))
+            .p(px(4.0));
+        if let Some(id) = listbox_a11y_id {
+            list_container = list_container.accessibility_id(id);
+        }
+
+        list_container
             .child(
                 v_virtual_list(
                     view,
@@ -287,6 +312,9 @@ impl Render for SuggestPopupState {
                                 }
 
                                 let mut text_col = div().flex_1().min_w_0().flex().flex_col();
+                                if direction == Direction::Rtl {
+                                    text_col = text_col.text_right();
+                                }
                                 text_col =
                                     text_col.child(TextBlock::body(item.label).truncate(true));
                                 if let Some(detail) = item.detail {
@@ -480,8 +508,13 @@ impl RenderOnce for AutoSuggestBox {
             .clone()
             .or_else(|| Some(SharedString::from(strings.search.as_ref().to_owned())));
 
+        let is_rtl = theme.layout.direction == Direction::Rtl;
         let current_value = self.state.read(cx).value();
         let is_focused = self.state.read(cx).focus_handle(cx).is_focused(window) && !disabled;
+
+        if !disabled && take_pending_nav_search_focus() {
+            self.state.update(cx, |s, cx| s.focus(window, cx));
+        }
 
         let placeholder_sync = self.placeholder.clone();
         let state_placeholder = self.state.read(cx).presentation().placeholder().clone();
@@ -490,21 +523,34 @@ impl RenderOnce for AutoSuggestBox {
             .or_else(|| (!state_placeholder.is_empty()).then_some(state_placeholder.clone()));
         let a11y_label = effective_label.clone();
         let a11y_id = self.accessibility_id.clone();
+        let inner_input_a11y_id = derived_child_a11y_id(self.accessibility_id.as_ref(), "input");
 
         self.state.update(cx, |s, cx| {
             s.set_disabled(disabled, cx);
+            s.set_text_align(
+                if is_rtl {
+                    TextAlign::Right
+                } else {
+                    TextAlign::Left
+                },
+                cx,
+            );
             if let Some(ref ph) = placeholder_sync
                 && s.presentation().placeholder() != ph
             {
                 s.set_placeholder(ph.clone(), window, cx);
             }
-            s.set_accessibility(
-                InputAccessibility::new(Some(Role::ComboBox))
-                    .with_label(a11y_label)
-                    .with_placeholder(a11y_placeholder)
-                    .with_accessibility_id(a11y_id)
-                    .with_value_exposed(true),
-            );
+            if disabled {
+                s.set_accessibility(InputAccessibility::new(None));
+            } else {
+                s.set_accessibility(
+                    InputAccessibility::new(Some(Role::TextInput))
+                        .with_label(a11y_label.clone())
+                        .with_placeholder(a11y_placeholder.clone())
+                        .with_accessibility_id(inner_input_a11y_id)
+                        .with_value_exposed(true),
+                );
+            }
         });
 
         let popup_state =
@@ -571,6 +617,7 @@ impl RenderOnce for AutoSuggestBox {
             st.items = suggestions_rc.clone();
             st.row_height = row_height;
             st.max_list_height = self.max_suggestion_list_height;
+            st.parent_label = effective_label.clone().unwrap_or_default();
             st.parent_a11y_id = self.accessibility_id.clone();
             st.on_choose = Some(choose_index.clone());
             if let Some(ix) = st.highlighted
@@ -650,6 +697,7 @@ impl RenderOnce for AutoSuggestBox {
                         s.focus(window, cx);
                     });
                     popup_entity.update(cx, |st, cx| {
+                        st.set_open(false);
                         st.last_value = SharedString::default();
                         st.highlighted = None;
                         cx.notify();
@@ -662,6 +710,7 @@ impl RenderOnce for AutoSuggestBox {
                             cx,
                         );
                     }
+                    window.refresh();
                 },
             )
             .into_any_element()
@@ -698,12 +747,42 @@ impl RenderOnce for AutoSuggestBox {
             .into_any_element()
         });
 
+        let (is_popup_open, open_generation) = {
+            let st = popup_state.read(cx);
+            (st.open, st.open_generation)
+        };
+        let should_show_popup =
+            is_popup_open && !disabled && (!suggestions_rc.is_empty() || self.show_no_results);
+
+        let popup_owner = ElementId::NamedChild(self.id.clone().into(), "transient-popup".into());
+        let dismiss_self: PopupDismissCallback = Rc::new({
+            let popup_entity = popup_state.clone();
+            let popup_owner = popup_owner.clone();
+            move |window, cx| {
+                clear_active_transient_popup(&popup_owner, window, cx);
+                popup_entity.update(cx, |st, cx| {
+                    st.set_open(false);
+                    st.highlighted = None;
+                    cx.notify();
+                });
+                window.refresh();
+            }
+        });
+        sync_active_transient_popup(
+            popup_owner.clone(),
+            should_show_popup,
+            dismiss_self,
+            window,
+            cx,
+        );
+
         let mut frame = apply_logical_row(
             InputBase::new(self.id.clone())
-                .role(RoleOverride::Presentational)
-                .semantic_owner(self.state.entity_id())
+                .role(Role::ComboBox)
                 .focused(is_focused)
                 .disabled(disabled)
+                .aria_expanded(should_show_popup)
+                .aria_value(current_value)
                 .relative()
                 .w_full()
                 .min_w(min_width)
@@ -718,6 +797,16 @@ impl RenderOnce for AutoSuggestBox {
         .items_center()
         .gap(slot_gap);
 
+        if let Some(label) = a11y_label {
+            frame = frame.accessibility_label(label);
+        }
+        if let Some(ph) = a11y_placeholder {
+            frame = frame.aria_placeholder(ph);
+        }
+        if let Some(id) = a11y_id {
+            frame = frame.accessibility_id(id);
+        }
+
         if let Some(handle) = self.focus_handle
             && self.state.read(cx).focus_handle(cx) != handle
         {
@@ -726,7 +815,13 @@ impl RenderOnce for AutoSuggestBox {
 
         if !disabled {
             let state_focus = self.state.clone();
+            let state_a11y_focus = self.state.clone();
+            let state_a11y_set = self.state.clone();
             let popup_click = popup_state.clone();
+            let popup_a11y_expand = popup_state.clone();
+            let popup_a11y_collapse = popup_state.clone();
+            let popup_a11y_set = popup_state.clone();
+            let show_no_results = self.show_no_results;
             let state_key = self.state.clone();
             let popup_key = popup_state.clone();
             let items_key = suggestions_rc.clone();
@@ -744,6 +839,41 @@ impl RenderOnce for AutoSuggestBox {
                                 cx.notify();
                             }
                         });
+                    }
+                })
+                .on_a11y_action(AccessibleAction::Focus, move |_, window, cx| {
+                    state_a11y_focus.update(cx, |s, cx| s.focus(window, cx));
+                })
+                .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                    popup_a11y_expand.update(cx, |st, cx| {
+                        if !st.items.is_empty() || show_no_results {
+                            st.set_open(true);
+                            cx.notify();
+                        }
+                    });
+                    window.refresh();
+                })
+                .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                    popup_a11y_collapse.update(cx, |st, cx| {
+                        st.set_open(false);
+                        st.highlighted = None;
+                        cx.notify();
+                    });
+                    window.refresh();
+                })
+                .on_a11y_action(AccessibleAction::SetValue, move |data, window, cx| {
+                    if let Some(gpui::accesskit::ActionData::Value(val)) = data {
+                        let next = val.to_string();
+                        let non_empty = !next.is_empty();
+                        state_a11y_set.update(cx, |s, cx| {
+                            s.set_value(next, window, cx);
+                            s.focus(window, cx);
+                        });
+                        popup_a11y_set.update(cx, |st, cx| {
+                            st.set_open(non_empty);
+                            cx.notify();
+                        });
+                        window.refresh();
                     }
                 })
                 .capture_key_down(move |event: &KeyDownEvent, window, cx| {
@@ -821,9 +951,12 @@ impl RenderOnce for AutoSuggestBox {
                 });
         }
 
-        let editor_wrap = text_style(div().flex_1().min_w_0(), TypeRole::Body, window, cx)
+        let mut editor_wrap = text_style(div().flex_1().min_w_0(), TypeRole::Body, window, cx)
             .text_color(text_color)
             .child(self.state);
+        if is_rtl {
+            editor_wrap = editor_wrap.text_right();
+        }
 
         frame = frame.child(editor_wrap);
         if let Some(clear) = clear_button {
@@ -851,13 +984,6 @@ impl RenderOnce for AutoSuggestBox {
             .absolute()
             .inset_0(),
         );
-
-        let (is_popup_open, open_generation) = {
-            let st = popup_state.read(cx);
-            (st.open, st.open_generation)
-        };
-        let should_show_popup =
-            is_popup_open && !disabled && (!suggestions_rc.is_empty() || self.show_no_results);
 
         let anchor = resolve_popup_anchor(Anchor::TopLeft, &theme, cx);
         let flyout_id = (self.id.clone(), "flyout");
