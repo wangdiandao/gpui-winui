@@ -22,6 +22,8 @@ use gpui_winui_foundation::{
 };
 use gpui_winui_icons::IconName;
 
+use crate::support::{focus_visual_overlay, is_keyboard_focused};
+
 const MAX_UNDO_HISTORY: usize = 128;
 
 type ChangeCallback = Rc<dyn Fn(&str, &mut Window, &mut App)>;
@@ -1726,18 +1728,58 @@ impl RenderOnce for RichEditBox {
         let pad_x = px(metrics.padding_horizontal.max(10.0));
         let pad_y = px(if compact { 6.0 } else { 8.0 });
 
+        let a11y_prefix = self
+            .accessibility_id
+            .clone()
+            .unwrap_or_else(|| SharedString::from(format!("{}", self.id)));
+
+        let resolve_toolbar_focus = |key: &'static str, window: &mut Window, cx: &mut App| {
+            window
+                .use_keyed_state((self.id.clone(), key), cx, |_, cx| cx.focus_handle())
+                .read(cx)
+                .clone()
+        };
+        let bold_focus = resolve_toolbar_focus("toolbar-bold-focus", window, cx);
+        let italic_focus = resolve_toolbar_focus("toolbar-italic-focus", window, cx);
+        let underline_focus = resolve_toolbar_focus("toolbar-underline-focus", window, cx);
+        let strike_focus = resolve_toolbar_focus("toolbar-strikethrough-focus", window, cx);
+        let align_start_focus = resolve_toolbar_focus("toolbar-align-start-focus", window, cx);
+        let align_center_focus = resolve_toolbar_focus("toolbar-align-center-focus", window, cx);
+        let align_end_focus = resolve_toolbar_focus("toolbar-align-end-focus", window, cx);
+        let undo_focus = resolve_toolbar_focus("toolbar-undo-focus", window, cx);
+        let redo_focus = resolve_toolbar_focus("toolbar-redo-focus", window, cx);
+        let toolbar_has_focus = !disabled
+            && [
+                &bold_focus,
+                &italic_focus,
+                &underline_focus,
+                &strike_focus,
+                &align_start_focus,
+                &align_center_focus,
+                &align_end_focus,
+                &undo_focus,
+                &redo_focus,
+            ]
+            .into_iter()
+            .any(|h| h.is_focused(window));
+
         let show_selection_flyout = !self.show_toolbar
             && self.show_selection_flyout
-            && is_focused
+            && (is_focused || toolbar_has_focus)
             && editable
             && !selection.is_empty();
 
         // Build formatting toolbar strip (reused for docked toolbar and selection CommandBarFlyout).
-        let build_toolbar_buttons = |is_flyout: bool| -> AnyElement {
+        let build_toolbar_buttons = |is_flyout: bool, window: &Window| -> AnyElement {
             let bar_id = if is_flyout {
                 (self.id.clone(), "selection-flyout")
             } else {
                 (self.id.clone(), "toolbar")
+            };
+            let bar_a11y_id = if is_flyout {
+                SharedString::from(format!("{a11y_prefix}.selection-flyout"))
+            } else {
+                SharedString::from(format!("{a11y_prefix}.toolbar"))
             };
             let btn_size = px(if compact { 24.0 } else { 28.0 });
             let icon_size = px(if compact { 14.0 } else { 16.0 });
@@ -1747,6 +1789,7 @@ impl RenderOnce for RichEditBox {
                 .test_support()
                 .role(Role::Toolbar)
                 .aria_label(SharedString::new_static("Formatting toolbar"))
+                .accessibility_id(bar_a11y_id)
                 .flex()
                 .items_center()
                 .gap(px(2.0))
@@ -1814,10 +1857,13 @@ impl RenderOnce for RichEditBox {
                     icon_size,
                     btn_size,
                     SharedString::new_static("Bold"),
+                    SharedString::from(format!("{a11y_prefix}.bold")),
+                    &bold_focus,
                     Some(sel_fmt.bold),
                     !editable,
                     &theme,
                     control_radius,
+                    window,
                     make_action(ToolbarAction::Bold),
                 ))
                 .child(toolbar_button(
@@ -1826,10 +1872,13 @@ impl RenderOnce for RichEditBox {
                     icon_size,
                     btn_size,
                     SharedString::new_static("Italic"),
+                    SharedString::from(format!("{a11y_prefix}.italic")),
+                    &italic_focus,
                     Some(sel_fmt.italic),
                     !editable,
                     &theme,
                     control_radius,
+                    window,
                     make_action(ToolbarAction::Italic),
                 ))
                 .child(toolbar_button(
@@ -1838,10 +1887,13 @@ impl RenderOnce for RichEditBox {
                     icon_size,
                     btn_size,
                     SharedString::new_static("Underline"),
+                    SharedString::from(format!("{a11y_prefix}.underline")),
+                    &underline_focus,
                     Some(sel_fmt.underline),
                     !editable,
                     &theme,
                     control_radius,
+                    window,
                     make_action(ToolbarAction::Underline),
                 ))
                 .child(toolbar_button(
@@ -1850,10 +1902,13 @@ impl RenderOnce for RichEditBox {
                     icon_size,
                     btn_size,
                     SharedString::new_static("Strikethrough"),
+                    SharedString::from(format!("{a11y_prefix}.strikethrough")),
+                    &strike_focus,
                     Some(sel_fmt.strikethrough),
                     !editable,
                     &theme,
                     control_radius,
+                    window,
                     make_action(ToolbarAction::Strikethrough),
                 ))
                 .child(div().w(px(1.0)).h(px(16.0)).mx(px(3.0)).bg(divider_color))
@@ -1863,10 +1918,13 @@ impl RenderOnce for RichEditBox {
                     icon_size,
                     btn_size,
                     SharedString::new_static("Align start"),
+                    SharedString::from(format!("{a11y_prefix}.align-start")),
+                    &align_start_focus,
                     Some(cur_align == RichTextAlignment::Start),
                     !editable,
                     &theme,
                     control_radius,
+                    window,
                     make_action(ToolbarAction::Align(RichTextAlignment::Start)),
                 ))
                 .child(toolbar_button(
@@ -1875,10 +1933,13 @@ impl RenderOnce for RichEditBox {
                     icon_size,
                     btn_size,
                     SharedString::new_static("Align center"),
+                    SharedString::from(format!("{a11y_prefix}.align-center")),
+                    &align_center_focus,
                     Some(cur_align == RichTextAlignment::Center),
                     !editable,
                     &theme,
                     control_radius,
+                    window,
                     make_action(ToolbarAction::Align(RichTextAlignment::Center)),
                 ))
                 .child(toolbar_button(
@@ -1887,10 +1948,13 @@ impl RenderOnce for RichEditBox {
                     icon_size,
                     btn_size,
                     SharedString::new_static("Align end"),
+                    SharedString::from(format!("{a11y_prefix}.align-end")),
+                    &align_end_focus,
                     Some(cur_align == RichTextAlignment::End),
                     !editable,
                     &theme,
                     control_radius,
+                    window,
                     make_action(ToolbarAction::Align(RichTextAlignment::End)),
                 ))
                 .child(div().w(px(1.0)).h(px(16.0)).mx(px(3.0)).bg(divider_color))
@@ -1900,10 +1964,13 @@ impl RenderOnce for RichEditBox {
                     icon_size,
                     btn_size,
                     SharedString::from(strings.undo.as_ref().to_owned()),
+                    SharedString::from(format!("{a11y_prefix}.undo")),
+                    &undo_focus,
                     None,
                     !editable || !can_undo,
                     &theme,
                     control_radius,
+                    window,
                     make_action(ToolbarAction::Undo),
                 ))
                 .child(toolbar_button(
@@ -1912,10 +1979,13 @@ impl RenderOnce for RichEditBox {
                     icon_size,
                     btn_size,
                     SharedString::from(strings.redo.as_ref().to_owned()),
+                    SharedString::from(format!("{a11y_prefix}.redo")),
+                    &redo_focus,
                     None,
                     !editable || !can_redo,
                     &theme,
                     control_radius,
+                    window,
                     make_action(ToolbarAction::Redo),
                 ));
 
@@ -2490,7 +2560,7 @@ impl RenderOnce for RichEditBox {
         }
 
         if self.show_toolbar {
-            frame = frame.child(build_toolbar_buttons(false));
+            frame = frame.child(build_toolbar_buttons(false, window));
         }
 
         frame = frame.child(content_col);
@@ -2530,7 +2600,7 @@ impl RenderOnce for RichEditBox {
                     .w_full()
                     .flex()
                     .justify_start()
-                    .child(build_toolbar_buttons(true)),
+                    .child(build_toolbar_buttons(true, window)),
             );
         }
         column = column.child(frame);
@@ -2565,13 +2635,17 @@ fn toolbar_button(
     icon_size: Pixels,
     btn_size: Pixels,
     aria_label: SharedString,
+    a11y_id: SharedString,
+    focus_handle: &FocusHandle,
     toggled: Option<bool>,
     disabled: bool,
     theme: &WinUiTheme,
     radius: Pixels,
+    window: &Window,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
     let is_active = toggled.unwrap_or(false);
+    let focus_visible = !disabled && is_keyboard_focused(focus_handle, window);
     let rest_bg = if disabled {
         resolve_color_role(ColorRole::SubtleFillDisabled, theme)
     } else if is_active {
@@ -2599,6 +2673,7 @@ fn toolbar_button(
         .relative()
         .role(Role::Button)
         .aria_label(aria_label)
+        .accessibility_id(a11y_id)
         .flex()
         .items_center()
         .justify_center()
@@ -2616,6 +2691,7 @@ fn toolbar_button(
         let on_click = Rc::new(on_click);
         let a11y_click = on_click.clone();
         btn = btn
+            .track_focus(&focus_handle.clone().tab_stop(true))
             .cursor_pointer()
             .hover(move |s| s.bg(hover_bg))
             .active(move |s| s.bg(pressed_bg))
@@ -2646,6 +2722,10 @@ fn toolbar_button(
                 .rounded(px(1.0))
                 .bg(accent_pill),
         );
+    }
+
+    if let Some(overlay) = focus_visual_overlay(focus_visible, radius, theme) {
+        btn = btn.child(overlay);
     }
 
     btn.a11y_disabled(disabled).into_any_element()

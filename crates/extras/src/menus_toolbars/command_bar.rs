@@ -750,6 +750,17 @@ struct CommandBarState {
     measured_content_width: Option<f32>,
 }
 
+/// Horizontal chrome of the [`CommandBar`] toolbar: `px(8)` padding on both sides + 1px border.
+const COMMAND_BAR_CHROME_WIDTH: f32 = 18.0;
+/// Gap between the leading content slot (or its empty placeholder) and the command group.
+const COMMAND_BAR_GROUP_GAP: f32 = 8.0;
+
+/// Width available to the primary command strip (including the `...` button slot) given the
+/// measured toolbar width and the leading content's intrinsic width.
+fn primary_strip_budget(toolbar_width: f32, content_width: f32) -> f32 {
+    (toolbar_width - COMMAND_BAR_CHROME_WIDTH - COMMAND_BAR_GROUP_GAP - content_width).max(0.0)
+}
+
 /// Computes the count of leading primary commands that fit inside `available_width` alongside
 /// an optional `max_visible_primary` cap.
 #[allow(clippy::too_many_arguments)]
@@ -1024,13 +1035,15 @@ impl RenderOnce for CommandBar {
 
         let available_primary_width = if self.is_dynamic_overflow_enabled {
             snapshot.measured_toolbar_width.map(|toolbar_w| {
+                // `measured_content_width` is the leading content's *intrinsic* width (see the
+                // content observer below), never the flex-grown slot, so space freed by
+                // overflowing commands is handed back to the primary strip on the next frame.
                 let content_w = if self.content.is_some() {
-                    snapshot.measured_content_width.unwrap_or(0.0) + 8.0
+                    snapshot.measured_content_width.unwrap_or(0.0)
                 } else {
                     0.0
                 };
-                // Subtract horizontal padding (16px) + border (2px) + leading content.
-                (toolbar_w - 18.0 - content_w).max(0.0)
+                primary_strip_budget(toolbar_w, content_w)
             })
         } else {
             None
@@ -1273,13 +1286,21 @@ impl RenderOnce for CommandBar {
             )
             .absolute()
             .inset_0();
+            // The outer slot grows to fill the bar, but the observer measures an inner
+            // non-growing wrapper: measuring the flex-grown slot would feed the free space
+            // back into the content width and ratchet every primary command into overflow.
             toolbar = toolbar.child(
-                div()
-                    .relative()
+                row_for_direction(div(), direction)
                     .flex_1()
                     .min_w_0()
-                    .child(content_observer)
-                    .child(content),
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .relative()
+                            .flex_none()
+                            .child(content_observer)
+                            .child(content),
+                    ),
             );
         } else {
             toolbar = toolbar.child(div());
@@ -1288,15 +1309,17 @@ impl RenderOnce for CommandBar {
     }
 }
 
+type FlyoutTriggerBuilder = Box<dyn FnOnce(bool, bool, BoolSetter) -> AnyElement>;
+
 /// WinUI 3 `CommandBarFlyout` combining a compact horizontal command strip with an expandable
 /// vertical menu inside an Acrylic elevated flyout (`OverlayCornerRadius` 8px).
 #[derive(IntoElement)]
 pub struct CommandBarFlyout {
     id: ElementId,
-    trigger: Option<AnyElement>,
+    trigger: Option<FlyoutTriggerBuilder>,
     primary_commands: Vec<CommandBarItem>,
     secondary_commands: Vec<CommandBarItem>,
-    open: bool,
+    open: Option<bool>,
     always_expanded: bool,
     anchor: Anchor,
     disabled: bool,
@@ -1316,7 +1339,7 @@ impl CommandBarFlyout {
             trigger: None,
             primary_commands: Vec::new(),
             secondary_commands: Vec::new(),
-            open: false,
+            open: None,
             always_expanded: false,
             anchor: Anchor::TopLeft,
             disabled: false,
@@ -1327,8 +1350,112 @@ impl CommandBarFlyout {
     }
 
     /// Sets the anchor trigger element for deferred popup mode.
+    ///
+    /// The trigger is hosted inside an interactive `Role::Group` wrapper exposing
+    /// `aria_expanded` and explicit `AccessibleAction::{Click, Expand, Collapse}` handlers so
+    /// pointer, keyboard, and Windows UIA clients can all open and close the flyout without
+    /// duplicating the inner trigger's `Role::Button` name.
     pub fn trigger(mut self, trigger: impl IntoElement) -> Self {
-        self.trigger = Some(trigger.into_any_element());
+        let trigger = trigger.into_any_element();
+        let trigger_id = ElementId::Name(format!("{}-trigger", self.id).into());
+        self.trigger = Some(Box::new(move |is_open, disabled, set_open| {
+            let mut host = div()
+                .id(trigger_id)
+                .test_support()
+                .role(Role::Group)
+                .aria_expanded(is_open)
+                .flex()
+                .items_center();
+
+            if !disabled {
+                let on_click = set_open.clone();
+                let on_a11y_click = set_open.clone();
+                let on_expand = set_open.clone();
+                let on_collapse = set_open.clone();
+                let on_key = set_open;
+                host = host
+                    .cursor_pointer()
+                    .on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        on_click(!is_open, window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        on_a11y_click(!is_open, window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                        if !is_open {
+                            on_expand(true, window, cx);
+                        }
+                    })
+                    .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                        if is_open {
+                            on_collapse(false, window, cx);
+                        }
+                    })
+                    .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                        let key = event.keystroke.key.as_str();
+                        if key == "escape" && is_open {
+                            on_key(false, window, cx);
+                            cx.stop_propagation();
+                        } else if is_activation_key(key) {
+                            on_key(!is_open, window, cx);
+                            cx.stop_propagation();
+                        }
+                    });
+            }
+
+            host.child(trigger)
+                .a11y_disabled(disabled)
+                .into_any_element()
+        }));
+        self
+    }
+
+    /// Sets an interactive trigger element directly and attaches `aria_expanded`, click,
+    /// keyboard, and `AccessibleAction::{Click, Expand, Collapse}` handlers onto it.
+    pub fn trigger_interactive<T>(mut self, trigger: T) -> Self
+    where
+        T: StatefulInteractiveElement + IntoElement + 'static,
+    {
+        self.trigger = Some(Box::new(move |is_open, disabled, set_open| {
+            let mut trigger = trigger.aria_expanded(is_open);
+            if !disabled {
+                let on_click = set_open.clone();
+                let on_a11y_click = set_open.clone();
+                let on_expand = set_open.clone();
+                let on_collapse = set_open.clone();
+                let on_key = set_open;
+                trigger = trigger
+                    .on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        on_click(!is_open, window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        on_a11y_click(!is_open, window, cx);
+                    })
+                    .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                        if !is_open {
+                            on_expand(true, window, cx);
+                        }
+                    })
+                    .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                        if is_open {
+                            on_collapse(false, window, cx);
+                        }
+                    })
+                    .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                        let key = event.keystroke.key.as_str();
+                        if key == "escape" && is_open {
+                            on_key(false, window, cx);
+                            cx.stop_propagation();
+                        } else if is_activation_key(key) {
+                            on_key(!is_open, window, cx);
+                            cx.stop_propagation();
+                        }
+                    });
+            }
+            trigger.into_any_element()
+        }));
         self
     }
 
@@ -1358,7 +1485,7 @@ impl CommandBarFlyout {
 
     /// Sets the controlled open visibility of the flyout.
     pub fn open(mut self, open: bool) -> Self {
-        self.open = open;
+        self.open = Some(open);
         self
     }
 
@@ -1577,19 +1704,48 @@ impl RenderOnce for CommandBarFlyout {
             })
         };
 
-        let close_cb: Option<WindowCallback> = self.on_open_change.clone().map(|cb| {
-            let expanded_state = expanded_state.clone();
-            Rc::new(move |window: &mut Window, cx: &mut App| {
-                expanded_state.update(cx, |s, _| *s = false);
-                cb(&false, window, cx);
-            }) as WindowCallback
-        });
+        let open_state = window.use_keyed_state(
+            ElementId::Name(format!("{}-cbf-open", self.id).into()),
+            cx,
+            |_, _| false,
+        );
+        let controlled = self.open.is_some();
+        let is_open = !self.disabled && self.open.unwrap_or_else(|| *open_state.read(cx));
 
-        if let Some(trigger) = self.trigger.take() {
+        let set_open: BoolSetter = {
+            let open_state = open_state.clone();
+            let expanded_state = expanded_state.clone();
+            let on_open_change = self.on_open_change.clone();
+            Rc::new(move |next, window, cx| {
+                if !next {
+                    expanded_state.update(cx, |s, _| *s = false);
+                }
+                if !controlled {
+                    open_state.update(cx, |s, cx| {
+                        *s = next;
+                        cx.notify();
+                    });
+                }
+                if let Some(cb) = on_open_change.as_ref() {
+                    cb(&next, window, cx);
+                }
+                window.refresh();
+            })
+        };
+
+        let close_cb: Option<WindowCallback> = if !controlled || self.on_open_change.is_some() {
+            let set_open = set_open.clone();
+            Some(Rc::new(move |window, cx| set_open(false, window, cx)))
+        } else {
+            None
+        };
+
+        if let Some(trigger_builder) = self.trigger.take() {
+            let trigger = trigger_builder(is_open, self.disabled, set_open);
             let mut popup = Popup::new(self.id.clone(), trigger)
                 .anchor(logical_anchor(self.anchor, direction))
                 .offset(px(6.0));
-            if self.open {
+            if is_open {
                 let surface = self.render_flyout_surface(
                     &theme,
                     &strings,
@@ -1603,7 +1759,7 @@ impl RenderOnce for CommandBarFlyout {
                 popup = popup.content(ThemeScope::inherit(surface, window, cx));
             }
             popup.into_any_element()
-        } else if self.open {
+        } else if is_open {
             self.render_flyout_surface(
                 &theme,
                 &strings,

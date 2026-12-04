@@ -6,10 +6,10 @@ use std::{
 
 use gpui::{
     App, AppContext as _, ElementId, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, Role, SharedString, StyleRefinement, Styled, Subscription,
-    Window, div, px,
+    ParentElement as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
+    StyleRefinement, Styled, Subscription, Window, canvas, div, px,
 };
-use gpui_base::{StyledExt as _, TestSupportExt as _};
+use gpui_base::{Button as BaseButton, StyledExt as _, TestSupportExt as _};
 use gpui_winui_components::{
     actions::{Button, ButtonStyle},
     display::TextBlock,
@@ -17,12 +17,12 @@ use gpui_winui_components::{
     selection::{Slider, SliderEvent, SliderState, SliderValue},
 };
 use gpui_winui_foundation::{
-    ColorRole, CornerRadiusRole, ElevationLevel, current_winui_strings, current_winui_theme,
-    elevation_shadows, resolve_color_role,
+    ColorRole, ControlColors, CornerRadiusRole, ElevationLevel, current_winui_strings,
+    current_winui_theme, elevation_shadows, resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
-use crate::support::{apply_a11y, row_for_direction};
+use crate::support::{apply_a11y, focus_visual_overlay, is_keyboard_focused, row_for_direction};
 
 type BoolHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type UnitHandler = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -591,38 +591,77 @@ impl RenderOnce for MediaTransportControls {
                 .opacity(0.92);
         let surface_border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
         let radius = px(CornerRadiusRole::Overlay.radius().unwrap_or(8.0));
+        let control_radius = px(CornerRadiusRole::Control.radius().unwrap_or(4.0));
+        let id_prefix = self
+            .accessibility_id
+            .clone()
+            .unwrap_or_else(|| SharedString::from(format!("{}", self.id)));
+
+        // Measure the flex-allocated timeline slot so the horizontal `Slider` tracks the
+        // exact available width up to the remaining-time label without leaving a dead gap.
+        let seek_slot_width =
+            window.use_keyed_state((self.id.clone(), "winui-mtc-seek-width"), cx, |_, _| {
+                None::<f32>
+            });
+        let measured_seek_width = *seek_slot_width.read(cx);
 
         // --- Timeline Seek Row ---
         let duration_for_fmt = self.duration;
         let seek_row = self.is_seek_bar_visible.then(|| {
             let elapsed_text = format_media_time(clamped_pos);
             let remaining_text = format_remaining_time(clamped_pos, self.duration);
-            let seek_length = if self.is_compact {
-                px(160.0)
-            } else {
-                px(360.0)
-            };
-            row_for_direction(div(), direction)
+            let fallback_seek_length = if self.is_compact { 160.0 } else { 360.0 };
+            let seek_length = px(measured_seek_width
+                .filter(|w| *w > 0.0)
+                .unwrap_or(fallback_seek_length));
+            let width_state = seek_slot_width.clone();
+            let seek_observer = canvas(
+                move |bounds, window, cx| {
+                    let width = f32::from(bounds.size.width);
+                    if width > 0.0 {
+                        let prev = *width_state.read(cx);
+                        if prev.is_none_or(|p| (p - width).abs() > 1.0) {
+                            width_state.update(cx, |slot, _| {
+                                *slot = Some(width);
+                            });
+                            window.request_animation_frame();
+                        }
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .inset_0();
+            let mut row = row_for_direction(div(), direction)
                 .items_center()
                 .gap(px(8.0))
-                .flex_1()
-                .min_w_0()
-                .child(
-                    div()
-                        .id((self.id.clone(), "elapsed-time"))
-                        .test_support()
-                        .flex_shrink_0()
-                        .child(
-                            TextBlock::caption(elapsed_text).color(ColorRole::TextFillSecondary),
-                        ),
-                )
-                .child(
-                    div().flex_1().min_w_0().child(
+                .min_w_0();
+            row = if self.is_compact {
+                row.flex_1()
+            } else {
+                row.w_full()
+            };
+            row.child(
+                div()
+                    .id((self.id.clone(), "elapsed-time"))
+                    .test_support()
+                    .flex_shrink_0()
+                    .child(TextBlock::caption(elapsed_text).color(ColorRole::TextFillSecondary)),
+            )
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .child(seek_observer)
+                    .child(
                         Slider::new((self.id.clone(), "seek"), &seek_slider)
                             .horizontal()
                             .length(seek_length)
                             .disabled(self.disabled || self.duration.is_zero())
                             .accessibility_label("Seek timeline")
+                            .accessibility_id(SharedString::from(format!("{id_prefix}.seek")))
                             .value_formatter(move |v| {
                                 let frac = (v / SEEK_SLIDER_MAX).clamp(0.0, 1.0);
                                 let pos = Duration::from_secs_f64(
@@ -631,22 +670,21 @@ impl RenderOnce for MediaTransportControls {
                                 format_media_time(pos)
                             }),
                     ),
-                )
-                .child(
-                    div()
-                        .id((self.id.clone(), "remaining-time"))
-                        .test_support()
-                        .flex_shrink_0()
-                        .child(
-                            TextBlock::caption(remaining_text).color(ColorRole::TextFillSecondary),
-                        ),
-                )
+            )
+            .child(
+                div()
+                    .id((self.id.clone(), "remaining-time"))
+                    .test_support()
+                    .flex_shrink_0()
+                    .child(TextBlock::caption(remaining_text).color(ColorRole::TextFillSecondary)),
+            )
         });
 
         // --- Primary Playback Transport Group ---
         let mut playback_group = row_for_direction(div(), direction)
             .items_center()
-            .gap(px(4.0));
+            .gap(px(4.0))
+            .flex_shrink_0();
 
         if self.is_previous_track_button_visible {
             let on_prev = self.on_previous_track;
@@ -654,6 +692,7 @@ impl RenderOnce for MediaTransportControls {
                 .style_variant(ButtonStyle::Subtle)
                 .leading_icon(IconName::Previous)
                 .accessibility_label("Previous track")
+                .accessibility_id(SharedString::from(format!("{id_prefix}.previous")))
                 .disabled(self.disabled);
             if let Some(cb) = on_prev {
                 btn = btn.on_click(move |_, window, cx| cb(window, cx));
@@ -668,6 +707,7 @@ impl RenderOnce for MediaTransportControls {
                 .style_variant(ButtonStyle::Subtle)
                 .leading_icon(IconName::Rewind)
                 .accessibility_label(SharedString::from(strings.backward.as_ref().to_owned()))
+                .accessibility_id(SharedString::from(format!("{id_prefix}.backward")))
                 .disabled(self.disabled);
             if let Some(cb) = on_back {
                 btn = btn.on_click(move |_, window, cx| cb(target, window, cx));
@@ -687,6 +727,7 @@ impl RenderOnce for MediaTransportControls {
                 .style_variant(ButtonStyle::Standard)
                 .leading_icon(icon)
                 .accessibility_label(SharedString::from(label_str.to_owned()))
+                .accessibility_id(SharedString::from(format!("{id_prefix}.play")))
                 .disabled(self.disabled);
             if let Some(cb) = on_pp {
                 btn = btn.on_click(move |_, window, cx| cb(next_playing, window, cx));
@@ -700,6 +741,7 @@ impl RenderOnce for MediaTransportControls {
                 .style_variant(ButtonStyle::Subtle)
                 .leading_icon(IconName::Stop)
                 .accessibility_label(SharedString::from(strings.stop.as_ref().to_owned()))
+                .accessibility_id(SharedString::from(format!("{id_prefix}.stop")))
                 .disabled(self.disabled || !self.is_stop_enabled);
             if let Some(cb) = on_stop {
                 btn = btn.on_click(move |_, window, cx| cb(window, cx));
@@ -716,6 +758,7 @@ impl RenderOnce for MediaTransportControls {
                 .style_variant(ButtonStyle::Subtle)
                 .leading_icon(IconName::FastForward)
                 .accessibility_label(SharedString::from(strings.forward.as_ref().to_owned()))
+                .accessibility_id(SharedString::from(format!("{id_prefix}.forward")))
                 .disabled(self.disabled);
             if let Some(cb) = on_fwd {
                 btn = btn.on_click(move |_, window, cx| cb(target, window, cx));
@@ -729,6 +772,7 @@ impl RenderOnce for MediaTransportControls {
                 .style_variant(ButtonStyle::Subtle)
                 .leading_icon(IconName::Next)
                 .accessibility_label("Next track")
+                .accessibility_id(SharedString::from(format!("{id_prefix}.next")))
                 .disabled(self.disabled);
             if let Some(cb) = on_next {
                 btn = btn.on_click(move |_, window, cx| cb(window, cx));
@@ -739,7 +783,8 @@ impl RenderOnce for MediaTransportControls {
         // --- Secondary Volume / Rate / Repeat / FullScreen Group ---
         let mut utility_group = row_for_direction(div(), direction)
             .items_center()
-            .gap(px(4.0));
+            .gap(px(4.0))
+            .flex_shrink_0();
 
         if self.is_volume_button_visible {
             let next_muted = !self.is_muted;
@@ -754,6 +799,7 @@ impl RenderOnce for MediaTransportControls {
                 .style_variant(ButtonStyle::Subtle)
                 .leading_icon(vol_icon)
                 .accessibility_label(mute_label)
+                .accessibility_id(SharedString::from(format!("{id_prefix}.mute")))
                 .disabled(self.disabled);
             if let Some(cb) = on_mute {
                 btn = btn.on_click(move |_, window, cx| cb(next_muted, window, cx));
@@ -767,6 +813,7 @@ impl RenderOnce for MediaTransportControls {
                         .length(px(88.0))
                         .disabled(self.disabled)
                         .accessibility_label("Volume")
+                        .accessibility_id(SharedString::from(format!("{id_prefix}.volume")))
                         .value_formatter(|v| SharedString::from(format!("{}%", v.round() as i64))),
                 );
             }
@@ -774,18 +821,57 @@ impl RenderOnce for MediaTransportControls {
 
         if self.is_playback_rate_button_visible {
             let rate_label = format_playback_rate(self.playback_rate);
+            let rate_focus = window
+                .use_keyed_state((self.id.clone(), "playback-rate-focus"), cx, |_, cx| {
+                    cx.focus_handle()
+                })
+                .read(cx)
+                .clone();
+            let focus_visible = !self.disabled && is_keyboard_focused(&rate_focus, window);
+            let metrics = theme.layout.metrics();
+            let rest = ControlColors::subtle(&theme, false, false, self.disabled);
+            let hover = ControlColors::subtle(&theme, true, false, self.disabled);
+            let pressed = ControlColors::subtle(&theme, false, true, self.disabled);
+
+            let mut trigger_btn = BaseButton::new((self.id.clone(), "playback-rate"))
+                .disabled(self.disabled)
+                .track_focus(&rate_focus)
+                .accessibility_label("Playback rate")
+                .accessibility_id(SharedString::from(format!("{id_prefix}.playback-rate")))
+                .relative()
+                .min_h(px(metrics.control_height))
+                .px(px(metrics.padding_horizontal))
+                .py(px(metrics.padding_vertical))
+                .rounded(control_radius)
+                .bg(rest.background)
+                .text_color(rest.foreground)
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(TextBlock::body(rate_label).color(if self.disabled {
+                    ColorRole::TextFillDisabled
+                } else {
+                    ColorRole::TextFillPrimary
+                }));
+            if !self.disabled {
+                trigger_btn = trigger_btn
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(hover.background))
+                    .active(move |s| s.bg(pressed.background));
+            }
+            if let Some(overlay) = focus_visual_overlay(focus_visible, control_radius, &theme) {
+                trigger_btn = trigger_btn.child(overlay);
+            }
+
             let mut menu = MenuFlyout::new((self.id.clone(), "playback-rate-menu"))
                 .placement(FlyoutPlacement::TopEnd)
                 .min_width(px(120.0))
                 .disabled(self.disabled)
                 .accessibility_label("Playback rate")
-                .trigger(
-                    Button::new((self.id.clone(), "playback-rate"))
-                        .style_variant(ButtonStyle::Subtle)
-                        .label(rate_label)
-                        .accessibility_label("Playback rate")
-                        .disabled(self.disabled),
-                );
+                .accessibility_id(SharedString::from(format!(
+                    "{id_prefix}.playback-rate.menu"
+                )))
+                .trigger_interactive(trigger_btn);
             for (idx, rate) in self.playback_rates.iter().copied().enumerate() {
                 let checked = (self.playback_rate - rate).abs() < 0.01;
                 let on_rate = self.on_playback_rate_change.clone();
@@ -815,6 +901,7 @@ impl RenderOnce for MediaTransportControls {
                 .style_variant(style_variant)
                 .leading_icon(IconName::Repeat)
                 .accessibility_label("Repeat")
+                .accessibility_id(SharedString::from(format!("{id_prefix}.repeat")))
                 .disabled(self.disabled);
             if let Some(cb) = on_repeat {
                 btn = btn.on_click(move |_, window, cx| cb(next_repeat, window, cx));
@@ -834,6 +921,7 @@ impl RenderOnce for MediaTransportControls {
                 .style_variant(ButtonStyle::Subtle)
                 .leading_icon(fs_icon)
                 .accessibility_label(fs_label)
+                .accessibility_id(SharedString::from(format!("{id_prefix}.fullscreen")))
                 .disabled(self.disabled);
             if let Some(cb) = on_fs {
                 btn = btn.on_click(move |_, window, cx| cb(next_fs, window, cx));
