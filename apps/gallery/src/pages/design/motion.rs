@@ -13,8 +13,8 @@ use gpui_winui::{
     EntranceThemeTransition, Icon, IconName, MotionDuration, MotionSpec, PageTransition,
     PageTransitionContainer, PageTransitionKind, PopupThemeTransition, ReduceMotionPreference,
     SelectorBar, SelectorBarItem, SpringSpec, StackPanel, Surface, TextBlock, ThemeScope,
-    ToggleSwitch, WrapPanel, animate, animate_spring, current_winui_theme, elevation_shadows,
-    resolve_color_role, with_add_delete_transition, with_content_transition,
+    ToggleButton, ToggleSwitch, WrapPanel, animate, animate_spring, current_winui_theme,
+    elevation_shadows, resolve_color_role, with_add_delete_transition, with_content_transition,
     with_entrance_transition, with_popup_transition, with_reposition_transition,
 };
 
@@ -231,17 +231,18 @@ impl Render for MotionGuidancePage {
             .horizontal_spacing(px(6.0))
             .vertical_spacing(px(6.0));
         for (dur, label, slug) in durations {
-            let mut btn = Button::new(SharedString::from(format!("motion-dur-{slug}")))
+            let this_entity = cx.entity().clone();
+            let btn = ToggleButton::new(SharedString::from(format!("motion-dur-{slug}")))
                 .label(label)
+                .checked(self.duration == dur)
                 .accessibility_label(format!("Select {label} motion duration"))
                 .accessibility_id(format!("gallery.design.motion.duration.{slug}"))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.duration = dur;
-                    cx.notify();
-                }));
-            if self.duration == dur {
-                btn = btn.accent();
-            }
+                .on_change(move |_, _, _, cx| {
+                    this_entity.update(cx, |this, cx| {
+                        this.duration = dur;
+                        cx.notify();
+                    });
+                });
             duration_buttons = duration_buttons.child(btn);
         }
 
@@ -455,10 +456,22 @@ impl Render for MotionGuidancePage {
                 .selected_key(self.spring_preset.key())
                 .accessibility_label("Choose SpringSpec preset")
                 .accessibility_id("gallery.design.motion.spring.preset")
-                .item(SelectorBarItem::new("snappy", "Snappy"))
-                .item(SelectorBarItem::new("default", "Default"))
-                .item(SelectorBarItem::new("gentle", "Gentle"))
-                .item(SelectorBarItem::new("bouncy", "Bouncy"))
+                .item(
+                    SelectorBarItem::new("snappy", "Snappy")
+                        .accessibility_id("gallery.design.motion.spring.preset.snappy"),
+                )
+                .item(
+                    SelectorBarItem::new("default", "Default")
+                        .accessibility_id("gallery.design.motion.spring.preset.default"),
+                )
+                .item(
+                    SelectorBarItem::new("gentle", "Gentle")
+                        .accessibility_id("gallery.design.motion.spring.preset.gentle"),
+                )
+                .item(
+                    SelectorBarItem::new("bouncy", "Bouncy")
+                        .accessibility_id("gallery.design.motion.spring.preset.bouncy"),
+                )
                 .on_select(cx.listener(|this, key: &SharedString, _, cx| {
                     this.spring_preset = match key.as_ref() {
                         "snappy" => SpringPreset::Snappy,
@@ -481,18 +494,19 @@ impl Render for MotionGuidancePage {
             .horizontal_spacing(px(6.0))
             .vertical_spacing(px(6.0));
         for (kind, label, slug) in page_kinds {
-            let mut btn = Button::new(SharedString::from(format!("motion-page-kind-{slug}")))
+            let this_entity = cx.entity().clone();
+            let btn = ToggleButton::new(SharedString::from(format!("motion-page-kind-{slug}")))
                 .label(label)
+                .checked(self.page_kind == kind)
                 .accessibility_label(format!("Trigger {label} page transition"))
                 .accessibility_id(format!("gallery.design.motion.page.{slug}"))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.page_kind = kind;
-                    this.page_seq = this.page_seq.wrapping_add(1);
-                    cx.notify();
-                }));
-            if self.page_kind == kind {
-                btn = btn.accent();
-            }
+                .on_change(move |_, _, _, cx| {
+                    this_entity.update(cx, |this, cx| {
+                        this.page_kind = kind;
+                        this.page_seq = this.page_seq.wrapping_add(1);
+                        cx.notify();
+                    });
+                });
             page_kind_buttons = page_kind_buttons.child(btn);
         }
 
@@ -840,9 +854,18 @@ impl Render for MotionGuidancePage {
                 .selected_key(self.connected_preset.key())
                 .accessibility_label("Choose ConnectedAnimationConfig")
                 .accessibility_id("gallery.design.motion.connected.config")
-                .item(SelectorBarItem::new("gravity", "Gravity"))
-                .item(SelectorBarItem::new("direct", "Direct"))
-                .item(SelectorBarItem::new("basic", "Basic"))
+                .item(
+                    SelectorBarItem::new("gravity", "Gravity")
+                        .accessibility_id("gallery.design.motion.connected.config.gravity"),
+                )
+                .item(
+                    SelectorBarItem::new("direct", "Direct")
+                        .accessibility_id("gallery.design.motion.connected.config.direct"),
+                )
+                .item(
+                    SelectorBarItem::new("basic", "Basic")
+                        .accessibility_id("gallery.design.motion.connected.config.basic"),
+                )
                 .on_select(cx.listener(|this, key: &SharedString, _, cx| {
                     this.connected_preset = match key.as_ref() {
                         "direct" => ConnectedPreset::Direct,

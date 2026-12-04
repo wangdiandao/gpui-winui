@@ -10,8 +10,8 @@ use gpui_base::LogicalStyledExt as _;
 use gpui_winui::{
     Button, CheckBox, CheckboxState, ColorRole, ComboBox, ComboBoxItem, Density, DensityMetrics,
     Divider, IconName, Slider, SliderEvent, SliderState, StackPanel, Surface, TextBlock, TextBox,
-    TextBoxState, ThemeScope, ToggleSwitch, WindowWidthClass, WrapPanel, current_winui_theme,
-    resolve_color_role, theme::Spacing,
+    TextBoxState, ThemeScope, ToggleButton, ToggleSwitch, WindowWidthClass, WrapPanel,
+    current_winui_theme, resolve_color_role, theme::Spacing,
 };
 
 use crate::{
@@ -313,13 +313,19 @@ impl Render for SpacingGuidancePage {
                 div()
                     .w_full()
                     .flex_row_dir(cx)
-                    .flex_wrap()
                     .items_center()
                     .gap(px(12.0))
-                    .child(div().w(px(124.0)).child(TextBlock::body_strong(name)))
                     .child(
                         div()
-                            .w(px(220.0))
+                            .w(px(116.0))
+                            .flex_shrink_0()
+                            .whitespace_nowrap()
+                            .child(TextBlock::body_strong(name)),
+                    )
+                    .child(
+                        div()
+                            .w(px(180.0))
+                            .flex_shrink_0()
                             .h(px(20.0))
                             .rounded(control_radius())
                             .bg(accent_subtle)
@@ -335,9 +341,12 @@ impl Render for SpacingGuidancePage {
                                     .bg(accent_bg),
                             ),
                     )
-                    .child(TextBlock::caption(format!(
-                        "{val:.0} epx ({units}×4) — {usage}"
-                    ))),
+                    .child(
+                        div().flex_1().min_w_0().child(
+                            TextBlock::caption(format!("{val:.0} epx ({units}×4) — {usage}"))
+                                .wrap(true),
+                        ),
+                    ),
             );
         }
 
@@ -484,12 +493,17 @@ impl Render for SpacingGuidancePage {
                         .map(|(label, val)| {
                             let slider = self.width_slider.clone();
                             let w = val as u32;
-                            Button::new(SharedString::from(format!("spacing-width-preset-{w}")))
-                                .label(label)
-                                .accessibility_id(format!("gallery.design.spacing.width.{w}"))
-                                .on_click(move |_, window, cx| {
-                                    slider.update(cx, |s, cx| s.set_value(val, window, cx));
-                                })
+                            let target_class = WindowWidthClass::from_width(val);
+                            ToggleButton::new(SharedString::from(format!(
+                                "spacing-width-preset-{w}"
+                            )))
+                            .label(label)
+                            .checked(sim_class == target_class)
+                            .accessibility_label(format!("Set simulated viewport width to {label}"))
+                            .accessibility_id(format!("gallery.design.spacing.width.{w}"))
+                            .on_change(move |_, _, window, cx| {
+                                slider.update(cx, |s, cx| s.set_value(val, window, cx));
+                            })
                         }),
                 ),
         );

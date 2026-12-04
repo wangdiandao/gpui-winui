@@ -72,6 +72,12 @@ fn catalog_covers_all_design_topics_and_winui_controls_without_webview2() {
             item.id,
             item.doc_url
         );
+        assert!(
+            !item.subtitle.contains('`'),
+            "catalog subtitle must not contain raw Markdown backticks for {}: {}",
+            item.id,
+            item.subtitle
+        );
     }
 
     for &topic in DesignTopic::ALL {
@@ -470,6 +476,63 @@ fn gallery_shell_pointer_navigation_via_nav_view_breadcrumb_and_quick_theme(
         window.click("gallery-titlebar-theme-toggle", cx);
         window.render_frame(cx);
         assert_eq!(current_winui_theme(window, cx).mode(), ThemeMode::Dark);
+
+        // Verify content viewport keyboard scrolling (PageDown / PageUp / End / Home) works on a tall page.
+        shell.update(cx, |s, cx| {
+            s.navigate_to(GalleryRoute::AllControls, window, cx);
+        });
+        window.render_frame(cx);
+        let focus = shell.read(cx).content_focus_handle().clone();
+        window.focus(&focus, cx);
+        window.render_frame(cx);
+
+        let initial_y = f32::from(shell.read(cx).content_scroll_handle().offset().y);
+        window.press("pagedown", cx);
+        window.render_frame(cx);
+        let after_pgdn_y = f32::from(shell.read(cx).content_scroll_handle().offset().y);
+        assert!(
+            after_pgdn_y < initial_y,
+            "PageDown should scroll viewport down (initial={initial_y}, after={after_pgdn_y})"
+        );
+
+        window.press("pageup", cx);
+        window.render_frame(cx);
+        let after_pgup_y = f32::from(shell.read(cx).content_scroll_handle().offset().y);
+        assert!(
+            after_pgup_y > after_pgdn_y,
+            "PageUp should scroll viewport back up (after_pgdn={after_pgdn_y}, after_pgup={after_pgup_y})"
+        );
     })
     .expect("run pointer navigation assertions");
+}
+
+#[gpui::test]
+fn control_example_theme_toggle_avoids_duplicate_preview_in_accessible_name(
+    cx: &mut TestAppContext,
+) {
+    cx.update(|cx| gpui_winui::init(WinUiTheme::light(), cx));
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(gallery_window_options(), cx, |window, cx| {
+                cx.new(|cx| GalleryShell::new(Some("design-accessibility"), window, cx))
+            })
+        })
+        .expect("open Accessibility Design Guidance page");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let toggle_id: ElementId =
+            (ElementId::from("design-a11y-preferences"), "theme-toggle").into();
+        let label = window
+            .find(toggle_id)
+            .label()
+            .expect("theme toggle accessible label")
+            .to_owned();
+        assert!(
+            !label.to_ascii_lowercase().contains("preview preview"),
+            "theme toggle accessible label must not duplicate 'preview': {label}"
+        );
+    })
+    .expect("verify ControlExample theme-toggle accessible name");
 }

@@ -7,14 +7,15 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use gpui::{
-    AppContext as _, Bounds, Entity, TestAppContext, WindowBounds, WindowOptions, px, size,
+    AppContext as _, Bounds, ElementId, Entity, SharedString, TestAppContext, WindowBounds,
+    WindowOptions, px, size,
 };
 use gpui_winui::{
     MaterialBackdrop, ThemeMode, WinUiRoot, WinUiTheme, set_winui_theme, test::TestWindowExt as _,
     title_bar_window_options,
 };
 use gpui_winui_story::{
-    GalleryCategory, GalleryRoute, GalleryShell,
+    DesignTopic, GalleryCategory, GalleryRoute, GalleryShell,
     catalog::{all_catalog_items, control_items},
     stories::{all_stories, find_story, story_id_for_category, story_id_for_control},
 };
@@ -237,4 +238,210 @@ fn all_catalog_control_routes_render_interactive_control_examples(cx: &mut TestA
         window.render_frame(cx);
     })
     .expect("sweep all catalog control routes and verify ControlExample cards");
+}
+
+#[gpui::test]
+fn controls_motion_nav_stays_separate_from_design_motion_and_renders_motion_story(
+    cx: &mut TestAppContext,
+) {
+    // Route key parsing must keep Controls > Motion (`"motion"`) distinct from
+    // Design guidance > Motion (`"design-motion"`).
+    assert_eq!(
+        GalleryRoute::from_key("motion"),
+        Some(GalleryRoute::Category(GalleryCategory::Motion))
+    );
+    assert_eq!(
+        GalleryRoute::from_key("design-motion"),
+        Some(GalleryRoute::DesignTopic(DesignTopic::Motion))
+    );
+
+    cx.update(|cx| gpui_winui::init(WinUiTheme::light(), cx));
+    let shell_slot: Rc<RefCell<Option<Entity<GalleryShell>>>> = Rc::new(RefCell::new(None));
+    let shell_init = shell_slot.clone();
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(
+                title_bar_window_options(
+                    Some("WinUI 3 Gallery — Motion Route Test"),
+                    MaterialBackdrop::Mica,
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            gpui::point(px(0.0), px(0.0)),
+                            size(px(1280.0), px(1800.0)),
+                        ))),
+                        ..WindowOptions::default()
+                    },
+                ),
+                cx,
+                move |window, cx| {
+                    let entity = cx.new(|cx| GalleryShell::new(None, window, cx));
+                    *shell_init.borrow_mut() = Some(entity.clone());
+                    entity
+                },
+            )
+        })
+        .expect("open GalleryShell for Motion route test");
+
+    let shell = shell_slot.borrow().clone().expect("GalleryShell entity");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        // Click "Motion" under Controls in NavigationView.
+        let nav_motion_id: ElementId = (
+            ElementId::from((ElementId::from("gallery-nav-view"), "nav-item")),
+            SharedString::new_static("motion"),
+        )
+            .into();
+        window.click(nav_motion_id, cx);
+        window.render_frame(cx);
+
+        assert_eq!(
+            shell.read(cx).active_route(),
+            GalleryRoute::Category(GalleryCategory::Motion),
+            "clicking Controls > Motion must NOT redirect to Design guidance > Motion"
+        );
+        assert!(window.try_find("ex-page-transitions").is_some());
+        assert!(window.try_find("ex-theme-transitions").is_some());
+        assert!(window.try_find("ex-connected-anim").is_some());
+        assert!(window.try_find("ex-spring-transition").is_some());
+        assert!(window.try_find("ex-element-sound").is_some());
+    })
+    .expect("verify Controls > Motion route separation");
+}
+
+#[gpui::test]
+fn control_detail_page_renders_selected_control_live_example_immediately(cx: &mut TestAppContext) {
+    cx.update(|cx| gpui_winui::init(WinUiTheme::light(), cx));
+    let shell_slot: Rc<RefCell<Option<Entity<GalleryShell>>>> = Rc::new(RefCell::new(None));
+    let shell_init = shell_slot.clone();
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(gallery_window_options(), cx, move |window, cx| {
+                let entity = cx.new(|cx| GalleryShell::new(Some("slider"), window, cx));
+                *shell_init.borrow_mut() = Some(entity.clone());
+                entity
+            })
+        })
+        .expect("open GalleryShell on Slider control detail");
+
+    let shell = shell_slot.borrow().clone().expect("GalleryShell entity");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        // Slider detail page renders the live interactive `ex-slider` example directly
+        // without the static stub or unrelated Basic Input examples like `ex-button`.
+        assert_eq!(
+            shell.read(cx).active_route(),
+            GalleryRoute::Control("slider")
+        );
+        assert!(window.try_find("ex-slider").is_some());
+        assert!(window.try_find("ex-button").is_none());
+        assert!(window.try_find("control-detail-slider").is_none());
+        assert!(
+            window
+                .try_find("control-detail-view-all-category")
+                .is_some()
+        );
+
+        // Clicking "View all Basic input controls" navigates back to the category page.
+        window.click("control-detail-view-all-category", cx);
+        window.render_frame(cx);
+        assert_eq!(
+            shell.read(cx).active_route(),
+            GalleryRoute::Category(GalleryCategory::BasicInput)
+        );
+        assert!(window.try_find("ex-button").is_some());
+
+        // TimePicker detail page renders ONLY `ex-time-picker` (not `ex-calendar-view`).
+        shell.update(cx, |s, cx| {
+            s.navigate_to(GalleryRoute::Control("time-picker"), window, cx);
+        });
+        window.render_frame(cx);
+        assert!(window.try_find("ex-time-picker").is_some());
+        assert!(window.try_find("ex-calendar-view").is_none());
+    })
+    .expect("verify control detail page filtering");
+}
+
+#[gpui::test]
+fn windowing_and_settings_renders_all_live_examples_and_titlebar_tabview_adds_tabs(
+    cx: &mut TestAppContext,
+) {
+    cx.update(|cx| gpui_winui::init(WinUiTheme::dark(), cx));
+    let shell_slot: Rc<RefCell<Option<Entity<GalleryShell>>>> = Rc::new(RefCell::new(None));
+    let shell_init = shell_slot.clone();
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(
+                title_bar_window_options(
+                    Some("WinUI 3 Gallery — Windowing & Settings Test"),
+                    MaterialBackdrop::Mica,
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                            gpui::point(px(0.0), px(0.0)),
+                            size(px(1280.0), px(2800.0)),
+                        ))),
+                        ..WindowOptions::default()
+                    },
+                ),
+                cx,
+                move |window, cx| {
+                    let entity =
+                        cx.new(|cx| GalleryShell::new(Some("windowing-settings"), window, cx));
+                    *shell_init.borrow_mut() = Some(entity.clone());
+                    entity
+                },
+            )
+        })
+        .expect("open GalleryShell on Windowing & Settings");
+
+    let shell = shell_slot.borrow().clone().expect("GalleryShell entity");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert_eq!(
+            shell.read(cx).active_route(),
+            GalleryRoute::Category(GalleryCategory::WindowingAndSettings)
+        );
+
+        // Windowing & Settings must render TitleBar, TitleBar + TabView, CaptionButtons,
+        // SettingsCard, SettingsExpander (with items_header/items_footer), and ThemeScope.
+        for example_id in [
+            "ex-title-bar",
+            "ex-titlebar-tabs",
+            "ex-caption-buttons",
+            "ex-settings-card",
+            "ex-settings-expander",
+            "ex-theme-scope",
+        ] {
+            assert!(
+                window.try_find(example_id).is_some(),
+                "Windowing & Settings should render `{example_id}`"
+            );
+        }
+
+        // Clicking `Add new tab` inside `ex-titlebar-tabs` genuinely appends `tab-3`.
+        let tab3_id: ElementId = (
+            ElementId::from((ElementId::from("wc-embedded-tabs"), "tab")),
+            SharedString::new_static("tab-3"),
+        )
+            .into();
+        assert!(window.try_find(tab3_id.clone()).is_none());
+
+        let add_tab_id: ElementId = (ElementId::from("wc-embedded-tabs"), "add-tab").into();
+        assert!(window.try_find(add_tab_id.clone()).is_some());
+        window.click(add_tab_id, cx);
+        window.render_frame(cx);
+
+        assert!(
+            window.try_find(tab3_id).is_some(),
+            "clicking Add new tab inside ex-titlebar-tabs should append tab-3"
+        );
+    })
+    .expect("verify Windowing & Settings examples and TabView add-tab");
 }

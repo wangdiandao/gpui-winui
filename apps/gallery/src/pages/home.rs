@@ -348,7 +348,7 @@ impl HomePage {
         };
 
         Card::interactive(card_id)
-            .w(px(284.0))
+            .w_full()
             .padding(px(16.0))
             .accessibility_label(format!(
                 "Open {} ({})",
@@ -361,18 +361,21 @@ impl HomePage {
             })
             .child(
                 div()
+                    .w_full()
                     .flex_row_dir(cx)
                     .items_start()
                     .gap(px(12.0))
                     .child(
-                        Surface::card_solid()
-                            .corner_radius(CornerRadiusRole::Control)
-                            .padding(px(10.0))
-                            .child(
-                                Icon::new(highlight.icon)
-                                    .size(px(20.0))
-                                    .color_spec(ColorRole::AccentTextFillPrimary),
-                            ),
+                        div().flex_shrink_0().child(
+                            Surface::card_solid()
+                                .corner_radius(CornerRadiusRole::Control)
+                                .padding(px(10.0))
+                                .child(
+                                    Icon::new(highlight.icon)
+                                        .size(px(20.0))
+                                        .color_spec(ColorRole::AccentTextFillPrimary),
+                                ),
+                        ),
                     )
                     .child(
                         div()
@@ -383,17 +386,21 @@ impl HomePage {
                             .gap(px(6.0))
                             .child(
                                 div()
+                                    .w_full()
                                     .flex_row_dir(cx)
                                     .items_center()
                                     .justify_between()
-                                    .gap(px(6.0))
-                                    .child(TextBlock::body_strong(highlight.title).truncate(true))
+                                    .gap(px(8.0))
+                                    .child(div().flex_1().min_w_0().child(
+                                        TextBlock::body_strong(highlight.title).truncate(true),
+                                    ))
                                     .child(
                                         div()
                                             .flex_row_dir(cx)
                                             .items_center()
                                             .gap(px(4.0))
                                             .flex_shrink_0()
+                                            .whitespace_nowrap()
                                             .child(
                                                 InfoBadge::icon(highlight.badge.icon())
                                                     .id(badge_id)
@@ -402,12 +409,14 @@ impl HomePage {
                                                     .accessibility_id(badge_a11y_id),
                                             )
                                             .child(
-                                                TextBlock::caption(highlight.badge.label())
-                                                    .color(badge_color),
+                                                div().flex_shrink_0().whitespace_nowrap().child(
+                                                    TextBlock::caption(highlight.badge.label())
+                                                        .color(badge_color),
+                                                ),
                                             ),
                                     ),
                             )
-                            .child(TextBlock::caption(highlight.subtitle).max_lines(2)),
+                            .child(TextBlock::caption(highlight.subtitle).wrap(true)),
                     ),
             )
     }
@@ -427,7 +436,7 @@ impl HomePage {
             SharedString::from(format!("gallery.home.category.{}.count", category.id()));
 
         Card::interactive(card_id)
-            .w(px(284.0))
+            .w_full()
             .padding(px(16.0))
             .accessibility_label(format!("Browse {} ({count} items)", category.title()))
             .accessibility_id(a11y_id)
@@ -436,18 +445,21 @@ impl HomePage {
             })
             .child(
                 div()
+                    .w_full()
                     .flex_row_dir(cx)
                     .items_start()
                     .gap(px(12.0))
                     .child(
-                        Surface::card_solid()
-                            .corner_radius(CornerRadiusRole::Control)
-                            .padding(px(10.0))
-                            .child(
-                                Icon::new(category.icon())
-                                    .size(px(20.0))
-                                    .color_spec(ColorRole::AccentTextFillPrimary),
-                            ),
+                        div().flex_shrink_0().child(
+                            Surface::card_solid()
+                                .corner_radius(CornerRadiusRole::Control)
+                                .padding(px(10.0))
+                                .child(
+                                    Icon::new(category.icon())
+                                        .size(px(20.0))
+                                        .color_spec(ColorRole::AccentTextFillPrimary),
+                                ),
+                        ),
                     )
                     .child(
                         div()
@@ -458,27 +470,43 @@ impl HomePage {
                             .gap(px(4.0))
                             .child(
                                 div()
+                                    .w_full()
                                     .flex_row_dir(cx)
                                     .items_center()
                                     .justify_between()
-                                    .gap(px(6.0))
-                                    .child(TextBlock::body_strong(category.title()).truncate(true))
+                                    .gap(px(8.0))
+                                    .child(div().flex_1().min_w_0().child(
+                                        TextBlock::body_strong(category.title()).truncate(true),
+                                    ))
                                     .child(
-                                        InfoBadge::value(count as i32)
-                                            .id(badge_id)
-                                            .severity(InfoBadgeSeverity::Informational)
-                                            .accessibility_label(format!("{count} items"))
-                                            .accessibility_id(badge_a11y_id),
+                                        div().flex_shrink_0().whitespace_nowrap().child(
+                                            InfoBadge::value(count as i32)
+                                                .id(badge_id)
+                                                .severity(InfoBadgeSeverity::Informational)
+                                                .accessibility_label(format!("{count} items"))
+                                                .accessibility_id(badge_a11y_id),
+                                        ),
                                     ),
                             )
-                            .child(TextBlock::caption(category.description()).max_lines(2)),
+                            .child(TextBlock::caption(category.description()).wrap(true)),
                     ),
             )
     }
 }
 
 impl Render for HomePage {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let viewport_w = f32::from(window.viewport_size().width);
+        let grid_cols: u16 = if viewport_w < 720.0 {
+            1
+        } else if viewport_w < 1040.0 {
+            2
+        } else if viewport_w < 1440.0 {
+            3
+        } else {
+            4
+        };
+
         let highlight_tiles = HOME_HIGHLIGHTS
             .iter()
             .map(|highlight| self.render_highlight_tile(highlight, cx));
@@ -513,9 +541,11 @@ impl Render for HomePage {
                             ),
                     )
                     .child(
-                        WrapPanel::new()
-                            .horizontal_spacing(px(12.0))
-                            .vertical_spacing(px(12.0))
+                        div()
+                            .w_full()
+                            .grid()
+                            .grid_cols(grid_cols)
+                            .gap(px(12.0))
                             .children(highlight_tiles),
                     ),
             )
@@ -525,9 +555,11 @@ impl Render for HomePage {
                     .w_full()
                     .child(TextBlock::subtitle("Browse by category"))
                     .child(
-                        WrapPanel::new()
-                            .horizontal_spacing(px(12.0))
-                            .vertical_spacing(px(12.0))
+                        div()
+                            .w_full()
+                            .grid()
+                            .grid_cols(grid_cols)
+                            .gap(px(12.0))
                             .children(category_tiles),
                     ),
             )

@@ -23,7 +23,7 @@ use gpui_winui::{
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        demo_tile, option_checkbox, option_choice_button, option_choice_group, story_container,
+        demo_tile, option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -39,8 +39,17 @@ pub const ENTRY: StoryEntry = StoryEntry {
     build: build_view,
 };
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
     cx.new(|_| MotionStory {
+        focus_control,
         reduce_motion_demo: false,
         page_kind: PageTransitionKind::DrillIn,
         page_step: 1,
@@ -60,6 +69,7 @@ fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
 
 /// Interactive Motion, Transitions, and Sound showcase view.
 pub struct MotionStory {
+    focus_control: Option<&'static str>,
     reduce_motion_demo: bool,
     page_kind: PageTransitionKind,
     page_step: usize,
@@ -578,11 +588,15 @@ impl Render for MotionStory {
                 },
             ));
 
-        story_container()
-            .child(page_example)
-            .child(theme_tx_example)
-            .child(connected_example)
-            .child(spring_example)
-            .child(sound_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["page-transitions"], page_example),
+                (&["theme-transitions"], theme_tx_example),
+                (&["connected-animation"], connected_example),
+                (&["spring-transition"], spring_example),
+                (&["sound"], sound_example),
+            ],
+        )
     }
 }

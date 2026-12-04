@@ -7,9 +7,9 @@ use gpui::{
 };
 use gpui_base::LogicalStyledExt as _;
 use gpui_winui::{
-    Button, ColorRole, CornerRadiusRole, CornerShape, Direction, MaterialSurface, SelectorBar,
+    ColorRole, CornerRadiusRole, CornerShape, Direction, MaterialSurface, SelectorBar,
     SelectorBarItem, Slider, SliderEvent, SliderState, StackPanel, Surface, TextBlock,
-    ToggleSwitch, WrapPanel, current_winui_theme, resolve_color_role,
+    ToggleButton, ToggleSwitch, WrapPanel, current_winui_theme, resolve_color_role,
 };
 
 use crate::{
@@ -318,17 +318,18 @@ impl Render for GeometryGuidancePage {
             .horizontal_spacing(px(6.0))
             .vertical_spacing(px(6.0));
         for preset in outer_presets {
-            let mut btn = Button::new(SharedString::from(format!("geom-outer-{}", preset.key())))
+            let this_entity = cx.entity().clone();
+            let btn = ToggleButton::new(SharedString::from(format!("geom-outer-{}", preset.key())))
                 .label(preset.label())
+                .checked(self.outer_preset == preset)
                 .accessibility_label(format!("Select outer shape {}", preset.label()))
                 .accessibility_id(format!("gallery.design.geometry.outer.{}", preset.key()))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.outer_preset = preset;
-                    cx.notify();
-                }));
-            if self.outer_preset == preset {
-                btn = btn.accent();
-            }
+                .on_change(move |_, _, _, cx| {
+                    this_entity.update(cx, |this, cx| {
+                        this.outer_preset = preset;
+                        cx.notify();
+                    });
+                });
             preset_buttons = preset_buttons.child(btn);
         }
 
@@ -481,11 +482,26 @@ impl Render for GeometryGuidancePage {
                 .selected_key(self.logical_shape.key())
                 .accessibility_label("Choose logical corner shape")
                 .accessibility_id("gallery.design.geometry.logical")
-                .item(SelectorBarItem::new("start", "Start"))
-                .item(SelectorBarItem::new("end", "End"))
-                .item(SelectorBarItem::new("top", "Top"))
-                .item(SelectorBarItem::new("bottom", "Bottom"))
-                .item(SelectorBarItem::new("asymmetric", "Mixed"))
+                .item(
+                    SelectorBarItem::new("start", "Start")
+                        .accessibility_id("gallery.design.geometry.logical.start"),
+                )
+                .item(
+                    SelectorBarItem::new("end", "End")
+                        .accessibility_id("gallery.design.geometry.logical.end"),
+                )
+                .item(
+                    SelectorBarItem::new("top", "Top")
+                        .accessibility_id("gallery.design.geometry.logical.top"),
+                )
+                .item(
+                    SelectorBarItem::new("bottom", "Bottom")
+                        .accessibility_id("gallery.design.geometry.logical.bottom"),
+                )
+                .item(
+                    SelectorBarItem::new("asymmetric", "Mixed")
+                        .accessibility_id("gallery.design.geometry.logical.asymmetric"),
+                )
                 .on_select(cx.listener(|this, key: &SharedString, _, cx| {
                     this.logical_shape = match key.as_ref() {
                         "end" => LogicalEdgeShape::End,

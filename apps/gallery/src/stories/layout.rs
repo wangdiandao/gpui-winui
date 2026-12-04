@@ -20,7 +20,7 @@ use gpui_winui::{
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        demo_tile, option_checkbox, option_choice_button, option_choice_group, story_container,
+        demo_tile, option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -36,8 +36,17 @@ pub const ENTRY: StoryEntry = StoryEntry {
     build: build_view,
 };
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
     cx.new(|_| LayoutStory {
+        focus_control,
         stack_orientation: Orientation::Horizontal,
         stack_spacing: 8.0,
         grid_spacing: 8.0,
@@ -60,6 +69,7 @@ fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
 
 /// Interactive showcase of all 10 WinUI 3 layout panels and layout containers.
 pub struct LayoutStory {
+    focus_control: Option<&'static str>,
     stack_orientation: Orientation,
     stack_spacing: f32,
     grid_spacing: f32,
@@ -805,13 +815,33 @@ impl Render for LayoutStory {
             },
         ));
 
-        story_container()
-            .child(stack_example)
-            .child(grid_example)
-            .child(wrap_uniform_example)
-            .child(canvas_relative_example)
-            .child(twopane_splitter_example)
-            .child(vargrid_viewbox_example)
-            .child(containers_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["stack-panel"], stack_example),
+                (&["grid"], grid_example),
+                (&["wrap-panel", "uniform-grid"], wrap_uniform_example),
+                (&["canvas", "relative-panel"], canvas_relative_example),
+                (
+                    &["two-pane-view", "grid-splitter"],
+                    twopane_splitter_example,
+                ),
+                (
+                    &["variable-sized-wrap-grid", "viewbox"],
+                    vargrid_viewbox_example,
+                ),
+                (
+                    &[
+                        "border",
+                        "card",
+                        "divider",
+                        "expander",
+                        "split-view",
+                        "surface",
+                    ],
+                    containers_example,
+                ),
+            ],
+        )
     }
 }

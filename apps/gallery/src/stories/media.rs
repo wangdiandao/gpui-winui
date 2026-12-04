@@ -15,14 +15,14 @@ use gpui_winui::{
     AnimatedIcon, AnimatedIconSource, AnimatedIconState, AnimatedVisualPlayer,
     AnimatedVisualPlayerState, BitmapIcon, Border, Button, ColorRole, CornerRadiusRole, FontIcon,
     Icon, IconName, Image, ImageStretch, MediaTransportControls, ParallaxView, PathIcon,
-    PersonPicture, ScrollViewer, SegoeGlyph, StackPanel, Symbol, SymbolIcon, TextBlock, WrapPanel,
-    resolve_color_role,
+    PersonPicture, ScrollViewer, ScrollbarMode, SegoeGlyph, StackPanel, Symbol, SymbolIcon,
+    TextBlock, WrapPanel, resolve_color_role,
 };
 
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        option_checkbox, option_choice_button, option_choice_group, story_container,
+        option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -38,9 +38,18 @@ pub const ENTRY: StoryEntry = StoryEntry {
     build: build_view,
 };
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
     let player_state = cx.new(|_| AnimatedVisualPlayerState::new().with_auto_play(true));
     cx.new(|_| MediaStory {
+        focus_control,
         image_stretch: ImageStretch::Uniform,
         image_loading: false,
         anim_icon_state: AnimatedIconState::Normal,
@@ -64,6 +73,7 @@ fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
 
 /// Interactive Media & Iconography showcase view.
 pub struct MediaStory {
+    focus_control: Option<&'static str>,
     image_stretch: ImageStretch,
     image_loading: bool,
     anim_icon_state: AnimatedIconState,
@@ -497,7 +507,7 @@ impl Render for MediaStory {
             StackPanel::vertical()
                 .spacing(px(14.0))
                 .child(
-                    div().w(px(260.0)).h(px(92.0)).child(
+                    div().w(px(280.0)).h(px(64.0)).child(
                         Image::empty("story-media-image")
                             .stretch(self.image_stretch)
                             .corner_radius(CornerRadiusRole::Control)
@@ -506,12 +516,18 @@ impl Render for MediaStory {
                             .accessibility_id("gallery.media.image")
                             .fallback(|| {
                                 Border::new()
+                                    .size_full()
                                     .background(ColorRole::AccentFillDefault)
                                     .corner_radius(CornerRadiusRole::Control)
                                     .padding(px(12.0))
                                     .child(
-                                        StackPanel::horizontal()
-                                            .spacing(px(8.0))
+                                        div()
+                                            .size_full()
+                                            .flex()
+                                            .flex_row()
+                                            .items_center()
+                                            .justify_center()
+                                            .gap(px(8.0))
                                             .child(
                                                 Icon::new(IconName::Image)
                                                     .size(px(20.0))
@@ -531,48 +547,72 @@ impl Render for MediaStory {
                     self.image_stretch, self.image_loading
                 )))
                 .child(
-                    div()
+                    Border::new()
                         .w_full()
-                        .h(px(120.0))
-                        .relative()
+                        .background(ColorRole::LayerFillDefault)
+                        .border_color_spec(ColorRole::ControlStrokeDefault)
+                        .border_thickness(px(1.0))
+                        .corner_radius(CornerRadiusRole::Control)
                         .overflow_hidden()
                         .child(
-                            ParallaxView::new()
-                                .id("story-parallax")
-                                .source(&self.parallax_scroll)
-                                .vertical_shift(self.parallax_shift)
+                            div()
+                                .w_full()
+                                .flex()
+                                .flex_col()
                                 .child(
-                                    Border::new()
-                                        .background(ColorRole::SubtleFillSecondary)
-                                        .corner_radius(CornerRadiusRole::Control)
-                                        .padding(px(14.0))
+                                    div().w_full().h(px(72.0)).overflow_hidden().child(
+                                        ParallaxView::new()
+                                            .id("story-parallax")
+                                            .source(&self.parallax_scroll)
+                                            .vertical_shift(self.parallax_shift)
+                                            .w_full()
+                                            .child(
+                                                Border::new()
+                                                    .w_full()
+                                                    .background(ColorRole::SubtleFillSecondary)
+                                                    .corner_radius(CornerRadiusRole::None)
+                                                    .padding(px(14.0))
+                                                    .child(
+                                                        StackPanel::vertical()
+                                                            .spacing(px(4.0))
+                                                            .child(TextBlock::body_strong(
+                                                                "Parallax Background Layer",
+                                                            ))
+                                                            .child(TextBlock::caption(format!(
+                                                                "Scroll the foreground list below (shift = {:.0} epx).",
+                                                                self.parallax_shift
+                                                            ))),
+                                                    ),
+                                            ),
+                                    ),
+                                )
+                                .child(
+                                    div()
+                                        .w_full()
+                                        .h(px(136.0))
+                                        .px(px(12.0))
+                                        .py(px(8.0))
                                         .child(
-                                            StackPanel::vertical()
-                                                .spacing(px(4.0))
-                                                .child(TextBlock::body_strong(
-                                                    "Parallax Background Layer",
-                                                ))
-                                                .child(TextBlock::caption(format!(
-                                                    "Scroll the foreground list below (shift = {:.0} epx).",
-                                                    self.parallax_shift
-                                                ))),
+                                            ScrollViewer::new("story-parallax-scroll")
+                                                .size_full()
+                                                .scroll_handle(&self.parallax_scroll)
+                                                .mode(ScrollbarMode::Always)
+                                                .child(
+                                                    StackPanel::vertical()
+                                                        .spacing(px(4.0))
+                                                        .pb(px(4.0))
+                                                        .children((1..=8).map(|n| {
+                                                            div()
+                                                                .h(px(26.0))
+                                                                .flex()
+                                                                .items_center()
+                                                                .child(TextBlock::caption(format!(
+                                                                    "Foreground scroll item #{n}"
+                                                                )))
+                                                        })),
+                                                ),
                                         ),
                                 ),
-                        )
-                        .child(
-                            div().mt(px(48.0)).h(px(72.0)).child(
-                                ScrollViewer::new("story-parallax-scroll")
-                                    .scroll_handle(&self.parallax_scroll)
-                                    .child(
-                                        StackPanel::vertical().spacing(px(6.0)).children(
-                                            (1..=6).map(|n| {
-                                                TextBlock::caption(format!(
-                                                    "Foreground scroll item #{n}"
-                                                ))
-                                            }),
-                                        ),
-                                    ),
-                            ),
                         ),
                 ),
         )
@@ -716,11 +756,15 @@ impl Render for MediaStory {
             },
         ));
 
-        story_container()
-            .child(mtc_example)
-            .child(anim_icon_example)
-            .child(avp_example)
-            .child(image_parallax_example)
-            .child(icons_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["media-transport-controls"], mtc_example),
+                (&["animated-icon"], anim_icon_example),
+                (&["animated-visual-player"], avp_example),
+                (&["image", "parallax-view"], image_parallax_example),
+                (&["icon-elements", "person-picture"], icons_example),
+            ],
+        )
     }
 }

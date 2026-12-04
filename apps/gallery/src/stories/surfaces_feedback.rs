@@ -19,7 +19,7 @@ use gpui_winui::{
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        density_scope, option_checkbox, option_choice_button, option_choice_group, story_container,
+        density_scope, option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -35,8 +35,16 @@ pub const ENTRY: StoryEntry = StoryEntry {
     build: build_view,
 };
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| SurfacesFeedbackStory::new()).into()
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
+    cx.new(|_| SurfacesFeedbackStory::new(focus_control)).into()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +57,7 @@ enum ProgressModeChoice {
 
 /// Interactive Gallery page covering Status, Feedback, and core Fluent Surfaces.
 pub struct SurfacesFeedbackStory {
+    focus_control: Option<&'static str>,
     // InfoBadge
     badge_value: i32,
     // InfoBar
@@ -78,8 +87,9 @@ pub struct SurfacesFeedbackStory {
 }
 
 impl SurfacesFeedbackStory {
-    fn new() -> Self {
+    fn new(focus_control: Option<&'static str>) -> Self {
         Self {
+            focus_control,
             badge_value: 7,
             info_severity: InfoBarSeverity::Informational,
             info_open: true,
@@ -870,13 +880,17 @@ impl Render for SurfacesFeedbackStory {
                 },
             ));
 
-        story_container()
-            .child(info_badge_example)
-            .child(info_bar_example)
-            .child(progress_example)
-            .child(tooltip_person_example)
-            .child(expander_example)
-            .child(split_view_example)
-            .child(surfaces_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["info-badge"], info_badge_example),
+                (&["info-bar"], info_bar_example),
+                (&["progress-bar", "progress-ring"], progress_example),
+                (&["tool-tip", "person-picture"], tooltip_person_example),
+                (&["expander"], expander_example),
+                (&["split-view"], split_view_example),
+                (&["border", "card", "surface"], surfaces_example),
+            ],
+        )
     }
 }

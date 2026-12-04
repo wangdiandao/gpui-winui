@@ -15,7 +15,7 @@ use gpui_winui::{
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        option_checkbox, option_choice_button, option_choice_group, story_container,
+        option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -31,8 +31,17 @@ pub const ENTRY: StoryEntry = StoryEntry {
     build: build_view,
 };
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
     cx.new(|_| OverviewStory {
+        focus_control,
         scope_mode: ThemeMode::Dark,
         scope_compact: true,
         scope_rtl: true,
@@ -42,6 +51,7 @@ fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
 
 /// Interactive `ThemeScope` and Fluent foundations showcase.
 pub struct OverviewStory {
+    focus_control: Option<&'static str>,
     scope_mode: ThemeMode,
     scope_compact: bool,
     scope_rtl: bool,
@@ -243,8 +253,12 @@ impl Render for OverviewStory {
                         ),
                 );
 
-        story_container()
-            .child(theme_scope_example)
-            .child(tokens_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["theme-scope"], theme_scope_example),
+                (&["fluent-tokens"], tokens_example),
+            ],
+        )
     }
 }

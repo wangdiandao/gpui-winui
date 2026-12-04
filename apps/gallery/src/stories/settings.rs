@@ -12,7 +12,7 @@ use gpui_winui::{
 
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
-    stories::helpers::{density_scope, option_checkbox, story_container},
+    stories::helpers::{density_scope, option_checkbox, story_examples},
 };
 
 /// Metadata and constructor for the Settings story.
@@ -27,8 +27,17 @@ pub const ENTRY: StoryEntry = StoryEntry {
     build: build_view,
 };
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
     cx.new(|_| SettingsStory {
+        focus_control,
         transparency_enabled: true,
         startup_launch: false,
         cards_disabled: false,
@@ -45,6 +54,7 @@ fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
 
 /// Interactive Windows 11 Settings controls showcase.
 pub struct SettingsStory {
+    focus_control: Option<&'static str>,
     transparency_enabled: bool,
     startup_launch: bool,
     cards_disabled: bool,
@@ -339,8 +349,12 @@ impl Render for SettingsStory {
             },
         ));
 
-        story_container()
-            .child(settings_card_example)
-            .child(settings_expander_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["settings-card"], settings_card_example),
+                (&["settings-expander"], settings_expander_example),
+            ],
+        )
     }
 }

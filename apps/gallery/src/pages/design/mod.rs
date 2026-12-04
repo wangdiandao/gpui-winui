@@ -28,7 +28,7 @@ use gpui::{
 use gpui_base::LogicalStyledExt as _;
 use gpui_winui::{
     Argb, Card, ColorRole, CornerRadiusRole, Icon, InfoBar, InfoBarSeverity, MaterialSurface,
-    StackPanel, Surface, TextBlock, WrapPanel,
+    StackPanel, Surface, TextBlock,
 };
 
 use crate::{
@@ -116,7 +116,16 @@ struct DesignGuidanceOverviewPage {
 }
 
 impl Render for DesignGuidanceOverviewPage {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let viewport_w = f32::from(window.viewport_size().width);
+        let grid_cols: u16 = if viewport_w < 720.0 {
+            1
+        } else if viewport_w < 1040.0 {
+            2
+        } else {
+            3
+        };
+
         let tiles = design_guidance_items().map(|item| {
             let ctx_nav = self.page_ctx.clone();
             let card_id = SharedString::from(format!("design-overview-tile-{}", item.id));
@@ -124,7 +133,7 @@ impl Render for DesignGuidanceOverviewPage {
             let badge = item.is_new.then_some("New");
 
             Card::interactive(card_id)
-                .w(px(292.0))
+                .w_full()
                 .padding(px(16.0))
                 .accessibility_label(format!("Open {} design guidance", item.title))
                 .accessibility_id(a11y_id)
@@ -133,14 +142,17 @@ impl Render for DesignGuidanceOverviewPage {
                 })
                 .child(
                     div()
+                        .w_full()
                         .flex_row_dir(cx)
                         .items_start()
                         .gap(px(12.0))
                         .child(
-                            Surface::card_solid().padding(px(10.0)).child(
-                                Icon::new(item.icon)
-                                    .size(px(20.0))
-                                    .color_spec(ColorRole::AccentTextFillPrimary),
+                            div().flex_shrink_0().child(
+                                Surface::card_solid().padding(px(10.0)).child(
+                                    Icon::new(item.icon)
+                                        .size(px(20.0))
+                                        .color_spec(ColorRole::AccentTextFillPrimary),
+                                ),
                             ),
                         )
                         .child(
@@ -152,17 +164,22 @@ impl Render for DesignGuidanceOverviewPage {
                                 .gap(px(4.0))
                                 .child(
                                     div()
+                                        .w_full()
                                         .flex_row_dir(cx)
                                         .items_center()
                                         .justify_between()
-                                        .gap(px(6.0))
-                                        .child(TextBlock::body_strong(item.title).truncate(true))
+                                        .gap(px(8.0))
+                                        .child(div().flex_1().min_w_0().child(
+                                            TextBlock::body_strong(item.title).truncate(true),
+                                        ))
                                         .children(badge.map(|tag| {
-                                            TextBlock::caption(tag)
-                                                .color(ColorRole::AccentTextFillPrimary)
+                                            div().flex_shrink_0().whitespace_nowrap().child(
+                                                TextBlock::caption(tag)
+                                                    .color(ColorRole::AccentTextFillPrimary),
+                                            )
                                         })),
                                 )
-                                .child(TextBlock::caption(item.subtitle).max_lines(3)),
+                                .child(TextBlock::caption(item.subtitle).wrap(true)),
                         ),
                 )
         });
@@ -181,9 +198,11 @@ impl Render for DesignGuidanceOverviewPage {
                     .accessibility_id("gallery.design.overview.info"),
             )
             .child(
-                WrapPanel::new()
-                    .horizontal_spacing(px(12.0))
-                    .vertical_spacing(px(12.0))
+                div()
+                    .w_full()
+                    .grid()
+                    .grid_cols(grid_cols)
+                    .gap(px(12.0))
                     .children(tiles),
             )
     }

@@ -3,7 +3,7 @@
 
 use gpui::{
     AnyView, App, AppContext as _, Context, IntoElement, ParentElement as _, Render, SharedString,
-    Window, px,
+    Styled as _, Window, px,
 };
 use gpui_winui::{
     Border, Button, ColorRole, ContentDialog, ContentDialogButton, CornerRadiusRole, Flyout,
@@ -15,7 +15,7 @@ use gpui_winui::{
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        option_checkbox, option_choice_button, option_choice_group, story_container,
+        option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -31,12 +31,25 @@ pub const ENTRY: StoryEntry = StoryEntry {
     build: build_view,
 };
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| OverlaysStory::default()).into()
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
+    cx.new(|_| OverlaysStory {
+        focus_control,
+        ..OverlaysStory::default()
+    })
+    .into()
 }
 
 /// Interactive Overlays showcase page.
 pub struct OverlaysStory {
+    focus_control: Option<&'static str>,
     dialog_open: bool,
     dialog_default_btn: ContentDialogButton,
     dialog_result: SharedString,
@@ -58,6 +71,7 @@ pub struct OverlaysStory {
 impl Default for OverlaysStory {
     fn default() -> Self {
         Self {
+            focus_control: None,
             dialog_open: false,
             dialog_default_btn: ContentDialogButton::Primary,
             dialog_result: SharedString::from("None"),
@@ -97,6 +111,7 @@ impl Render for OverlaysStory {
             )
             .preview(
                 StackPanel::vertical()
+                    .items_start()
                     .spacing(px(10.0))
                     .child(
                         Button::new("overlays-open-dialog")
@@ -225,6 +240,7 @@ impl Render for OverlaysStory {
             )
             .preview(
                 StackPanel::vertical()
+                    .items_start()
                     .spacing(px(10.0))
                     .child(
                         Flyout::new("gallery-overlays-flyout")
@@ -255,6 +271,7 @@ impl Render for OverlaysStory {
                                     let pop_entity = pop_cx.entity().downgrade();
                                     let story_entity = entity.clone();
                                     StackPanel::vertical()
+                                        .items_start()
                                         .spacing(px(10.0))
                                         .child(TextBlock::body_strong("Clear all items in your cart?"))
                                         .child(
@@ -340,6 +357,7 @@ impl Render for OverlaysStory {
             )
             .preview(
                 StackPanel::vertical()
+                    .items_start()
                     .spacing(px(10.0))
                     .child(
                         MenuFlyout::new("gallery-overlays-menu")
@@ -690,10 +708,14 @@ impl Render for OverlaysStory {
                 },
             ));
 
-        story_container()
-            .child(dialog_example)
-            .child(flyout_example)
-            .child(menu_example)
-            .child(teaching_tip_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["content-dialog"], dialog_example),
+                (&["flyout"], flyout_example),
+                (&["menu-flyout"], menu_example),
+                (&["teaching-tip"], teaching_tip_example),
+            ],
+        )
     }
 }

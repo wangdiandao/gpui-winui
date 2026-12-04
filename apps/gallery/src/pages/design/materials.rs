@@ -3,14 +3,15 @@
 //! surfaces across Light, Dark, and High Contrast themes.
 
 use gpui::{
-    AnyView, App, AppContext as _, Context, IntoElement, ParentElement as _, Render, SharedString,
-    Styled, Window, div, px,
+    AnyView, App, AppContext as _, Context, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled,
+    Window, div, px,
 };
-use gpui_base::LogicalStyledExt as _;
+use gpui_base::{LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui::{
-    Button, ColorRole, Divider, ElevationLevel, MaterialBackdrop, MaterialContext,
-    MaterialFallback, SelectorBar, SelectorBarItem, StackPanel, Surface, TextBlock, ThemeMode,
-    ThemeScope, WinUiTheme, WrapPanel, current_winui_theme, resolve_color_role,
+    ColorRole, Divider, ElevationLevel, MaterialBackdrop, MaterialContext, MaterialFallback,
+    SelectorBar, SelectorBarItem, StackPanel, Surface, TextBlock, ThemeMode, ThemeScope,
+    ToggleButton, WinUiTheme, WrapPanel, current_winui_theme, resolve_color_role,
 };
 
 use crate::{
@@ -66,32 +67,246 @@ impl ContextPreset {
     }
 }
 
-fn describe_fallback(fallback: MaterialFallback) -> String {
+fn describe_fallback_lines(fallback: MaterialFallback) -> Vec<String> {
     match fallback {
         MaterialFallback::NativeDwm {
             backdrop,
             fallback_fill,
-        } => format!("NativeDwm({backdrop:?}) · fallback: {fallback_fill:?}"),
+        } => vec![
+            format!("NativeDwm({backdrop:?})"),
+            format!("Fallback: {fallback_fill:?}"),
+        ],
         MaterialFallback::AcrylicSurface {
             tint,
             fallback_fill,
             opacity,
             ..
-        } => format!(
-            "AcrylicSurface({tint:?}, opacity {:.0}%) · fallback: {fallback_fill:?}",
-            opacity * 100.0
-        ),
+        } => vec![
+            format!("AcrylicSurface (opacity {:.0}%)", opacity * 100.0),
+            format!("Tint: {tint:?}"),
+            format!("Fallback: {fallback_fill:?}"),
+        ],
         MaterialFallback::Solid { fill, border } => match border {
-            Some(b) => format!("Solid({fill:?}, border: {b:?})"),
-            None => format!("Solid({fill:?})"),
+            Some(b) => vec![format!("Solid: {fill:?}"), format!("Border: {b:?}")],
+            None => vec![format!("Solid: {fill:?}")],
         },
         MaterialFallback::SmokeScrim {
             fill,
             high_contrast_border,
         } => match high_contrast_border {
-            Some(b) => format!("SmokeScrim({fill:?}, hc_border: {b:?})"),
-            None => format!("SmokeScrim({fill:?})"),
+            Some(b) => vec![format!("SmokeScrim: {fill:?}"), format!("HC Border: {b:?}")],
+            None => vec![format!("SmokeScrim: {fill:?}")],
         },
+    }
+}
+
+/// Live showcase preview rendered inside `ControlExample`'s optional per-card [`ThemeScope`]
+/// so Mica, MicaAlt, Acrylic, Smoke fills, and hex captions always resolve from the active
+/// scoped theme (never stale outer theme colors).
+#[derive(IntoElement)]
+struct MaterialsShowcasePreview {
+    context_preset: ContextPreset,
+}
+
+impl RenderOnce for MaterialsShowcasePreview {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = (*current_winui_theme(window, cx)).clone();
+        let mode = theme.mode();
+        let ctx = self.context_preset.context();
+        let border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
+        let accent = resolve_color_role(ColorRole::AccentFillDefault, &theme);
+
+        let mica_res = MaterialBackdrop::Mica.resolve(mode, ctx);
+        let mica_alt_res = MaterialBackdrop::MicaAlt.resolve(mode, ctx);
+        let desktop_acrylic_res = MaterialBackdrop::resolve_desktop_acrylic(mode, ctx);
+        let in_app_acrylic_res = MaterialBackdrop::resolve_in_app_acrylic(mode, ctx);
+        let smoke_res = MaterialBackdrop::resolve_smoke(mode);
+
+        let mica_tint_hex = format_argb_detail(theme.color(ColorRole::MicaBackgroundFillBase));
+        let mica_fallback_hex = format_argb_detail(theme.color(ColorRole::SolidBackgroundFillBase));
+        let mica_alt_tint_hex =
+            format_argb_detail(theme.color(ColorRole::MicaBackgroundFillBaseAlt));
+        let mica_alt_fallback_hex =
+            format_argb_detail(theme.color(ColorRole::SolidBackgroundFillBaseAlt));
+
+        let tile_width = px(304.0);
+
+        let specimen_cards = WrapPanel::new()
+            .horizontal_spacing(px(12.0))
+            .vertical_spacing(px(12.0))
+            .child(
+                div()
+                    .id("design-materials-tile-mica")
+                    .test_support()
+                    .aria_label(format!(
+                        "Mica (Base) · Tint {mica_tint_hex} · Fallback {mica_fallback_hex}"
+                    ))
+                    .accessibility_id("gallery.design.materials.tile.mica")
+                    .w(tile_width)
+                    .p(px(14.0))
+                    .rounded(overlay_radius())
+                    .bg(resolve_color_role(ColorRole::MicaBackgroundFillBase, &theme))
+                    .border_1()
+                    .border_color(border)
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .child(TextBlock::body_strong("Mica (Base)"))
+                    .child(TextBlock::caption(format!(
+                        "Tint: {mica_tint_hex} · Fallback: {mica_fallback_hex}"
+                    )))
+                    .children(
+                        describe_fallback_lines(mica_res)
+                            .into_iter()
+                            .map(|line| TextBlock::caption(line).wrap(true)),
+                    ),
+            )
+            .child(
+                div()
+                    .id("design-materials-tile-mica-alt")
+                    .test_support()
+                    .aria_label(format!(
+                        "MicaAlt (Tabbed TitleBar) · Tint {mica_alt_tint_hex} · Fallback {mica_alt_fallback_hex}"
+                    ))
+                    .accessibility_id("gallery.design.materials.tile.mica-alt")
+                    .w(tile_width)
+                    .p(px(14.0))
+                    .rounded(overlay_radius())
+                    .bg(resolve_color_role(
+                        ColorRole::MicaBackgroundFillBaseAlt,
+                        &theme,
+                    ))
+                    .border_1()
+                    .border_color(border)
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .child(TextBlock::body_strong("MicaAlt (Tabbed TitleBar)"))
+                    .child(TextBlock::caption(format!(
+                        "Tint: {mica_alt_tint_hex} · Fallback: {mica_alt_fallback_hex}"
+                    )))
+                    .children(
+                        describe_fallback_lines(mica_alt_res)
+                            .into_iter()
+                            .map(|line| TextBlock::caption(line).wrap(true)),
+                    ),
+            )
+            .child(
+                div()
+                    .w(tile_width)
+                    .p(px(6.0))
+                    .rounded(overlay_radius())
+                    .bg(accent)
+                    .child(
+                        Surface::desktop_acrylic().padding(px(12.0)).child(
+                            StackPanel::vertical()
+                                .spacing(px(3.0))
+                                .child(TextBlock::body_strong("DesktopAcrylic"))
+                                .children(
+                                    describe_fallback_lines(desktop_acrylic_res)
+                                        .into_iter()
+                                        .map(|line| TextBlock::caption(line).wrap(true)),
+                                ),
+                        ),
+                    ),
+            )
+            .child(
+                div()
+                    .w(tile_width)
+                    .p(px(6.0))
+                    .rounded(overlay_radius())
+                    .bg(accent)
+                    .child(
+                        Surface::in_app_acrylic().padding(px(12.0)).child(
+                            StackPanel::vertical()
+                                .spacing(px(3.0))
+                                .child(TextBlock::body_strong("InAppAcrylic"))
+                                .children(
+                                    describe_fallback_lines(in_app_acrylic_res)
+                                        .into_iter()
+                                        .map(|line| TextBlock::caption(line).wrap(true)),
+                                ),
+                        ),
+                    ),
+            )
+            .child(
+                div()
+                    .w(tile_width)
+                    .p(px(12.0))
+                    .rounded(overlay_radius())
+                    .bg(resolve_color_role(ColorRole::SmokeFillDefault, &theme))
+                    .border_1()
+                    .border_color(border)
+                    .child(
+                        Surface::card_solid()
+                            .elevation(ElevationLevel::Dialog)
+                            .padding(px(10.0))
+                            .child(
+                                StackPanel::vertical()
+                                    .spacing(px(3.0))
+                                    .child(TextBlock::body_strong("Smoke modal scrim"))
+                                    .children(
+                                        describe_fallback_lines(smoke_res)
+                                            .into_iter()
+                                            .map(|line| TextBlock::caption(line).wrap(true)),
+                                    ),
+                            ),
+                    ),
+            )
+            .child(
+                div().w(tile_width).child(
+                    Surface::layer_on_mica_alt().padding(px(14.0)).child(
+                        StackPanel::vertical()
+                            .spacing(px(4.0))
+                            .child(TextBlock::body_strong("LayerOnMicaAlt"))
+                            .child(
+                                TextBlock::caption(
+                                    "Primary content region layered over a MicaAlt window chrome (e.g. TabView).",
+                                )
+                                .wrap(true),
+                            ),
+                    ),
+                ),
+            )
+            .child(
+                div().w(tile_width).child(
+                    Surface::layer_on_acrylic().padding(px(14.0)).child(
+                        StackPanel::vertical()
+                            .spacing(px(4.0))
+                            .child(TextBlock::body_strong("LayerOnAcrylic"))
+                            .child(
+                                TextBlock::caption(
+                                    "Structured surface layered over Desktop or In-App Acrylic panes.",
+                                )
+                                .wrap(true),
+                            ),
+                    ),
+                ),
+            )
+            .child(
+                div().w(tile_width).child(
+                    Surface::card_solid().padding(px(14.0)).child(
+                        StackPanel::vertical()
+                            .spacing(px(4.0))
+                            .child(TextBlock::body_strong("CardSolid & Solid Fallbacks"))
+                            .child(
+                                TextBlock::caption(
+                                    "Opaque CardBackgroundFillDefaultSolid avoids translucent overdraw inside dense lists.",
+                                )
+                                .wrap(true),
+                            ),
+                    ),
+                ),
+            );
+
+        StackPanel::vertical()
+            .spacing(px(12.0))
+            .w_full()
+            .child(TextBlock::caption(format!(
+                "Simulated MaterialContext: {}",
+                self.context_preset.summary()
+            )))
+            .child(specimen_cards)
     }
 }
 
@@ -208,167 +423,9 @@ impl MaterialsGuidancePage {
 }
 
 impl Render for MaterialsGuidancePage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = (*current_winui_theme(window, cx)).clone();
-        let mode = theme.mode();
-        let ctx = self.context_preset.context();
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let app_state = self.page_ctx.app_state.clone();
         let active_backdrop = app_state.read(cx).backdrop;
-
-        let border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
-        let accent = resolve_color_role(ColorRole::AccentFillDefault, &theme);
-
-        // 1. Live Material & Surface Showcase with simulated MaterialContext resolution.
-        let mica_res = MaterialBackdrop::Mica.resolve(mode, ctx);
-        let mica_alt_res = MaterialBackdrop::MicaAlt.resolve(mode, ctx);
-        let desktop_acrylic_res = MaterialBackdrop::resolve_desktop_acrylic(mode, ctx);
-        let in_app_acrylic_res = MaterialBackdrop::resolve_in_app_acrylic(mode, ctx);
-        let smoke_res = MaterialBackdrop::resolve_smoke(mode);
-
-        let specimen_cards = WrapPanel::new()
-            .horizontal_spacing(px(12.0))
-            .vertical_spacing(px(12.0))
-            .child(
-                div()
-                    .w(px(268.0))
-                    .p(px(14.0))
-                    .rounded(overlay_radius())
-                    .bg(resolve_color_role(ColorRole::MicaBackgroundFillBase, &theme))
-                    .border_1()
-                    .border_color(border)
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.0))
-                    .child(TextBlock::body_strong("Mica (Base)"))
-                    .child(TextBlock::caption(format!(
-                        "Tint: {} · Fallback: {}",
-                        format_argb_detail(theme.color(ColorRole::MicaBackgroundFillBase)),
-                        format_argb_detail(theme.color(ColorRole::SolidBackgroundFillBase))
-                    )))
-                    .child(TextBlock::caption(describe_fallback(mica_res)).wrap(true)),
-            )
-            .child(
-                div()
-                    .w(px(268.0))
-                    .p(px(14.0))
-                    .rounded(overlay_radius())
-                    .bg(resolve_color_role(ColorRole::MicaBackgroundFillBaseAlt, &theme))
-                    .border_1()
-                    .border_color(border)
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.0))
-                    .child(TextBlock::body_strong("MicaAlt (Tabbed TitleBar)"))
-                    .child(TextBlock::caption(format!(
-                        "Tint: {} · Fallback: {}",
-                        format_argb_detail(theme.color(ColorRole::MicaBackgroundFillBaseAlt)),
-                        format_argb_detail(theme.color(ColorRole::SolidBackgroundFillBaseAlt))
-                    )))
-                    .child(TextBlock::caption(describe_fallback(mica_alt_res)).wrap(true)),
-            )
-            .child(
-                div()
-                    .w(px(268.0))
-                    .p(px(6.0))
-                    .rounded(overlay_radius())
-                    .bg(accent)
-                    .child(
-                        Surface::desktop_acrylic().padding(px(12.0)).child(
-                            StackPanel::vertical()
-                                .spacing(px(4.0))
-                                .child(TextBlock::body_strong("DesktopAcrylic"))
-                                .child(
-                                    TextBlock::caption(describe_fallback(desktop_acrylic_res))
-                                        .wrap(true),
-                                ),
-                        ),
-                    ),
-            )
-            .child(
-                div()
-                    .w(px(268.0))
-                    .p(px(6.0))
-                    .rounded(overlay_radius())
-                    .bg(accent)
-                    .child(
-                        Surface::in_app_acrylic().padding(px(12.0)).child(
-                            StackPanel::vertical()
-                                .spacing(px(4.0))
-                                .child(TextBlock::body_strong("InAppAcrylic"))
-                                .child(
-                                    TextBlock::caption(describe_fallback(in_app_acrylic_res))
-                                        .wrap(true),
-                                ),
-                        ),
-                    ),
-            )
-            .child(
-                div()
-                    .w(px(268.0))
-                    .p(px(12.0))
-                    .rounded(overlay_radius())
-                    .bg(resolve_color_role(ColorRole::SmokeFillDefault, &theme))
-                    .border_1()
-                    .border_color(border)
-                    .child(
-                        Surface::card_solid()
-                            .elevation(ElevationLevel::Dialog)
-                            .padding(px(10.0))
-                            .child(
-                                StackPanel::vertical()
-                                    .spacing(px(4.0))
-                                    .child(TextBlock::body_strong("Smoke modal scrim"))
-                                    .child(
-                                        TextBlock::caption(describe_fallback(smoke_res)).wrap(true),
-                                    ),
-                            ),
-                    ),
-            )
-            .child(
-                div().w(px(268.0)).child(
-                    Surface::layer_on_mica_alt().padding(px(14.0)).child(
-                        StackPanel::vertical()
-                            .spacing(px(4.0))
-                            .child(TextBlock::body_strong("LayerOnMicaAlt"))
-                            .child(
-                                TextBlock::caption(
-                                    "Primary content region layered over a MicaAlt window chrome (e.g. TabView).",
-                                )
-                                .wrap(true),
-                            ),
-                    ),
-                ),
-            )
-            .child(
-                div().w(px(268.0)).child(
-                    Surface::layer_on_acrylic().padding(px(14.0)).child(
-                        StackPanel::vertical()
-                            .spacing(px(4.0))
-                            .child(TextBlock::body_strong("LayerOnAcrylic"))
-                            .child(
-                                TextBlock::caption(
-                                    "Structured surface layered over Desktop or In-App Acrylic panes.",
-                                )
-                                .wrap(true),
-                            ),
-                    ),
-                ),
-            )
-            .child(
-                div().w(px(268.0)).child(
-                    Surface::card_solid().padding(px(14.0)).child(
-                        StackPanel::vertical()
-                            .spacing(px(4.0))
-                            .child(TextBlock::body_strong("CardSolid & Solid Fallbacks"))
-                            .child(
-                                TextBlock::caption(
-                                    "Opaque CardBackgroundFillDefaultSolid avoids translucent overdraw inside dense lists.",
-                                )
-                                .wrap(true),
-                            ),
-                    ),
-                ),
-            );
 
         let backdrop_buttons = {
             let mut row = WrapPanel::new()
@@ -381,20 +438,19 @@ impl Render for MaterialsGuidancePage {
                 ("Solid", MaterialBackdrop::Solid, "solid"),
             ] {
                 let state = app_state.clone();
-                let mut btn = Button::new(SharedString::from(format!("materials-backdrop-{slug}")))
-                    .label(label)
-                    .accessibility_label(format!("Apply {label} window backdrop"))
-                    .accessibility_id(format!("gallery.design.materials.backdrop.{slug}"))
-                    .on_click(move |_, _, cx| {
-                        state.update(cx, |s, cx| {
-                            s.set_backdrop(backdrop);
-                            s.apply(cx);
-                            cx.notify();
+                let btn =
+                    ToggleButton::new(SharedString::from(format!("materials-backdrop-{slug}")))
+                        .label(label)
+                        .checked(active_backdrop == backdrop)
+                        .accessibility_label(format!("Apply {label} window backdrop"))
+                        .accessibility_id(format!("gallery.design.materials.backdrop.{slug}"))
+                        .on_change(move |_, _, _, cx| {
+                            state.update(cx, |s, cx| {
+                                s.set_backdrop(backdrop);
+                                s.apply(cx);
+                                cx.notify();
+                            });
                         });
-                    });
-                if active_backdrop == backdrop {
-                    btn = btn.accent();
-                }
                 row = row.child(btn);
             }
             row
@@ -417,25 +473,27 @@ impl Render for MaterialsGuidancePage {
              );\n\
              let card = Surface::layer_on_mica_alt().padding(px(16.0));",
         )
-        .preview(
-            StackPanel::vertical()
-                .spacing(px(12.0))
-                .w_full()
-                .child(TextBlock::caption(format!(
-                    "Simulated MaterialContext: {}",
-                    self.context_preset.summary()
-                )))
-                .child(specimen_cards),
-        )
+        .preview(MaterialsShowcasePreview {
+            context_preset: self.context_preset,
+        })
         .option(TextBlock::caption("Simulated MaterialContext:"))
         .option(
             SelectorBar::new("design-materials-context")
                 .selected_key(self.context_preset.key())
                 .accessibility_label("Choose simulated MaterialContext")
                 .accessibility_id("gallery.design.materials.context")
-                .item(SelectorBarItem::new("active-native", "Native"))
-                .item(SelectorBarItem::new("fallback-only", "Fallback"))
-                .item(SelectorBarItem::new("inactive", "Inactive"))
+                .item(
+                    SelectorBarItem::new("active-native", "Native")
+                        .accessibility_id("gallery.design.materials.context.active-native"),
+                )
+                .item(
+                    SelectorBarItem::new("fallback-only", "Fallback")
+                        .accessibility_id("gallery.design.materials.context.fallback-only"),
+                )
+                .item(
+                    SelectorBarItem::new("inactive", "Inactive")
+                        .accessibility_id("gallery.design.materials.context.inactive"),
+                )
                 .on_select(cx.listener(|this, key: &SharedString, _, cx| {
                     this.context_preset = match key.as_ref() {
                         "fallback-only" => ContextPreset::FallbackOnly,

@@ -10,8 +10,8 @@ use gpui_base::LogicalStyledExt as _;
 use gpui_winui::{
     Button, Card, ColorRole, Direction, Divider, FontIcon, Icon, IconCategory, IconName,
     SelectorBar, SelectorBarItem, StackPanel, Surface, Symbol, SymbolIcon, TextBlock, TextBox,
-    TextBoxEvent, TextBoxState, ThemeScope, ToggleSwitch, TypeRole, WrapPanel, current_winui_theme,
-    foundation::mono_text_style, resolve_color_role,
+    TextBoxEvent, TextBoxState, ThemeScope, ToggleButton, ToggleSwitch, TypeRole, WrapPanel,
+    current_winui_theme, foundation::mono_text_style, resolve_color_role,
 };
 
 use crate::{
@@ -349,14 +349,26 @@ impl Render for IconsGuidancePage {
             .selected_key(category_key)
             .accessibility_label("Filter icons by category")
             .accessibility_id("gallery.design.icons.category")
-            .item(SelectorBarItem::new(
-                "all",
-                format!("All ({})", IconName::ALL.len()),
-            ))
-            .item(SelectorBarItem::new("navigation", "Navigation"))
-            .item(SelectorBarItem::new("actions", "Actions"))
-            .item(SelectorBarItem::new("media-status", "Media & Status"))
-            .item(SelectorBarItem::new("window-chrome", "Window Chrome"))
+            .item(
+                SelectorBarItem::new("all", format!("All ({})", IconName::ALL.len()))
+                    .accessibility_id("gallery.design.icons.category.all"),
+            )
+            .item(
+                SelectorBarItem::new("navigation", "Navigation")
+                    .accessibility_id("gallery.design.icons.category.navigation"),
+            )
+            .item(
+                SelectorBarItem::new("actions", "Actions")
+                    .accessibility_id("gallery.design.icons.category.actions"),
+            )
+            .item(
+                SelectorBarItem::new("media-status", "Media & Status")
+                    .accessibility_id("gallery.design.icons.category.media-status"),
+            )
+            .item(
+                SelectorBarItem::new("window-chrome", "Window Chrome")
+                    .accessibility_id("gallery.design.icons.category.window-chrome"),
+            )
             .on_select(cx.listener(|this, key: &SharedString, _, cx| {
                 this.category = match key.as_ref() {
                     "navigation" => Some(IconCategory::Navigation),
@@ -374,18 +386,19 @@ impl Render for IconsGuidancePage {
                 .vertical_spacing(px(6.0));
             for size_epx in [16.0_f32, 20.0, 24.0, 32.0] {
                 let s = size_epx as u32;
-                let mut btn = Button::new(SharedString::from(format!("design-icons-size-{s}")))
+                let this_entity = cx.entity().clone();
+                let btn = ToggleButton::new(SharedString::from(format!("design-icons-size-{s}")))
                     .label(format!("{s} epx"))
+                    .checked((self.icon_size - size_epx).abs() < 0.5)
                     .accessibility_label(format!("Set icon size to {s} epx"))
                     .accessibility_id(format!("gallery.design.icons.size.{s}"))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.icon_size = size_epx;
-                        this.copied_snippet = false;
-                        cx.notify();
-                    }));
-                if (self.icon_size - size_epx).abs() < 0.5 {
-                    btn = btn.accent();
-                }
+                    .on_change(move |_, _, _, cx| {
+                        this_entity.update(cx, |this, cx| {
+                            this.icon_size = size_epx;
+                            this.copied_snippet = false;
+                            cx.notify();
+                        });
+                    });
                 row = row.child(btn);
             }
             row
@@ -459,7 +472,7 @@ impl Render for IconsGuidancePage {
                     .justify_between()
                     .gap(px(10.0))
                     .child(
-                        div().w(px(360.0)).child(
+                        div().flex_1().min_w(px(440.0)).child(
                             TextBox::new("design-icons-search", &self.search_state)
                                 .leading(
                                     Icon::new(IconName::Search)
