@@ -376,13 +376,27 @@ impl RenderOnce for Button {
                 });
         } else if let Some(on_click) = self.on_click {
             let a11y_click = on_click.clone();
+            let a11y_focus = focus_handle.clone();
             button = button.on_click(move |event, window, cx| on_click(event, window, cx));
             if !effective_disabled {
                 button = button.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    a11y_focus.focus(window, cx);
                     let event = ClickEvent::Keyboard(KeyboardClickEvent::default());
                     a11y_click(&event, window, cx);
+                    window.refresh();
                 });
             }
+        } else if !effective_disabled {
+            // Ensure enabled buttons without an explicit `on_click` callback still expose
+            // Windows UIA `InvokePattern` and focus cleanly on activation.
+            let a11y_focus = focus_handle.clone();
+            button = button.on_click(|_, _, _| {}).on_a11y_action(
+                AccessibleAction::Click,
+                move |_, window, cx| {
+                    a11y_focus.focus(window, cx);
+                    window.refresh();
+                },
+            );
         }
 
         button = attach_pointer_tracking(button, pointer_state, effective_disabled);

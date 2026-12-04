@@ -181,6 +181,21 @@ fn font_icon_rtl_mirroring_resolves_mirrored_glyphs_and_svg_fallback(cx: &mut Te
     init_test_env(cx);
 
     // Direct glyph resolution checks for official mirrored Segoe Fluent Icons pairs.
+    let back_auto = FontIcon::new(SegoeGlyph::BACK);
+    assert!(back_auto.should_mirror_in(Direction::Rtl));
+    assert!(!back_auto.should_mirror_in(Direction::Ltr));
+    assert_eq!(
+        back_auto.resolved_glyph(Direction::Rtl).as_ref(),
+        SegoeGlyph::FORWARD.to_string()
+    );
+
+    let setting_auto = FontIcon::new(SegoeGlyph::SETTING);
+    assert!(!setting_auto.should_mirror_in(Direction::Rtl));
+
+    let sym_back = SymbolIcon::new(Symbol::Back);
+    assert!(sym_back.should_mirror_in(Direction::Rtl));
+    assert!(!sym_back.should_mirror_in(Direction::Ltr));
+
     let back_mirrored = FontIcon::new(SegoeGlyph::BACK).mirror_in_rtl(true);
     assert_eq!(
         back_mirrored.resolved_glyph(Direction::Ltr).as_ref(),
@@ -225,11 +240,21 @@ fn font_icon_rtl_mirroring_resolves_mirrored_glyphs_and_svg_fallback(cx: &mut Te
                             .label("rtl-back", "RTL Back FontIcon"),
                     )
                     .child(
-                        // Unpaired directional Segoe glyph: uses mirrored Fluent SVG fallback
+                        // Unpaired directional Segoe glyph: auto-mirrors via Fluent SVG fallback
                         FontIcon::new(SegoeGlyph::VOLUME)
-                            .mirror_in_rtl(true)
                             .size(px(18.0))
                             .label("rtl-volume", "RTL Volume FontIcon"),
+                    )
+                    .child(
+                        SymbolIcon::new(Symbol::Back)
+                            .size(px(18.0))
+                            .label("rtl-symbol-back", "RTL Back SymbolIcon"),
+                    )
+                    .child(
+                        SymbolIcon::new(Symbol::Back)
+                            .use_system_font(true)
+                            .size(px(18.0))
+                            .label("rtl-symbol-back-font", "RTL Back SymbolIcon Font"),
                     )
                     .child(
                         // Custom PathIcon mirroring in RTL
@@ -261,6 +286,14 @@ fn font_icon_rtl_mirroring_resolves_mirrored_glyphs_and_svg_fallback(cx: &mut Te
         let rtl_volume = window.find_by_label("RTL Volume FontIcon");
         assert_eq!(rtl_volume.role(), Some(Role::Image));
         assert_eq!(rtl_volume.bounds().size.width, px(18.0));
+
+        let rtl_sym = window.find_by_label("RTL Back SymbolIcon");
+        assert_eq!(rtl_sym.role(), Some(Role::Image));
+        assert_eq!(rtl_sym.bounds().size.width, px(18.0));
+
+        let rtl_sym_font = window.find_by_label("RTL Back SymbolIcon Font");
+        assert_eq!(rtl_sym_font.role(), Some(Role::Image));
+        assert_eq!(rtl_sym_font.bounds().size.width, px(18.0));
 
         let rtl_path = window.find_by_label("RTL PathIcon");
         assert_eq!(rtl_path.role(), Some(Role::Image));

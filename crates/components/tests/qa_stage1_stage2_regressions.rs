@@ -823,3 +823,67 @@ fn scroll_view_clips_zoomed_children_and_splitter_annotated_bar_uia(cx: &mut Tes
     })
     .unwrap();
 }
+
+#[gpui::test]
+fn button_without_on_click_stays_enabled_and_focusable_and_slider_exposes_formatted_value(
+    cx: &mut TestAppContext,
+) {
+    init_test_env(cx);
+
+    struct Stage3Harness {
+        slider_state: Entity<gpui_winui_components::selection::SliderState>,
+    }
+
+    impl Render for Stage3Harness {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .w(px(360.0))
+                .p(px(16.0))
+                .flex()
+                .flex_col()
+                .gap(px(12.0))
+                .child(Button::new("qa-noop-btn").label("Passive Button"))
+                .child(
+                    gpui_winui_components::selection::Slider::new(
+                        "qa-pct-slider",
+                        &self.slider_state,
+                    )
+                    .accessibility_label("Text Scale")
+                    .value_formatter(|v| {
+                        SharedString::from(format!("{}%", (v * 100.0).round() as i64))
+                    }),
+                )
+        }
+    }
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(Default::default(), cx, |_, cx| {
+                let slider_state = cx.new(|_| {
+                    gpui_winui_components::selection::SliderState::new()
+                        .min(1.0)
+                        .max(2.0)
+                        .step(0.05)
+                        .default_value(1.25)
+                });
+                cx.new(|_| Stage3Harness { slider_state })
+            })
+        })
+        .unwrap();
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        let btn = window.find("qa-noop-btn");
+        assert_eq!(btn.role(), Some(Role::Button));
+        assert_ne!(btn.disabled(), Some(true));
+        window.click("qa-noop-btn", cx);
+        window.render_frame(cx);
+
+        let slider = window.find("qa-pct-slider");
+        assert_eq!(slider.role(), Some(Role::Slider));
+        assert_eq!(slider.label(), Some("Text Scale"));
+        assert_eq!(slider.value(), Some("125%"));
+    })
+    .unwrap();
+}

@@ -167,7 +167,10 @@ impl RenderOnce for Icon {
 ///
 /// # RTL Mirroring
 ///
-/// When `.mirror_in_rtl(true)` is enabled in an RTL window:
+/// By default (`mirror_in_rtl` unset), directional `Segoe Fluent Icons` / `Segoe MDL2 Assets`
+/// glyphs (those with an official [`SegoeGlyph::mirrored_rtl`] pair or whose built-in [`IconName`]
+/// defaults to RTL mirroring) mirror automatically in RTL layouts (including inside
+/// [`gpui_winui_foundation::ThemeScope`]). Call `.mirror_in_rtl(bool)` to override explicitly:
 /// 1. If the glyph has an official mirrored `Segoe Fluent Icons` counterpart in
 ///    [`SegoeGlyph::mirrored_rtl`] (for example, `Back` ↔ `Forward`, `ChevronLeft` ↔
 ///    `ChevronRight`, `BulletList` ↔ `BulletedListMirrored`, `Send` ↔ `SendMirrored`),
@@ -186,7 +189,7 @@ pub struct FontIcon {
     size: Pixels,
     color: Option<ColorSpec>,
     custom_color: Option<Hsla>,
-    mirror_in_rtl: bool,
+    mirror_in_rtl: Option<bool>,
     label: Option<(ElementId, SharedString)>,
     accessibility_id: Option<SharedString>,
 }
@@ -200,7 +203,7 @@ impl FontIcon {
             size: px(16.0),
             color: None,
             custom_color: None,
-            mirror_in_rtl: false,
+            mirror_in_rtl: None,
             label: None,
             accessibility_id: None,
         }
@@ -214,7 +217,7 @@ impl FontIcon {
             size: px(16.0),
             color: None,
             custom_color: None,
-            mirror_in_rtl: false,
+            mirror_in_rtl: None,
             label: None,
             accessibility_id: None,
         }
@@ -246,9 +249,9 @@ impl FontIcon {
         self
     }
 
-    /// Enables or disables horizontal mirroring in RTL layouts.
+    /// Explicitly enables or disables horizontal mirroring in RTL layouts.
     pub fn mirror_in_rtl(mut self, mirror: bool) -> Self {
-        self.mirror_in_rtl = mirror;
+        self.mirror_in_rtl = Some(mirror);
         self
     }
 
@@ -264,19 +267,36 @@ impl FontIcon {
         self
     }
 
+    /// Returns whether this [`FontIcon`] should mirror in `direction`, honoring explicit
+    /// `.mirror_in_rtl(...)` overrides and otherwise auto-mirroring directional Segoe glyphs.
+    #[must_use]
+    pub fn should_mirror_in(&self, direction: Direction) -> bool {
+        direction == Direction::Rtl
+            && self
+                .mirror_in_rtl
+                .unwrap_or_else(|| self.default_mirror_in_rtl())
+    }
+
     /// Resolves the glyph string that will be rendered for the given layout [`Direction`],
-    /// applying official [`SegoeGlyph::mirrored_rtl`] substitution when [`Self::mirror_in_rtl`]
-    /// is enabled in RTL.
+    /// applying official [`SegoeGlyph::mirrored_rtl`] substitution when mirroring is active in RTL.
     #[must_use]
     pub fn resolved_glyph(&self, direction: Direction) -> SharedString {
-        if self.mirror_in_rtl
-            && direction == Direction::Rtl
+        if self.should_mirror_in(direction)
             && let Some(single) = self.single_char()
             && let Some(mirrored) = SegoeGlyph::mirrored_rtl(single)
         {
             return SharedString::from(mirrored.to_string());
         }
         self.glyph.clone()
+    }
+
+    fn default_mirror_in_rtl(&self) -> bool {
+        self.is_segoe_symbol_font()
+            && self.single_char().is_some_and(|ch| {
+                SegoeGlyph::mirrored_rtl(ch).is_some()
+                    || IconName::from_segoe_glyph(ch)
+                        .is_some_and(|icon| icon.default_mirror_in_rtl())
+            })
     }
 
     fn single_char(&self) -> Option<char> {
@@ -295,7 +315,7 @@ impl RenderOnce for FontIcon {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
         let direction = theme.layout.direction;
-        let should_mirror = self.mirror_in_rtl && direction == Direction::Rtl;
+        let should_mirror = self.should_mirror_in(direction);
 
         let graphic: AnyElement = if should_mirror
             && let Some(single) = self.single_char()
@@ -457,18 +477,25 @@ impl SymbolIcon {
         self.accessibility_id = Some(id.into());
         self
     }
+    /// Returns whether this [`SymbolIcon`] should mirror in `direction`.
+    #[must_use]
+    pub fn should_mirror_in(&self, direction: Direction) -> bool {
+        direction == Direction::Rtl
+            && self
+                .mirror_in_rtl
+                .unwrap_or_else(|| self.symbol.default_mirror_in_rtl())
+    }
 }
 
 impl RenderOnce for SymbolIcon {
-    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
-        let mirror = self
-            .mirror_in_rtl
-            .unwrap_or_else(|| self.symbol.default_mirror_in_rtl());
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let direction = current_winui_theme(window, cx).layout.direction;
+        let should_mirror = self.should_mirror_in(direction);
 
         if self.use_system_font {
             let mut icon = FontIcon::new(self.symbol.segoe_glyph())
                 .size(self.size)
-                .mirror_in_rtl(mirror);
+                .mirror_in_rtl(should_mirror);
             if let Some(color) = self.custom_color {
                 icon = icon.color(color);
             } else if let Some(spec) = self.color {
@@ -485,7 +512,7 @@ impl RenderOnce for SymbolIcon {
             let mut icon = Icon::new(self.symbol.icon_name())
                 .filled(self.variant.is_filled())
                 .size(self.size)
-                .mirror_in_rtl(mirror);
+                .mirror_in_rtl(should_mirror);
             if let Some(color) = self.custom_color {
                 icon = icon.color(color);
             } else if let Some(spec) = self.color {
