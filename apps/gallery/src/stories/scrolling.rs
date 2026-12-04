@@ -17,7 +17,7 @@ use gpui_winui::{
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        option_checkbox, option_choice_button, option_choice_group, story_container,
+        option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -33,7 +33,15 @@ pub const ENTRY: StoryEntry = StoryEntry {
     build: build_view,
 };
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
     let zoom_slider = cx.new(|_| {
         SliderState::new()
             .min(0.5)
@@ -51,6 +59,7 @@ fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
         )
         .detach();
         ScrollingStory {
+            focus_control,
             scroll_view_handle: ScrollHandle::new(),
             zoom_mode: ZoomMode::Enabled,
             zoom_factor: 1.0,
@@ -71,6 +80,7 @@ fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
 
 /// Interactive Scrolling showcase view.
 pub struct ScrollingStory {
+    focus_control: Option<&'static str>,
     scroll_view_handle: ScrollHandle,
     zoom_mode: ZoomMode,
     zoom_factor: f32,
@@ -456,10 +466,14 @@ impl Render for ScrollingStory {
                     })),
             );
 
-        story_container()
-            .child(scroll_view_example)
-            .child(annotated_example)
-            .child(viewer_example)
-            .child(pager_zoom_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["scroll-view"], scroll_view_example),
+                (&["annotated-scroll-bar"], annotated_example),
+                (&["scroll-viewer", "scroll-bar"], viewer_example),
+                (&["pips-pager", "semantic-zoom"], pager_zoom_example),
+            ],
+        )
     }
 }

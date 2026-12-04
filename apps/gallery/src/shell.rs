@@ -9,17 +9,17 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyView, App, AppContext as _, Context, Entity, InteractiveElement, IntoElement, MouseButton,
-    ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement, Styled,
-    Subscription, Window, div, point, px,
+    AnyView, App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
+    KeyDownEvent, MouseButton, ParentElement as _, Render, ScrollHandle, SharedString,
+    StatefulInteractiveElement, Styled, Subscription, Window, div, point, px,
 };
 use gpui_base::{LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui::{
     AutoSuggestBox, AutoSuggestItem, BreadcrumbBar, BreadcrumbItem, Button, ColorRole,
     HyperlinkButton, IconName, NavigationView, NavigationViewItem, NavigationViewPaneDisplayMode,
-    PageTransition, PageTransitionContainer, PageTransitionKind, ScrollBar, Surface, TextBlock,
-    TextBoxEvent, TextBoxState, ThemeMode, TitleBar, TitleBarHeight, TypeRole, current_winui_theme,
-    foundation::text_style, resolve_color_role,
+    PageTransition, PageTransitionContainer, PageTransitionKind, ScrollBar, ScrollbarMode, Surface,
+    TextBlock, TextBoxEvent, TextBoxState, ThemeMode, TitleBar, TitleBarHeight, TypeRole,
+    current_winui_theme, foundation::text_style, resolve_color_role,
 };
 
 use crate::{
@@ -39,6 +39,7 @@ pub struct GalleryShell {
     transition_seq: u64,
     search_state: Entity<TextBoxState>,
     content_scroll: ScrollHandle,
+    content_focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -85,6 +86,7 @@ impl GalleryShell {
             transition_seq: 0,
             search_state,
             content_scroll: ScrollHandle::new(),
+            content_focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         }
     }
@@ -126,6 +128,80 @@ impl GalleryShell {
     /// Returns the [`TextBoxState`] driving the NavigationView `AutoSuggestBox` search field.
     pub const fn search_state(&self) -> &Entity<TextBoxState> {
         &self.search_state
+    }
+
+    /// Returns the [`ScrollHandle`] controlling the main page content viewport.
+    pub const fn content_scroll_handle(&self) -> &ScrollHandle {
+        &self.content_scroll
+    }
+
+    /// Returns the [`FocusHandle`] attached to the scrollable page content viewport.
+    pub const fn content_focus_handle(&self) -> &FocusHandle {
+        &self.content_focus
+    }
+
+    fn scroll_content_for_key(
+        &mut self,
+        key: &str,
+        allow_home_end: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let max_y = f32::from(self.content_scroll.max_offset().y).max(0.0);
+        if max_y <= 0.0 {
+            return false;
+        }
+        let current = self.content_scroll.offset();
+        let current_y = f32::from(current.y);
+        let viewport_h = f32::from(self.content_scroll.bounds().size.height);
+        let page_step = if viewport_h > 80.0 {
+            (viewport_h * 0.85).max(160.0)
+        } else {
+            420.0
+        };
+        let next_y = match key {
+            "pagedown" => (current_y - page_step).clamp(-max_y, 0.0),
+            "pageup" => (current_y + page_step).clamp(-max_y, 0.0),
+            "home" if allow_home_end => 0.0,
+            "end" if allow_home_end => -max_y,
+            _ => return false,
+        };
+        self.content_scroll.set_offset(point(current.x, px(next_y)));
+        cx.notify();
+        true
+    }
+
+    fn handle_content_key_down(
+        &mut self,
+        event: &KeyDownEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if event.keystroke.modifiers.control
+            || event.keystroke.modifiers.alt
+            || event.keystroke.modifiers.platform
+        {
+            return;
+        }
+        if self.scroll_content_for_key(event.keystroke.key.as_str(), true, cx) {
+            cx.stop_propagation();
+        }
+    }
+
+    fn handle_shell_key_down(
+        &mut self,
+        event: &KeyDownEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if event.keystroke.modifiers.control
+            || event.keystroke.modifiers.alt
+            || event.keystroke.modifiers.platform
+        {
+            return;
+        }
+        if self.scroll_content_for_key(event.keystroke.key.as_str(), false, cx) {
+            cx.stop_propagation();
+        }
     }
 
     /// Returns the filtered catalog items matching the current search input text.
@@ -478,11 +554,15 @@ impl GalleryShell {
             .child(
                 div()
                     .id("gallery-content-scroll")
+                    .test_support()
+                    .accessibility_id("gallery.shell.content-scroll")
+                    .track_focus(&self.content_focus)
+                    .on_key_down(cx.listener(Self::handle_content_key_down))
                     .size_full()
                     .min_h_0()
                     .overflow_y_scroll()
                     .track_scroll(&self.content_scroll)
-                    .pe(px(12.0), cx)
+                    .pe(px(14.0), cx)
                     .pb(px(24.0))
                     .child(
                         PageTransitionContainer::new(
@@ -495,7 +575,11 @@ impl GalleryShell {
                         .w_full(),
                     ),
             )
-            .child(ScrollBar::vertical(&self.content_scroll).id("gallery-content-scrollbar"));
+            .child(
+                ScrollBar::vertical(&self.content_scroll)
+                    .id("gallery-content-scrollbar")
+                    .mode(ScrollbarMode::Always),
+            );
 
         nav.footer_item(
             NavigationViewItem::new("settings", "Settings")
@@ -522,6 +606,7 @@ impl Render for GalleryShell {
                 .id("gallery-shell-root")
                 .test_support()
                 .accessibility_id("gallery.shell.root")
+                .on_key_down(cx.listener(Self::handle_shell_key_down))
                 .size_full()
                 .flex()
                 .flex_col()

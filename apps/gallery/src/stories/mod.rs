@@ -104,7 +104,27 @@ pub fn build_category_story(
     (find_story(Some(story_id_for_category(category))).build)(window, cx)
 }
 
-/// Constructs the interactive `ControlExample` story view for a specific [`CatalogItem`].
+/// Constructs the interactive `ControlExample` story view for a specific [`CatalogItem`],
+/// filtered so only the selected control's live interactive `ControlExample`(s) render at the top.
 pub fn build_control_story(item: &CatalogItem, window: &mut Window, cx: &mut App) -> AnyView {
-    (find_story(Some(story_id_for_control(item))).build)(window, cx)
+    let focus = Some(item.id);
+    match story_id_for_control(item) {
+        "basic-input" => basic_input::build_for_control(focus, window, cx),
+        "collections" => collections::build_for_control(focus, window, cx),
+        "color-rich-text" => color_rich_text::build_for_control(focus, window, cx),
+        "date-time" => date_time::build_for_control(focus, window, cx),
+        "layout" => layout::build_for_control(focus, window, cx),
+        "media" => media::build_for_control(focus, window, cx),
+        "menus-toolbars" => menus_toolbars::build_for_control(focus, window, cx),
+        "motion" => motion::build_for_control(focus, window, cx),
+        "navigation" => navigation::build_for_control(focus, window, cx),
+        "overlays" => overlays::build_for_control(focus, window, cx),
+        "overview" => overview::build_for_control(focus, window, cx),
+        "scrolling" => scrolling::build_for_control(focus, window, cx),
+        "settings" => settings::build_for_control(focus, window, cx),
+        "surfaces-feedback" => surfaces_feedback::build_for_control(focus, window, cx),
+        "text-inputs" => text_inputs::build_for_control(focus, window, cx),
+        "window-chrome" => window_chrome::build_for_control(focus, window, cx),
+        other => (find_story(Some(other)).build)(window, cx),
+    }
 }

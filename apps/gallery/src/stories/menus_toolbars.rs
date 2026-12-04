@@ -18,7 +18,7 @@ use gpui_winui::{
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        option_checkbox, option_choice_button, option_choice_group, story_container,
+        option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -34,8 +34,17 @@ pub const ENTRY: StoryEntry = StoryEntry {
     build: build_view,
 };
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
     cx.new(|_| MenusToolbarsStory {
+        focus_control,
         last_command: SharedString::from("None"),
         show_status_bar: true,
         wrap_lines: false,
@@ -53,6 +62,7 @@ fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
 
 /// Interactive Menus & Toolbars showcase view.
 pub struct MenusToolbarsStory {
+    focus_control: Option<&'static str>,
     last_command: SharedString,
     show_status_bar: bool,
     wrap_lines: bool,
@@ -506,9 +516,16 @@ impl Render for MenusToolbarsStory {
             },
         ));
 
-        story_container()
-            .child(menubar_example)
-            .child(command_bar_example)
-            .child(appbar_flyout_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["menu-bar"], menubar_example),
+                (&["command-bar"], command_bar_example),
+                (
+                    &["app-bar-button", "command-bar-flyout"],
+                    appbar_flyout_example,
+                ),
+            ],
+        )
     }
 }

@@ -14,7 +14,7 @@ use gpui_winui::{
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        density_scope, option_checkbox, option_choice_button, option_choice_group, story_container,
+        density_scope, option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -30,12 +30,21 @@ pub const ENTRY: StoryEntry = StoryEntry {
     build: build_view,
 };
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| DateTimeStory::new()).into()
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
+    cx.new(|_| DateTimeStory::new(focus_control)).into()
 }
 
 /// Interactive showcase of all four WinUI 3 date & time controls.
 pub struct DateTimeStory {
+    focus_control: Option<&'static str>,
     calendar_multi: bool,
     calendar_blackout_weekends: bool,
     calendar_dates: Vec<Date>,
@@ -50,8 +59,9 @@ pub struct DateTimeStory {
 }
 
 impl DateTimeStory {
-    fn new() -> Self {
+    fn new(focus_control: Option<&'static str>) -> Self {
         Self {
+            focus_control,
             calendar_multi: false,
             calendar_blackout_weekends: true,
             calendar_dates: vec![Date::constant(2026, 4, 15)],
@@ -354,9 +364,16 @@ impl Render for DateTimeStory {
                 },
             ));
 
-        story_container()
-            .child(calendar_example)
-            .child(date_pickers_example)
-            .child(time_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["calendar-view"], calendar_example),
+                (
+                    &["calendar-date-picker", "date-picker"],
+                    date_pickers_example,
+                ),
+                (&["time-picker"], time_example),
+            ],
+        )
     }
 }

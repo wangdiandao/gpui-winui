@@ -496,21 +496,19 @@ impl Render for ColorGuidancePage {
             for &(preset, label) in AccentPreset::PRESETS {
                 let entity = app_state.clone();
                 let slug = label.to_ascii_lowercase();
-                let mut btn =
-                    Button::new(SharedString::from(format!("color-accent-preset-{slug}")))
+                let btn =
+                    ToggleButton::new(SharedString::from(format!("color-accent-preset-{slug}")))
                         .label(label)
+                        .checked(state_snapshot.accent_preset == preset)
                         .accessibility_label(format!("Select {label} accent preset"))
                         .accessibility_id(format!("gallery.design.color.preset.{slug}"))
-                        .on_click(move |_, _, cx| {
+                        .on_change(move |_, _, _, cx| {
                             entity.update(cx, |s, cx| {
                                 s.set_accent_preset(preset);
                                 s.apply(cx);
                                 cx.notify();
                             });
                         });
-                if state_snapshot.accent_preset == preset {
-                    btn = btn.accent();
-                }
                 row = row.child(btn);
             }
             row

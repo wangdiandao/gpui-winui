@@ -17,16 +17,15 @@ use gpui::{
 };
 use gpui_base::LogicalStyledExt as _;
 use gpui_winui::{
-    AccentPalette, Argb, Card, ColorRole, ColorScheme, Density, Direction, HighContrastPalette,
-    Icon, IconName, MaterialBackdrop, PageTransitionKind, ReduceMotionPreference, SoundSettings,
-    StackPanel, Surface, TextBlock, ThemeMode, WinUiTheme, WrapPanel, current_winui_theme,
-    set_reduce_motion_preference, set_winui_theme, system_accent_palette, system_theme_mode,
-    theme::AcrylicKind,
+    AccentPalette, Argb, Button, Card, ColorRole, ColorScheme, CornerRadiusRole, Density,
+    Direction, HighContrastPalette, Icon, IconName, MaterialBackdrop, PageTransitionKind,
+    ReduceMotionPreference, SoundSettings, StackPanel, TextBlock, ThemeMode, WinUiTheme, WrapPanel,
+    current_winui_theme, set_reduce_motion_preference, set_winui_theme, system_accent_palette,
+    system_theme_mode, theme::AcrylicKind,
 };
 
 use crate::{
     catalog::{CatalogItem, DesignTopic, GalleryCategory, find_catalog_item, items_in_category},
-    control_example::{ControlExample, RelatedControl},
     stories,
 };
 
@@ -470,7 +469,13 @@ impl GalleryRoute {
         if key.eq_ignore_ascii_case("color-rich-text") {
             return Some(Self::Control("color-picker"));
         }
-        if let Some(topic) = DesignTopic::from_key(key) {
+        // Explicit `design-*` keys always route to Design Guidance topics before checking
+        // control categories (so `"design-motion"` -> Design Guidance > Motion while bare
+        // `"motion"` -> Controls > Motion).
+        if key.len() > 7
+            && key[..7].eq_ignore_ascii_case("design-")
+            && let Some(topic) = DesignTopic::from_key(key)
+        {
             return Some(Self::DesignTopic(topic));
         }
         if let Some(category) = GalleryCategory::from_key(key) {
@@ -479,6 +484,9 @@ impl GalleryRoute {
             } else {
                 Self::Category(category)
             });
+        }
+        if let Some(topic) = DesignTopic::from_key(key) {
+            return Some(Self::DesignTopic(topic));
         }
         if let Some(item) = find_catalog_item(key) {
             return Some(item.route);
@@ -765,7 +773,8 @@ pub fn build_category_page(
     .into()
 }
 
-/// Builds a control detail page featuring a [`ControlExample`] card plus any backing interactive story.
+/// Builds a control detail page featuring the control's live interactive
+/// [`crate::ControlExample`] card(s) and related controls footer.
 pub fn build_control_page(
     control_id: &'static str,
     page_ctx: PageContext,
@@ -786,7 +795,7 @@ pub fn build_control_page(
 // Built-in Page Views (cleanly replaceable by Wave 4B/4C dedicated page modules)
 // ============================================================================
 
-fn render_catalog_tile(
+fn render_category_control_chip(
     prefix: &str,
     item: &'static CatalogItem,
     page_ctx: &PageContext,
@@ -804,8 +813,8 @@ fn render_catalog_tile(
     let a11y_id = SharedString::from(format!("gallery.{prefix}.tile.{}", item.id));
 
     Card::interactive(card_id)
-        .w(px(276.0))
-        .padding(px(14.0))
+        .corner_radius(CornerRadiusRole::Control)
+        .padding(px(8.0))
         .accessibility_label(format!("Open {}", item.title))
         .accessibility_id(a11y_id)
         .on_click(move |window, cx| {
@@ -814,35 +823,26 @@ fn render_catalog_tile(
         .child(
             div()
                 .flex_row_dir(cx)
-                .items_start()
-                .gap(px(12.0))
+                .items_center()
+                .gap(px(8.0))
                 .child(
-                    Surface::card_solid().padding(px(8.0)).child(
+                    div().flex_shrink_0().child(
                         Icon::new(item.icon)
-                            .size(px(20.0))
+                            .size(px(16.0))
                             .color_spec(ColorRole::AccentTextFillPrimary),
                     ),
                 )
                 .child(
                     div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .gap(px(4.0))
-                        .child(
-                            div()
-                                .flex_row_dir(cx)
-                                .items_center()
-                                .justify_between()
-                                .gap(px(6.0))
-                                .child(TextBlock::body_strong(item.title).truncate(true))
-                                .children(badge.map(|tag| {
-                                    TextBlock::caption(tag).color(ColorRole::AccentTextFillPrimary)
-                                })),
-                        )
-                        .child(TextBlock::caption(item.subtitle).max_lines(2)),
-                ),
+                        .whitespace_nowrap()
+                        .child(TextBlock::body_strong(item.title)),
+                )
+                .children(badge.map(|tag| {
+                    div()
+                        .flex_shrink_0()
+                        .whitespace_nowrap()
+                        .child(TextBlock::caption(tag).color(ColorRole::AccentTextFillPrimary))
+                })),
         )
 }
 
@@ -857,15 +857,15 @@ impl Render for CategoryShowcasePage {
         let items = items_in_category(self.category);
         let tiles = items
             .into_iter()
-            .map(|item| render_catalog_tile("category", item, &self.page_ctx, cx));
+            .map(|item| render_category_control_chip("category", item, &self.page_ctx, cx));
 
         StackPanel::vertical()
-            .spacing(px(20.0))
+            .spacing(px(16.0))
             .w_full()
             .child(
                 WrapPanel::new()
-                    .horizontal_spacing(px(12.0))
-                    .vertical_spacing(px(12.0))
+                    .horizontal_spacing(px(8.0))
+                    .vertical_spacing(px(8.0))
                     .children(tiles),
             )
             .children(self.embedded_story.clone())
@@ -885,58 +885,74 @@ impl Render for ControlDetailPage {
                 .into_any_element();
         };
 
-        let related = items_in_category(item.category)
+        let ctx_category = self.page_ctx.clone();
+        let category = item.category;
+        let sibling_chips = items_in_category(category)
             .into_iter()
             .filter(|other| other.id != item.id)
-            .take(5)
-            .map(|other| RelatedControl::new(other.id, other.title));
+            .take(8)
+            .map(|other| {
+                let ctx_nav = self.page_ctx.clone();
+                Button::new(SharedString::from(format!("control-related-{}", other.id)))
+                    .subtle()
+                    .leading_icon(other.icon)
+                    .label(other.title)
+                    .accessibility_label(format!("Open related control {}", other.title))
+                    .accessibility_id(format!("gallery.control.related.{}", other.id))
+                    .on_click(move |_, window, cx| {
+                        ctx_nav.navigate_to(other.route, window, cx);
+                    })
+            })
+            .collect::<Vec<_>>();
 
-        let ctx_nav = self.page_ctx.clone();
-        let snippet = format!(
-            "use gpui_winui::*;\n\
-             // {} ({})\n\
-             // Docs: {}",
-            item.title,
-            item.category.title(),
-            item.doc_url
-        );
-
-        let example = ControlExample::new(
-            SharedString::from(format!("control-detail-{}", item.id)),
-            format!("{} overview", item.title),
-        )
-        .description(item.subtitle)
-        .doc_url(item.doc_url)
-        .source_code(snippet)
-        .related_controls(related)
-        .on_related_click(move |target, window, cx| {
-            if let Some(route) = GalleryRoute::from_key(target) {
-                ctx_nav.navigate_to(route, window, cx);
-            }
-        })
-        .preview(
-            div()
-                .flex_row_dir(cx)
-                .items_center()
-                .gap(px(12.0))
+        let footer = Card::new().w_full().padding(px(14.0)).child(
+            StackPanel::vertical()
+                .spacing(px(10.0))
+                .w_full()
                 .child(
-                    Icon::new(item.icon)
-                        .size(px(24.0))
-                        .color_spec(ColorRole::AccentTextFillPrimary),
+                    div()
+                        .w_full()
+                        .flex_row_dir(cx)
+                        .flex_wrap()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(8.0))
+                        .child(TextBlock::body_strong(format!(
+                            "More in {}",
+                            category.title()
+                        )))
+                        .child(
+                            Button::new("control-detail-view-all-category")
+                                .subtle()
+                                .leading_icon(category.icon())
+                                .label(format!("View all {} controls", category.title()))
+                                .accessibility_label(format!(
+                                    "View all examples in {}",
+                                    category.title()
+                                ))
+                                .accessibility_id("gallery.control.view-all-category")
+                                .on_click(move |_, window, cx| {
+                                    ctx_category.navigate_to(
+                                        GalleryRoute::Category(category),
+                                        window,
+                                        cx,
+                                    );
+                                }),
+                        ),
                 )
-                .child(
-                    StackPanel::vertical()
-                        .spacing(px(4.0))
-                        .child(TextBlock::body_strong(item.title))
-                        .child(TextBlock::caption(item.subtitle).wrap(true)),
-                ),
+                .children((!sibling_chips.is_empty()).then(|| {
+                    WrapPanel::new()
+                        .horizontal_spacing(px(8.0))
+                        .vertical_spacing(px(6.0))
+                        .children(sibling_chips)
+                })),
         );
 
         StackPanel::vertical()
             .spacing(px(20.0))
             .w_full()
-            .child(example)
             .children(self.embedded_story.clone())
+            .child(footer)
             .into_any_element()
     }
 }

@@ -166,6 +166,7 @@ impl AllControlsPage {
                 .items_center()
                 .gap(px(4.0))
                 .flex_shrink_0()
+                .whitespace_nowrap()
                 .child(
                     InfoBadge::icon(icon)
                         .id(SharedString::from(format!(
@@ -176,11 +177,16 @@ impl AllControlsPage {
                         .accessibility_label(label)
                         .accessibility_id(format!("gallery.all-controls.tile.{}.badge", item.id)),
                 )
-                .child(TextBlock::caption(label).color(text_role))
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .whitespace_nowrap()
+                        .child(TextBlock::caption(label).color(text_role)),
+                )
         });
 
         Card::interactive(card_id)
-            .w(px(280.0))
+            .w_full()
             .padding(px(14.0))
             .accessibility_label(format!("Open {}", item.title))
             .accessibility_id(a11y_id)
@@ -189,18 +195,21 @@ impl AllControlsPage {
             })
             .child(
                 div()
+                    .w_full()
                     .flex_row_dir(cx)
                     .items_start()
                     .gap(px(12.0))
                     .child(
-                        Surface::card_solid()
-                            .corner_radius(CornerRadiusRole::Control)
-                            .padding(px(9.0))
-                            .child(
-                                Icon::new(item.icon)
-                                    .size(px(20.0))
-                                    .color_spec(ColorRole::AccentTextFillPrimary),
-                            ),
+                        div().flex_shrink_0().child(
+                            Surface::card_solid()
+                                .corner_radius(CornerRadiusRole::Control)
+                                .padding(px(9.0))
+                                .child(
+                                    Icon::new(item.icon)
+                                        .size(px(20.0))
+                                        .color_spec(ColorRole::AccentTextFillPrimary),
+                                ),
+                        ),
                     )
                     .child(
                         div()
@@ -211,14 +220,19 @@ impl AllControlsPage {
                             .gap(px(4.0))
                             .child(
                                 div()
+                                    .w_full()
                                     .flex_row_dir(cx)
                                     .items_center()
                                     .justify_between()
-                                    .gap(px(6.0))
-                                    .child(TextBlock::body_strong(item.title).truncate(true))
+                                    .gap(px(8.0))
+                                    .child(
+                                        div().flex_1().min_w_0().child(
+                                            TextBlock::body_strong(item.title).truncate(true),
+                                        ),
+                                    )
                                     .children(badge_el),
                             )
-                            .child(TextBlock::caption(item.subtitle).max_lines(2))
+                            .child(TextBlock::caption(item.subtitle).wrap(true))
                             .child(
                                 TextBlock::caption(item.category.title())
                                     .color(ColorRole::TextFillTertiary),
@@ -229,7 +243,17 @@ impl AllControlsPage {
 }
 
 impl Render for AllControlsPage {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let viewport_w = f32::from(window.viewport_size().width);
+        let grid_cols: u16 = if viewport_w < 720.0 {
+            1
+        } else if viewport_w < 1040.0 {
+            2
+        } else if viewport_w < 1440.0 {
+            3
+        } else {
+            4
+        };
         let query = self.filter_state.read(cx).value();
         let total_items = all_catalog_items().len();
         let filtered =
@@ -393,9 +417,11 @@ impl Render for AllControlsPage {
                 .into_any_element()
         } else {
             let tiles = filtered.into_iter().map(|item| self.render_tile(item, cx));
-            WrapPanel::new()
-                .horizontal_spacing(px(12.0))
-                .vertical_spacing(px(12.0))
+            div()
+                .w_full()
+                .grid()
+                .grid_cols(grid_cols)
+                .gap(px(12.0))
                 .children(tiles)
                 .into_any_element()
         };

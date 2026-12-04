@@ -16,7 +16,7 @@ use gpui_winui::{
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        option_checkbox, option_choice_button, option_choice_group, story_container,
+        option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -42,12 +42,22 @@ Fluent typography and semantic color roles power **bold**, *italic*, and `inline
 - Styled blockquotes and fenced Rust snippets
 ";
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(ColorRichTextStory::new).into()
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
+    cx.new(|cx| ColorRichTextStory::new(focus_control, cx))
+        .into()
 }
 
 /// Interactive showcase for `ColorPicker`, `RichEditBox`, `RichTextBlock`, and `MarkdownView`.
 pub struct ColorRichTextStory {
+    focus_control: Option<&'static str>,
     selected_color: Argb,
     spectrum_shape: ColorSpectrumShape,
     alpha_enabled: bool,
@@ -60,7 +70,7 @@ pub struct ColorRichTextStory {
 }
 
 impl ColorRichTextStory {
-    fn new(cx: &mut Context<Self>) -> Self {
+    fn new(focus_control: Option<&'static str>, cx: &mut Context<Self>) -> Self {
         let doc = RichEditDocument::from_spans([
             RichEditSpan::new("Style text with "),
             RichEditSpan::formatted("Bold", RichTextFormat::new().with_bold(true)),
@@ -78,6 +88,7 @@ impl ColorRichTextStory {
         let rich_edit_state = cx.new(|cx| RichEditBoxState::with_document(doc, cx));
 
         Self {
+            focus_control,
             selected_color: Argb::from_rgb(0x00, 0x78, 0xD4),
             spectrum_shape: ColorSpectrumShape::Box,
             alpha_enabled: true,
@@ -361,9 +372,13 @@ impl Render for ColorRichTextStory {
                     ))),
             );
 
-        story_container()
-            .child(color_picker_example)
-            .child(rich_edit_example)
-            .child(rich_text_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["color-picker"], color_picker_example),
+                (&["rich-edit-box"], rich_edit_example),
+                (&["rich-text-block", "markdown-view"], rich_text_example),
+            ],
+        )
     }
 }

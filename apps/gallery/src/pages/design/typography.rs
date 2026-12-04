@@ -8,8 +8,8 @@ use gpui::{
 use gpui_base::LogicalStyledExt as _;
 use gpui_winui::{
     Button, ColorRole, Divider, SelectorBar, SelectorBarItem, Slider, SliderEvent, SliderState,
-    StackPanel, Surface, TextBlock, ThemeScope, TypeRole, WrapPanel, current_winui_theme,
-    foundation::mono_text_style, resolve_color_role, theme::OpticalRamp,
+    StackPanel, Surface, TextBlock, ThemeScope, ToggleButton, TypeRole, WrapPanel,
+    current_winui_theme, foundation::mono_text_style, resolve_color_role, theme::OpticalRamp,
 };
 
 use crate::{
@@ -175,18 +175,16 @@ impl Render for TypographyGuidancePage {
         for factor in scale_presets {
             let pct = (factor * 100.0).round() as u32;
             let slider = self.scale_slider.clone();
-            let mut btn = Button::new(SharedString::from(format!("type-scale-preset-{pct}")))
+            let btn = ToggleButton::new(SharedString::from(format!("type-scale-preset-{pct}")))
                 .label(format!("{pct}%"))
+                .checked((preview_scale - factor).abs() < 0.03)
                 .accessibility_label(format!("Set text scale preview to {pct} percent"))
                 .accessibility_id(format!("gallery.design.typography.scale.{pct}"))
-                .on_click(move |_, window, cx| {
+                .on_change(move |_, _, window, cx| {
                     slider.update(cx, |s, cx| {
                         s.set_value(factor, window, cx);
                     });
                 });
-            if (preview_scale - factor).abs() < 0.03 {
-                btn = btn.accent();
-            }
             preset_row = preset_row.child(btn);
         }
 
@@ -338,9 +336,18 @@ let code_line = mono_text_style(div(), TypeRole::Body, window, cx)\n\
                 .selected_key(selected_mono_key)
                 .accessibility_label("Choose monospace TypeRole")
                 .accessibility_id("gallery.design.typography.mono.role")
-                .item(SelectorBarItem::new("caption", "Caption"))
-                .item(SelectorBarItem::new("body", "Body"))
-                .item(SelectorBarItem::new("body-strong", "Strong"))
+                .item(
+                    SelectorBarItem::new("caption", "Caption")
+                        .accessibility_id("gallery.design.typography.mono.role.caption"),
+                )
+                .item(
+                    SelectorBarItem::new("body", "Body")
+                        .accessibility_id("gallery.design.typography.mono.role.body"),
+                )
+                .item(
+                    SelectorBarItem::new("body-strong", "Strong")
+                        .accessibility_id("gallery.design.typography.mono.role.body-strong"),
+                )
                 .on_select(cx.listener(|this, key: &SharedString, _, cx| {
                     this.mono_role = match key.as_ref() {
                         "caption" => TypeRole::Caption,

@@ -15,7 +15,7 @@ use gpui_winui::{
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        option_checkbox, option_choice_button, option_choice_group, story_container,
+        option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -31,8 +31,20 @@ pub const ENTRY: StoryEntry = StoryEntry {
     build: build_view,
 };
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| NavigationStory::default()).into()
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
+    cx.new(|_| NavigationStory {
+        focus_control,
+        ..NavigationStory::default()
+    })
+    .into()
 }
 
 #[derive(Clone)]
@@ -45,6 +57,7 @@ struct DemoTab {
 
 /// Interactive Navigation showcase page.
 pub struct NavigationStory {
+    focus_control: Option<&'static str>,
     nav_mode: NavigationViewPaneDisplayMode,
     nav_selected: SharedString,
     nav_back_count: usize,
@@ -64,6 +77,7 @@ pub struct NavigationStory {
 impl Default for NavigationStory {
     fn default() -> Self {
         Self {
+            focus_control: None,
             nav_mode: NavigationViewPaneDisplayMode::Left,
             nav_selected: SharedString::from("dashboard"),
             nav_back_count: 0,
@@ -619,11 +633,15 @@ impl Render for NavigationStory {
                 }),
             ));
 
-        story_container()
-            .child(nav_example)
-            .child(breadcrumb_example)
-            .child(tab_example)
-            .child(selector_example)
-            .child(pivot_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["navigation-view"], nav_example),
+                (&["breadcrumb-bar"], breadcrumb_example),
+                (&["tab-view"], tab_example),
+                (&["selector-bar"], selector_example),
+                (&["pivot"], pivot_example),
+            ],
+        )
     }
 }

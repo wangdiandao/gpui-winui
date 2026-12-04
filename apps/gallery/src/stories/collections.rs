@@ -20,7 +20,7 @@ use gpui_winui::{
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        density_scope, option_checkbox, option_choice_button, option_choice_group, story_container,
+        density_scope, option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -43,7 +43,15 @@ enum RepeaterLayoutChoice {
     LinedFlow,
 }
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
     let tree_state = cx.new(|cx| {
         TreeState::new(cx).items(vec![
             TreeItem::new("workspace", "Workspace")
@@ -63,6 +71,7 @@ fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
     });
 
     cx.new(|_| CollectionsStory {
+        focus_control,
         list_mode: ListSelectionMode::Single,
         list_selected: vec![SharedString::from("inbox")],
         list_compact: false,
@@ -98,6 +107,7 @@ fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
 
 /// Interactive Collections showcase view.
 pub struct CollectionsStory {
+    focus_control: Option<&'static str>,
     list_mode: ListSelectionMode,
     list_selected: Vec<SharedString>,
     list_compact: bool,
@@ -1095,15 +1105,19 @@ impl Render for CollectionsStory {
             }),
         ));
 
-        story_container()
-            .child(list_example)
-            .child(grid_listbox_example)
-            .child(tree_example)
-            .child(datagrid_example)
-            .child(repeater_example)
-            .child(items_view_example)
-            .child(semantic_zoom_example)
-            .child(flip_example)
-            .child(swipe_refresh_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["list-view"], list_example),
+                (&["grid-view", "list-box"], grid_listbox_example),
+                (&["tree-view"], tree_example),
+                (&["data-grid"], datagrid_example),
+                (&["items-repeater"], repeater_example),
+                (&["items-view"], items_view_example),
+                (&["semantic-zoom"], semantic_zoom_example),
+                (&["flip-view", "pips-pager"], flip_example),
+                (&["pull-to-refresh", "swipe-control"], swipe_refresh_example),
+            ],
+        )
     }
 }

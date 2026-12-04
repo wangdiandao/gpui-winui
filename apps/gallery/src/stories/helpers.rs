@@ -11,9 +11,38 @@ use gpui_winui::{
     TextBlock, ThemeScope, WrapPanel,
 };
 
+use crate::ControlExample;
+
 /// Standard vertical stack container for a story's `ControlExample` cards.
 pub fn story_container() -> StackPanel {
     StackPanel::vertical().spacing(px(20.0)).w_full()
+}
+
+/// Renders `examples` inside [`story_container()`]. When `focus_control` is `Some(id)`,
+/// only the [`ControlExample`] card(s) whose control ID list matches `id` are included
+/// (falling back to all examples if no card matches).
+pub fn story_examples(
+    focus_control: Option<&'static str>,
+    examples: Vec<(&'static [&'static str], ControlExample)>,
+) -> StackPanel {
+    let mut container = story_container();
+    if let Some(target) = focus_control {
+        let has_match = examples
+            .iter()
+            .any(|(ids, _)| ids.iter().any(|id| id.eq_ignore_ascii_case(target)));
+        if has_match {
+            for (ids, example) in examples {
+                if ids.iter().any(|id| id.eq_ignore_ascii_case(target)) {
+                    container = container.child(example);
+                }
+            }
+            return container;
+        }
+    }
+    for (_, example) in examples {
+        container = container.child(example);
+    }
+    container
 }
 
 /// Wraps `child` in a [`ThemeScope`] toggling between `Density::Standard` and `Density::Compact`.

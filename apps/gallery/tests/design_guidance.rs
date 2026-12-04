@@ -7,7 +7,8 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use gpui::{
-    AppContext as _, Bounds, Entity, TestAppContext, WindowBounds, WindowOptions, px, size,
+    AppContext as _, Bounds, ElementId, Entity, TestAppContext, WindowBounds, WindowOptions, px,
+    size,
 };
 use gpui_winui::{
     ColorRole, IconCategory, IconName, MaterialBackdrop, Symbol, ThemeMode, WinUiRoot, WinUiTheme,
@@ -286,4 +287,71 @@ fn design_motion_triggers_and_color_token_copy_work(cx: &mut TestAppContext) {
         assert_eq!(copied, ColorRole::TextFillPrimary.name());
     })
     .expect("exercise Motion triggers and Color token copy");
+}
+
+#[gpui::test]
+fn materials_dark_theme_scope_resolves_dark_mica_and_mica_alt_colors(cx: &mut TestAppContext) {
+    cx.update(|cx| gpui_winui::init(WinUiTheme::light(), cx));
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(
+                gallery_window_options_with_height(1600.0),
+                cx,
+                |window, cx| cx.new(|cx| GalleryShell::new(Some("design-materials"), window, cx)),
+            )
+        })
+        .expect("open Materials Design Guidance page");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        // In Light mode, Mica (#F3F3F3) and MicaAlt (#DADADA) resolve from the active Light theme.
+        let light_mica_label = window
+            .find("design-materials-tile-mica")
+            .label()
+            .expect("Mica tile accessible label")
+            .to_owned();
+        let light_mica_alt_label = window
+            .find("design-materials-tile-mica-alt")
+            .label()
+            .expect("MicaAlt tile accessible label")
+            .to_owned();
+        assert!(
+            light_mica_label.contains("#F3F3F3"),
+            "expected Light Mica #F3F3F3 before toggle, got: {light_mica_label}"
+        );
+        assert!(
+            light_mica_alt_label.contains("#DADADA"),
+            "expected Light MicaAlt #DADADA before toggle, got: {light_mica_alt_label}"
+        );
+
+        // Toggle per-card Dark ThemeScope on the Materials showcase ControlExample.
+        let toggle_id: ElementId =
+            (ElementId::from("design-materials-showcase"), "theme-toggle").into();
+        window.click(toggle_id, cx);
+        window.render_frame(cx);
+
+        // Inside Dark ThemeScope, Mica and MicaAlt MUST resolve Dark fills (#202020 and #0A0A0A)
+        // instead of stale Light fills.
+        let dark_mica_label = window
+            .find("design-materials-tile-mica")
+            .label()
+            .expect("Mica tile accessible label after Dark toggle")
+            .to_owned();
+        let dark_mica_alt_label = window
+            .find("design-materials-tile-mica-alt")
+            .label()
+            .expect("MicaAlt tile accessible label after Dark toggle")
+            .to_owned();
+        assert!(
+            dark_mica_label.contains("#202020"),
+            "expected Dark Mica #202020 inside Dark ThemeScope, got: {dark_mica_label}"
+        );
+        assert!(
+            dark_mica_alt_label.contains("#0A0A0A"),
+            "expected Dark MicaAlt #0A0A0A inside Dark ThemeScope, got: {dark_mica_alt_label}"
+        );
+    })
+    .expect("verify Materials Dark ThemeScope Mica & MicaAlt colors");
 }

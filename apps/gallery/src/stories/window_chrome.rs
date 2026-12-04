@@ -14,8 +14,9 @@ use gpui_winui::{
 
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
-    stories::helpers::{
-        option_checkbox, option_choice_button, option_choice_group, story_container,
+    stories::{
+        helpers::{option_checkbox, option_choice_button, option_choice_group, story_examples},
+        overview, settings,
     },
 };
 
@@ -23,20 +24,41 @@ use crate::{
 pub const ENTRY: StoryEntry = StoryEntry {
     meta: StoryMeta {
         id: "window-chrome",
-        title: "Window Chrome",
-        category: "Window Chrome",
+        title: "Windowing & Settings",
+        category: "Windowing & Settings",
         icon: IconName::WindowMaximize,
-        description: "WinUI 3 TitleBar (Standard 48px & Compact 32px, Pane Toggle, LeftHeader/RightHeader, TabView chrome integration) and Windows 11 CaptionButtons.",
+        description: "WinUI 3 TitleBar (Standard 48px & Compact 32px, Pane Toggle, LeftHeader/RightHeader, TabView chrome integration), Windows 11 CaptionButtons, SettingsCard, SettingsExpander, and ThemeScope.",
     },
     build: build_view,
 };
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| WindowChromeStory::new()).into()
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
 }
 
-/// Interactive showcase of `TitleBar` and `CaptionButtons` in safe preview mode.
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
+    let settings_view = settings::build_for_control(None, window, cx);
+    let theme_scope_view = overview::build_for_control(Some("theme-scope"), window, cx);
+    cx.new(|_| WindowChromeStory::new(focus_control, settings_view, theme_scope_view))
+        .into()
+}
+
+#[derive(Clone)]
+struct ChromeTab {
+    key: SharedString,
+    title: SharedString,
+    icon: IconName,
+    closable: bool,
+}
+
+/// Interactive showcase of `TitleBar`, `CaptionButtons`, `SettingsCard`, `SettingsExpander`,
+/// and `ThemeScope` in safe preview mode.
 pub struct WindowChromeStory {
+    focus_control: Option<&'static str>,
     titlebar_height: TitleBarHeight,
     simulated_maximized: bool,
     back_enabled: bool,
@@ -44,13 +66,22 @@ pub struct WindowChromeStory {
     pane_open: bool,
     show_left_right_headers: bool,
     simulate_macos_inset: bool,
+    chrome_tabs: Vec<ChromeTab>,
+    next_tab_num: usize,
     active_tab: SharedString,
     action_log: Vec<SharedString>,
+    settings_view: AnyView,
+    theme_scope_view: AnyView,
 }
 
 impl WindowChromeStory {
-    fn new() -> Self {
+    fn new(
+        focus_control: Option<&'static str>,
+        settings_view: AnyView,
+        theme_scope_view: AnyView,
+    ) -> Self {
         Self {
+            focus_control,
             titlebar_height: TitleBarHeight::Standard,
             simulated_maximized: false,
             back_enabled: true,
@@ -58,10 +89,27 @@ impl WindowChromeStory {
             pane_open: true,
             show_left_right_headers: true,
             simulate_macos_inset: false,
-            active_tab: SharedString::from("tab-1"),
+            chrome_tabs: vec![
+                ChromeTab {
+                    key: SharedString::new_static("tab-1"),
+                    title: SharedString::new_static("Home"),
+                    icon: IconName::Home,
+                    closable: false,
+                },
+                ChromeTab {
+                    key: SharedString::new_static("tab-2"),
+                    title: SharedString::new_static("Design.md"),
+                    icon: IconName::Document,
+                    closable: true,
+                },
+            ],
+            next_tab_num: 3,
+            active_tab: SharedString::new_static("tab-1"),
             action_log: vec![SharedString::new_static(
                 "Click any preview Back, Pane Toggle, or CaptionButton to inspect events.",
             )],
+            settings_view,
+            theme_scope_view,
         }
     }
 
@@ -306,16 +354,13 @@ impl Render for WindowChromeStory {
                                 TabView::new("wc-embedded-tabs")
                                     .tab_width_mode(TabWidthMode::SizeToContent)
                                     .selected_key(self.active_tab.clone())
-                                    .tab(
-                                        TabViewItem::new("tab-1", "Home")
-                                            .icon(IconName::Home)
-                                            .closable(false),
-                                    )
-                                    .tab(
-                                        TabViewItem::new("tab-2", "Design.md")
-                                            .icon(IconName::Document)
-                                            .closable(true),
-                                    )
+                                    .add_tab_accessibility_label("Add new tab")
+                                    .add_tab_accessibility_id("gallery.window-chrome.tab-add")
+                                    .tabs(self.chrome_tabs.iter().map(|tab| {
+                                        TabViewItem::new(tab.key.clone(), tab.title.clone())
+                                            .icon(tab.icon)
+                                            .closable(tab.closable)
+                                    }))
                                     .on_select({
                                         let entity = entity.clone();
                                         move |key, _, cx| {
@@ -325,12 +370,69 @@ impl Render for WindowChromeStory {
                                                 cx.notify();
                                             });
                                         }
+                                    })
+                                    .on_add_tab({
+                                        let entity = entity.clone();
+                                        move |_, cx| {
+                                            entity.update(cx, |this, cx| {
+                                                let n = this.next_tab_num;
+                                                this.next_tab_num += 1;
+                                                let key = SharedString::from(format!("tab-{n}"));
+                                                let title =
+                                                    SharedString::from(format!("Document {n}"));
+                                                this.chrome_tabs.push(ChromeTab {
+                                                    key: key.clone(),
+                                                    title: title.clone(),
+                                                    icon: IconName::Document,
+                                                    closable: true,
+                                                });
+                                                this.active_tab = key;
+                                                this.log(format!("Added chrome tab '{title}'"), cx);
+                                            });
+                                        }
+                                    })
+                                    .on_close_tab({
+                                        let entity = entity.clone();
+                                        move |key, _, cx| {
+                                            let key = key.clone();
+                                            entity.update(cx, |this, cx| {
+                                                if this.chrome_tabs.len() <= 1 {
+                                                    return;
+                                                }
+                                                if let Some(pos) = this
+                                                    .chrome_tabs
+                                                    .iter()
+                                                    .position(|t| t.key == key && t.closable)
+                                                {
+                                                    let removed = this.chrome_tabs.remove(pos);
+                                                    if this.active_tab == key
+                                                        && let Some(fallback) = this
+                                                            .chrome_tabs
+                                                            .get(pos.saturating_sub(1))
+                                                            .or_else(|| this.chrome_tabs.first())
+                                                    {
+                                                        this.active_tab = fallback.key.clone();
+                                                    }
+                                                    this.log(
+                                                        format!(
+                                                            "Closed chrome tab '{}'",
+                                                            removed.title
+                                                        ),
+                                                        cx,
+                                                    );
+                                                }
+                                            });
+                                        }
                                     }),
                             ),
                     ),
                 ),
         )
-        .option(TextBlock::caption(format!("Active chrome tab: {}", self.active_tab)));
+        .option(TextBlock::caption(format!(
+            "Active chrome tab: {} ({} tabs)",
+            self.active_tab,
+            self.chrome_tabs.len()
+        )));
 
         // 3. Standalone CaptionButtons
         let caption_example = ControlExample::new("ex-caption-buttons", "CaptionButtons")
@@ -397,9 +499,19 @@ impl Render for WindowChromeStory {
                 },
             ));
 
-        story_container()
-            .child(titlebar_example)
-            .child(tab_chrome_example)
-            .child(caption_example)
+        let mut container = story_examples(
+            self.focus_control,
+            vec![
+                (&["title-bar"], titlebar_example),
+                (&["title-bar"], tab_chrome_example),
+                (&["caption-buttons"], caption_example),
+            ],
+        );
+        if self.focus_control.is_none() {
+            container = container
+                .child(self.settings_view.clone())
+                .child(self.theme_scope_view.clone());
+        }
+        container
     }
 }

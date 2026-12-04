@@ -17,7 +17,7 @@ use gpui_winui::{
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        density_scope, option_checkbox, option_choice_button, option_choice_group, story_container,
+        density_scope, option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -63,11 +63,21 @@ WinUI 3 **MarkdownView** renders *headings*, **bold**, *italic*, and `inline cod
 ";
 
 fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|cx| TextInputsStory::new(window, cx)).into()
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
+    cx.new(|cx| TextInputsStory::new(focus_control, window, cx))
+        .into()
 }
 
 /// Interactive Gallery page for WinUI 3 typography, text inputs, and rich text.
 pub struct TextInputsStory {
+    focus_control: Option<&'static str>,
     // TextBlock options
     text_selectable: bool,
     text_trim_ellipsis: bool,
@@ -103,7 +113,11 @@ pub struct TextInputsStory {
 }
 
 impl TextInputsStory {
-    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(
+        focus_control: Option<&'static str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let single_line = cx.new(|cx| {
             TextBoxState::new(window, cx)
                 .placeholder("Type your display name...")
@@ -182,6 +196,7 @@ impl TextInputsStory {
         );
 
         Self {
+            focus_control,
             text_selectable: true,
             text_trim_ellipsis: true,
             single_line,
@@ -776,13 +791,17 @@ impl Render for TextInputsStory {
                     .wrap(true),
                 );
 
-        story_container()
-            .child(text_block_example)
-            .child(textbox_example)
-            .child(password_example)
-            .child(autosuggest_example)
-            .child(number_example)
-            .child(rich_edit_example)
-            .child(rich_display_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["text-block"], text_block_example),
+                (&["text-box"], textbox_example),
+                (&["password-box"], password_example),
+                (&["auto-suggest-box"], autosuggest_example),
+                (&["number-box"], number_example),
+                (&["rich-edit-box"], rich_edit_example),
+                (&["rich-text-block", "markdown-view"], rich_display_example),
+            ],
+        )
     }
 }

@@ -16,9 +16,9 @@ use gpui::{
 };
 use gpui_base::{LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui::{
-    Button, Card, ColorRole, ColorScheme, CornerRadiusRole, Divider, Expander, HyperlinkButton,
-    Icon, IconName, MaterialSurface, StackPanel, Surface, TextBlock, ThemeMode, ThemeScope,
-    TypeRole, WinUiTheme, WrapPanel, current_winui_theme, foundation::mono_text_style,
+    Button, Card, ColorRole, ColorScheme, CornerRadiusRole, Direction, Divider, Expander,
+    HyperlinkButton, Icon, IconName, MaterialSurface, StackPanel, Surface, TextBlock, ThemeMode,
+    ThemeScope, TypeRole, WinUiTheme, WrapPanel, current_winui_theme, foundation::mono_text_style,
     resolve_color_role,
 };
 
@@ -273,12 +273,22 @@ impl RenderOnce for ControlExample {
                     (IconName::DarkTheme, "Dark theme", target)
                 }
             };
+            let theme_a11y_label = if self
+                .title
+                .trim_end()
+                .to_ascii_lowercase()
+                .ends_with("preview")
+            {
+                format!("Switch {} to {label}", self.title)
+            } else {
+                format!("Switch {} preview to {label}", self.title)
+            };
             header_actions = header_actions.child(
                 Button::new((self.id.clone(), "theme-toggle"))
                     .subtle()
                     .leading_icon(icon)
                     .label(label)
-                    .accessibility_label(format!("Switch {} preview to {label}", self.title))
+                    .accessibility_label(theme_a11y_label)
                     .accessibility_id(format!("{a11y_prefix}.theme-toggle"))
                     .on_click(move |_, _, cx| {
                         state_for_theme.update(cx, |s, cx| {
@@ -299,6 +309,14 @@ impl RenderOnce for ControlExample {
             .child(header_actions);
 
         // Main preview canvas (wrapped in ThemeScope when toggled locally).
+        let has_options = !self.options.is_empty();
+        let is_rtl = current_theme.layout.direction == Direction::Rtl;
+        // Nested corner radius inside the 1 epx bordered Card (`OverlayCornerRadius` 8 epx - 1 epx = 7 epx).
+        let inner_radius = px((f32::from(MaterialSurface::corner_radius_pixels(
+            CornerRadiusRole::Overlay,
+        )) - 1.0)
+            .max(0.0));
+
         let preview_inner = div()
             .id((self.id.clone(), "preview-surface"))
             .test_support()
@@ -311,30 +329,34 @@ impl RenderOnce for ControlExample {
             .gap(px(12.0))
             .children(self.preview);
 
+        let apply_preview_corners = |el: gpui::Div| {
+            let el = el.overflow_hidden();
+            if !has_options {
+                el.rounded(inner_radius)
+            } else if is_rtl {
+                el.rounded_tr(inner_radius).rounded_br(inner_radius)
+            } else {
+                el.rounded_tl(inner_radius).rounded_bl(inner_radius)
+            }
+        };
+
         let preview_pane: AnyElement = if let Some(override_mode) = preview_override {
             let scoped_theme = derived_theme_for_mode(&current_theme, override_mode);
             let scoped_bg = resolve_color_role(ColorRole::SolidBackgroundFillBase, &scoped_theme);
             let scoped_fg = resolve_color_role(ColorRole::TextFillPrimary, &scoped_theme);
             ThemeScope::new(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .bg(scoped_bg)
-                    .text_color(scoped_fg)
+                apply_preview_corners(div().flex_1().min_w_0().bg(scoped_bg).text_color(scoped_fg))
                     .child(preview_inner),
             )
             .theme(scoped_theme)
             .into_any_element()
         } else {
-            div()
-                .flex_1()
-                .min_w_0()
+            apply_preview_corners(div().flex_1().min_w_0())
                 .child(preview_inner)
                 .into_any_element()
         };
 
         // Optional right-side Options panel separated by a vertical Divider.
-        let has_options = !self.options.is_empty();
         let mut stage_row = div()
             .w_full()
             .flex_row_dir(cx)
@@ -344,19 +366,29 @@ impl RenderOnce for ControlExample {
         if has_options {
             let options_bg =
                 resolve_color_role(ColorRole::CardBackgroundFillSecondary, &current_theme);
-            let options_panel = div()
+            let mut options_panel = div()
                 .id((self.id.clone(), "options-panel"))
                 .test_support()
                 .w(self.options_width)
                 .flex_shrink_0()
+                .overflow_hidden()
                 .bg(options_bg)
-                .p(px(16.0))
-                .child(
-                    StackPanel::vertical()
-                        .spacing(px(10.0))
-                        .child(TextBlock::body_strong(self.options_title))
-                        .children(self.options),
-                );
+                .p(px(16.0));
+            options_panel = if is_rtl {
+                options_panel
+                    .rounded_tl(inner_radius)
+                    .rounded_bl(inner_radius)
+            } else {
+                options_panel
+                    .rounded_tr(inner_radius)
+                    .rounded_br(inner_radius)
+            };
+            let options_panel = options_panel.child(
+                StackPanel::vertical()
+                    .spacing(px(10.0))
+                    .child(TextBlock::body_strong(self.options_title))
+                    .children(self.options),
+            );
             stage_row = stage_row.child(Divider::vertical()).child(options_panel);
         }
 

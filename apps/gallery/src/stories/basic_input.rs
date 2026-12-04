@@ -16,7 +16,7 @@ use gpui_winui::{
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        density_scope, option_checkbox, option_choice_button, option_choice_group, story_container,
+        density_scope, option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -32,12 +32,21 @@ pub const ENTRY: StoryEntry = StoryEntry {
     build: build_view,
 };
 
-fn build_view(_window: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(BasicInputStory::new).into()
+fn build_view(window: &mut Window, cx: &mut App) -> AnyView {
+    build_for_control(None, window, cx)
+}
+
+pub(crate) fn build_for_control(
+    focus_control: Option<&'static str>,
+    _window: &mut Window,
+    cx: &mut App,
+) -> AnyView {
+    cx.new(|cx| BasicInputStory::new(focus_control, cx)).into()
 }
 
 /// Interactive state container for all 14 Basic Input & Selection controls.
 pub struct BasicInputStory {
+    focus_control: Option<&'static str>,
     // Button & HyperlinkButton
     button_clicks: usize,
     button_last_variant: SharedString,
@@ -93,7 +102,7 @@ pub struct BasicInputStory {
 }
 
 impl BasicInputStory {
-    fn new(cx: &mut Context<Self>) -> Self {
+    fn new(focus_control: Option<&'static str>, cx: &mut Context<Self>) -> Self {
         let horizontal_slider = cx.new(|_| {
             SliderState::new()
                 .min(0.0)
@@ -114,6 +123,7 @@ impl BasicInputStory {
             .detach();
 
         Self {
+            focus_control,
             button_clicks: 0,
             button_last_variant: SharedString::from("None"),
             button_loading: false,
@@ -1313,15 +1323,22 @@ impl Render for BasicInputStory {
                 },
             ));
 
-        story_container()
-            .child(button_example)
-            .child(repeat_toggle_example)
-            .child(flyout_buttons_example)
-            .child(checkbox_example)
-            .child(radio_example)
-            .child(toggle_switch_example)
-            .child(slider_example)
-            .child(rating_example)
-            .child(combo_example)
+        story_examples(
+            self.focus_control,
+            vec![
+                (&["button", "hyperlink-button"], button_example),
+                (&["repeat-button", "toggle-button"], repeat_toggle_example),
+                (
+                    &["drop-down-button", "split-button", "toggle-split-button"],
+                    flyout_buttons_example,
+                ),
+                (&["check-box"], checkbox_example),
+                (&["radio-button", "radio-buttons"], radio_example),
+                (&["toggle-switch"], toggle_switch_example),
+                (&["slider"], slider_example),
+                (&["rating-control"], rating_example),
+                (&["combo-box"], combo_example),
+            ],
+        )
     }
 }
