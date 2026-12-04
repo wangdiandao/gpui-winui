@@ -181,10 +181,54 @@ fn format_default_value(value: f32) -> SharedString {
     }
 }
 
-fn parse_leading_f64(raw: &str) -> Option<f64> {
-    let token = raw.split_whitespace().next()?;
-    let trimmed = token.trim_end_matches('%');
-    trimmed.parse::<f64>().ok().filter(|v| v.is_finite())
+/// Parses a UIA `SetValue` string for a [`Slider`], stripping common unit suffixes (`%`, `epx`,
+/// `px`, `pt`, `dp`, `ms`, `s`, `x`, `×`) and converting percentage-formatted values (such as
+/// `"125%"` or `"125"` on a `1.0..=2.0` `"100%"`-formatted scale slider) into the slider's numeric
+/// range.
+fn parse_slider_a11y_value(raw: &str, min: f32, max: f32, formatted_hint: &str) -> Option<f64> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let has_percent = trimmed.contains('%');
+    let first_token = trimmed.split_whitespace().next()?;
+    let lower = first_token.to_ascii_lowercase();
+    let stripped = lower
+        .trim_end_matches('%')
+        .trim_end_matches("epx")
+        .trim_end_matches("px")
+        .trim_end_matches("pt")
+        .trim_end_matches("dp")
+        .trim_end_matches("ms")
+        .trim_end_matches('s')
+        .trim_end_matches('x')
+        .trim_end_matches('×');
+    let parsed = stripped.parse::<f64>().ok().filter(|v| v.is_finite())?;
+    let formatted_as_percent = formatted_hint.trim().ends_with('%');
+    let is_fractional_percent_range = max <= 10.0 && min >= 0.0;
+    if is_fractional_percent_range
+        && (has_percent || (formatted_as_percent && parsed > f64::from(max)))
+    {
+        Some(parsed / 100.0)
+    } else {
+        Some(parsed)
+    }
+}
+
+fn normalize_slider_a11y_numeric(
+    value: f64,
+    min: f32,
+    max: f32,
+    formatted_hint: &str,
+) -> Option<f64> {
+    if !value.is_finite() {
+        return None;
+    }
+    if formatted_hint.trim().ends_with('%') && max <= 10.0 && min >= 0.0 && value > f64::from(max) {
+        Some(value / 100.0)
+    } else {
+        Some(value)
+    }
 }
 
 impl RenderOnce for Slider {
@@ -605,6 +649,7 @@ impl RenderOnce for Slider {
                 .aria_max_numeric_value(f64::from(max_val))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
         } else {
+            let formatted_hint = formatted_value.clone();
             host = range_semantics(host, &self.state, RangeThumb::Start, self.axis, cx)
                 .aria_value(formatted_value);
             let drag_state = self.state.clone();
@@ -619,31 +664,42 @@ impl RenderOnce for Slider {
             let a11y_click_state = self.state.clone();
 
             host = host
-                .on_a11y_action(
-                    AccessibleAction::SetValue,
-                    move |data, window, cx| match data {
+                .on_a11y_action(AccessibleAction::SetValue, move |data, window, cx| {
+                    let target = match data {
                         Some(ActionData::Value(raw)) => {
-                            if let Some(target) = parse_leading_f64(raw) {
-                                a11y_set_state.update(cx, |state, cx| {
-                                    let clamped = target.clamp(
-                                        f64::from(state.min_value()),
-                                        f64::from(state.max_value()),
-                                    ) as f32;
-                                    let delta = clamped - state.value().start();
-                                    if delta != 0.0 {
-                                        state.step_thumb(true, delta, window, cx);
-                                        state.handle_release(cx);
-                                    }
-                                });
-                                window.refresh();
+                            let state = a11y_set_state.read(cx);
+                            parse_slider_a11y_value(
+                                raw,
+                                state.min_value(),
+                                state.max_value(),
+                                &formatted_hint,
+                            )
+                        }
+                        Some(ActionData::NumericValue(num)) => {
+                            let state = a11y_set_state.read(cx);
+                            normalize_slider_a11y_numeric(
+                                *num,
+                                state.min_value(),
+                                state.max_value(),
+                                &formatted_hint,
+                            )
+                        }
+                        _ => None,
+                    };
+                    if let Some(target) = target {
+                        a11y_set_state.update(cx, |state, cx| {
+                            let clamped = target
+                                .clamp(f64::from(state.min_value()), f64::from(state.max_value()))
+                                as f32;
+                            let delta = clamped - state.value().start();
+                            if delta.abs() > 1e-6 {
+                                state.step_thumb(true, delta, window, cx);
+                                state.handle_release(cx);
                             }
-                        }
-                        Some(ActionData::NumericValue(_)) => {
-                            window.refresh();
-                        }
-                        _ => {}
-                    },
-                )
+                        });
+                        window.refresh();
+                    }
+                })
                 .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
                     a11y_click_state.update(cx, |state, cx| {
                         let step = state.accessibility_step();
@@ -729,5 +785,48 @@ impl RenderOnce for Slider {
         } else {
             host.into_any_element()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slider_a11y_value_parser_handles_percentages_and_units() {
+        // Fractional percentage-formatted scale slider (1.0..=2.0 displaying "100%".."200%").
+        assert_eq!(
+            parse_slider_a11y_value("125%", 1.0, 2.0, "100%"),
+            Some(1.25)
+        );
+        assert_eq!(parse_slider_a11y_value("125", 1.0, 2.0, "100%"), Some(1.25));
+        assert_eq!(parse_slider_a11y_value("1.5", 1.0, 2.0, "100%"), Some(1.5));
+        assert_eq!(
+            normalize_slider_a11y_numeric(150.0, 1.0, 2.0, "100%"),
+            Some(1.5)
+        );
+        assert_eq!(
+            normalize_slider_a11y_numeric(1.5, 1.0, 2.0, "100%"),
+            Some(1.5)
+        );
+
+        // Standard 0..=100 percentage slider keeps raw percentage numbers unscaled.
+        assert_eq!(
+            parse_slider_a11y_value("75%", 0.0, 100.0, "50%"),
+            Some(75.0)
+        );
+        assert_eq!(parse_slider_a11y_value("75", 0.0, 100.0, "50%"), Some(75.0));
+
+        // Unit suffixes stripped cleanly.
+        assert_eq!(
+            parse_slider_a11y_value("24px", 0.0, 64.0, "16px"),
+            Some(24.0)
+        );
+        assert_eq!(
+            parse_slider_a11y_value("16epx", 0.0, 64.0, "12epx"),
+            Some(16.0)
+        );
+        assert_eq!(parse_slider_a11y_value("1.5x", 0.5, 3.0, "1.0x"), Some(1.5));
+        assert_eq!(parse_slider_a11y_value("  ", 0.0, 100.0, "50"), None);
     }
 }
