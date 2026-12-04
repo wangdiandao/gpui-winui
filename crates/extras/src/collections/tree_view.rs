@@ -559,11 +559,20 @@ fn render_tree_row(
                 &ctx.theme,
             ));
         if !disabled {
-            let toggle_cb = toggle_check;
-            cb_el = cb_el.on_change(move |_, _, window, cx| {
-                cx.stop_propagation();
-                toggle_cb(window, cx);
-            });
+            let toggle_cb = toggle_check.clone();
+            let toggle_a11y = toggle_check;
+            // UIA `TogglePattern.Toggle` (and `Invoke`) arrive as AccessKit `Click`. Without an
+            // explicit listener GPUI synthesizes a pointer click at the node centre, which can land
+            // on the row (toggling twice) or miss a virtualized row entirely, so wire the toggle
+            // directly to the hierarchical tri-state propagation.
+            cb_el = cb_el
+                .on_change(move |_, _, window, cx| {
+                    cx.stop_propagation();
+                    toggle_cb(window, cx);
+                })
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    toggle_a11y(window, cx);
+                });
         }
         row = row.child(cb_el);
     }

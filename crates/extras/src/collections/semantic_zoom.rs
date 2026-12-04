@@ -534,10 +534,13 @@ impl RenderOnce for SemanticZoom {
             viewport = viewport.child(layer);
         }
 
+        // A `Role::Region` without a name is anonymous in UIA; fall back to the WinUI
+        // `SemanticZoomAutomationPeer` class name so the container is always discoverable.
         let mut root = apply_a11y(
             div().id(self.id).test_support(),
             Role::Region,
-            self.accessibility_label,
+            self.accessibility_label
+                .or_else(|| Some(SharedString::from("SemanticZoom"))),
             None,
             self.accessibility_id,
         )

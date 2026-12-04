@@ -372,6 +372,28 @@ impl TitleBar {
     }
 }
 
+fn resolve_child_a11y_ids(
+    base_id: Option<&SharedString>,
+    back_override: Option<&SharedString>,
+    pane_toggle_override: Option<&SharedString>,
+    caption_prefix_override: Option<&SharedString>,
+) -> (
+    Option<SharedString>,
+    Option<SharedString>,
+    Option<SharedString>,
+) {
+    let derive = |suffix: &str| base_id.map(|base| SharedString::from(format!("{base}.{suffix}")));
+    (
+        back_override.cloned().or_else(|| derive("back")),
+        pane_toggle_override
+            .cloned()
+            .or_else(|| derive("pane-toggle")),
+        caption_prefix_override
+            .cloned()
+            .or_else(|| base_id.cloned()),
+    )
+}
+
 fn should_show_caption_buttons(window: &Window) -> bool {
     if cfg!(target_os = "macos") {
         return false;
@@ -482,6 +504,15 @@ impl RenderOnce for TitleBar {
         if let Some(label) = self.accessibility_label {
             root = root.role(Role::Group).aria_label(label);
         }
+        // Child automation ids derive from the title bar's own `AutomationId` so several title
+        // bars on one surface (Gallery previews, multi-window shells) never expose duplicate
+        // UIA twins for Back / Pane Toggle / caption buttons. Explicit overrides still win.
+        let (back_a11y_id, pane_toggle_a11y_id, caption_a11y_prefix) = resolve_child_a11y_ids(
+            self.accessibility_id.as_ref(),
+            self.back_accessibility_id.as_ref(),
+            self.pane_toggle_accessibility_id.as_ref(),
+            self.caption_id_prefix.as_ref(),
+        );
         if let Some(a11y_id) = self.accessibility_id {
             root = root.accessibility_id(a11y_id);
         }
@@ -534,7 +565,7 @@ impl RenderOnce for TitleBar {
                 .text_color(rest_fg)
                 .flex_shrink_0();
 
-            if let Some(id) = self.back_accessibility_id {
+            if let Some(id) = back_a11y_id {
                 back_btn = back_btn.accessibility_id(id);
             }
 
@@ -635,13 +666,16 @@ impl RenderOnce for TitleBar {
                 .text_color(rest_fg)
                 .flex_shrink_0();
 
-            if let Some(id) = self.pane_toggle_accessibility_id {
+            if let Some(id) = pane_toggle_a11y_id {
                 pane_btn = pane_btn.accessibility_id(id);
             }
 
             if !pane_disabled {
+                let is_pane_open = self.is_pane_open;
                 let on_toggle_click = self.on_pane_toggle_requested.clone();
                 let on_toggle_a11y = self.on_pane_toggle_requested.clone();
+                let on_toggle_expand = self.on_pane_toggle_requested.clone();
+                let on_toggle_collapse = self.on_pane_toggle_requested.clone();
                 let on_toggle_key = self.on_pane_toggle_requested;
                 pane_btn = pane_btn
                     .track_focus(&pane_toggle_focus)
@@ -656,6 +690,16 @@ impl RenderOnce for TitleBar {
                     })
                     .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
                         if let Some(ref cb) = on_toggle_a11y {
+                            cb(&(), window, cx);
+                        }
+                    })
+                    .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                        if !is_pane_open && let Some(ref cb) = on_toggle_expand {
+                            cb(&(), window, cx);
+                        }
+                    })
+                    .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                        if is_pane_open && let Some(ref cb) = on_toggle_collapse {
                             cb(&(), window, cx);
                         }
                     })
@@ -717,12 +761,16 @@ impl RenderOnce for TitleBar {
             let mut identity_cluster = row_for_direction(
                 div()
                     .id((self.id.clone(), "identity"))
+                    .test_support()
                     .items_center()
                     .gap(px(8.0))
                     .ps(px(if has_leading_controls { 8.0 } else { 16.0 }), cx)
                     .pe(px(12.0), cx)
                     .h_full()
-                    .flex_shrink_0(),
+                    // Title/subtitle truncate before the interactive slots lose space.
+                    .flex_shrink(1.0)
+                    .min_w_0()
+                    .overflow_hidden(),
                 direction,
             );
 
@@ -821,8 +869,10 @@ impl RenderOnce for TitleBar {
             let mut middle = row_for_direction(
                 div()
                     .id((self.id.clone(), "drag-region"))
+                    .test_support()
                     .flex_1()
                     .min_w_0()
+                    .overflow_hidden()
                     .h_full()
                     .items_center()
                     .px(px(8.0)),
@@ -849,7 +899,22 @@ impl RenderOnce for TitleBar {
             }
 
             if let Some(content) = self.content {
-                middle = middle.child(content);
+                // The content host may shrink below the content's preferred width (e.g. a fixed
+                // 360px search box) and clips it, so the content never paints underneath the
+                // RightHeader or caption buttons in narrow windows.
+                middle = middle.child(
+                    div()
+                        .id((self.id.clone(), "content"))
+                        .test_support()
+                        .flex()
+                        .items_center()
+                        .flex_shrink(1.0)
+                        .min_w_0()
+                        .max_w_full()
+                        .h_full()
+                        .overflow_hidden()
+                        .child(content),
+                );
             }
 
             root = root.child(middle);
@@ -893,7 +958,7 @@ impl RenderOnce for TitleBar {
             if let Some(prefix) = self.caption_label_prefix {
                 captions = captions.accessibility_label(prefix);
             }
-            if let Some(prefix) = self.caption_id_prefix {
+            if let Some(prefix) = caption_a11y_prefix {
                 captions = captions.accessibility_id(prefix);
             }
 
@@ -901,5 +966,30 @@ impl RenderOnce for TitleBar {
         }
 
         root.a11y_disabled(self.disabled)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn child_a11y_ids_derive_from_base_and_honor_overrides() {
+        let base = SharedString::from("gallery.tb.std");
+        let (back, pane, cap) = resolve_child_a11y_ids(Some(&base), None, None, None);
+        assert_eq!(back.as_deref(), Some("gallery.tb.std.back"));
+        assert_eq!(pane.as_deref(), Some("gallery.tb.std.pane-toggle"));
+        assert_eq!(cap.as_deref(), Some("gallery.tb.std"));
+
+        let custom_back = SharedString::from("custom.back");
+        let custom_cap = SharedString::from("custom.cap");
+        let (back2, pane2, cap2) =
+            resolve_child_a11y_ids(Some(&base), Some(&custom_back), None, Some(&custom_cap));
+        assert_eq!(back2.as_deref(), Some("custom.back"));
+        assert_eq!(pane2.as_deref(), Some("gallery.tb.std.pane-toggle"));
+        assert_eq!(cap2.as_deref(), Some("custom.cap"));
+
+        let (b3, p3, c3) = resolve_child_a11y_ids(None, None, None, None);
+        assert_eq!((b3, p3, c3), (None, None, None));
     }
 }

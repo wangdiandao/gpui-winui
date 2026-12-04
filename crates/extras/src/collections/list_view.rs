@@ -246,8 +246,11 @@ fn render_list_row(
         .clone()
         .unwrap_or_else(|| item.label.clone());
 
-    // Omit `aria_selected` so `accesskit_consumer::is_invocable()` exposes Windows UIA
-    // `InvokePattern` on `Role::ListItem`, ensuring headless `Invoke()` / `click` activates rows.
+    // Selectable rows mirror `ListBox`: expose `aria_selected` so Windows UIA publishes
+    // `SelectionItemPattern` (`IsSelected` / `Select`, routed to the explicit AccessKit `Click`
+    // listener below) and reports `selected` on active rows. `ListSelectionMode::None` keeps
+    // `aria_selected` unset so `accesskit_consumer::is_invocable()` exposes `InvokePattern` for
+    // item-click-only lists.
     let mut row = apply_a11y(
         div().id(row_el_id).test_support(),
         Role::ListItem,
@@ -257,6 +260,9 @@ fn render_list_row(
     )
     .aria_position_in_set(ix + 1)
     .aria_size_of_set(ctx.items.len())
+    .when(ctx.selection_mode != ListSelectionMode::None, |row| {
+        row.aria_selected(selected)
+    })
     .relative()
     .w_full()
     .min_h(ctx.row_height)

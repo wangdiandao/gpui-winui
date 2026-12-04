@@ -97,7 +97,7 @@ fn calendar_view_zoom_selection_and_blackout(cx: &mut TestAppContext) {
     cx.update_window(window.into(), |_, window, cx| {
         window.render_frame(cx);
 
-        // Click weekday April 16, 2026 (Thursday) -> adds to multiple selection and exposes Toggle state.
+        // Click weekday April 16, 2026 (Thursday) -> adds to multiple selection and exposes SelectionItem state.
         window.click(eid("test-cal", "day-2026-04-16"), cx);
         assert_eq!(
             entity.read(cx).last_single,
@@ -108,7 +108,7 @@ fn calendar_view_zoom_selection_and_blackout(cx: &mut TestAppContext) {
             vec![Date::constant(2026, 4, 15), Date::constant(2026, 4, 16)]
         );
         assert_eq!(
-            window.find(eid("test-cal", "day-2026-04-16")).checked(),
+            window.find(eid("test-cal", "day-2026-04-16")).selected(),
             Some(true)
         );
 
@@ -348,11 +348,11 @@ fn time_picker_12h_and_24h_with_minute_increment(cx: &mut TestAppContext) {
     cx.update_window(window.into(), |_, window, cx| {
         window.render_frame(cx);
 
-        // 12h: 2:30 PM -> hour +1 (3), minute +15 (45), toggle AM/PM (AM) -> 03:45.
+        // 12h: 2:30 PM -> hour +1 (3), minute +15 (45), step AM/PM up (PM -> AM) -> 03:45.
         window.click("test-tp-12", cx);
         window.click(eid3("test-tp-12", "col-hour", "down"), cx);
         window.click(eid3("test-tp-12", "col-minute", "down"), cx);
-        window.click(eid3("test-tp-12", "col-period", "down"), cx);
+        window.click(eid3("test-tp-12", "col-period", "up"), cx);
         window.click(eid3("test-tp-12", "actions", "accept"), cx);
         assert_eq!(entity.read(cx).time_12h, Some(Time::constant(3, 45, 0, 0)));
 
@@ -1430,7 +1430,7 @@ fn pickers_keyboard_navigation_and_localized_strings(cx: &mut TestAppContext) {
         assert_eq!(entity.read(cx).dp_date, Some(Date::constant(2026, 7, 11)));
 
         // TimePicker keyboard flow: click/escape to focus trigger -> Enter opens & focuses Hour ->
-        // Down (+1h -> 3 PM), Right (Minute), Down (+15m -> 45), Right (Period), Down (a.m.), Enter -> 03:45.
+        // Down (+1h -> 3 PM), Right (Minute), Down (+15m -> 45), Right (Period), Up (p.m. -> a.m.), Enter -> 03:45.
         window.click("kb-tp", cx);
         assert_eq!(
             window.find("kb-tp").expanded(),
@@ -1462,7 +1462,7 @@ fn pickers_keyboard_navigation_and_localized_strings(cx: &mut TestAppContext) {
         window.press("right", cx);
         window.press("down", cx);
         window.press("right", cx);
-        window.press("down", cx);
+        window.press("up", cx);
         window.press("enter", cx);
         assert_eq!(
             window.find("kb-tp").expanded(),

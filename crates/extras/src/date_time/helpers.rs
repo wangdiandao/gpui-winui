@@ -10,7 +10,7 @@ use gpui::{
     IntoElement, KeyDownEvent, ParentElement, Pixels, Role, SharedString,
     StatefulInteractiveElement, Styled, Window, canvas, div, px,
 };
-use gpui_base::TestSupportExt as _;
+use gpui_base::{A11yDisabledExt as _, TestSupportExt as _};
 use gpui_winui_components::display::Icon;
 use gpui_winui_foundation::{
     ColorRole, ControlColors, Direction, ElevationBorder, FocusVisual, TypeRole, WinUiStrings,
@@ -383,14 +383,51 @@ pub(crate) fn picker_looping_column(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    picker_selector_column(
+        id,
+        column_name,
+        a11y_id_prefix,
+        Some(prev_label),
+        current_label,
+        Some(next_label),
+        width,
+        theme,
+        focus_handle,
+        on_step,
+        window,
+        cx,
+    )
+}
+
+/// Renders one keyboard-accessible selector column that may be bounded at either end
+/// (`prev_label: None` at the top, `next_label: None` at the bottom), as used by WinUI 3's
+/// non-looping AM/PM `LoopingSelector` (`ShouldLoop="False"`) in [`super::TimePicker`].
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn picker_selector_column(
+    id: ElementId,
+    column_name: &str,
+    a11y_id_prefix: Option<&str>,
+    prev_label: Option<SharedString>,
+    current_label: SharedString,
+    next_label: Option<SharedString>,
+    width: Pixels,
+    theme: &WinUiTheme,
+    focus_handle: Option<FocusHandle>,
+    on_step: impl Fn(isize, &mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
     let on_step = std::rc::Rc::new(on_step);
     let accent_bg = resolve_color_role(ColorRole::AccentFillDefault, theme);
     let accent_fg = resolve_color_role(ColorRole::TextOnAccentFillPrimary, theme);
     let muted_fg = resolve_color_role(ColorRole::TextFillSecondary, theme);
+    let disabled_fg = resolve_color_role(ColorRole::TextFillDisabled, theme);
     let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, theme);
     let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, theme);
     let focus_visual = FocusVisual::from_theme(theme);
     let row_h = px(theme.layout.metrics().control_height.max(32.0));
+    let can_step_prev = prev_label.is_some();
+    let can_step_next = next_label.is_some();
 
     let col_focus = focus_handle.unwrap_or_else(|| {
         window
@@ -403,9 +440,11 @@ pub(crate) fn picker_looping_column(
     let step_prev = on_step.clone();
     let step_prev_a11y = on_step.clone();
     let step_prev_row = on_step.clone();
+    let step_prev_row_a11y = on_step.clone();
     let step_next = on_step.clone();
     let step_next_a11y = on_step.clone();
     let step_next_row = on_step.clone();
+    let step_next_row_a11y = on_step.clone();
     let step_key = on_step.clone();
 
     let mut up_btn = div()
@@ -413,78 +452,104 @@ pub(crate) fn picker_looping_column(
         .test_support()
         .role(Role::Button)
         .aria_label(SharedString::from(format!("Previous {column_name}")))
-        .focusable()
-        .cursor_pointer()
         .w_full()
         .h(px(24.0))
         .rounded(px(4.0))
         .flex()
         .items_center()
         .justify_center()
-        .text_color(muted_fg)
-        .hover(move |s| s.bg(hover_bg))
-        .active(move |s| s.bg(active_bg))
-        .on_click(move |_, window, cx| {
-            cx.stop_propagation();
-            step_prev(-1, window, cx);
-        })
-        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-            step_prev_a11y(-1, window, cx);
-        })
+        .text_color(if can_step_prev { muted_fg } else { disabled_fg })
         .child(Icon::new(IconName::ChevronUp).size(px(12.0)));
+
+    if can_step_prev {
+        let col_focus_up = col_focus.clone();
+        up_btn = up_btn
+            .focusable()
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover_bg))
+            .active(move |s| s.bg(active_bg))
+            .on_click(move |_, window, cx| {
+                cx.stop_propagation();
+                col_focus_up.focus(window, cx);
+                step_prev(-1, window, cx);
+            })
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                step_prev_a11y(-1, window, cx);
+            });
+    }
 
     let mut down_btn = div()
         .id((id.clone(), "down"))
         .test_support()
         .role(Role::Button)
         .aria_label(SharedString::from(format!("Next {column_name}")))
-        .focusable()
-        .cursor_pointer()
         .w_full()
         .h(px(24.0))
         .rounded(px(4.0))
         .flex()
         .items_center()
         .justify_center()
-        .text_color(muted_fg)
-        .hover(move |s| s.bg(hover_bg))
-        .active(move |s| s.bg(active_bg))
-        .on_click(move |_, window, cx| {
-            cx.stop_propagation();
-            step_next(1, window, cx);
-        })
-        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-            step_next_a11y(1, window, cx);
-        })
+        .text_color(if can_step_next { muted_fg } else { disabled_fg })
         .child(Icon::new(IconName::ChevronDown).size(px(12.0)));
+
+    if can_step_next {
+        let col_focus_down = col_focus.clone();
+        down_btn = down_btn
+            .focusable()
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover_bg))
+            .active(move |s| s.bg(active_bg))
+            .on_click(move |_, window, cx| {
+                cx.stop_propagation();
+                col_focus_down.focus(window, cx);
+                step_next(1, window, cx);
+            })
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                step_next_a11y(1, window, cx);
+            });
+    }
 
     if let Some(prefix) = a11y_id_prefix {
         up_btn = up_btn.accessibility_id(SharedString::from(format!("{prefix}.up")));
         down_btn = down_btn.accessibility_id(SharedString::from(format!("{prefix}.down")));
     }
 
-    let prev_row = div()
-        .id((id.clone(), "prev"))
-        .cursor_pointer()
-        .w_full()
-        .h(row_h)
-        .rounded(px(4.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .hover(move |s| s.bg(hover_bg))
-        .on_click(move |_, window, cx| {
-            cx.stop_propagation();
-            step_prev_row(-1, window, cx);
-        })
-        .child(
-            text_style(div().truncate(), TypeRole::Body, window, cx)
-                .text_color(muted_fg)
-                .child(prev_label),
-        );
+    let prev_row: AnyElement = if let Some(label) = prev_label {
+        let col_focus_prev = col_focus.clone();
+        div()
+            .id((id.clone(), "prev"))
+            .test_support()
+            .role(Role::Button)
+            .aria_label(label.clone())
+            .cursor_pointer()
+            .w_full()
+            .h(row_h)
+            .rounded(px(4.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .hover(move |s| s.bg(hover_bg))
+            .on_click(move |_, window, cx| {
+                cx.stop_propagation();
+                col_focus_prev.focus(window, cx);
+                step_prev_row(-1, window, cx);
+            })
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                step_prev_row_a11y(-1, window, cx);
+            })
+            .child(
+                text_style(div().truncate(), TypeRole::Body, window, cx)
+                    .text_color(muted_fg)
+                    .child(label),
+            )
+            .into_any_element()
+    } else {
+        div().w_full().h(row_h).into_any_element()
+    };
 
     let current_row = div()
         .id((id.clone(), "current"))
+        .test_support()
         .w_full()
         .h(row_h)
         .rounded(px(4.0))
@@ -498,25 +563,38 @@ pub(crate) fn picker_looping_column(
                 .child(current_label.clone()),
         );
 
-    let next_row = div()
-        .id((id.clone(), "next"))
-        .cursor_pointer()
-        .w_full()
-        .h(row_h)
-        .rounded(px(4.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .hover(move |s| s.bg(hover_bg))
-        .on_click(move |_, window, cx| {
-            cx.stop_propagation();
-            step_next_row(1, window, cx);
-        })
-        .child(
-            text_style(div().truncate(), TypeRole::Body, window, cx)
-                .text_color(muted_fg)
-                .child(next_label),
-        );
+    let next_row: AnyElement = if let Some(label) = next_label {
+        let col_focus_next = col_focus.clone();
+        div()
+            .id((id.clone(), "next"))
+            .test_support()
+            .role(Role::Button)
+            .aria_label(label.clone())
+            .cursor_pointer()
+            .w_full()
+            .h(row_h)
+            .rounded(px(4.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .hover(move |s| s.bg(hover_bg))
+            .on_click(move |_, window, cx| {
+                cx.stop_propagation();
+                col_focus_next.focus(window, cx);
+                step_next_row(1, window, cx);
+            })
+            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                step_next_row_a11y(1, window, cx);
+            })
+            .child(
+                text_style(div().truncate(), TypeRole::Body, window, cx)
+                    .text_color(muted_fg)
+                    .child(label),
+            )
+            .into_any_element()
+    } else {
+        div().w_full().h(row_h).into_any_element()
+    };
 
     let on_scroll = on_step;
     let mut col = div()
@@ -536,9 +614,9 @@ pub(crate) fn picker_looping_column(
         .on_scroll(move |event, window, cx| {
             cx.stop_propagation();
             let dy = event.delta.pixel_delta(px(20.0)).y;
-            if dy > px(0.0) {
+            if dy > px(0.0) && can_step_prev {
                 on_scroll(-1, window, cx);
-            } else if dy < px(0.0) {
+            } else if dy < px(0.0) && can_step_next {
                 on_scroll(1, window, cx);
             }
         })
@@ -549,20 +627,24 @@ pub(crate) fn picker_looping_column(
             match event.keystroke.key.as_str() {
                 "up" => {
                     cx.stop_propagation();
-                    step_key(-1, window, cx);
+                    if can_step_prev {
+                        step_key(-1, window, cx);
+                    }
                 }
                 "down" | "space" => {
                     cx.stop_propagation();
-                    step_key(1, window, cx);
+                    if can_step_next {
+                        step_key(1, window, cx);
+                    }
                 }
                 _ => {}
             }
         })
-        .child(up_btn)
+        .child(up_btn.a11y_disabled(!can_step_prev))
         .child(prev_row)
         .child(current_row)
         .child(next_row)
-        .child(down_btn);
+        .child(down_btn.a11y_disabled(!can_step_next));
 
     if let Some(prefix) = a11y_id_prefix {
         col = col.accessibility_id(SharedString::from(prefix.to_owned()));

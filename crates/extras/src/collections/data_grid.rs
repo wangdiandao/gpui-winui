@@ -39,6 +39,7 @@ type SelectionChangeHandler = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>
 type ColumnResizeHandler = Rc<dyn Fn(&(SharedString, Pixels), &mut Window, &mut App)>;
 type RowCellRenderer = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 type ColumnCellRenderer = Rc<dyn Fn(&DataGridRow, usize, &mut Window, &mut App) -> AnyElement>;
+type CellActivateHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// Column sort direction for [`DataGrid`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -358,14 +359,16 @@ fn render_data_grid_row(
         .clone()
         .unwrap_or_else(|| SharedString::from(row_data.cells.join(", ")));
 
-    // Use `Role::GridCell` without `aria_selected` so Windows UIA exposes BOTH
-    // `InvokePattern` (`Click`) and `SelectionItemPattern` (`Select`).
+    // Data rows expose `Role::Row` (UIA `DataItem`, localized "row") with an explicit AccessKit
+    // `Click` listener so Windows UIA `InvokePattern` activates/selects the row. Each data cell
+    // below exposes `Role::GridCell` (UIA `SelectionItemPattern`) with `aria_selected`, so
+    // `desktop_select` works and selected rows report `selected` on their cells.
     let mut row = div()
         .id(ElementId::Name(
             format!("{}-row-{}", ctx.grid_id, row_data.id).into(),
         ))
         .test_support()
-        .role(Role::GridCell)
+        .role(Role::Row)
         .aria_row_index(row_ix + 2)
         .aria_label(row_label)
         .relative()
@@ -387,6 +390,7 @@ fn render_data_grid_row(
         row = row.accessibility_id(a11y_id);
     }
 
+    let mut cell_activate: Option<CellActivateHandler> = None;
     if !disabled {
         let row_id = row_data.id.clone();
         let all_ids = ctx.all_row_ids.clone();
@@ -424,6 +428,10 @@ fn render_data_grid_row(
 
         let activate_click = activate.clone();
         let activate_a11y = activate.clone();
+        let activate_cell = activate.clone();
+        cell_activate = Some(Rc::new(move |window: &mut Window, cx: &mut App| {
+            activate_cell(false, false, window, cx);
+        }));
         let row_handles = ctx.row_handles.clone();
         let row_enabled_flags = ctx.row_enabled_flags.clone();
 
@@ -478,7 +486,25 @@ fn render_data_grid_row(
     }
 
     for (col_ix, col) in ctx.columns.iter().enumerate() {
-        let mut cell = div().min_w_0().px(px(6.0)).flex().items_center();
+        let mut cell = div()
+            .id(ElementId::Name(
+                format!("{}-cell-{}-{}", ctx.grid_id, row_data.id, col.key).into(),
+            ))
+            .test_support()
+            .role(Role::GridCell)
+            .aria_column_index(col_ix + 1)
+            .when(ctx.selection_mode != ListSelectionMode::None, |cell| {
+                cell.aria_selected(selected)
+            })
+            .min_w_0()
+            .px(px(6.0))
+            .flex()
+            .items_center();
+        if let Some(activate) = cell_activate.clone() {
+            cell = cell.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                activate(window, cx);
+            });
+        }
 
         if col.align_end {
             cell = cell.justify_end();
@@ -749,8 +775,13 @@ impl RenderOnce for DataGrid {
             })
             .collect();
 
-        // Header row (plain layout row so only named column headers and data rows appear in UIA)
+        // Header row exposes `Role::Row` (row index 1, data rows start at 2) so the
+        // `Role::ColumnHeader` cells sit inside a proper table row in UIA.
         let mut header_row = div()
+            .id(ElementId::Name(format!("{}-header-row", self.id).into()))
+            .test_support()
+            .role(Role::Row)
+            .aria_row_index(1)
             .w_full()
             .min_h(header_height)
             .px(px(8.0))

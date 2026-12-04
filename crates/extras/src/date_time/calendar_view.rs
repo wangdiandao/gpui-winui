@@ -6,7 +6,7 @@ use std::rc::Rc;
 use gpui::{
     AccessibleAction, App, Corners, ElementId, FocusHandle, InteractiveElement, IntoElement,
     KeyDownEvent, ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement,
-    Styled, Toggled, Window, canvas, div, px, transparent_black,
+    Styled, Window, canvas, div, px, transparent_black,
 };
 use gpui_base::{A11yDisabledExt as _, TestSupportExt as _};
 use gpui_winui_components::display::Icon;
@@ -274,10 +274,16 @@ impl RenderOnce for CalendarView {
         let focus_visual = FocusVisual::from_theme(&theme);
 
         let cell_size = px(if compact { 32.0 } else { 38.0 });
-        let tile_w = px(if compact { 58.0 } else { 68.0 });
+        let pad = px(if compact { 8.0 } else { 12.0 });
+        // WinUI CalendarView is ~300 epx wide: the 7-column day grid (2 epx gaps) plus padding
+        // defines the control width, and Year/Decade tiles split the same width into 4 columns
+        // (6 epx gaps) so header chevrons always sit above the grid instead of the far edge of
+        // a stretched host.
+        let grid_content_w = cell_size * 7.0 + px(2.0) * 6.0;
+        let tile_w = (grid_content_w - px(6.0) * 3.0) / 4.0;
         let tile_h = px(if compact { 44.0 } else { 52.0 });
         let header_h = px(if compact { 34.0 } else { 40.0 });
-        let pad = px(if compact { 8.0 } else { 12.0 });
+        let calendar_w = grid_content_w + pad * 2.0 + px(2.0);
 
         let label_prefix = self
             .accessibility_label
@@ -519,7 +525,7 @@ impl RenderOnce for CalendarView {
             div()
                 .w_full()
                 .h(header_h)
-                .px(px(4.0))
+                .px(pad - px(4.0))
                 .border_b_1()
                 .border_color(divider_color)
                 .items_center()
@@ -627,6 +633,11 @@ impl RenderOnce for CalendarView {
                             format_date_long(date, &strings)
                         ));
 
+                        // Day cells are WinUI `CalendarViewDayItem`s: a grid cell carrying
+                        // `aria_selected` maps to UIA SelectionItem, whose Select (like Invoke)
+                        // arrives as `AccessibleAction::Click` and is handled explicitly below.
+                        // (`aria_toggled` exposed a Toggle "switch" that desktop automation
+                        // could not use to pick a date.)
                         let mut cell_btn = div()
                             .id((
                                 self.id.clone(),
@@ -634,13 +645,9 @@ impl RenderOnce for CalendarView {
                             ))
                             .test_support()
                             .relative()
-                            .role(Role::Button)
+                            .role(Role::GridCell)
                             .aria_label(day_label)
-                            .aria_toggled(if is_selected {
-                                Toggled::True
-                            } else {
-                                Toggled::False
-                            })
+                            .aria_selected(is_selected)
                             .size(cell_size)
                             .rounded_full()
                             .bg(cell_bg)
@@ -1127,6 +1134,7 @@ impl RenderOnce for CalendarView {
             .border_1()
             .border_color(border_color)
             .rounded(px(8.0))
+            .w(calendar_w)
             .flex()
             .flex_col()
             .flex_shrink_0()

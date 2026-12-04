@@ -371,8 +371,10 @@ fn data_grid_flip_pips_swipe_and_refresh_interactions(cx: &mut TestAppContext) {
         window.render_frame(cx);
         let view = view_slot.borrow().clone().unwrap();
 
-        // DataGrid exposes no unnamed duplicate Row/Cell nodes; only named GridCell rows and ColumnHeaders.
-        assert!(window.find_all_by_role(Role::Row).is_empty());
+        // DataGrid exposes `Role::Row` for header + data rows, `Role::ColumnHeader` for headers,
+        // and `Role::GridCell` for data cells (never raw `Role::Cell`).
+        assert_eq!(window.find_all_by_role(Role::Row).len(), 3);
+        assert_eq!(window.find_all_by_role(Role::ColumnHeader).len(), 2);
         assert!(window.find_all_by_role(Role::Cell).is_empty());
 
         // DataGrid sort toggle & row select
@@ -381,7 +383,10 @@ fn data_grid_flip_pips_swipe_and_refresh_interactions(cx: &mut TestAppContext) {
         window.click(ElementId::Name("test-dg-row-r2".into()), cx);
         assert_eq!(view.read(cx).selected_row, Some(SharedString::from("r2")));
         let row2 = window.find(ElementId::Name("test-dg-row-r2".into()));
-        assert_eq!(row2.role(), Some(Role::GridCell));
+        assert_eq!(row2.role(), Some(Role::Row));
+        let cell2 = window.find(ElementId::Name("test-dg-cell-r2-name".into()));
+        assert_eq!(cell2.role(), Some(Role::GridCell));
+        assert_eq!(cell2.selected(), Some(true));
 
         // FlipView Next button advances to page 1; PipsPager pip 2 jumps to page 2.
         window.click(ElementId::Name("test-flip-next".into()), cx);
