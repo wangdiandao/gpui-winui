@@ -3,6 +3,7 @@
     feature = "settings",
     feature = "window-chrome",
     feature = "date-time",
+    feature = "test-support",
 ))]
 
 //! QA regression tests for ColorPicker, SettingsExpander, TitleBar, CalendarView, and TimePicker.

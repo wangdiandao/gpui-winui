@@ -1,4 +1,9 @@
-#![cfg(feature = "test-support")]
+#![cfg(all(
+    feature = "menus-toolbars",
+    feature = "media",
+    feature = "rich-text",
+    feature = "test-support"
+))]
 
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
@@ -113,9 +118,10 @@ fn command_bar_flyout_trigger_opens_closes_and_exposes_expanded(cx: &mut TestApp
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
 
-        // Controlled CommandBarFlyout wrapped trigger exposes Role::Group + expanded(false).
-        let trigger = window.find(ElementId::Name("qa-cbf-ctrl-trigger".into()));
-        assert_eq!(trigger.role(), Some(Role::Group));
+        // Controlled CommandBarFlyout Button trigger itself inherits `FlyoutTriggerScope` and
+        // exposes Role::Button + expanded(false).
+        let trigger = window.find(ElementId::Name("qa-cbf-ctrl-btn".into()));
+        assert_eq!(trigger.role(), Some(Role::Button));
         assert_eq!(trigger.expanded(), Some(false));
         assert!(
             window
@@ -123,13 +129,13 @@ fn command_bar_flyout_trigger_opens_closes_and_exposes_expanded(cx: &mut TestApp
                 .is_none()
         );
 
-        // Clicking the inner Button opens the flyout and updates aria_expanded to true.
+        // Clicking the Button trigger opens the flyout and updates aria_expanded to true.
         window.click(ElementId::Name("qa-cbf-ctrl-btn".into()), cx);
         window.render_frame(cx);
         assert!(view.read(cx).controlled_open);
         assert_eq!(
             window
-                .find(ElementId::Name("qa-cbf-ctrl-trigger".into()))
+                .find(ElementId::Name("qa-cbf-ctrl-btn".into()))
                 .expanded(),
             Some(true)
         );
@@ -158,7 +164,7 @@ fn command_bar_flyout_trigger_opens_closes_and_exposes_expanded(cx: &mut TestApp
         assert!(!view.read(cx).controlled_open);
         assert_eq!(
             window
-                .find(ElementId::Name("qa-cbf-ctrl-trigger".into()))
+                .find(ElementId::Name("qa-cbf-ctrl-btn".into()))
                 .expanded(),
             Some(false)
         );

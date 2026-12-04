@@ -6,6 +6,7 @@
     feature = "collections",
     feature = "media",
     feature = "menus-toolbars",
+    feature = "rich-text",
     feature = "settings",
 ))]
 mod support;
