@@ -327,13 +327,11 @@ impl RenderOnce for BreadcrumbBar {
             let item_pointer = PointerState::use_state(&item_id, window, cx);
             let (item_hovered, item_pressed) = PointerState::snapshot(&item_pointer, disabled, cx);
             let mut rest = ControlColors::subtle(&theme, false, false, false);
-            rest.foreground = if is_last {
-                resolve_color_role(ColorRole::TextFillPrimary, &theme)
-            } else {
-                resolve_color_role(ColorRole::TextFillSecondary, &theme)
-            };
-            let hover = ControlColors::subtle(&theme, true, false, false);
-            let pressed = ControlColors::subtle(&theme, false, true, false);
+            rest.foreground = resolve_color_role(ColorRole::TextFillPrimary, &theme);
+            let mut hover = rest;
+            hover.foreground = resolve_color_role(ColorRole::TextFillSecondary, &theme);
+            let mut pressed = rest;
+            pressed.foreground = resolve_color_role(ColorRole::TextFillTertiary, &theme);
             let disabled_colors = ControlColors::subtle(&theme, false, false, true);
             let item_colors = animated_control_colors(
                 &item_id,

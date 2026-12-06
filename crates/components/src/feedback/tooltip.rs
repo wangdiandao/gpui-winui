@@ -205,7 +205,7 @@ impl RenderOnce for ToolTip {
                 ToolTipBody::Rich(el) => (None, el),
             };
 
-            let mut popup = MaterialSurface::desktop_acrylic(
+            let mut popup = MaterialSurface::in_app_acrylic(
                 div()
                     .id((self.id.clone(), "popup"))
                     .test_support()
@@ -214,8 +214,9 @@ impl RenderOnce for ToolTip {
                 window,
             )
             .max_w(px(320.0))
-            .px(px(8.0))
-            .py(px(5.0))
+            .px(px(9.0))
+            .pt(px(6.0))
+            .pb(px(8.0))
             .rounded(corner_radius)
             .text_color(fg)
             .shadow(elevation_shadows(ElevationLevel::Tooltip, theme.mode()))

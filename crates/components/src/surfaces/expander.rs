@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use gpui::{
     AccessibleAction, AnyElement, App, Corners, ElementId, FocusHandle, InteractiveElement,
-    IntoElement, KeyDownEvent, ParentElement, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement, Styled, Window, canvas, div, px, transparent_black,
+    IntoElement, KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement, Styled, Window, canvas, div, prelude::FluentBuilder as _, px,
 };
 use gpui_base::{Collapsible, LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
@@ -50,6 +50,9 @@ pub struct Expander {
     accessibility_id: Option<SharedString>,
     focus_handle: Option<FocusHandle>,
     on_change: Option<ExpandChangeHandler>,
+    corner_radii: Option<Corners<Pixels>>,
+    attached_bottom_only: bool,
+    header_background: Option<ColorRole>,
 }
 
 impl Expander {
@@ -69,6 +72,9 @@ impl Expander {
             accessibility_id: None,
             focus_handle: None,
             on_change: None,
+            corner_radii: None,
+            attached_bottom_only: false,
+            header_background: None,
         }
     }
 
@@ -143,6 +149,33 @@ impl Expander {
         self.on_change = Some(Rc::new(handler));
         self
     }
+
+    /// Overrides the outer corner radius uniformly (defaults to `ControlCornerRadius`, `4 epx`).
+    pub fn corner_radius(mut self, radius: Pixels) -> Self {
+        self.corner_radii = Some(Corners::all(radius));
+        self
+    }
+
+    /// Overrides individual outer corner radii (e.g. `CornerRadius(0, 0, 8, 8)` when attached
+    /// flush beneath a card such as `ControlExample`).
+    pub fn corner_radii(mut self, radii: Corners<Pixels>) -> Self {
+        self.corner_radii = Some(radii);
+        self
+    }
+
+    /// Configures this [`Expander`] to attach flush underneath another card: sets outer corners
+    /// to `CornerRadius(0, 0, 8, 8)` (unless overridden via [`Self::corner_radii`]) and omits the
+    /// top `1px` border to avoid a doubled seam.
+    pub fn attached_bottom_only(mut self, attached: bool) -> Self {
+        self.attached_bottom_only = attached;
+        self
+    }
+
+    /// Overrides the header background [`ColorRole`] (defaults to `CardBackgroundFillDefault`).
+    pub fn header_background(mut self, role: ColorRole) -> Self {
+        self.header_background = Some(role);
+        self
+    }
 }
 
 impl ParentElement for Expander {
@@ -190,12 +223,11 @@ impl RenderOnce for Expander {
             if disabled {
                 ColorRole::ControlFillDisabled
             } else {
-                ColorRole::CardBackgroundFillDefault
+                self.header_background
+                    .unwrap_or(ColorRole::CardBackgroundFillDefault)
             },
             &theme,
         );
-        let header_hover_bg = resolve_color_role(ColorRole::CardBackgroundFillSecondary, &theme);
-        let header_active_bg = resolve_color_role(ColorRole::ControlFillTertiary, &theme);
         let content_bg = resolve_color_role(ColorRole::CardBackgroundFillSecondary, &theme);
         let border_color = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
         let divider_color = resolve_color_role(ColorRole::DividerStrokeDefault, &theme);
@@ -207,11 +239,26 @@ impl RenderOnce for Expander {
             },
             &theme,
         );
-        let chevron_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
+        let chevron_rest_bg = resolve_color_role(ColorRole::SubtleFillTransparent, &theme);
+        let chevron_hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
+        let chevron_press_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
         let focus_visual = FocusVisual::from_theme(&theme);
 
         let header_min_h = px(metrics.expander_header_height);
-        let radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
+        let control_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
+        let overlay_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Overlay);
+        let outer_corners = self.corner_radii.unwrap_or_else(|| {
+            if self.attached_bottom_only {
+                Corners {
+                    top_left: px(0.0),
+                    top_right: px(0.0),
+                    bottom_right: overlay_radius,
+                    bottom_left: overlay_radius,
+                }
+            } else {
+                Corners::all(control_radius)
+            }
+        });
         let is_open_or_animating = expanded || progress.is_running();
 
         let effective_label = self
@@ -284,19 +331,14 @@ impl RenderOnce for Expander {
             window,
             cx,
         );
-        let animated_header_bg = if is_interactive {
+        let animated_chevron_bg = if is_interactive {
             lerp_hsla(
-                lerp_hsla(header_bg, header_hover_bg, hover_t),
-                header_active_bg,
+                lerp_hsla(chevron_rest_bg, chevron_hover_bg, hover_t),
+                chevron_press_bg,
                 press_t,
             )
         } else {
-            header_bg
-        };
-        let animated_chevron_bg = if is_interactive {
-            lerp_hsla(transparent_black(), chevron_bg, hover_t)
-        } else {
-            transparent_black()
+            chevron_rest_bg
         };
 
         let chevron_icon = match (direction, progress.value >= 0.5) {
@@ -307,11 +349,27 @@ impl RenderOnce for Expander {
             .flex()
             .items_center()
             .justify_center()
-            .size(px(28.0))
-            .rounded(radius)
+            .size(px(32.0))
+            .rounded(control_radius)
             .bg(animated_chevron_bg)
             .flex_shrink_0()
             .child(Icon::new(chevron_icon).size(px(12.0)).color(fg));
+
+        let header_corners = match (direction, is_open_or_animating) {
+            (_, false) => outer_corners,
+            (ExpandDirection::Down, true) => Corners {
+                top_left: outer_corners.top_left,
+                top_right: outer_corners.top_right,
+                bottom_right: px(0.0),
+                bottom_left: px(0.0),
+            },
+            (ExpandDirection::Up, true) => Corners {
+                top_left: px(0.0),
+                top_right: px(0.0),
+                bottom_right: outer_corners.bottom_right,
+                bottom_left: outer_corners.bottom_left,
+            },
+        };
 
         let mut header_btn = div()
             .id(self.id.clone())
@@ -324,12 +382,16 @@ impl RenderOnce for Expander {
             .min_h(header_min_h)
             .px(px(16.0))
             .py(px(if metrics.control_height <= 26.0 {
-                8.0
+                4.0
             } else {
-                12.0
+                8.0
             }))
-            .bg(animated_header_bg)
+            .bg(header_bg)
             .text_color(fg)
+            .rounded_tl(header_corners.top_left)
+            .rounded_tr(header_corners.top_right)
+            .rounded_br(header_corners.bottom_right)
+            .rounded_bl(header_corners.bottom_left)
             .flex()
             .items_center()
             .justify_between()
@@ -338,12 +400,6 @@ impl RenderOnce for Expander {
             header_btn.flex_row_reverse()
         } else {
             header_btn.flex_row_dir(cx)
-        };
-
-        header_btn = match (direction, is_open_or_animating) {
-            (_, false) => header_btn.rounded(radius),
-            (ExpandDirection::Down, true) => header_btn.rounded_t(radius),
-            (ExpandDirection::Up, true) => header_btn.rounded_b(radius),
         };
 
         if let Some(a11y_id) = self.accessibility_id {
@@ -393,7 +449,7 @@ impl RenderOnce for Expander {
                 canvas(
                     |bounds, _, _| bounds,
                     move |bounds, _, window, _| {
-                        focus_visual.paint(bounds, Corners::all(radius), window);
+                        focus_visual.paint(bounds, header_corners, window);
                     },
                 )
                 .absolute()
@@ -422,9 +478,15 @@ impl RenderOnce for Expander {
             .w_full()
             .flex()
             .flex_col()
-            .border_1()
+            .when(self.attached_bottom_only, |this| {
+                this.border_l_1().border_r_1().border_b_1()
+            })
+            .when(!self.attached_bottom_only, |this| this.border_1())
             .border_color(border_color)
-            .rounded(radius)
+            .rounded_tl(outer_corners.top_left)
+            .rounded_tr(outer_corners.top_right)
+            .rounded_br(outer_corners.bottom_right)
+            .rounded_bl(outer_corners.bottom_left)
             .overflow_hidden();
 
         if is_open_or_animating {
