@@ -3,16 +3,19 @@ use std::rc::Rc;
 use gpui::{
     AccessibleAction, AnyElement, App, Corners, ElementId, FocusHandle, InteractiveElement,
     IntoElement, KeyDownEvent, ParentElement, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement, Styled, Window, canvas, div, px,
+    StatefulInteractiveElement, Styled, Window, canvas, div, px, transparent_black,
 };
 use gpui_base::{LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
-    ColorRole, CornerRadiusRole, Direction, FocusVisual, MaterialSurface, current_winui_strings,
-    current_winui_theme, resolve_color_role,
+    ColorRole, CornerRadiusRole, Direction, FocusVisual, MaterialSurface, animate,
+    current_winui_strings, current_winui_theme, resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
-use crate::display::{Icon, TextBlock};
+use crate::{
+    chrome::{PointerState, attach_pointer_tracking, faster_motion_spec, lerp_hsla},
+    display::{Icon, TextBlock},
+};
 
 /// Semantic severity of a WinUI 3 [`InfoBar`] status banner.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -256,24 +259,51 @@ impl RenderOnce for InfoBar {
                 .as_ref()
                 .map(|id| SharedString::from(format!("{id}.close")));
 
+            let close_id: ElementId = (self.id, "close").into();
+            let close_pointer = PointerState::use_state(&close_id, window, cx);
+            let (close_hovered, close_pressed) = PointerState::snapshot(&close_pointer, false, cx);
+            let motion_spec = faster_motion_spec(&theme);
+            let hover_t = animate(
+                ElementId::NamedChild(close_id.clone().into(), "hover-mix".into()),
+                if close_hovered || close_pressed {
+                    1.0
+                } else {
+                    0.0
+                },
+                motion_spec,
+                window,
+                cx,
+            );
+            let press_t = animate(
+                ElementId::NamedChild(close_id.clone().into(), "press-mix".into()),
+                if close_pressed { 1.0 } else { 0.0 },
+                motion_spec,
+                window,
+                cx,
+            );
+            let close_bg = lerp_hsla(
+                lerp_hsla(transparent_black(), close_hover_bg, hover_t),
+                close_active_bg,
+                press_t,
+            );
+
             let mut close_btn = div()
-                .id((self.id, "close"))
+                .id(close_id)
                 .test_support()
                 .relative()
                 .role(Role::Button)
                 .aria_label(close_label)
                 .track_focus(&close_focus)
-                .cursor_pointer()
                 .flex()
                 .items_center()
                 .justify_center()
                 .flex_shrink_0()
                 .size(px(28.0))
                 .rounded(control_radius)
+                .bg(close_bg)
                 .text_color(fg)
-                .hover(move |s| s.bg(close_hover_bg))
-                .active(move |s| s.bg(close_active_bg))
                 .child(Icon::new(IconName::Dismiss).size(px(12.0)).color(fg));
+            close_btn = attach_pointer_tracking(close_btn, close_pointer, false);
 
             if let Some(a11y_id) = close_a11y_id {
                 close_btn = close_btn.accessibility_id(a11y_id);

@@ -8,14 +8,17 @@ use gpui::{
 };
 use gpui_base::{Button as BaseButton, LogicalStyledExt as _, Popup, TestSupportExt as _};
 use gpui_winui_foundation::{
-    Backdrop, ColorRole, ControlColors, CornerRadiusRole, Density, Direction, FocusVisual,
-    MaterialContext, MaterialSurface, PopupThemeTransition, ThemeMode, ThemeScope,
-    TooltipPlacement, TypeRole, WinUiTheme, current_winui_strings, current_winui_theme,
-    resolve_color_role, text_style, with_popup_transition,
+    Backdrop, ColorRole, ControlColors, CornerRadiusRole, Density, Direction, EasingCurve,
+    FocusVisual, MaterialContext, MaterialSurface, MotionDuration, RetargetTransition, ThemeMode,
+    ThemeScope, TypeRole, WinUiTheme, current_winui_strings, current_winui_theme,
+    resolve_color_role, system_transparency_enabled, text_style,
 };
 use gpui_winui_icons::IconName;
 
-use crate::display::Icon;
+use crate::{
+    chrome::{PointerState, animated_control_colors, attach_pointer_tracking},
+    display::Icon,
+};
 
 use super::{OverlayButtonStyle, focus_visual_overlay, overlay_button, resolve_popup_anchor};
 
@@ -45,15 +48,6 @@ impl TeachingTipPlacement {
             Self::Bottom => Anchor::TopCenter,
             Self::Start => Anchor::RightCenter,
             Self::End => Anchor::LeftCenter,
-        }
-    }
-
-    const fn to_tooltip_placement(self) -> TooltipPlacement {
-        match self {
-            Self::Auto | Self::Top => TooltipPlacement::Top,
-            Self::Bottom => TooltipPlacement::Bottom,
-            Self::Start => TooltipPlacement::Start,
-            Self::End => TooltipPlacement::End,
         }
     }
 }
@@ -259,6 +253,21 @@ impl ParentElement for TeachingTip {
     }
 }
 
+/// Subtle entrance/exit travel distance (`8 epx`) matching WinUI 3 `PopupThemeTransition`.
+const TEACHING_TIP_SLIDE_PX: f32 = 8.0;
+
+struct TeachingTipMotionState {
+    open_transition: RetargetTransition,
+}
+
+impl TeachingTipMotionState {
+    fn new(initially_open: bool) -> Self {
+        Self {
+            open_transition: RetargetTransition::settled(if initially_open { 1.0 } else { 0.0 }),
+        }
+    }
+}
+
 /// Paints a directional WinUI 3 beak/tail triangle pointing toward the anchored target.
 fn paint_beak(
     placement: TeachingTipPlacement,
@@ -268,8 +277,8 @@ fn paint_beak(
 ) -> AnyElement {
     let context = MaterialContext {
         active_window: window.is_window_active(),
-        transparency_enabled: false,
-        native_backdrop_supported: false,
+        transparency_enabled: system_transparency_enabled(),
+        native_backdrop_supported: cfg!(target_os = "windows"),
     };
     let resolved = Backdrop::resolve_desktop_acrylic(theme, context);
     let fill = resolved.fill;
@@ -335,13 +344,53 @@ impl RenderOnce for TeachingTip {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = (*current_winui_theme(window, cx)).clone();
         let strings = (*current_winui_strings(window, cx)).clone();
+        let reduced_motion = cx.reduce_motion() || theme.motion.reduced_motion;
 
-        if !self.open {
+        let motion_state = window.use_keyed_state(
+            (self.id.clone(), "winui-teaching-tip-motion"),
+            cx,
+            |_, _| TeachingTipMotionState::new(self.open),
+        );
+        let now = cx.background_executor().now();
+        let target_progress = if self.open { 1.0 } else { 0.0 };
+        let curve = if self.open {
+            EasingCurve::FastOutSlowIn
+        } else {
+            EasingCurve::SlowOutFastIn
+        };
+        let (progress, animating) = motion_state.update(cx, |s, _| {
+            if (s.open_transition.target() - target_progress).abs() > 1e-4 {
+                s.open_transition.animate_curve(
+                    target_progress,
+                    MotionDuration::Fast,
+                    curve,
+                    now,
+                    reduced_motion,
+                );
+            }
+            s.open_transition.sample(now, reduced_motion)
+        });
+        if animating && window.is_visible() {
+            window.request_animation_frame();
+        }
+
+        if !self.open && (!animating || progress <= 0.001) {
             return match self.target {
                 Some(target) => div().id(self.id).child(target).into_any_element(),
                 None => div().into_any_element(),
             };
         }
+
+        let tip_opacity = progress.clamp(0.0, 1.0);
+        let slide_distance = TEACHING_TIP_SLIDE_PX * (1.0 - tip_opacity);
+        let (slide_x, slide_y) = match (self.placement, theme.layout.direction) {
+            (TeachingTipPlacement::Auto | TeachingTipPlacement::Top, _) => (0.0, slide_distance),
+            (TeachingTipPlacement::Bottom, _) => (0.0, -slide_distance),
+            (TeachingTipPlacement::Start, Direction::Ltr)
+            | (TeachingTipPlacement::End, Direction::Rtl) => (slide_distance, 0.0),
+            (TeachingTipPlacement::End, Direction::Ltr)
+            | (TeachingTipPlacement::Start, Direction::Rtl) => (-slide_distance, 0.0),
+        };
 
         let focus_handle: FocusHandle = window
             .use_keyed_state((self.id.clone(), "teaching-tip-focus"), cx, |_, cx| {
@@ -395,9 +444,27 @@ impl RenderOnce for TeachingTip {
                 })
                 .read(cx)
                 .clone();
+            let dismiss_id: ElementId = (self.id.clone(), "dismiss").into();
+            let close_pointer = PointerState::use_state(&dismiss_id, window, cx);
+            let (close_hovered, close_pressed) =
+                PointerState::snapshot(&close_pointer, false, cx);
             let subtle_rest = ControlColors::subtle(&theme, false, false, false);
             let subtle_hover = ControlColors::subtle(&theme, true, false, false);
             let subtle_press = ControlColors::subtle(&theme, false, true, false);
+            let subtle_disabled = ControlColors::subtle(&theme, false, false, true);
+            let close_colors = animated_control_colors(
+                &dismiss_id,
+                subtle_rest,
+                subtle_hover,
+                subtle_press,
+                subtle_disabled,
+                close_hovered,
+                close_pressed,
+                false,
+                &theme,
+                window,
+                cx,
+            );
             let fire = fire_close.clone();
             let fire_a11y = fire_close.clone();
             let dismiss_label = SharedString::from(format!(
@@ -410,17 +477,14 @@ impl RenderOnce for TeachingTip {
                 .clone()
                 .or_else(|| Self::derived_id(self.accessibility_id.as_ref(), "dismiss"));
 
-            let mut btn = BaseButton::new((self.id.clone(), "dismiss"))
+            let mut btn = BaseButton::new(dismiss_id)
                 .accessibility_label(dismiss_label)
                 .track_focus(&close_focus)
                 .relative()
                 .size(px(28.0))
                 .rounded(control_radius)
-                .bg(subtle_rest.background)
-                .text_color(subtle_rest.foreground)
-                .cursor_pointer()
-                .hover(move |s| s.bg(subtle_hover.background))
-                .active(move |s| s.bg(subtle_press.background))
+                .bg(close_colors.background)
+                .text_color(close_colors.foreground)
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
                     fire(window, cx);
@@ -432,7 +496,7 @@ impl RenderOnce for TeachingTip {
                 .child(
                     Icon::new(IconName::Dismiss)
                         .size(px(12.0))
-                        .color(subtle_rest.foreground),
+                        .color(close_colors.foreground),
                 )
                 .child(focus_visual_overlay(
                     close_focus,
@@ -440,6 +504,7 @@ impl RenderOnce for TeachingTip {
                     focus_visual,
                     false,
                 ));
+            btn = attach_pointer_tracking(btn, close_pointer, false);
             if let Some(id) = dismiss_a11y_id {
                 btn = btn.accessibility_id(id);
             }
@@ -559,47 +624,50 @@ impl RenderOnce for TeachingTip {
         let fire_escape = fire_close.clone();
         let fire_outside = fire_close;
 
-        let mut card = MaterialSurface::desktop_acrylic(
+        let base_card = if self.open {
             div()
                 .id((self.id.clone(), "surface"))
                 .test_support()
                 .role(Role::Dialog)
                 .aria_label(card_label)
                 .track_focus(&focus_handle)
-                .occlude(),
-            &theme,
-            window,
-        )
-        .text_color(fg)
-        .rounded(overlay_radius)
-        .min_w(px(260.0))
-        .max_w(self.max_width)
-        .overflow_hidden()
-        .border(border_w)
-        .flex()
-        .flex_col()
-        .on_key_down(move |event: &KeyDownEvent, window, cx| {
-            if event.keystroke.key.as_str() == "escape" {
-                cx.stop_propagation();
-                fire_escape(window, cx);
-            }
-        })
-        .children(self.hero_content.map(|hero| {
-            div()
-                .w_full()
-                .rounded_t(overlay_radius)
-                .overflow_hidden()
-                .child(hero)
-        }))
-        .child(body_section);
+                .occlude()
+        } else {
+            div().id((self.id.clone(), "exit-transition")).test_support()
+        };
+        let mut card = MaterialSurface::desktop_acrylic(base_card, &theme, window)
+            .text_color(fg)
+            .rounded(overlay_radius)
+            .min_w(px(260.0))
+            .max_w(self.max_width)
+            .overflow_hidden()
+            .border(border_w)
+            .flex()
+            .flex_col()
+            .children(self.hero_content.map(|hero| {
+                div()
+                    .w_full()
+                    .rounded_t(overlay_radius)
+                    .overflow_hidden()
+                    .child(hero)
+            }))
+            .child(body_section);
 
-        if let Some(a11y_id) = self.accessibility_id {
-            card = card.accessibility_id(a11y_id);
-        }
-        if light_dismiss {
-            card = card.on_mouse_down_out(move |_, window, cx| {
-                fire_outside(window, cx);
+        if self.open {
+            card = card.on_key_down(move |event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key.as_str() == "escape" {
+                    cx.stop_propagation();
+                    fire_escape(window, cx);
+                }
             });
+            if let Some(a11y_id) = self.accessibility_id {
+                card = card.accessibility_id(a11y_id);
+            }
+            if light_dismiss {
+                card = card.on_mouse_down_out(move |_, window, cx| {
+                    fire_outside(window, cx);
+                });
+            }
         }
 
         if let Some(target) = self.target {
@@ -638,11 +706,12 @@ impl RenderOnce for TeachingTip {
             };
 
             let anchor = resolve_popup_anchor(self.placement.to_anchor(), &theme, cx);
-            let animated = with_popup_transition(
-                (self.id.clone(), "popup-transition"),
-                PopupThemeTransition::from_placement(self.placement.to_tooltip_placement()),
-                combined,
-            );
+            let animated = div()
+                .relative()
+                .left(px(slide_x))
+                .top(px(slide_y))
+                .opacity(tip_opacity)
+                .child(combined);
             let inherited = ThemeScope::inherit(animated, window, cx);
             Popup::new(self.id, target)
                 .anchor(anchor)
@@ -681,11 +750,12 @@ impl RenderOnce for TeachingTip {
                     ),
                 ),
             };
-            let animated = with_popup_transition(
-                (self.id, "popup-transition"),
-                PopupThemeTransition::new(),
-                card,
-            );
+            let animated = div()
+                .relative()
+                .left(px(slide_x))
+                .top(px(slide_y))
+                .opacity(tip_opacity)
+                .child(card);
             let inherited = ThemeScope::inherit(animated, window, cx);
             deferred(anchored().anchor(anchor).position(pos).child(inherited))
                 .with_priority(90)

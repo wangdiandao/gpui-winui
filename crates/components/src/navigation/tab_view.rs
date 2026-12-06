@@ -11,11 +11,14 @@ use gpui_base::{Button as BaseButton, LogicalStyledExt as _, Tab, Tabs, TestSupp
 use gpui_winui_foundation::TooltipPlacement;
 use gpui_winui_foundation::{
     ColorRole, ControlColors, CornerRadiusRole, Density, Direction, FocusVisual, MaterialSurface,
-    ThemeMode, TypeRole, a11y::A11yDisabledExt as _, current_winui_strings, current_winui_theme,
-    resolve_color_role, text_style,
+    MotionSpec, ThemeMode, TypeRole, a11y::A11yDisabledExt as _, animate, current_winui_strings,
+    current_winui_theme, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
+use crate::chrome::{
+    PointerState, animated_control_colors, attach_pointer_tracking, faster_motion_spec, lerp_hsla,
+};
 #[cfg(feature = "feedback")]
 use crate::feedback::ToolTip;
 use crate::{display::Icon, overlays::focus_visual_overlay};
@@ -351,7 +354,69 @@ impl RenderOnce for TabView {
             let on_select = self.on_select.clone();
             let key_select = key.clone();
 
-            let mut tab = Tab::new((ElementId::from((self.id.clone(), "tab")), key.clone()))
+            let tab_id: ElementId =
+                (ElementId::from((self.id.clone(), "tab")), key.clone()).into();
+            let tab_focus = window
+                .use_keyed_state(tab_id.clone(), cx, |_, cx| {
+                    cx.focus_handle().tab_stop(false)
+                })
+                .read(cx)
+                .clone();
+            let pointer_state = PointerState::use_state(&tab_id, window, cx);
+            let (hovered, pressed) = PointerState::snapshot(&pointer_state, disabled, cx);
+            let motion_spec = if disabled {
+                MotionSpec::Instant
+            } else {
+                faster_motion_spec(&theme)
+            };
+            let hover_t = animate(
+                ElementId::NamedChild(tab_id.clone().into(), "hover-mix".into()),
+                if !disabled && !is_selected && (hovered || pressed) {
+                    1.0
+                } else {
+                    0.0
+                },
+                motion_spec,
+                window,
+                cx,
+            );
+            let press_t = animate(
+                ElementId::NamedChild(tab_id.clone().into(), "press-mix".into()),
+                if !disabled && !is_selected && pressed {
+                    1.0
+                } else {
+                    0.0
+                },
+                motion_spec,
+                window,
+                cx,
+            );
+            let tab_bg = if is_selected {
+                active_bg
+            } else if disabled {
+                gpui::transparent_black()
+            } else {
+                lerp_hsla(
+                    lerp_hsla(gpui::transparent_black(), hover_bg, hover_t),
+                    pressed_bg,
+                    press_t,
+                )
+            };
+            let tab_fg = if disabled {
+                disabled_fg
+            } else if is_selected {
+                fg
+            } else {
+                lerp_hsla(secondary_fg, fg, hover_t)
+            };
+            let tab_corners = Corners {
+                top_left: overlay_radius,
+                top_right: overlay_radius,
+                bottom_right: px(0.0),
+                bottom_left: px(0.0),
+            };
+
+            let mut tab = Tab::new(tab_id)
                 .selected(is_selected)
                 .disabled(disabled)
                 .accessibility_label(a11y_label)
@@ -363,19 +428,8 @@ impl RenderOnce for TabView {
                 .flex()
                 .items_center()
                 .gap(px(8.0))
-                .bg(if is_selected {
-                    active_bg
-                } else {
-                    gpui::transparent_black()
-                })
-                .text_color(if disabled {
-                    disabled_fg
-                } else if is_selected {
-                    fg
-                } else {
-                    secondary_fg
-                })
-                .focus_visible(move |s| s.border_2().border_color(focus_visual.outer));
+                .bg(tab_bg)
+                .text_color(tab_fg);
 
             match self.tab_width_mode {
                 TabWidthMode::Equal => {
@@ -405,10 +459,7 @@ impl RenderOnce for TabView {
                     .border_r_1()
                     .border_color(hc_border.unwrap_or(card_stroke));
             } else if !disabled {
-                tab = tab
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover_bg).text_color(fg))
-                    .active(move |s| s.bg(pressed_bg));
+                tab = attach_pointer_tracking(tab, pointer_state, false);
             }
             if let Some(a11y_id) = item.accessibility_id {
                 tab = tab.accessibility_id(a11y_id);
@@ -428,15 +479,7 @@ impl RenderOnce for TabView {
             }
 
             if let Some(icon) = item.icon {
-                tab = tab.child(Icon::new(icon).filled(is_selected).size(px(14.0)).color(
-                    if disabled {
-                        disabled_fg
-                    } else if is_selected {
-                        fg
-                    } else {
-                        secondary_fg
-                    },
-                ));
+                tab = tab.child(Icon::new(icon).filled(is_selected).size(px(14.0)).color(tab_fg));
             }
 
             if !collapsed_compact {
@@ -478,46 +521,68 @@ impl RenderOnce for TabView {
                     )
                     .read(cx)
                     .clone();
-                let subtle_rest = ControlColors::subtle(&theme, false, false, false);
-                let subtle_hover = ControlColors::subtle(&theme, true, false, false);
+                let close_id: ElementId =
+                    (ElementId::from((self.id.clone(), "close")), key.clone()).into();
+                let close_pointer = PointerState::use_state(&close_id, window, cx);
+                let (close_hovered, close_pressed) =
+                    PointerState::snapshot(&close_pointer, false, cx);
+                let mut subtle_rest = ControlColors::subtle(&theme, false, false, false);
+                subtle_rest.foreground = secondary_fg;
+                let mut subtle_hover = ControlColors::subtle(&theme, true, false, false);
+                subtle_hover.foreground = fg;
                 let subtle_press = ControlColors::subtle(&theme, false, true, false);
+                let subtle_disabled = ControlColors::subtle(&theme, false, false, true);
+                let close_colors = animated_control_colors(
+                    &close_id,
+                    subtle_rest,
+                    subtle_hover,
+                    subtle_press,
+                    subtle_disabled,
+                    close_hovered,
+                    close_pressed,
+                    false,
+                    &theme,
+                    window,
+                    cx,
+                );
                 let on_close = self.on_close_tab.clone();
                 let on_close_a11y = self.on_close_tab.clone();
                 let key_close = key.clone();
                 let key_close_a11y = key.clone();
 
-                let mut close_btn =
-                    BaseButton::new((ElementId::from((self.id.clone(), "close")), key.clone()))
-                        .accessibility_label(close_label)
-                        .track_focus(&close_focus)
-                        .tab_stop(false)
-                        .relative()
-                        .size(px(22.0))
-                        .rounded(control_radius)
-                        .bg(subtle_rest.background)
-                        .text_color(secondary_fg)
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(subtle_hover.background).text_color(fg))
-                        .active(move |s| s.bg(subtle_press.background))
-                        .on_click(move |_, window, cx| {
-                            cx.stop_propagation();
-                            if let Some(cb) = on_close.as_ref() {
-                                cb(&key_close, window, cx);
-                            }
-                        })
-                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                            if let Some(cb) = on_close_a11y.as_ref() {
-                                cb(&key_close_a11y, window, cx);
-                            }
-                            window.refresh();
-                        })
-                        .child(Icon::new(IconName::Dismiss).size(px(10.0)))
-                        .child(focus_visual_overlay(
-                            close_focus.clone(),
-                            Corners::all(control_radius),
-                            focus_visual,
-                            false,
-                        ));
+                let mut close_btn = BaseButton::new(close_id)
+                    .accessibility_label(close_label)
+                    .track_focus(&close_focus)
+                    .tab_stop(false)
+                    .relative()
+                    .size(px(22.0))
+                    .rounded(control_radius)
+                    .bg(close_colors.background)
+                    .text_color(close_colors.foreground)
+                    .on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        if let Some(cb) = on_close.as_ref() {
+                            cb(&key_close, window, cx);
+                        }
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        if let Some(cb) = on_close_a11y.as_ref() {
+                            cb(&key_close_a11y, window, cx);
+                        }
+                        window.refresh();
+                    })
+                    .child(
+                        Icon::new(IconName::Dismiss)
+                            .size(px(10.0))
+                            .color(close_colors.foreground),
+                    )
+                    .child(focus_visual_overlay(
+                        close_focus.clone(),
+                        Corners::all(control_radius),
+                        focus_visual,
+                        false,
+                    ));
+                close_btn = attach_pointer_tracking(close_btn, close_pointer, false);
                 if let Some(a11y_id) = close_a11y_id {
                     close_btn = close_btn.accessibility_id(a11y_id);
                 }
@@ -534,6 +599,13 @@ impl RenderOnce for TabView {
                 let close_el = close_btn.into_any_element();
                 tab = tab.child(close_el);
             }
+
+            tab = tab.child(focus_visual_overlay(
+                tab_focus,
+                tab_corners,
+                focus_visual,
+                disabled,
+            ));
 
             tab_list = tab_list.child(tab);
         }
@@ -615,9 +687,26 @@ impl RenderOnce for TabView {
                 })
                 .read(cx)
                 .clone();
-            let rest = ControlColors::subtle(&theme, false, false, disabled);
-            let hover = ControlColors::subtle(&theme, true, false, disabled);
-            let press = ControlColors::subtle(&theme, false, true, disabled);
+            let btn_id: ElementId = (self.id.clone(), "scroll-left").into();
+            let pointer_state = PointerState::use_state(&btn_id, window, cx);
+            let (hovered, pressed) = PointerState::snapshot(&pointer_state, disabled, cx);
+            let rest = ControlColors::subtle(&theme, false, false, false);
+            let hover = ControlColors::subtle(&theme, true, false, false);
+            let press = ControlColors::subtle(&theme, false, true, false);
+            let disabled_colors = ControlColors::subtle(&theme, false, false, true);
+            let colors = animated_control_colors(
+                &btn_id,
+                rest,
+                hover,
+                press,
+                disabled_colors,
+                hovered,
+                pressed,
+                disabled,
+                &theme,
+                window,
+                cx,
+            );
             let label = SharedString::from(strings.backward.as_ref().to_owned());
             let a11y_id = self
                 .accessibility_id
@@ -631,7 +720,7 @@ impl RenderOnce for TabView {
                 IconName::ChevronLeft
             };
 
-            let mut btn = BaseButton::new((self.id.clone(), "scroll-left"))
+            let mut btn = BaseButton::new(btn_id)
                 .disabled(disabled)
                 .accessibility_label(label)
                 .track_focus(&focus)
@@ -640,31 +729,29 @@ impl RenderOnce for TabView {
                 .mb(px(2.0))
                 .flex_shrink_0()
                 .rounded(control_radius)
-                .bg(rest.background)
-                .text_color(rest.foreground)
+                .bg(colors.background)
+                .text_color(colors.foreground)
                 .when(!disabled, |this| {
-                    this.cursor_pointer()
-                        .hover(move |s| s.bg(hover.background))
-                        .active(move |s| s.bg(press.background))
-                        .on_click(move |_, window, cx| {
-                            cx.stop_propagation();
-                            let next = (current_scroll_x - TAB_SCROLL_STEP).max(0.0);
-                            handle_click.set_offset(point(px(-next), px(0.0)));
-                            window.refresh();
-                        })
-                        .on_a11y_action(AccessibleAction::Click, move |_, window, _| {
-                            let next = (current_scroll_x - TAB_SCROLL_STEP).max(0.0);
-                            handle_a11y.set_offset(point(px(-next), px(0.0)));
-                            window.refresh();
-                        })
+                    this.on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        let next = (current_scroll_x - TAB_SCROLL_STEP).max(0.0);
+                        handle_click.set_offset(point(px(-next), px(0.0)));
+                        window.refresh();
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, _| {
+                        let next = (current_scroll_x - TAB_SCROLL_STEP).max(0.0);
+                        handle_a11y.set_offset(point(px(-next), px(0.0)));
+                        window.refresh();
+                    })
                 })
-                .child(Icon::new(icon).size(px(12.0)).color(rest.foreground))
+                .child(Icon::new(icon).size(px(12.0)).color(colors.foreground))
                 .child(focus_visual_overlay(
                     focus,
                     Corners::all(control_radius),
                     focus_visual,
                     disabled,
                 ));
+            btn = attach_pointer_tracking(btn, pointer_state, disabled);
             if let Some(id) = a11y_id {
                 btn = btn.accessibility_id(id);
             }
@@ -679,9 +766,26 @@ impl RenderOnce for TabView {
                 })
                 .read(cx)
                 .clone();
-            let rest = ControlColors::subtle(&theme, false, false, disabled);
-            let hover = ControlColors::subtle(&theme, true, false, disabled);
-            let press = ControlColors::subtle(&theme, false, true, disabled);
+            let btn_id: ElementId = (self.id.clone(), "scroll-right").into();
+            let pointer_state = PointerState::use_state(&btn_id, window, cx);
+            let (hovered, pressed) = PointerState::snapshot(&pointer_state, disabled, cx);
+            let rest = ControlColors::subtle(&theme, false, false, false);
+            let hover = ControlColors::subtle(&theme, true, false, false);
+            let press = ControlColors::subtle(&theme, false, true, false);
+            let disabled_colors = ControlColors::subtle(&theme, false, false, true);
+            let colors = animated_control_colors(
+                &btn_id,
+                rest,
+                hover,
+                press,
+                disabled_colors,
+                hovered,
+                pressed,
+                disabled,
+                &theme,
+                window,
+                cx,
+            );
             let label = SharedString::from(strings.forward.as_ref().to_owned());
             let a11y_id = self
                 .accessibility_id
@@ -695,7 +799,7 @@ impl RenderOnce for TabView {
                 IconName::ChevronRight
             };
 
-            let mut btn = BaseButton::new((self.id.clone(), "scroll-right"))
+            let mut btn = BaseButton::new(btn_id)
                 .disabled(disabled)
                 .accessibility_label(label)
                 .track_focus(&focus)
@@ -704,31 +808,29 @@ impl RenderOnce for TabView {
                 .mb(px(2.0))
                 .flex_shrink_0()
                 .rounded(control_radius)
-                .bg(rest.background)
-                .text_color(rest.foreground)
+                .bg(colors.background)
+                .text_color(colors.foreground)
                 .when(!disabled, |this| {
-                    this.cursor_pointer()
-                        .hover(move |s| s.bg(hover.background))
-                        .active(move |s| s.bg(press.background))
-                        .on_click(move |_, window, cx| {
-                            cx.stop_propagation();
-                            let next = (current_scroll_x + TAB_SCROLL_STEP).min(max_scroll_x);
-                            handle_click.set_offset(point(px(-next), px(0.0)));
-                            window.refresh();
-                        })
-                        .on_a11y_action(AccessibleAction::Click, move |_, window, _| {
-                            let next = (current_scroll_x + TAB_SCROLL_STEP).min(max_scroll_x);
-                            handle_a11y.set_offset(point(px(-next), px(0.0)));
-                            window.refresh();
-                        })
+                    this.on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        let next = (current_scroll_x + TAB_SCROLL_STEP).min(max_scroll_x);
+                        handle_click.set_offset(point(px(-next), px(0.0)));
+                        window.refresh();
+                    })
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, _| {
+                        let next = (current_scroll_x + TAB_SCROLL_STEP).min(max_scroll_x);
+                        handle_a11y.set_offset(point(px(-next), px(0.0)));
+                        window.refresh();
+                    })
                 })
-                .child(Icon::new(icon).size(px(12.0)).color(rest.foreground))
+                .child(Icon::new(icon).size(px(12.0)).color(colors.foreground))
                 .child(focus_visual_overlay(
                     focus,
                     Corners::all(control_radius),
                     focus_visual,
                     disabled,
                 ));
+            btn = attach_pointer_tracking(btn, pointer_state, disabled);
             if let Some(id) = a11y_id {
                 btn = btn.accessibility_id(id);
             }
@@ -752,13 +854,30 @@ impl RenderOnce for TabView {
                     .as_ref()
                     .map(|root| SharedString::from(format!("{root}.add")))
             });
+            let btn_id: ElementId = (self.id.clone(), "add-tab").into();
+            let pointer_state = PointerState::use_state(&btn_id, window, cx);
+            let (hovered, pressed) = PointerState::snapshot(&pointer_state, false, cx);
             let subtle_rest = ControlColors::subtle(&theme, false, false, false);
             let subtle_hover = ControlColors::subtle(&theme, true, false, false);
             let subtle_press = ControlColors::subtle(&theme, false, true, false);
+            let subtle_disabled = ControlColors::subtle(&theme, false, false, true);
+            let colors = animated_control_colors(
+                &btn_id,
+                subtle_rest,
+                subtle_hover,
+                subtle_press,
+                subtle_disabled,
+                hovered,
+                pressed,
+                false,
+                &theme,
+                window,
+                cx,
+            );
             let on_add = self.on_add_tab;
             let on_add_a11y = on_add.clone();
 
-            let mut btn = BaseButton::new((self.id.clone(), "add-tab"))
+            let mut btn = BaseButton::new(btn_id)
                 .accessibility_label(add_label)
                 .track_focus(&add_focus)
                 .relative()
@@ -766,11 +885,8 @@ impl RenderOnce for TabView {
                 .mb(px(2.0))
                 .flex_shrink_0()
                 .rounded(control_radius)
-                .bg(subtle_rest.background)
-                .text_color(fg)
-                .cursor_pointer()
-                .hover(move |s| s.bg(subtle_hover.background))
-                .active(move |s| s.bg(subtle_press.background))
+                .bg(colors.background)
+                .text_color(colors.foreground)
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
                     if let Some(cb) = on_add.as_ref() {
@@ -783,13 +899,14 @@ impl RenderOnce for TabView {
                     }
                     window.refresh();
                 })
-                .child(Icon::new(IconName::Add).size(px(14.0)))
+                .child(Icon::new(IconName::Add).size(px(14.0)).color(colors.foreground))
                 .child(focus_visual_overlay(
                     add_focus.clone(),
                     Corners::all(control_radius),
                     focus_visual,
                     false,
                 ));
+            btn = attach_pointer_tracking(btn, pointer_state, false);
             if let Some(id) = add_a11y_id {
                 btn = btn.accessibility_id(id);
             }
