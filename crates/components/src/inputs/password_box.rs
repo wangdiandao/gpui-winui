@@ -20,10 +20,10 @@ use crate::{
     chrome::{PointerState, faster_motion_spec, lerp_hsla},
     display::Icon,
     inputs::chrome::{
-        animated_input_surface_fill, animated_text_control_border, apply_logical_row,
-        attach_hover_tracking, derived_child_a11y_id, derived_child_label, inline_button_size,
-        input_corner_radius, input_min_height, input_min_width, input_shell_padding,
-        input_slot_gap, text_control_border_overlay, wrap_field_chrome,
+        animated_input_surface_fill, animated_text_control_border, apply_input_shell_padding,
+        apply_logical_row, attach_hover_tracking, derived_child_a11y_id, derived_child_label,
+        inline_button_size, input_corner_radius, input_min_height, input_min_width, input_slot_gap,
+        text_control_border_overlay, wrap_field_chrome,
     },
 };
 
@@ -385,7 +385,6 @@ impl RenderOnce for PasswordBox {
         let radius = input_corner_radius();
         let min_height = input_min_height(&theme, false);
         let min_width = input_min_width(&theme);
-        let (pad_x, pad_y) = input_shell_padding(&theme, false);
         let slot_gap = input_slot_gap(&theme);
 
         let show_reveal_button = self.reveal_mode == PasswordRevealMode::Peek;
@@ -443,14 +442,14 @@ impl RenderOnce for PasswordBox {
                 let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
                 let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
                 let rest_fg = resolve_color_role(ColorRole::TextFillSecondary, &theme);
-                let hover_fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
+                let press_fg = resolve_color_role(ColorRole::TextFillTertiary, &theme);
                 (
                     lerp_hsla(
                         lerp_hsla(rest_bg, hover_bg, reveal_hover_t),
                         active_bg,
                         reveal_press_t,
                     ),
-                    lerp_hsla(rest_fg, hover_fg, reveal_hover_t),
+                    lerp_hsla(rest_fg, press_fg, reveal_press_t),
                 )
             };
             let focus_visible = !disabled && reveal_focused && window.last_input_was_keyboard();
@@ -675,25 +674,27 @@ impl RenderOnce for PasswordBox {
                 );
             }
 
-            btn.child(Icon::new(icon).size(px(14.0)).color(reveal_fg))
+            btn.child(Icon::new(icon).size(px(12.0)).color(reveal_fg))
                 .a11y_disabled(disabled)
                 .into_any_element()
         });
 
-        let mut frame = apply_logical_row(
-            InputBase::new(self.id)
-                .focused(is_focused)
-                .disabled(disabled)
-                .relative()
-                .w_full()
-                .min_w(min_width)
-                .min_h(min_height)
-                .px(pad_x)
-                .py(pad_y)
-                .rounded(radius)
-                .bg(surface_fill)
-                .text_color(text_color),
-            theme.layout.direction,
+        let mut frame = apply_input_shell_padding(
+            apply_logical_row(
+                InputBase::new(self.id)
+                    .focused(is_focused)
+                    .disabled(disabled)
+                    .relative()
+                    .w_full()
+                    .min_w(min_width)
+                    .min_h(min_height)
+                    .rounded(radius)
+                    .bg(surface_fill)
+                    .text_color(text_color),
+                theme.layout.direction,
+            ),
+            &theme,
+            false,
         )
         .items_center()
         .gap(slot_gap);

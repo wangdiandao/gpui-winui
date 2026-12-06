@@ -726,7 +726,8 @@ fn autosuggestbox_flyout_acrylic_and_popup_theme_transition(cx: &mut TestAppCont
             transparency_enabled: gpui_winui_foundation::system_transparency_enabled(),
             native_backdrop_supported: false,
         };
-        let resolved_acrylic = gpui_winui_foundation::Backdrop::resolve_in_app_acrylic(&light, mat_ctx);
+        let resolved_acrylic =
+            gpui_winui_foundation::Backdrop::resolve_desktop_acrylic(&light, mat_ctx);
         let expected_fill = resolved_acrylic.fill;
         let expected_border = resolved_acrylic
             .border
@@ -748,7 +749,13 @@ fn autosuggestbox_flyout_acrylic_and_popup_theme_transition(cx: &mut TestAppCont
             .any(|q| hsla_close(q.border_color, expected_border, 0.02));
         assert!(
             has_fill_and_radius && has_border,
-            "AutoSuggestBox flyout should use InAppAcrylic fill ({expected_fill:?}), SurfaceStrokeFlyout border ({expected_border:?}), and OverlayCornerRadius ({expected_radii:?}); saw {matching_bounds:?}"
+            "AutoSuggestBox flyout should use Desktop Acrylic fill ({expected_fill:?}), SurfaceStrokeFlyout border ({expected_border:?}), and OverlayCornerRadius ({expected_radii:?}); saw {matching_bounds:?}"
+        );
+
+        let std_row_h = f32::from(window.find("suggest-item-one").bounds().size.height);
+        assert!(
+            (std_row_h - 36.0).abs() <= 0.5,
+            "Standard AutoSuggestBox row height should be 36 epx, got {std_row_h}"
         );
 
         // Selecting a suggestion with `update_text_on_select(false)` fires callback without overwriting text.
