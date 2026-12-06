@@ -5,9 +5,11 @@ use gpui_base::{
     ResizableTheme, ScrollbarMode, ScrollbarMotion, ScrollbarStyles, ScrollbarTheme, Theme,
     ThemeAppearance,
 };
-use gpui_winui_theme::{ColorRole, CornerRadiusRole, ThemeMode, TypeRole, WinUiTheme};
+use gpui_winui_theme::{
+    ColorRole, CornerRadiusRole, ElevationLevel, ThemeMode, TypeRole, WinUiTheme,
+};
 
-use crate::{argb_to_hsla, font_for_style};
+use crate::{argb_to_hsla, elevation_shadows, font_for_style};
 
 /// Projects a [`WinUiTheme`] into a matching `gpui_base::Theme` without mutating
 /// `gpui_base::Theme::global`.
@@ -57,12 +59,9 @@ pub(super) fn project_base_colors(projected: &mut Theme, theme: &WinUiTheme) {
     colors.ring = role(FocusStrokeOuter);
     colors.selection = role(AccentFillSelectedTextBackground).opacity(0.35);
 
-    let shadow_base = match theme.mode() {
-        ThemeMode::Light => gpui::hsla(0.0, 0.0, 0.0, 0.14),
-        ThemeMode::Dark => gpui::hsla(0.0, 0.0, 0.0, 0.28),
-        ThemeMode::HighContrast => gpui::transparent_black(),
-    };
-    projected.tokens.shadow = gpui_base::ShadowTokens::elevations(shadow_base);
+    projected.tokens.shadow.sm = elevation_shadows(ElevationLevel::Tooltip, theme.mode());
+    projected.tokens.shadow.md = elevation_shadows(ElevationLevel::Flyout, theme.mode());
+    projected.tokens.shadow.lg = elevation_shadows(ElevationLevel::Dialog, theme.mode());
 
     // WinUI 3 auto-hiding panning indicator expanding on hover to a 12 epx track.
     let thumb = role(ControlStrongFillDefault);

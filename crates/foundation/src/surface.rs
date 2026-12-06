@@ -384,7 +384,9 @@ impl ElevationBorder {
         }
 
         // Thick bottom accent/validation bar (e.g. TextControlFocused 2 epx Accent bottom):
-        // paint top/left/right perimeter only (bottom = 0) so the bottom bar never double-blends.
+        // paint top/left/right perimeter (bottom = 0) and a rounded bottom accent border clipped
+        // cleanly to the control's full bounds and corner radii (matching WinUI 3's
+        // `TextControlElevationBorderFocusedBrush`).
         if self.bottom_stroke_width > self.stroke_width {
             if self.stroke_width > px(0.0) {
                 window.paint_quad(quad(
@@ -401,32 +403,19 @@ impl ElevationBorder {
                     BorderStyle::Solid,
                 ));
             }
-            let inset_x =
-                (corners.bottom_left.min(corners.bottom_right) * 0.5).min(bounds.size.width * 0.25);
-            let bar_width = (bounds.size.width - inset_x * 2.0).max(px(0.0));
-            if bar_width > px(0.0) {
-                let bar_bounds = Bounds {
-                    origin: point(
-                        bounds.origin.x + inset_x,
-                        bounds.origin.y + bounds.size.height - self.bottom_stroke_width,
-                    ),
-                    size: size(bar_width, self.bottom_stroke_width),
-                };
-                let bar_corners = Corners {
-                    top_left: px(0.0),
-                    top_right: px(0.0),
-                    bottom_right: corners.bottom_right.min(self.bottom_stroke_width),
-                    bottom_left: corners.bottom_left.min(self.bottom_stroke_width),
-                };
-                window.paint_quad(quad(
-                    bar_bounds,
-                    bar_corners,
-                    self.bottom,
-                    Edges::all(px(0.0)),
-                    transparent_black(),
-                    BorderStyle::Solid,
-                ));
-            }
+            window.paint_quad(quad(
+                bounds,
+                corners,
+                transparent_black(),
+                Edges {
+                    top: px(0.0),
+                    right: px(0.0),
+                    bottom: self.bottom_stroke_width,
+                    left: px(0.0),
+                },
+                self.bottom,
+                BorderStyle::Solid,
+            ));
             return;
         }
 
@@ -458,11 +447,18 @@ fn build_rounded_rect_stroke_path(
     if stroke <= 0.0 || w <= stroke || h <= stroke {
         return None;
     }
+    let left = f32::from(bounds.origin.x).round();
+    let top = f32::from(bounds.origin.y).round();
+    let right = (f32::from(bounds.origin.x) + w).round();
+    let bottom = (f32::from(bounds.origin.y) + h).round();
+    if right - left <= stroke || bottom - top <= stroke {
+        return None;
+    }
     let half = stroke * 0.5;
-    let x0 = f32::from(bounds.origin.x) + half;
-    let y0 = f32::from(bounds.origin.y) + half;
-    let x1 = f32::from(bounds.origin.x) + w - half;
-    let y1 = f32::from(bounds.origin.y) + h - half;
+    let x0 = left + half;
+    let y0 = top + half;
+    let x1 = right - half;
+    let y1 = bottom - half;
     let iw = (x1 - x0).max(0.0);
     let ih = (y1 - y0).max(0.0);
     let max_r = (iw.min(ih) * 0.5).max(0.0);
@@ -569,6 +565,19 @@ fn build_circle_stroke_path(bounds: Bounds<Pixels>, stroke_width: Pixels) -> Opt
     builder.build().ok()
 }
 
+/// Resolved `(inner, outer)` bounds and corner radii for a two-layer [`FocusVisual`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FocusVisualLayers {
+    /// Inner `1 epx` contrast ring bounds (`[-1..0]` adjacent to control).
+    pub inner_bounds: Bounds<Pixels>,
+    /// Inner `1 epx` contrast ring corner radii (`corners + 1 epx`).
+    pub inner_corners: Corners<Pixels>,
+    /// Outer `2 epx` primary focus ring bounds (`[-3..-1]` outside inner ring).
+    pub outer_bounds: Bounds<Pixels>,
+    /// Outer `2 epx` primary focus ring corner radii (`corners + 3 epx`).
+    pub outer_corners: Corners<Pixels>,
+}
+
 /// WinUI 3 signature two-layer keyboard focus visual (`FocusStrokeOuter` 2 epx + `FocusStrokeInner` 1 epx).
 ///
 /// Only painted on keyboard `focus_visible`; mouse clicks never display a focus ring.
@@ -592,48 +601,60 @@ impl FocusVisual {
         }
     }
 
+    /// Computes the `(inner, outer)` expanded bounds and corner radii for WinUI 3's two-layer
+    /// focus visual (`FocusVisualMargin="-3"`, `Primary=2 epx`, `Secondary=1 epx`).
+    ///
+    /// Because GPUI `quad` strokes **inward** from its bounding box:
+    /// - `inner` expands by `1 epx` (`[-1..0]` adjacent to control, `1 epx` stroke, `corners + 1 epx`)
+    /// - `outer` expands by `3 epx` (`[-3..-1]` outside inner ring, `2 epx` stroke, `corners + 3 epx`)
+    pub fn layer_geometry(
+        self,
+        bounds: Bounds<Pixels>,
+        corners: Corners<Pixels>,
+    ) -> FocusVisualLayers {
+        let expand_bounds = |inset: Pixels| Bounds {
+            origin: point(bounds.origin.x - inset, bounds.origin.y - inset),
+            size: size(bounds.size.width + inset * 2.0, bounds.size.height + inset * 2.0),
+        };
+        let expand_corners = |delta: Pixels| Corners {
+            top_left: (corners.top_left + delta).max(px(0.0)),
+            top_right: (corners.top_right + delta).max(px(0.0)),
+            bottom_right: (corners.bottom_right + delta).max(px(0.0)),
+            bottom_left: (corners.bottom_left + delta).max(px(0.0)),
+        };
+
+        let outer_inset = self.outer_offset + FOCUS_STROKE_INNER_WIDTH;
+        let inner_inset = (outer_inset - FOCUS_STROKE_OUTER_WIDTH).max(px(0.0));
+
+        FocusVisualLayers {
+            inner_bounds: expand_bounds(inner_inset),
+            inner_corners: expand_corners(inner_inset),
+            outer_bounds: expand_bounds(outer_inset),
+            outer_corners: expand_corners(outer_inset),
+        }
+    }
+
     /// Paints the two-layer WinUI focus visual outside `bounds`.
     pub fn paint(self, bounds: Bounds<Pixels>, corners: Corners<Pixels>, window: &mut Window) {
         if bounds.size.width <= px(0.0) || bounds.size.height <= px(0.0) {
             return;
         }
-        let inner_inset = self.outer_offset;
-        let inner_bounds = Bounds {
-            origin: point(bounds.origin.x - inner_inset, bounds.origin.y - inner_inset),
-            size: size(
-                bounds.size.width + inner_inset * 2.0,
-                bounds.size.height + inner_inset * 2.0,
-            ),
-        };
-        let expand_corners = |c: Corners<Pixels>, delta: Pixels| Corners {
-            top_left: (c.top_left + delta).max(px(0.0)),
-            top_right: (c.top_right + delta).max(px(0.0)),
-            bottom_right: (c.bottom_right + delta).max(px(0.0)),
-            bottom_left: (c.bottom_left + delta).max(px(0.0)),
-        };
+        let layers = self.layer_geometry(bounds, corners);
 
-        // Inner 1 epx contrast ring.
+        // Inner 1 epx contrast ring (`[-1..0]` adjacent to control).
         window.paint_quad(quad(
-            inner_bounds,
-            expand_corners(corners, inner_inset),
+            layers.inner_bounds,
+            layers.inner_corners,
             transparent_black(),
             Edges::all(FOCUS_STROKE_INNER_WIDTH),
             self.inner,
             BorderStyle::Solid,
         ));
 
-        // Outer 2 epx primary focus stroke.
-        let outer_inset = inner_inset + FOCUS_STROKE_INNER_WIDTH;
-        let outer_bounds = Bounds {
-            origin: point(bounds.origin.x - outer_inset, bounds.origin.y - outer_inset),
-            size: size(
-                bounds.size.width + outer_inset * 2.0,
-                bounds.size.height + outer_inset * 2.0,
-            ),
-        };
+        // Outer 2 epx primary focus stroke (`[-3..-1]` outside inner ring).
         window.paint_quad(quad(
-            outer_bounds,
-            expand_corners(corners, outer_inset),
+            layers.outer_bounds,
+            layers.outer_corners,
             transparent_black(),
             Edges::all(FOCUS_STROKE_OUTER_WIDTH),
             self.outer,
@@ -892,13 +913,28 @@ pub struct Backdrop;
 impl Backdrop {
     /// Resolves the root window backdrop fill and border for `theme` in `window`.
     ///
-    /// Returns a transparent fill when native Windows DWM Mica / MicaAlt is active so the
-    /// wallpaper-tinted DWM layer shows through; automatically falls back to official solid
-    /// tokens (`SolidBackgroundFillBase` / `BaseAlt` / `SystemColorWindow`) when inactive,
-    /// in High Contrast, when transparency is disabled, or on non-Windows platforms.
+    /// Returns a transparent fill when native Windows DWM Mica / MicaAlt / Acrylic is active so the
+    /// DWM material layer shows through; automatically falls back to official solid tokens
+    /// (`SolidBackgroundFillBase` / `BaseAlt` / `AcrylicBackgroundFillDefaultFallback` /
+    /// `SystemColorWindow`) when inactive, in High Contrast, when transparency is disabled, or on
+    /// non-Windows platforms.
     pub fn resolve_window(theme: &WinUiTheme, window: &Window) -> ResolvedBackdrop {
         let context = window_material_context(theme, window);
-        Self::resolve(theme.backdrop, theme, context)
+        Self::resolve_window_with_context(theme.backdrop, theme, context)
+    }
+
+    /// Resolves a root window [`MaterialBackdrop`] for `theme` and an explicit [`MaterialContext`].
+    ///
+    /// Unlike sub-element [`Self::resolve`], window-level [`MaterialBackdrop::Acrylic`] sets
+    /// `uses_native_dwm: true` with a transparent fill when `active_window && transparency_enabled
+    /// && native_backdrop_supported` (allowing Windows DWM Acrylic blur to show through), falling
+    /// back to `AcrylicBackgroundFillDefaultFallback` when inactive or unsupported.
+    pub fn resolve_window_with_context(
+        backdrop: MaterialBackdrop,
+        theme: &WinUiTheme,
+        context: MaterialContext,
+    ) -> ResolvedBackdrop {
+        Self::from_fallback(backdrop.resolve(theme.mode(), context), theme, true, context)
     }
 
     /// Resolves any [`MaterialBackdrop`] for `theme` and an explicit [`MaterialContext`].
@@ -907,7 +943,12 @@ impl Backdrop {
         theme: &WinUiTheme,
         context: MaterialContext,
     ) -> ResolvedBackdrop {
-        Self::from_fallback(backdrop.resolve(theme.mode(), context), theme)
+        Self::from_fallback(
+            backdrop.resolve(theme.mode(), context),
+            theme,
+            false,
+            context,
+        )
     }
 
     /// Resolves a default Acrylic surface (`AcrylicKind::Desktop` or `AcrylicKind::InApp`)
@@ -920,6 +961,8 @@ impl Backdrop {
         Self::from_fallback(
             MaterialBackdrop::resolve_acrylic(kind, theme.mode(), context),
             theme,
+            false,
+            context,
         )
     }
 
@@ -933,6 +976,8 @@ impl Backdrop {
         Self::from_fallback(
             MaterialBackdrop::resolve_acrylic_base(kind, theme.mode(), context),
             theme,
+            false,
+            context,
         )
     }
 
@@ -952,7 +997,12 @@ impl Backdrop {
         Self::resolve_acrylic(AcrylicKind::InApp, theme, context)
     }
 
-    fn from_fallback(fallback: MaterialFallback, theme: &WinUiTheme) -> ResolvedBackdrop {
+    fn from_fallback(
+        fallback: MaterialFallback,
+        theme: &WinUiTheme,
+        is_window_root: bool,
+        context: MaterialContext,
+    ) -> ResolvedBackdrop {
         match fallback {
             MaterialFallback::NativeDwm { .. } => ResolvedBackdrop {
                 fill: transparent_black(),
@@ -961,10 +1011,27 @@ impl Backdrop {
             },
             MaterialFallback::AcrylicSurface {
                 tint,
+                fallback_fill,
                 border,
                 opacity,
-                ..
             } => {
+                if is_window_root {
+                    if context.active_window
+                        && context.transparency_enabled
+                        && context.native_backdrop_supported
+                    {
+                        return ResolvedBackdrop {
+                            fill: transparent_black(),
+                            border: None,
+                            uses_native_dwm: true,
+                        };
+                    }
+                    return ResolvedBackdrop {
+                        fill: resolve_color_role(fallback_fill, theme),
+                        border: None,
+                        uses_native_dwm: false,
+                    };
+                }
                 // WinUI Acrylic tint tokens (`AcrylicBackgroundFill*` / `AcrylicInAppFill*`)
                 // already encode their calibrated luminosity alpha; only multiply by `opacity`
                 // if a custom theme supplied an opaque tint color.
@@ -982,7 +1049,11 @@ impl Backdrop {
             }
             MaterialFallback::Solid { fill, border } => ResolvedBackdrop {
                 fill: resolve_color_role(fill, theme),
-                border: border.map(|r| resolve_color_role(r, theme)),
+                border: if is_window_root && theme.mode() != ThemeMode::HighContrast {
+                    None
+                } else {
+                    border.map(|r| resolve_color_role(r, theme))
+                },
                 uses_native_dwm: false,
             },
             MaterialFallback::SmokeScrim {
@@ -1029,13 +1100,13 @@ impl MaterialSurface {
         }
     }
 
-    /// Resolves a sub-element Acrylic context that uses WinUI 3's opaque fallback fill because
-    /// GPUI sub-elements do not receive per-element GPU/DWM backdrop blur, preventing underlying
-    /// controls from bleeding through transient popup surfaces.
+    /// Resolves a sub-element Acrylic context honoring OS transparency and window activation,
+    /// rendering calibrated translucent Acrylic on active surfaces and falling back to solid
+    /// tokens in High Contrast, when transparency is disabled, or when the window is inactive.
     fn sub_element_acrylic_context(window: &Window) -> MaterialContext {
         MaterialContext {
             active_window: window.is_window_active(),
-            transparency_enabled: false,
+            transparency_enabled: crate::system_transparency_enabled(),
             native_backdrop_supported: false,
         }
     }
