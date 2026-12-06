@@ -1521,7 +1521,7 @@ fn selection_micro_interactions_animate_and_respect_reduced_motion(cx: &mut Test
         );
         assert!((f32::from(thumb_pressed.size.height) - 14.0).abs() < 0.2);
 
-        // Hover Slider -> live value tooltip appears with formatted "42%" and inner dot expands to 12 epx.
+        // Hover Slider -> live value tooltip appears with formatted "42%" and inner dot expands to 14 epx (0.7x of 20px thumb).
         window.hover("motion-slider", cx);
         window.render_frame(cx);
     })
@@ -1535,8 +1535,8 @@ fn selection_micro_interactions_animate_and_respect_reduced_motion(cx: &mut Test
         assert_eq!(tip.label(), Some("42%"));
         let slider_dot_hover = window.find(slider_dot_id.clone()).bounds();
         assert!(
-            (f32::from(slider_dot_hover.size.width) - 12.0).abs() < 0.2,
-            "expected Slider hover inner dot 12 epx, got {:?}",
+            (f32::from(slider_dot_hover.size.width) - 14.0).abs() < 0.2,
+            "expected Slider hover inner dot 14 epx, got {:?}",
             slider_dot_hover.size.width
         );
 
@@ -1756,4 +1756,131 @@ fn theme_corner_radii_circle_elevation_and_compact_rtl_metrics(cx: &mut TestAppC
         assert_eq!(window.find("geo-rating-hc").role(), Some(Role::Slider));
     })
     .unwrap();
+}
+
+// ---------------------------------------------------------------------------
+// 13. ToggleSwitch horizontal drag-to-toggle, clean thumb centering, & Button loading ProgressRing
+// ---------------------------------------------------------------------------
+
+struct DragAndLoadingView {
+    checked: bool,
+    changes: usize,
+}
+
+impl Render for DragAndLoadingView {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity().clone();
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .p(px(16.0))
+            .child(
+                ToggleSwitch::new("drag-sw")
+                    .header("Drag Toggle")
+                    .checked(self.checked)
+                    .on_change(move |next, _, _, cx| {
+                        entity.update(cx, |this, cx| {
+                            this.checked = next;
+                            this.changes += 1;
+                            cx.notify();
+                        });
+                    }),
+            )
+            .child(
+                Button::new("loading-ring-btn")
+                    .label("Saving")
+                    .loading(true),
+            )
+    }
+}
+
+#[gpui::test]
+fn toggle_switch_drag_to_toggle_centering_and_button_loading_ring(cx: &mut TestAppContext) {
+    init_winui(cx);
+
+    let view_slot: Rc<RefCell<Option<Entity<DragAndLoadingView>>>> = Rc::new(RefCell::new(None));
+    let slot_clone = view_slot.clone();
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, move |_, cx| {
+                let entity = cx.new(|_| DragAndLoadingView {
+                    checked: false,
+                    changes: 0,
+                });
+                *slot_clone.borrow_mut() = Some(entity.clone());
+                entity
+            })
+        })
+        .expect("open window");
+    let view = view_slot.borrow().clone().unwrap();
+
+    let track_id = ElementId::NamedChild(ElementId::from("drag-sw").into(), "track".into());
+    let thumb_id = ElementId::NamedChild(ElementId::from("drag-sw").into(), "thumb".into());
+    let ring_id = ElementId::NamedChild(
+        ElementId::from("loading-ring-btn").into(),
+        "loading-ring".into(),
+    );
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        // 1. Button::loading renders an animated ProgressRing (Role::ProgressIndicator).
+        let ring = window.find(ring_id.clone());
+        assert_eq!(ring.role(), Some(Role::ProgressIndicator));
+
+        // 2. ToggleSwitch thumb is vertically centered inside the 40x20 track without border offset hacks.
+        let track_bounds = window.find(track_id.clone()).bounds();
+        let thumb_bounds = window.find(thumb_id.clone()).bounds();
+        let track_cy = f32::from(track_bounds.origin.y) + f32::from(track_bounds.size.height) * 0.5;
+        let thumb_cy = f32::from(thumb_bounds.origin.y) + f32::from(thumb_bounds.size.height) * 0.5;
+        assert!(
+            (track_cy - thumb_cy).abs() < 0.1,
+            "expected ToggleSwitch thumb vertically centered (track_cy={track_cy}, thumb_cy={thumb_cy})"
+        );
+
+        // 3. Horizontal drag from left to right toggles the switch once without double-toggling.
+        let start = thumb_bounds.center();
+        let end = gpui::point(start.x + px(24.0), start.y);
+        window.dispatch_event(
+            MouseDownEvent {
+                button: MouseButton::Left,
+                position: start,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+                first_mouse: false,
+            }
+            .to_platform_input(),
+            cx,
+        );
+        window.render_frame(cx);
+        window.dispatch_event(
+            gpui::MouseMoveEvent {
+                position: end,
+                pressed_button: Some(MouseButton::Left),
+                modifiers: Modifiers::default(),
+            }
+            .to_platform_input(),
+            cx,
+        );
+        window.render_frame(cx);
+        window.dispatch_event(
+            MouseUpEvent {
+                button: MouseButton::Left,
+                position: end,
+                modifiers: Modifiers::default(),
+                click_count: 1,
+            }
+            .to_platform_input(),
+            cx,
+        );
+        window.render_frame(cx);
+    })
+    .unwrap();
+
+    cx.update(|cx| {
+        let state = view.read(cx);
+        assert!(state.checked, "expected horizontal drag to toggle switch on");
+        assert_eq!(state.changes, 1, "expected drag release to emit exactly one change");
+    });
 }

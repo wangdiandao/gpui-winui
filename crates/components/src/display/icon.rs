@@ -1,4 +1,4 @@
-use std::{rc::Rc, sync::Arc};
+use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use gpui::{
     AnyElement, App, Bounds, ElementId, Font, FontFallbacks, Hsla, ImageSource, InteractiveElement,
@@ -8,9 +8,44 @@ use gpui::{
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_foundation::{
-    ColorRole, ColorSpec, Direction, current_winui_theme, resolve_color_role, resolve_color_spec,
+    ColorRole, ColorSpec, Direction, current_winui_theme, font_cache_revision, resolve_color_role,
+    resolve_color_spec,
 };
 use gpui_winui_icons::{IconName, IconVariant, SegoeGlyph, Symbol};
+
+thread_local! {
+    static CACHED_SEGOE_ICON_FONT: Cell<Option<(u64, Option<&'static str>)>> =
+        const { Cell::new(None) };
+}
+
+fn resolve_segoe_icon_font_from_names<S: AsRef<str>>(names: &[S]) -> Option<&'static str> {
+    let mut has_mdl2 = false;
+    for name in names {
+        let name = name.as_ref();
+        if name.eq_ignore_ascii_case(SegoeGlyph::FONT_FAMILY) {
+            return Some(SegoeGlyph::FONT_FAMILY);
+        }
+        if name.eq_ignore_ascii_case(SegoeGlyph::FALLBACK_FONT_FAMILY) {
+            has_mdl2 = true;
+        }
+    }
+    has_mdl2.then_some(SegoeGlyph::FALLBACK_FONT_FAMILY)
+}
+
+/// Returns the preferred installed Windows Fluent symbol font (`"Segoe Fluent Icons"` or
+/// `"Segoe MDL2 Assets"`), cached per [`font_cache_revision`].
+pub(crate) fn preferred_segoe_icon_font(cx: &App) -> Option<&'static str> {
+    let rev = font_cache_revision(cx);
+    if let Some((cached_rev, cached_family)) = CACHED_SEGOE_ICON_FONT.get()
+        && cached_rev == rev
+    {
+        return cached_family;
+    }
+    let names = cx.text_system().all_font_names();
+    let family = resolve_segoe_icon_font_from_names(&names);
+    CACHED_SEGOE_ICON_FONT.set(Some((rev, family)));
+    family
+}
 
 /// Renders a Fluent UI System Icon SVG or custom embedded SVG bytes.
 ///
@@ -24,6 +59,7 @@ pub struct Icon {
     size: Pixels,
     color: Option<ColorSpec>,
     custom_color: Option<Hsla>,
+    use_system_font: Option<bool>,
     mirror_in_rtl: Option<bool>,
     label: Option<(ElementId, SharedString)>,
     accessibility_id: Option<SharedString>,
@@ -43,6 +79,7 @@ impl Icon {
             size: px(16.0),
             color: None,
             custom_color: None,
+            use_system_font: None,
             mirror_in_rtl: None,
             label: None,
             accessibility_id: None,
@@ -57,6 +94,7 @@ impl Icon {
             size: px(16.0),
             color: None,
             custom_color: None,
+            use_system_font: None,
             mirror_in_rtl: None,
             label: None,
             accessibility_id: None,
@@ -93,6 +131,16 @@ impl Icon {
         self
     }
 
+    /// Explicitly enables or disables native `Segoe Fluent Icons` rendering for built-in regular
+    /// icons when installed on Windows.
+    ///
+    /// By default, regular built-in icons render with `Segoe Fluent Icons` (or `Segoe MDL2 Assets`)
+    /// when installed on Windows and fall back automatically to embedded Fluent SVGs otherwise.
+    pub fn use_system_font(mut self, use_system_font: bool) -> Self {
+        self.use_system_font = Some(use_system_font);
+        self
+    }
+
     /// Explicitly enables or disables horizontal mirroring in RTL layouts.
     pub fn mirror_in_rtl(mut self, mirror: bool) -> Self {
         self.mirror_in_rtl = Some(mirror);
@@ -115,6 +163,36 @@ impl Icon {
 impl RenderOnce for Icon {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
+        let color = self
+            .custom_color
+            .or_else(|| self.color.map(|spec| resolve_color_spec(spec, &theme)))
+            .unwrap_or_else(|| resolve_color_role(ColorRole::TextFillPrimary, &theme));
+
+        if let IconSource::Builtin(name) = self.source {
+            let want_system_font = self.use_system_font.unwrap_or(cfg!(target_os = "windows"));
+            if want_system_font
+                && self.variant == IconVariant::Regular
+                && name != IconName::MoreVertical
+                && let Some(glyph) = name.segoe_glyph()
+                && let Some(font_family) = preferred_segoe_icon_font(cx)
+            {
+                let mut font_icon = FontIcon::new(glyph)
+                    .font_family(font_family)
+                    .size(self.size)
+                    .color(color);
+                if let Some(mirror) = self.mirror_in_rtl {
+                    font_icon = font_icon.mirror_in_rtl(mirror);
+                }
+                if let Some((id, label)) = self.label {
+                    font_icon = font_icon.label(id, label);
+                }
+                if let Some(a11y_id) = self.accessibility_id {
+                    font_icon = font_icon.accessibility_id(a11y_id);
+                }
+                return font_icon.into_any_element();
+            }
+        }
+
         let (bytes, default_mirror): (&[u8], bool) = match &self.source {
             IconSource::Builtin(name) => (
                 name.svg_bytes_for(self.variant),
@@ -125,10 +203,6 @@ impl RenderOnce for Icon {
         let should_mirror = theme.layout.direction == Direction::Rtl
             && self.mirror_in_rtl.unwrap_or(default_mirror);
 
-        let color = self
-            .custom_color
-            .or_else(|| self.color.map(|spec| resolve_color_spec(spec, &theme)))
-            .unwrap_or_else(|| resolve_color_role(ColorRole::TextFillPrimary, &theme));
         let mut graphic = svg()
             .data(bytes)
             .size(self.size)
@@ -316,28 +390,44 @@ impl RenderOnce for FontIcon {
         let theme = current_winui_theme(window, cx);
         let direction = theme.layout.direction;
         let should_mirror = self.should_mirror_in(direction);
+        let is_segoe = self.is_segoe_symbol_font();
+        let installed_segoe = is_segoe.then(|| preferred_segoe_icon_font(cx)).flatten();
 
-        let graphic: AnyElement = if should_mirror
+        let needs_svg_fallback = is_segoe
+            && (installed_segoe.is_none()
+                || (should_mirror
+                    && self
+                        .single_char()
+                        .is_some_and(|ch| SegoeGlyph::mirrored_rtl(ch).is_none())));
+
+        let graphic: AnyElement = if needs_svg_fallback
             && let Some(single) = self.single_char()
-            && SegoeGlyph::mirrored_rtl(single).is_none()
-            && self.is_segoe_symbol_font()
             && let Some(icon_name) = IconName::from_segoe_glyph(single)
         {
             let color = self
                 .custom_color
                 .or_else(|| self.color.map(|spec| resolve_color_spec(spec, &theme)))
                 .unwrap_or_else(|| resolve_color_role(ColorRole::TextFillPrimary, &theme));
-            svg()
+            let mut graphic = svg()
                 .data(icon_name.svg_bytes(false))
                 .size(self.size)
                 .flex_shrink_0()
-                .text_color(color)
-                .with_transformation(Transformation::scale(size(-1.0, 1.0)))
-                .into_any_element()
+                .text_color(color);
+            if should_mirror {
+                graphic = graphic.with_transformation(Transformation::scale(size(-1.0, 1.0)));
+            }
+            graphic.into_any_element()
         } else {
             let rendered_glyph = self.resolved_glyph(direction);
+            let family = if is_segoe {
+                installed_segoe
+                    .map(SharedString::new_static)
+                    .unwrap_or(self.font_family)
+            } else {
+                self.font_family
+            };
             let font = Font {
-                family: self.font_family,
+                family,
                 features: Default::default(),
                 fallbacks: Some(FontFallbacks::from_fonts(vec![
                     SegoeGlyph::FALLBACK_FONT_FAMILY.to_owned(),
@@ -388,11 +478,11 @@ impl RenderOnce for FontIcon {
 
 /// Renders a standard WinUI 3 [`Symbol`] icon (`Microsoft.UI.Xaml.Controls.SymbolIcon`).
 ///
-/// By default, `SymbolIcon` renders the corresponding cross-platform Fluent SVG via [`Icon`]
-/// so it displays consistently on Windows, macOS, and Linux without bundling proprietary fonts.
-/// Call `.use_system_font(true)` to render via [`FontIcon`] against the Windows
-/// `Segoe Fluent Icons` system font instead. Automatically mirrors directional symbols in RTL
-/// layouts unless explicitly overridden via `.mirror_in_rtl(...)`.
+/// On Windows, defaults to crisp `Segoe Fluent Icons` (or `Segoe MDL2 Assets`) rendering via
+/// [`FontIcon`] for regular symbols when installed, falling back automatically to the embedded
+/// cross-platform Fluent SVG catalog when absent or when [`IconVariant::Filled`] is selected.
+/// Call `.use_system_font(bool)` to override explicitly. Automatically mirrors directional
+/// symbols in RTL layouts unless explicitly overridden via `.mirror_in_rtl(...)`.
 #[derive(IntoElement)]
 pub struct SymbolIcon {
     symbol: Symbol,
@@ -400,7 +490,7 @@ pub struct SymbolIcon {
     size: Pixels,
     color: Option<ColorSpec>,
     custom_color: Option<Hsla>,
-    use_system_font: bool,
+    use_system_font: Option<bool>,
     mirror_in_rtl: Option<bool>,
     label: Option<(ElementId, SharedString)>,
     accessibility_id: Option<SharedString>,
@@ -415,7 +505,7 @@ impl SymbolIcon {
             size: px(16.0),
             color: None,
             custom_color: None,
-            use_system_font: false,
+            use_system_font: None,
             mirror_in_rtl: None,
             label: None,
             accessibility_id: None,
@@ -453,10 +543,13 @@ impl SymbolIcon {
         self
     }
 
-    /// When `true`, renders the symbol through [`FontIcon`] using `Segoe Fluent Icons`
-    /// instead of the embedded cross-platform Fluent SVG catalog (defaults to `false`).
+    /// Overrides whether the symbol renders through [`FontIcon`] using `Segoe Fluent Icons`
+    /// (`true`) or the embedded Fluent SVG catalog (`false`).
+    ///
+    /// When unset, defaults to `Segoe Fluent Icons` on Windows for regular symbols when installed,
+    /// with automatic fallback to embedded Fluent SVGs.
     pub fn use_system_font(mut self, use_system_font: bool) -> Self {
-        self.use_system_font = use_system_font;
+        self.use_system_font = Some(use_system_font);
         self
     }
 
@@ -491,8 +584,16 @@ impl RenderOnce for SymbolIcon {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let direction = current_winui_theme(window, cx).layout.direction;
         let should_mirror = self.should_mirror_in(direction);
+        let use_system_font = match self.use_system_font {
+            Some(explicit) => explicit,
+            None => {
+                cfg!(target_os = "windows")
+                    && self.variant == IconVariant::Regular
+                    && preferred_segoe_icon_font(cx).is_some()
+            }
+        };
 
-        if self.use_system_font {
+        if use_system_font {
             let mut icon = FontIcon::new(self.symbol.segoe_glyph())
                 .size(self.size)
                 .mirror_in_rtl(should_mirror);
@@ -511,6 +612,7 @@ impl RenderOnce for SymbolIcon {
         } else {
             let mut icon = Icon::new(self.symbol.icon_name())
                 .filled(self.variant.is_filled())
+                .use_system_font(false)
                 .size(self.size)
                 .mirror_in_rtl(should_mirror);
             if let Some(color) = self.custom_color {
@@ -782,5 +884,26 @@ impl RenderOnce for PathIcon {
         } else {
             graphic.into_any_element()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn segoe_icon_font_resolution_prefers_fluent_then_mdl2_then_none() {
+        assert_eq!(
+            resolve_segoe_icon_font_from_names(&["Segoe UI", "Segoe MDL2 Assets", "Segoe Fluent Icons"]),
+            Some(SegoeGlyph::FONT_FAMILY)
+        );
+        assert_eq!(
+            resolve_segoe_icon_font_from_names(&["segoe mdl2 assets", "Segoe UI"]),
+            Some(SegoeGlyph::FALLBACK_FONT_FAMILY)
+        );
+        assert_eq!(
+            resolve_segoe_icon_font_from_names(&["Segoe UI", "Inter"]),
+            None
+        );
     }
 }
