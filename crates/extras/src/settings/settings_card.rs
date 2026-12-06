@@ -18,7 +18,8 @@ use gpui_winui_foundation::{
 use gpui_winui_icons::IconName;
 
 use crate::support::{
-    apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+    PointerState, animated_hsla, apply_a11y, attach_pointer_tracking, focus_visual_overlay,
+    is_activation_key, is_keyboard_focused, row_for_direction,
 };
 
 type ClickHandler = Rc<dyn Fn(&(), &mut Window, &mut App)>;
@@ -156,14 +157,34 @@ impl RenderOnce for SettingsCard {
             54.0
         });
 
-        let bg = if self.disabled {
-            resolve_color_role(ColorRole::ControlFillDisabled, &theme)
-        } else {
-            resolve_color_role(ColorRole::CardBackgroundFillDefault, &theme)
-        };
+        let rest_bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &theme);
+        let disabled_bg = resolve_color_role(ColorRole::ControlFillDisabled, &theme);
         let hover_bg = resolve_color_role(ColorRole::ControlFillSecondary, &theme);
         let active_bg = resolve_color_role(ColorRole::ControlFillTertiary, &theme);
         let border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
+
+        let interactive = self.clickable && !self.disabled;
+        let pointer_state = PointerState::use_state(&self.id, window, cx);
+        let (hovered, pressed) = PointerState::snapshot(&pointer_state, !interactive, cx);
+        let bg = if self.clickable {
+            animated_hsla(
+                &self.id,
+                rest_bg,
+                hover_bg,
+                active_bg,
+                disabled_bg,
+                hovered,
+                pressed,
+                self.disabled,
+                &theme,
+                window,
+                cx,
+            )
+        } else if self.disabled {
+            disabled_bg
+        } else {
+            rest_bg
+        };
 
         let fg_role = if self.disabled {
             ColorRole::TextFillDisabled
@@ -223,11 +244,8 @@ impl RenderOnce for SettingsCard {
             let on_click = self.on_click.clone();
             let on_a11y = self.on_click.clone();
             let on_key = self.on_click;
-            card = card
+            card = attach_pointer_tracking(card, pointer_state, false)
                 .track_focus(&focus_handle)
-                .cursor_pointer()
-                .hover(move |s| s.bg(hover_bg))
-                .active(move |s| s.bg(active_bg))
                 .on_click(move |_, window, cx| {
                     if let Some(cb) = on_click.as_ref() {
                         cb(&(), window, cx);

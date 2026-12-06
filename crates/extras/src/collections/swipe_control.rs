@@ -19,7 +19,8 @@ use gpui_winui_icons::IconName;
 use crate::{
     collections::helpers::control_radius,
     support::{
-        apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+        PointerState, animated_control_colors, animated_hsla, apply_a11y, attach_pointer_tracking,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
     },
 };
 
@@ -286,49 +287,72 @@ impl RenderOnce for SwipeControl {
             })
         };
 
-        let render_action = |item: SwipeItem, side: &'static str| {
-            let disabled = self.disabled || item.disabled;
-            let (bg, fg, hover_bg) = if disabled {
-                (
-                    resolve_color_role(ColorRole::ControlFillDisabled, &theme),
-                    resolve_color_role(ColorRole::TextFillDisabled, &theme),
-                    resolve_color_role(ColorRole::ControlFillDisabled, &theme),
+        let render_action =
+            |item: SwipeItem, side: &'static str, window: &mut Window, cx: &mut App| {
+                let disabled = self.disabled || item.disabled;
+                let (bg, fg, hover_bg, press_bg) = if disabled {
+                    let d = resolve_color_role(ColorRole::ControlFillDisabled, &theme);
+                    (
+                        d,
+                        resolve_color_role(ColorRole::TextFillDisabled, &theme),
+                        d,
+                        d,
+                    )
+                } else if item.destructive {
+                    (
+                        critical_bg,
+                        on_accent,
+                        critical_bg.opacity(0.9),
+                        critical_bg.opacity(0.8),
+                    )
+                } else if item.accent {
+                    let c = ControlColors::accent(&theme, false, false, false);
+                    let h = ControlColors::accent(&theme, true, false, false);
+                    let p = ControlColors::accent(&theme, false, true, false);
+                    (c.background, c.foreground, h.background, p.background)
+                } else {
+                    let c = ControlColors::standard(&theme, false, false, false);
+                    let h = ControlColors::standard(&theme, true, false, false);
+                    let p = ControlColors::standard(&theme, false, true, false);
+                    (c.background, c.foreground, h.background, p.background)
+                };
+
+                let label = item
+                    .accessibility_label
+                    .unwrap_or_else(|| item.label.clone());
+                let a11y_id = item.accessibility_id.unwrap_or_else(|| {
+                    SharedString::from(format!("{id_prefix}.{side}.{}", item.id))
+                });
+
+                let btn_id = ElementId::Name(format!("{}-{side}-{}", self.id, item.id).into());
+                let btn_pointer = PointerState::use_state(&btn_id, window, cx);
+                let (btn_hovered, btn_pressed) = PointerState::snapshot(&btn_pointer, disabled, cx);
+                let animated_bg = animated_hsla(
+                    &btn_id,
+                    bg,
+                    hover_bg,
+                    press_bg,
+                    bg,
+                    btn_hovered,
+                    btn_pressed,
+                    disabled,
+                    &theme,
+                    window,
+                    cx,
+                );
+
+                let mut btn = apply_a11y(
+                    div().id(btn_id).test_support(),
+                    Role::Button,
+                    Some(label),
+                    None,
+                    Some(a11y_id),
                 )
-            } else if item.destructive {
-                (critical_bg, on_accent, critical_bg.opacity(0.9))
-            } else if item.accent {
-                let c = ControlColors::accent(&theme, false, false, false);
-                let h = ControlColors::accent(&theme, true, false, false);
-                (c.background, c.foreground, h.background)
-            } else {
-                let c = ControlColors::standard(&theme, false, false, false);
-                let h = ControlColors::standard(&theme, true, false, false);
-                (c.background, c.foreground, h.background)
-            };
-
-            let label = item
-                .accessibility_label
-                .unwrap_or_else(|| item.label.clone());
-            let a11y_id = item
-                .accessibility_id
-                .unwrap_or_else(|| SharedString::from(format!("{id_prefix}.{side}.{}", item.id)));
-
-            let mut btn = apply_a11y(
-                div()
-                    .id(ElementId::Name(
-                        format!("{}-{side}-{}", self.id, item.id).into(),
-                    ))
-                    .test_support(),
-                Role::Button,
-                Some(label),
-                None,
-                Some(a11y_id),
-            )
-            .min_w(px(68.0))
-            .h_full()
-            .px(px(10.0))
-            .py(px(6.0))
-            .bg(bg)
+                .min_w(px(68.0))
+                .h_full()
+                .px(px(10.0))
+                .py(px(6.0))
+                .bg(animated_bg)
             .text_color(fg)
             .flex()
             .flex_col()
@@ -358,10 +382,8 @@ impl RenderOnce for SwipeControl {
                 let set_rev_a11y = set_rev.clone();
                 let on_invoke_key = on_invoke.clone();
                 let set_rev_key = set_rev.clone();
-                btn = btn
+                btn = attach_pointer_tracking(btn, btn_pointer, false)
                     .focusable()
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover_bg))
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
                         if let Some(cb) = on_invoke.as_ref() {
@@ -421,7 +443,7 @@ impl RenderOnce for SwipeControl {
             .children(
                 self.left_items
                     .into_iter()
-                    .map(|item| render_action(item, "left")),
+                    .map(|item| render_action(item, "left", window, cx)),
             );
             if slide_distance > 0.01 {
                 strip = strip.left(px(-slide_distance * dir_sign));
@@ -450,7 +472,7 @@ impl RenderOnce for SwipeControl {
             .children(
                 self.right_items
                     .into_iter()
-                    .map(|item| render_action(item, "right")),
+                    .map(|item| render_action(item, "right", window, cx)),
             );
             if slide_distance > 0.01 {
                 strip = strip.left(px(slide_distance * dir_sign));
@@ -467,12 +489,25 @@ impl RenderOnce for SwipeControl {
         };
 
         // Accessible reveal toggle button (guarantees mouse, keyboard, and UIA access to swipe actions)
-        let toggle_colors = ControlColors::subtle(&theme, false, false, self.disabled);
-        let toggle_hover = ControlColors::subtle(&theme, true, false, self.disabled);
+        let toggle_id = ElementId::Name(format!("{}-reveal-btn", self.id).into());
+        let toggle_pointer = PointerState::use_state(&toggle_id, window, cx);
+        let (toggle_hovered, toggle_pressed) =
+            PointerState::snapshot(&toggle_pointer, self.disabled, cx);
+        let toggle_colors = animated_control_colors(
+            &toggle_id,
+            ControlColors::subtle(&theme, false, false, false),
+            ControlColors::subtle(&theme, true, false, false),
+            ControlColors::subtle(&theme, false, true, false),
+            ControlColors::subtle(&theme, false, false, true),
+            toggle_hovered,
+            toggle_pressed,
+            self.disabled,
+            &theme,
+            window,
+            cx,
+        );
         let mut reveal_toggle = apply_a11y(
-            div()
-                .id(ElementId::Name(format!("{}-reveal-btn", self.id).into()))
-                .test_support(),
+            div().id(toggle_id).test_support(),
             Role::Button,
             Some(SharedString::from(format!("{base_label} actions"))),
             None,
@@ -495,10 +530,8 @@ impl RenderOnce for SwipeControl {
             let set_rev_expand = set_revealed.clone();
             let set_rev_collapse = set_revealed.clone();
             let set_rev_key = set_revealed.clone();
-            reveal_toggle = reveal_toggle
+            reveal_toggle = attach_pointer_tracking(reveal_toggle, toggle_pointer, false)
                 .focusable()
-                .cursor_pointer()
-                .hover(move |s| s.bg(toggle_hover.background))
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
                     set_rev(!is_revealed, window, cx);

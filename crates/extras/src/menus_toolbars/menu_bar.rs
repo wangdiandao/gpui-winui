@@ -17,8 +17,8 @@ use gpui_winui_foundation::{
 use gpui_winui_icons::IconName;
 
 use crate::support::{
-    apply_a11y, fluent_menu_surface, focus_visual_overlay, is_activation_key, is_keyboard_focused,
-    row_for_direction,
+    PointerState, animated_hsla, apply_a11y, attach_press_tracking, fluent_menu_surface,
+    focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
 };
 
 type ActionHandler = Rc<dyn Fn(&(), &mut Window, &mut App)>;
@@ -464,12 +464,25 @@ fn render_menu_entries(
                     .clone()
                     .unwrap_or_else(|| SharedString::from(format!("{a11y_prefix}.{}", action.id)));
 
+                let row_id = ElementId::Name(format!("{menu_prefix}-act-{}", action.id).into());
+                let row_pointer = PointerState::use_state(&row_id, window, cx);
+                let (hovered, pressed) = PointerState::snapshot(&row_pointer, disabled, cx);
+                let row_bg = animated_hsla(
+                    &row_id,
+                    gpui::transparent_black(),
+                    hover_bg,
+                    active_bg,
+                    gpui::transparent_black(),
+                    hovered,
+                    pressed,
+                    disabled,
+                    theme,
+                    window,
+                    cx,
+                );
+
                 let mut row = apply_a11y(
-                    div()
-                        .id(ElementId::Name(
-                            format!("{menu_prefix}-act-{}", action.id).into(),
-                        ))
-                        .test_support(),
+                    div().id(row_id).test_support(),
                     Role::MenuItem,
                     Some(label),
                     None,
@@ -480,6 +493,7 @@ fn render_menu_entries(
                 .h(row_h)
                 .px(px(10.0))
                 .rounded(px(4.0))
+                .bg(row_bg)
                 .items_center()
                 .justify_between()
                 .gap(px(12.0));
@@ -550,12 +564,11 @@ fn render_menu_entries(
                     let enabled_list = item_enabled.clone();
                     let clear_sub = on_submenu_bounds.is_some().then(|| set_submenu.clone());
 
-                    row = row
+                    let hover_pointer = row_pointer.clone();
+                    row = attach_press_tracking(row, row_pointer, false)
                         .track_focus(&handle)
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(hover_bg))
-                        .active(move |s| s.bg(active_bg))
                         .on_hover(move |hovered, window, cx| {
+                            PointerState::set_hovered(&hover_pointer, *hovered, window, cx);
                             if *hovered && let Some(clear_sub) = clear_sub.as_ref() {
                                 clear_sub(None, window, cx);
                             }
@@ -615,12 +628,29 @@ fn render_menu_entries(
                     .clone()
                     .unwrap_or_else(|| SharedString::from(format!("{a11y_prefix}.{}", sub.id)));
 
+                let sub_row_id = ElementId::Name(format!("{menu_prefix}-sub-{}", sub.id).into());
+                let sub_pointer = PointerState::use_state(&sub_row_id, window, cx);
+                let (hovered, pressed) = PointerState::snapshot(&sub_pointer, disabled, cx);
+                let sub_bg = animated_hsla(
+                    &sub_row_id,
+                    if is_sub_open {
+                        hover_bg
+                    } else {
+                        gpui::transparent_black()
+                    },
+                    hover_bg,
+                    active_bg,
+                    gpui::transparent_black(),
+                    hovered,
+                    pressed,
+                    disabled,
+                    theme,
+                    window,
+                    cx,
+                );
+
                 let mut sub_trigger = apply_a11y(
-                    div()
-                        .id(ElementId::Name(
-                            format!("{menu_prefix}-sub-{}", sub.id).into(),
-                        ))
-                        .test_support(),
+                    div().id(sub_row_id).test_support(),
                     Role::MenuItem,
                     Some(label),
                     None,
@@ -632,11 +662,7 @@ fn render_menu_entries(
                 .h(row_h)
                 .px(px(10.0))
                 .rounded(px(4.0))
-                .bg(if is_sub_open {
-                    hover_bg
-                } else {
-                    gpui::transparent_black()
-                })
+                .bg(sub_bg)
                 .items_center()
                 .justify_between()
                 .gap(px(12.0));
@@ -674,11 +700,11 @@ fn render_menu_entries(
                     let handles = item_handles.clone();
                     let enabled_list = item_enabled.clone();
 
-                    sub_trigger = sub_trigger
+                    let hover_pointer = sub_pointer.clone();
+                    sub_trigger = attach_press_tracking(sub_trigger, sub_pointer, false)
                         .track_focus(&handle)
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(hover_bg))
                         .on_hover(move |hovered, window, cx| {
+                            PointerState::set_hovered(&hover_pointer, *hovered, window, cx);
                             if *hovered {
                                 set_sub_hover(Some(sub_id.clone()), window, cx);
                             }
@@ -918,12 +944,29 @@ impl RenderOnce for MenuBar {
                 .clone()
                 .unwrap_or_else(|| SharedString::from(format!("{id_prefix}.{}", item.id)));
 
+            let trigger_id = ElementId::Name(format!("{}-trigger-{}", self.id, item.id).into());
+            let trigger_pointer = PointerState::use_state(&trigger_id, window, cx);
+            let (hovered, pressed) = PointerState::snapshot(&trigger_pointer, disabled, cx);
+            let trigger_bg = animated_hsla(
+                &trigger_id,
+                if is_open {
+                    hover_bg
+                } else {
+                    gpui::transparent_black()
+                },
+                hover_bg,
+                active_bg,
+                gpui::transparent_black(),
+                hovered,
+                pressed,
+                disabled,
+                &theme,
+                window,
+                cx,
+            );
+
             let mut trigger = apply_a11y(
-                div()
-                    .id(ElementId::Name(
-                        format!("{}-trigger-{}", self.id, item.id).into(),
-                    ))
-                    .test_support(),
+                div().id(trigger_id).test_support(),
                 Role::MenuItem,
                 Some(label),
                 None,
@@ -934,11 +977,7 @@ impl RenderOnce for MenuBar {
             .h(bar_height - px(6.0))
             .px(px(10.0))
             .rounded(px(4.0))
-            .bg(if is_open {
-                hover_bg
-            } else {
-                gpui::transparent_black()
-            })
+            .bg(trigger_bg)
             .flex()
             .items_center()
             .justify_center()
@@ -964,12 +1003,11 @@ impl RenderOnce for MenuBar {
                 let flags = enabled_flags.clone();
                 let ids = menu_ids.clone();
 
-                trigger = trigger
+                let hover_pointer = trigger_pointer.clone();
+                trigger = attach_press_tracking(trigger, trigger_pointer, false)
                     .track_focus(&handle)
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover_bg))
-                    .active(move |s| s.bg(active_bg))
                     .on_hover(move |hovered, window, cx| {
+                        PointerState::set_hovered(&hover_pointer, *hovered, window, cx);
                         if *hovered && any_open && !is_open {
                             set_open_hover(Some(item_id_hover.clone()), window, cx);
                         }

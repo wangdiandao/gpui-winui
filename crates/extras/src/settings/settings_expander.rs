@@ -18,8 +18,8 @@ use gpui_winui_foundation::{
 use gpui_winui_icons::IconName;
 
 use crate::support::{
-    apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused, pad_start,
-    row_for_direction,
+    PointerState, animated_hsla, apply_a11y, attach_pointer_tracking, focus_visual_overlay,
+    is_activation_key, is_keyboard_focused, pad_start, row_for_direction,
 };
 
 type ExpandedChangeHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
@@ -330,10 +330,26 @@ impl RenderOnce for SettingsExpander {
             .accessibility_label
             .unwrap_or_else(|| self.header.clone());
 
+        let trigger_id = ElementId::Name(format!("{}-trigger", self.id).into());
+        let trigger_pointer = PointerState::use_state(&trigger_id, window, cx);
+        let (trigger_hovered, trigger_pressed) =
+            PointerState::snapshot(&trigger_pointer, self.disabled, cx);
+        let header_bg = animated_hsla(
+            &trigger_id,
+            card_bg,
+            hover_bg,
+            active_bg,
+            card_bg,
+            trigger_hovered,
+            trigger_pressed,
+            self.disabled,
+            &theme,
+            window,
+            cx,
+        );
+
         let mut header_trigger = apply_a11y(
-            div()
-                .id(ElementId::Name(format!("{}-trigger", self.id).into()))
-                .test_support(),
+            div().id(trigger_id).test_support(),
             Role::Button,
             Some(trigger_label),
             self.description.clone(),
@@ -346,6 +362,7 @@ impl RenderOnce for SettingsExpander {
         .min_h(header_min_h)
         .px(pad_x)
         .py(pad_y)
+        .bg(header_bg)
         .items_center()
         .justify_between()
         .gap(px(16.0));
@@ -359,11 +376,8 @@ impl RenderOnce for SettingsExpander {
             let set_collapse = set_expanded.clone();
             let set_key = set_expanded;
             let key_focus = focus_handle.clone();
-            header_trigger = header_trigger
+            header_trigger = attach_pointer_tracking(header_trigger, trigger_pointer, false)
                 .track_focus(&focus_handle)
-                .cursor_pointer()
-                .hover(move |s| s.bg(hover_bg))
-                .active(move |s| s.bg(active_bg))
                 .on_click(move |event, window, cx| {
                     if matches!(event, gpui::ClickEvent::Keyboard(_)) {
                         return;
@@ -503,6 +517,28 @@ impl RenderOnce for SettingsExpander {
                 .accessibility_label
                 .unwrap_or_else(|| item.header.clone());
 
+            let item_interactive = item.clickable && !item_disabled;
+            let item_pointer = PointerState::use_state(&item.id, window, cx);
+            let (item_hovered, item_pressed) =
+                PointerState::snapshot(&item_pointer, !item_interactive, cx);
+            let item_bg = if item.clickable {
+                animated_hsla(
+                    &item.id,
+                    nested_bg,
+                    hover_bg,
+                    active_bg,
+                    nested_bg,
+                    item_hovered,
+                    item_pressed,
+                    item_disabled,
+                    &theme,
+                    window,
+                    cx,
+                )
+            } else {
+                nested_bg
+            };
+
             let mut row = apply_a11y(
                 div().id(item.id).test_support(),
                 if item.clickable {
@@ -518,7 +554,7 @@ impl RenderOnce for SettingsExpander {
             .min_h(px(if dense { 44.0 } else { 52.0 }))
             .py(px(if dense { 8.0 } else { 10.0 }))
             .pr(pad_x)
-            .bg(nested_bg)
+            .bg(item_bg)
             .border_t_1()
             .border_color(divider)
             .items_center()
@@ -535,15 +571,12 @@ impl RenderOnce for SettingsExpander {
                 direction,
             );
 
-            if item.clickable && !item_disabled {
+            if item_interactive {
                 let on_click = item.on_click.clone();
                 let on_a11y = item.on_click.clone();
                 let on_key = item.on_click;
-                row = row
+                row = attach_pointer_tracking(row, item_pointer, false)
                     .focusable()
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover_bg))
-                    .active(move |s| s.bg(active_bg))
                     .on_click(move |_, window, cx| {
                         if let Some(cb) = on_click.as_ref() {
                             cb(&(), window, cx);

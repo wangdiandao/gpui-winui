@@ -4,10 +4,13 @@
 
 #[cfg(any(
     feature = "collections",
+    feature = "color-picker",
+    feature = "date-time",
     feature = "media",
     feature = "menus-toolbars",
     feature = "rich-text",
     feature = "settings",
+    feature = "window-chrome",
 ))]
 mod support;
 

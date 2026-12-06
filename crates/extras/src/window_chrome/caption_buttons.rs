@@ -3,17 +3,20 @@
 use std::rc::Rc;
 
 use gpui::{
-    AccessibleAction, App, Corners, ElementId, FocusHandle, Hsla, InteractiveElement, IntoElement,
+    AccessibleAction, App, ElementId, FocusHandle, Hsla, InteractiveElement, IntoElement,
     ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled,
-    Window, WindowControlArea, canvas, div, prelude::FluentBuilder as _, px, rgb, svg,
-    transparent_black,
+    Window, WindowControlArea, div, px, rgb, transparent_black,
 };
 use gpui_base::{A11yDisabledExt as _, LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
-    ColorRole, FocusVisual, ThemeMode, current_winui_strings, current_winui_theme,
-    resolve_color_role,
+    ColorRole, ThemeMode, current_winui_strings, current_winui_theme, resolve_color_role,
 };
-use gpui_winui_icons::IconName;
+use gpui_winui_icons::{IconName, SegoeGlyph};
+
+use crate::support::{
+    PointerState, animated_bg_fg, attach_pointer_tracking, focus_visual_overlay,
+    render_chrome_glyph,
+};
 
 use super::platform;
 
@@ -188,6 +191,15 @@ impl CaptionButtons {
     }
 }
 
+fn caption_glyph_for(action: CaptionButtonAction) -> char {
+    match action {
+        CaptionButtonAction::Minimize => SegoeGlyph::CHROME_MINIMIZE,
+        CaptionButtonAction::Maximize => SegoeGlyph::CHROME_MAXIMIZE,
+        CaptionButtonAction::Restore => SegoeGlyph::CHROME_RESTORE,
+        CaptionButtonAction::Close => SegoeGlyph::CHROME_CLOSE,
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn render_caption_button(
     button_id: ElementId,
@@ -208,10 +220,13 @@ fn render_caption_button(
     cx: &mut App,
 ) -> impl IntoElement {
     let theme = current_winui_theme(window, cx);
+    let direction = theme.layout.direction;
     let is_hc = theme.mode() == ThemeMode::HighContrast;
-    let focus_visual = FocusVisual::from_theme(&theme);
     let focus_visible =
         !disabled && focus_handle.is_focused(window) && window.last_input_was_keyboard();
+
+    let pointer_state = PointerState::use_state(&button_id, window, cx);
+    let (hovered, pressed) = PointerState::snapshot(&pointer_state, disabled, cx);
 
     let rest_fg = if disabled {
         resolve_color_role(ColorRole::TextFillDisabled, &theme)
@@ -247,6 +262,20 @@ fn render_caption_button(
         )
     };
 
+    let (bg, fg) = animated_bg_fg(
+        &button_id,
+        (transparent_black(), rest_fg),
+        (hover_bg, hover_fg),
+        (active_bg, hover_fg),
+        (transparent_black(), rest_fg),
+        hovered,
+        pressed,
+        disabled,
+        &theme,
+        window,
+        cx,
+    );
+
     let invoke: InvokeCallback = Rc::new(move |window, cx| {
         if disabled {
             return;
@@ -274,11 +303,8 @@ fn render_caption_button(
     let invoke_a11y = invoke.clone();
     let invoke_key = invoke;
 
-    let group_name: SharedString = format!("winui-caption-btn-{button_id}").into();
-
     let mut button = div()
         .id(button_id)
-        .group(group_name.clone())
         .test_support()
         .relative()
         .role(Role::Button)
@@ -289,8 +315,8 @@ fn render_caption_button(
         .flex()
         .items_center()
         .justify_center()
-        .bg(transparent_black())
-        .text_color(rest_fg);
+        .bg(bg)
+        .text_color(fg);
 
     if let Some(id) = a11y_id {
         button = button.accessibility_id(id);
@@ -303,11 +329,8 @@ fn render_caption_button(
     }
 
     if !disabled {
-        button = button
+        button = attach_pointer_tracking(button, pointer_state, false)
             .track_focus(&focus_handle)
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover_bg).text_color(hover_fg))
-            .active(move |s| s.bg(active_bg).text_color(hover_fg))
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 invoke_click(window, cx);
@@ -325,28 +348,17 @@ fn render_caption_button(
             });
     }
 
-    button = button.child(
-        svg()
-            .data(icon.svg_bytes(false))
-            .size(px(10.0))
-            .flex_shrink_0()
-            .text_color(rest_fg)
-            .when(!disabled, |s| {
-                s.group_hover(group_name, move |s| s.text_color(hover_fg))
-            }),
-    );
+    button = button.child(render_chrome_glyph(
+        caption_glyph_for(action),
+        icon,
+        px(10.0),
+        fg,
+        direction,
+        cx,
+    ));
 
-    if focus_visible {
-        button = button.child(
-            canvas(
-                move |bounds, _window, _cx| bounds,
-                move |bounds, _, window, _cx| {
-                    focus_visual.paint(bounds, Corners::all(px(2.0)), window);
-                },
-            )
-            .absolute()
-            .inset_0(),
-        );
+    if let Some(overlay) = focus_visual_overlay(focus_visible, px(2.0), &theme) {
+        button = button.child(overlay);
     }
 
     button.a11y_disabled(disabled)

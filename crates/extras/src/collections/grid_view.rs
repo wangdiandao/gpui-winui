@@ -23,8 +23,8 @@ use crate::{
         list_view::{ListSelectionMode, compute_next_selection},
     },
     support::{
-        apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused,
-        is_primary_shortcut_modifier, row_for_direction,
+        PointerState, animated_hsla, apply_a11y, attach_pointer_tracking, focus_visual_overlay,
+        is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier, row_for_direction,
     },
 };
 
@@ -189,6 +189,21 @@ fn render_grid_tile(
     };
 
     let tile_id = ElementId::Name(format!("{}-tile-{}", ctx.grid_id, item.id).into());
+    let tile_pointer = PointerState::use_state(&tile_id, window, cx);
+    let (hovered, pressed) = PointerState::snapshot(&tile_pointer, disabled, cx);
+    let tile_bg = animated_hsla(
+        &tile_id,
+        card_bg,
+        card_hover,
+        card_active,
+        card_disabled,
+        hovered,
+        pressed,
+        disabled,
+        &ctx.theme,
+        window,
+        cx,
+    );
     let a11y_label = item
         .accessibility_label
         .unwrap_or_else(|| item.title.clone());
@@ -214,7 +229,7 @@ fn render_grid_tile(
     .min_h(ctx.tile_min_height)
     .p(px(if ctx.is_compact { 10.0 } else { 12.0 }))
     .rounded(radius)
-    .bg(if disabled { card_disabled } else { card_bg })
+    .bg(tile_bg)
     .border(if selected { px(2.0) } else { px(1.0) })
     .border_color(if selected { accent } else { card_border })
     .flex()
@@ -263,11 +278,8 @@ fn render_grid_tile(
         let enabled_flags = ctx.enabled_flags.clone();
         let columns = ctx.columns;
 
-        tile = tile
+        tile = attach_pointer_tracking(tile, tile_pointer, false)
             .track_focus(&focus_handle)
-            .cursor_pointer()
-            .hover(move |s| s.bg(card_hover))
-            .active(move |s| s.bg(card_active))
             .on_click(move |event, window, cx| {
                 if matches!(event, gpui::ClickEvent::Keyboard(_)) {
                     return;
