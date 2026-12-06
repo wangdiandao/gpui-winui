@@ -461,6 +461,14 @@ fn elevation_tiers_shadows_and_directional_borders() {
     assert!(flat.flattened);
     let (t, b) = flat.resolve(&ColorScheme::light());
     assert_eq!(t, b);
+    assert_eq!(t, ColorScheme::light().color(ColorRole::ControlStrokeDefault));
+
+    // Dark ControlElevationBorder flattens to ControlStrokeDefault (not ControlStrokeSecondary).
+    let flat_dark = ctrl_dark.flattened();
+    assert!(flat_dark.flattened);
+    let (dt, db) = flat_dark.resolve(&ColorScheme::dark());
+    assert_eq!(dt, db);
+    assert_eq!(dt, ColorScheme::dark().color(ColorRole::ControlStrokeDefault));
 
     let focused_text = ElevationBorderRole::TextControlFocused.spec(ThemeMode::Light);
     assert_eq!(focused_text.bottom, ColorRole::AccentFillDefault);
@@ -667,13 +675,52 @@ fn serde_roundtrip_theme_and_strings() {
 
 #[test]
 fn extended_winui3_color_roles_match_upstream_xaml() {
-    assert_eq!(ColorRole::ALL.len(), 96);
+    assert_eq!(ColorRole::ALL.len(), 104);
 
     let light = ColorScheme::light();
     let dark = ColorScheme::dark();
     let hc = ColorScheme::high_contrast();
 
     let expected = [
+        (
+            ColorRole::ControlStrokeOnAccentSecondary,
+            0x6600_0000,
+            0x2300_0000,
+        ),
+        (
+            ColorRole::ControlStrongStrokeDefault,
+            0x7200_0000,
+            0x8BFF_FFFF,
+        ),
+        (ColorRole::SystemFillAttention, 0xFF00_78D4, 0xFF4C_C2FF),
+        (ColorRole::ControlSolidFillDefault, 0xFFFF_FFFF, 0xFF45_4545),
+        (ColorRole::ControlFillQuarternary, 0xC2F3_F3F3, 0x0FFF_FFFF),
+        (
+            ColorRole::CardBackgroundFillTertiary,
+            0xFFFF_FFFF,
+            0x12FF_FFFF,
+        ),
+        (ColorRole::SurfaceStrokeInverse, 0x15FF_FFFF, 0x0F00_0000),
+        (
+            ColorRole::LayerOnThinAcrylicFillDefault,
+            0x40FF_FFFF,
+            0x09FF_FFFF,
+        ),
+        (
+            ColorRole::LayerOnAccentAcrylicFillDefault,
+            0x40FF_FFFF,
+            0x09FF_FFFF,
+        ),
+        (
+            ColorRole::CardBackgroundFillOnThinAcrylicDefault,
+            0xE6F6_F6F6,
+            0xA600_0000,
+        ),
+        (
+            ColorRole::CardBackgroundFillOnThinAcrylicSecondary,
+            0xFFF9_F9F9,
+            0x8600_0000,
+        ),
         (
             ColorRole::ControlOnImageFillDefault,
             0xC9FF_FFFF,

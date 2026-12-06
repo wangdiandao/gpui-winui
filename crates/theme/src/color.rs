@@ -547,6 +547,8 @@ impl ColorRole {
             ControlFillDefault
             | ControlFillSecondary
             | ControlFillTertiary
+            | ControlFillQuarternary
+            | ControlSolidFillDefault
             | ControlFillInputActive
             | ControlOnImageFillDefault
             | ControlOnImageFillSecondary
@@ -564,6 +566,8 @@ impl ColorRole {
             | LayerFillDefault
             | LayerFillAlt
             | LayerOnAcrylicFillDefault
+            | LayerOnThinAcrylicFillDefault
+            | LayerOnAccentAcrylicFillDefault
             | LayerOnMicaBaseAltFillDefault
             | LayerOnMicaBaseAltFillSecondary
             | LayerOnMicaBaseAltFillTertiary
@@ -571,6 +575,9 @@ impl ColorRole {
             | CardBackgroundFillDefault
             | CardBackgroundFillDefaultSolid
             | CardBackgroundFillSecondary
+            | CardBackgroundFillTertiary
+            | CardBackgroundFillOnThinAcrylicDefault
+            | CardBackgroundFillOnThinAcrylicSecondary
             | AcrylicBackgroundFillBase
             | AcrylicBackgroundFillDefault
             | AcrylicBackgroundFillBaseFallback
@@ -722,6 +729,8 @@ impl ColorScheme {
             (ControlFillDefault, bf),
             (ControlFillSecondary, hi),
             (ControlFillTertiary, hi),
+            (ControlFillQuarternary, bf),
+            (ControlSolidFillDefault, bf),
             (ControlFillInputActive, w),
             (ControlFillDisabled, bf),
             (ControlFillTransparent, Argb::TRANSPARENT),
@@ -755,6 +764,8 @@ impl ColorScheme {
             (LayerFillDefault, w),
             (LayerFillAlt, w),
             (LayerOnAcrylicFillDefault, w),
+            (LayerOnThinAcrylicFillDefault, w),
+            (LayerOnAccentAcrylicFillDefault, w),
             (LayerOnMicaBaseAltFillDefault, w),
             (LayerOnMicaBaseAltFillSecondary, w),
             (LayerOnMicaBaseAltFillTertiary, w),
@@ -762,6 +773,9 @@ impl ColorScheme {
             (CardBackgroundFillDefault, w),
             (CardBackgroundFillDefaultSolid, w),
             (CardBackgroundFillSecondary, w),
+            (CardBackgroundFillTertiary, w),
+            (CardBackgroundFillOnThinAcrylicDefault, w),
+            (CardBackgroundFillOnThinAcrylicSecondary, w),
             (AcrylicBackgroundFillBase, w),
             (AcrylicBackgroundFillDefault, w),
             (AcrylicBackgroundFillBaseFallback, w),
@@ -784,6 +798,7 @@ impl ColorScheme {
             (ControlStrongStrokeDisabled, gt),
             (SurfaceStrokeDefault, wt),
             (SurfaceStrokeFlyout, wt),
+            (SurfaceStrokeInverse, wt),
             (CardStrokeDefault, wt),
             (CardStrokeDefaultSolid, wt),
             (DividerStrokeDefault, wt),
@@ -820,7 +835,7 @@ impl ColorScheme {
                 self.set_color(AccentTextFillPrimary, accent.dark2);
                 self.set_color(AccentTextFillSecondary, accent.dark3);
                 self.set_color(AccentTextFillTertiary, accent.dark1);
-                self.set_color(SystemFillAttention, accent.dark1);
+                self.set_color(SystemFillAttention, accent.base);
             }
             ThemeMode::Dark => {
                 self.set_color(AccentFillDefault, accent.light2);
