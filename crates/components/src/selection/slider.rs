@@ -325,14 +325,7 @@ impl RenderOnce for Slider {
                 press_t,
             )
         };
-        let thumb_outer_bg = resolve_color_role(
-            if self.disabled {
-                ColorRole::ControlFillDisabled
-            } else {
-                ColorRole::SolidBackgroundFillQuarternary
-            },
-            &theme,
-        );
+        let thumb_outer_bg = resolve_color_role(ColorRole::ControlSolidFillDefault, &theme);
         let thumb_circle_border = if self.disabled {
             ElevationBorder::resolve(ElevationBorderRole::Circle, &theme, true)
         } else {
@@ -373,8 +366,28 @@ impl RenderOnce for Slider {
             Vec::new()
         };
 
-        let tick_color = resolve_color_role(ColorRole::ControlStrongFillDefault, &theme);
-        let make_ticks = |horizontal: bool| -> gpui::Div {
+        let tick_color = resolve_color_role(
+            if self.disabled {
+                ColorRole::ControlStrongFillDisabled
+            } else {
+                ColorRole::ControlStrongFillDefault
+            },
+            &theme,
+        );
+        let inline_tick_color = resolve_color_role(
+            if self.disabled {
+                ColorRole::ControlStrongFillDisabled
+            } else {
+                ColorRole::ControlFillInputActive
+            },
+            &theme,
+        );
+        let make_ticks = |horizontal: bool, inline: bool| -> gpui::Div {
+            let color = if inline {
+                inline_tick_color
+            } else {
+                tick_color
+            };
             let mut bar = div().relative();
             if horizontal {
                 bar = bar.w_full().h(px(4.0));
@@ -390,7 +403,7 @@ impl RenderOnce for Slider {
                         .left(relative(frac))
                         .w(px(1.0))
                         .h(px(4.0))
-                        .bg(tick_color)
+                        .bg(color)
                 } else {
                     div()
                         .absolute()
@@ -398,7 +411,7 @@ impl RenderOnce for Slider {
                         .bottom(relative(frac))
                         .h(px(1.0))
                         .w(px(4.0))
-                        .bg(tick_color)
+                        .bg(color)
                 };
                 bar = bar.child(tick);
             }
@@ -525,7 +538,8 @@ impl RenderOnce for Slider {
                     .child(active_bar)
                     .child(thumb);
                 if self.tick_placement == TickPlacement::Inline && !tick_positions.is_empty() {
-                    indicator = indicator.child(div().absolute().inset_0().child(make_ticks(true)));
+                    indicator =
+                        indicator.child(div().absolute().inset_0().child(make_ticks(true, true)));
                 }
 
                 let mut stack = div()
@@ -533,13 +547,13 @@ impl RenderOnce for Slider {
                     .flex_col()
                     .justify_center()
                     .w_full()
-                    .gap(px(3.0));
+                    .gap(px(4.0));
                 if matches!(
                     self.tick_placement,
                     TickPlacement::TopLeft | TickPlacement::Outside
                 ) && !tick_positions.is_empty()
                 {
-                    stack = stack.child(make_ticks(true));
+                    stack = stack.child(make_ticks(true, false));
                 }
                 stack = stack.child(
                     div()
@@ -554,7 +568,7 @@ impl RenderOnce for Slider {
                     TickPlacement::BottomRight | TickPlacement::Outside
                 ) && !tick_positions.is_empty()
                 {
-                    stack = stack.child(make_ticks(true));
+                    stack = stack.child(make_ticks(true, false));
                 }
 
                 SliderTrack::new(&self.state)
@@ -587,7 +601,7 @@ impl RenderOnce for Slider {
                     .child(thumb);
                 if self.tick_placement == TickPlacement::Inline && !tick_positions.is_empty() {
                     indicator =
-                        indicator.child(div().absolute().inset_0().child(make_ticks(false)));
+                        indicator.child(div().absolute().inset_0().child(make_ticks(false, true)));
                 }
 
                 let mut row = div().flex().flex_row().items_center().h_full().gap(px(4.0));
@@ -596,7 +610,7 @@ impl RenderOnce for Slider {
                     TickPlacement::TopLeft | TickPlacement::Outside
                 ) && !tick_positions.is_empty()
                 {
-                    row = row.child(make_ticks(false));
+                    row = row.child(make_ticks(false, false));
                 }
                 row = row.child(
                     div()
@@ -611,7 +625,7 @@ impl RenderOnce for Slider {
                     TickPlacement::BottomRight | TickPlacement::Outside
                 ) && !tick_positions.is_empty()
                 {
-                    row = row.child(make_ticks(false));
+                    row = row.child(make_ticks(false, false));
                 }
 
                 SliderTrack::new(&self.state)

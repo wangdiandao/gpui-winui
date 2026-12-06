@@ -204,7 +204,7 @@ impl RenderOnce for CheckBox {
             if is_active {
                 (
                     resolve_color_role(ColorRole::AccentFillDisabled, &theme),
-                    resolve_color_role(ColorRole::AccentFillDisabled, &theme),
+                    resolve_color_role(ColorRole::ControlStrongStrokeDisabled, &theme),
                     resolve_color_role(ColorRole::TextOnAccentFillDisabled, &theme),
                 )
             } else {

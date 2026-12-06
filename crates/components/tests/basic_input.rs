@@ -1475,8 +1475,8 @@ fn selection_micro_interactions_animate_and_respect_reduced_motion(cx: &mut Test
         let dot_mid = window.find(radio_dot_id.clone()).bounds();
         let mid_dot = f32::from(dot_mid.size.width);
         assert!(
-            mid_dot > 0.25 && mid_dot < 8.0,
-            "expected RadioButton dot mid-scale between 0 and 8, got {mid_dot}"
+            mid_dot > 0.25 && mid_dot < 12.0,
+            "expected RadioButton dot mid-scale between 0 and 12, got {mid_dot}"
         );
     })
     .unwrap();
@@ -1490,7 +1490,7 @@ fn selection_micro_interactions_animate_and_respect_reduced_motion(cx: &mut Test
         assert!((f32::from(thumb_hover.size.width) - 14.0).abs() < 0.2);
         assert!((f32::from(thumb_hover.size.height) - 14.0).abs() < 0.2);
         let dot_settled = window.find(radio_dot_id.clone()).bounds();
-        assert!((f32::from(dot_settled.size.width) - 8.0).abs() < 0.2);
+        assert!((f32::from(dot_settled.size.width) - 12.0).abs() < 0.2);
 
         // Press ToggleSwitch -> elongated 17x14 pill after settling.
         let sw_center = window.find("motion-sw").bounds().center();

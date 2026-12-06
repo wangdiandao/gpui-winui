@@ -579,7 +579,7 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
         primary_colors.border
     };
     let divider_color = lerp_hsla(
-        resolve_color_role(ColorRole::DividerStrokeDefault, &theme),
+        resolve_color_role(ColorRole::ControlStrokeDefault, &theme),
         resolve_color_role(ColorRole::ControlStrokeOnAccentDefault, &theme),
         checked_t,
     );
