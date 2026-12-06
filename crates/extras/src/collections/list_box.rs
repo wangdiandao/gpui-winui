@@ -23,9 +23,9 @@ use crate::{
         list_view::{ListSelectionMode, compute_next_selection},
     },
     support::{
-        accent_selection_pill, apply_a11y, focus_visual_overlay, is_activation_key,
-        is_keyboard_focused, is_primary_shortcut_modifier, row_for_direction,
-        subtle_selected_border,
+        PointerState, accent_selection_pill, animated_hsla, apply_a11y, attach_pointer_tracking,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier,
+        row_for_direction, subtle_selected_border,
     },
 };
 
@@ -135,7 +135,7 @@ fn render_list_box_row(
     ctx: &ListBoxRenderContext,
     ix: usize,
     window: &mut Window,
-    _cx: &mut App,
+    cx: &mut App,
 ) -> AnyElement {
     let item = &ctx.items[ix];
     let disabled = ctx.list_disabled || item.disabled;
@@ -161,6 +161,11 @@ fn render_list_box_row(
     };
 
     let row_el_id = ElementId::Name(format!("{}-item-{}", ctx.list_id, item.id).into());
+    let row_pointer = PointerState::use_state(&row_el_id, window, cx);
+    let (hovered, pressed) = PointerState::snapshot(&row_pointer, disabled, cx);
+    let animated_bg = animated_hsla(
+        &row_el_id, bg, hover_bg, active_bg, bg, hovered, pressed, disabled, &ctx.theme, window, cx,
+    );
     let a11y_label = item
         .accessibility_label
         .clone()
@@ -182,7 +187,7 @@ fn render_list_box_row(
     .px(px(8.0))
     .py(px(4.0))
     .rounded(radius)
-    .bg(bg)
+    .bg(animated_bg)
     .border_1()
     .border_color(subtle_selected_border(selected, &ctx.theme))
     .items_center()
@@ -225,11 +230,8 @@ fn render_list_box_row(
         let focus_handles = ctx.focus_handles.clone();
         let enabled_flags = ctx.enabled_flags.clone();
 
-        row = row
+        row = attach_pointer_tracking(row, row_pointer, false)
             .track_focus(&focus_handle)
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover_bg))
-            .active(move |s| s.bg(active_bg))
             .on_click(move |event, window, cx| {
                 if matches!(event, gpui::ClickEvent::Keyboard(_)) {
                     return;

@@ -160,7 +160,8 @@ impl RenderOnce for ScrollBar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
         let reduced_motion = cx.reduce_motion() || theme.motion.reduced_motion;
-        let thumb_rest = resolve_color_role(ColorRole::ControlStrongFillDefault, &theme);
+        let thumb_rest =
+            resolve_color_role(ColorRole::ControlStrongFillDefault, &theme).opacity(0.45);
         let thumb_hover = resolve_color_role(ColorRole::TextFillSecondary, &theme);
         let thumb_active = resolve_color_role(ColorRole::TextFillPrimary, &theme);
         let track_hover_bg =
@@ -245,9 +246,12 @@ impl RenderOnce for ScrollBar {
         if let Some(id) = self.id {
             bar = bar.id(id);
         }
-        if let Some(mode) = self.mode {
-            bar = bar.mode(mode);
-        }
+        let effective_mode = if is_expanded {
+            ScrollbarMode::Always
+        } else {
+            self.mode.unwrap_or(ScrollbarMode::Scrolling)
+        };
+        bar = bar.mode(effective_mode);
 
         // Non-occluding pointer observer over the 12 epx edge strip driving the smooth 167 ms
         // WinUI 3 hover-expand transition (2 epx indicator -> 12 epx interactive track).

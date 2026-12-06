@@ -8,8 +8,12 @@ use gpui::{
 use gpui_base::{StyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
     A11yDisabledExt as _, ColorRole, CornerRadiusRole, ElevationBorder, ElevationBorderRole,
-    ElevationLevel, FocusVisual, MaterialSurface, current_winui_theme, elevation_shadows,
-    resolve_color_role, resolve_corners,
+    ElevationLevel, FocusVisual, MaterialSurface, MotionSpec, animate, current_winui_theme,
+    elevation_shadows, resolve_color_role, resolve_corners,
+};
+
+use crate::chrome::{
+    PointerState, attach_pointer_tracking, faster_motion_spec, lerp_elevation_border, lerp_hsla,
 };
 
 type CardClickHandler = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -222,23 +226,61 @@ impl RenderOnce for Card {
             && is_clickable
             && focus_handle.is_focused(window)
             && window.last_input_was_keyboard();
+        let pointer_state = PointerState::use_state(&id, window, cx);
+        let (hovered, pressed) =
+            PointerState::snapshot(&pointer_state, self.disabled || !is_clickable, cx);
+        let motion_spec = if self.disabled || !is_clickable {
+            MotionSpec::Instant
+        } else {
+            faster_motion_spec(&theme)
+        };
+        let hover_t = animate(
+            ElementId::NamedChild(id.clone().into(), "hover-mix".into()),
+            if is_clickable && !self.disabled && (hovered || pressed) {
+                1.0
+            } else {
+                0.0
+            },
+            motion_spec,
+            window,
+            cx,
+        );
+        let press_t = animate(
+            ElementId::NamedChild(id.clone().into(), "press-mix".into()),
+            if is_clickable && !self.disabled && pressed {
+                1.0
+            } else {
+                0.0
+            },
+            motion_spec,
+            window,
+            cx,
+        );
         let hover_bg = resolve_color_role(ColorRole::CardBackgroundFillSecondary, &theme);
         let active_bg = resolve_color_role(ColorRole::ControlFillTertiary, &theme);
-        let elev_border =
+        let animated_bg = if is_clickable && !self.disabled {
+            lerp_hsla(lerp_hsla(bg, hover_bg, hover_t), active_bg, press_t)
+        } else {
+            bg
+        };
+        let rest_elev_border =
             ElevationBorder::resolve(ElevationBorderRole::Control, &theme, self.disabled);
+        let pressed_elev_border =
+            ElevationBorder::resolve(ElevationBorderRole::Control, &theme, true);
+        let elev_border = lerp_elevation_border(rest_elev_border, pressed_elev_border, press_t);
         let focus_visual = FocusVisual::from_theme(&theme);
 
         let mut el = div()
             .id(id)
             .test_support()
             .relative()
-            .bg(bg)
+            .bg(animated_bg)
             .text_color(fg)
             .rounded(radius);
 
         if is_selected {
             el = el.border_2().border_color(stroke);
-        } else {
+        } else if !is_clickable {
             el = el.border_1().border_color(stroke);
         }
 
@@ -274,10 +316,7 @@ impl RenderOnce for Card {
         {
             let on_key = on_click.clone();
             let on_a11y = on_click.clone();
-            el = el
-                .cursor_pointer()
-                .hover(move |s| s.bg(hover_bg))
-                .active(move |s| s.bg(active_bg))
+            el = attach_pointer_tracking(el, pointer_state, false)
                 .on_click(move |_, window, cx| {
                     on_click(window, cx);
                 })

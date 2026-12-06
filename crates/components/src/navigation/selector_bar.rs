@@ -1,20 +1,23 @@
 use std::{collections::HashMap, rc::Rc};
 
 use gpui::{
-    AccessibleAction, App, Axis, BorderStyle, Bounds, Corners, Edges, ElementId,
-    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, canvas, div, point, px, quad, size,
-    transparent_black,
+    AccessibleAction, App, Axis, BorderStyle, Bounds, Corners, Edges, ElementId, IntoElement,
+    ParentElement as _, Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled,
+    Window, canvas, div, point, px, quad, size, transparent_black,
 };
 use gpui_base::{LogicalStyledExt as _, Tab, Tabs};
 use gpui_winui_foundation::{
     ColorRole, CornerRadiusRole, Density, Direction, EasingCurve, FocusVisual, MaterialSurface,
-    MotionDuration, RetargetTransition, ThemeMode, TypeRole, current_winui_theme,
-    resolve_color_role, text_style,
+    MotionDuration, MotionSpec, RetargetTransition, ThemeMode, TypeRole, animate,
+    current_winui_theme, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
-use crate::display::Icon;
+use crate::{
+    chrome::{PointerState, attach_pointer_tracking, faster_motion_spec, lerp_hsla},
+    display::Icon,
+    overlays::focus_visual_overlay,
+};
 
 type SelectorSelectCallback = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
@@ -206,15 +209,57 @@ impl RenderOnce for SelectorBar {
             let pill_state_item = pill_state.clone();
             let key_bounds = key.clone();
 
+            let tab_id: ElementId =
+                (ElementId::from((self.id.clone(), "item")), key.clone()).into();
+            let tab_focus = window
+                .use_keyed_state(tab_id.clone(), cx, |_, cx| {
+                    cx.focus_handle().tab_stop(false)
+                })
+                .read(cx)
+                .clone();
+            let pointer_state = PointerState::use_state(&tab_id, window, cx);
+            let (hovered, pressed) = PointerState::snapshot(&pointer_state, disabled, cx);
+            let motion_spec = if disabled {
+                MotionSpec::Instant
+            } else {
+                faster_motion_spec(&theme)
+            };
+            let hover_t = animate(
+                ElementId::NamedChild(tab_id.clone().into(), "hover-mix".into()),
+                if !disabled && (hovered || pressed) {
+                    1.0
+                } else {
+                    0.0
+                },
+                motion_spec,
+                window,
+                cx,
+            );
+            let press_t = animate(
+                ElementId::NamedChild(tab_id.clone().into(), "press-mix".into()),
+                if !disabled && pressed { 1.0 } else { 0.0 },
+                motion_spec,
+                window,
+                cx,
+            );
+            let tab_bg = if disabled {
+                transparent_black()
+            } else {
+                lerp_hsla(
+                    lerp_hsla(transparent_black(), hover_bg, hover_t),
+                    pressed_bg,
+                    press_t,
+                )
+            };
             let text_color = if disabled {
                 disabled_fg
             } else if is_selected {
                 fg
             } else {
-                secondary_fg
+                lerp_hsla(secondary_fg, fg, hover_t)
             };
 
-            let mut tab = Tab::new((ElementId::from((self.id.clone(), "item")), key.clone()))
+            let mut tab = Tab::new(tab_id)
                 .selected(is_selected)
                 .disabled(disabled)
                 .accessibility_label(a11y_label)
@@ -223,11 +268,11 @@ impl RenderOnce for SelectorBar {
                 .h(item_height)
                 .px(px(12.0))
                 .rounded(control_radius)
+                .bg(tab_bg)
                 .text_color(text_color)
                 .flex()
                 .items_center()
-                .gap(px(8.0))
-                .focus_visible(move |s| s.border_2().border_color(focus_visual.outer));
+                .gap(px(8.0));
 
             if is_rtl {
                 tab = tab.flex_row_reverse();
@@ -240,10 +285,7 @@ impl RenderOnce for SelectorBar {
                 tab = tab.border_1().border_color(border);
             }
             if !disabled {
-                tab = tab
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover_bg).text_color(fg))
-                    .active(move |s| s.bg(pressed_bg));
+                tab = attach_pointer_tracking(tab, pointer_state, false);
             }
             if let Some(a11y_id) = item.accessibility_id {
                 tab = tab.accessibility_id(a11y_id);
@@ -296,7 +338,13 @@ impl RenderOnce for SelectorBar {
                     )
                     .absolute()
                     .inset_0(),
-                );
+                )
+                .child(focus_visual_overlay(
+                    tab_focus,
+                    Corners::all(control_radius),
+                    focus_visual,
+                    disabled,
+                ));
 
             tabs = tabs.child(tab);
         }

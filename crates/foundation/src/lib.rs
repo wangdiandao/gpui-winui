@@ -57,9 +57,9 @@ pub use strings::{set_winui_strings, winui_strings};
 pub use surface::{
     Backdrop, ControlBorder, ControlColors, ControlElevations, ElevationBorder,
     FOCUS_STROKE_INNER_WIDTH, FOCUS_STROKE_OUTER_OFFSET, FOCUS_STROKE_OUTER_WIDTH, FocusVisual,
-    MaterialSurface, ResolvedBackdrop, argb_to_hsla, elevation_shadow_pair, elevation_shadows,
-    hsla_to_argb, resolve_color_role, resolve_color_spec, resolve_corners, resolve_edges,
-    scrim_color,
+    FocusVisualLayers, MaterialSurface, ResolvedBackdrop, argb_to_hsla, elevation_shadow_pair,
+    elevation_shadows, hsla_to_argb, resolve_color_role, resolve_color_spec, resolve_corners,
+    resolve_edges, scrim_color,
 };
 pub use theme_scope::{ThemeScope, current_base_theme, current_winui_strings, current_winui_theme};
 pub use transitions::{
@@ -75,7 +75,8 @@ pub use transitions::{
 #[doc(hidden)]
 pub use typography::font_cache_revision;
 pub use typography::{
-    ShapedText, font_for_role, font_for_style, mono_font_for_role, mono_font_for_style,
-    mono_text_style, optical_font_family, shape_text, text_style, wrapped_text,
+    ShapedText, font_for_role, font_for_style, has_segoe_fluent_icons, is_font_installed,
+    mono_font_for_role, mono_font_for_style, mono_text_style, optical_font_family, shape_text,
+    system_icon_font_family, text_style, wrapped_text,
 };
 pub use web_time::Instant;

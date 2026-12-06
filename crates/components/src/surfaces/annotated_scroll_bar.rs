@@ -1,11 +1,11 @@
 use std::rc::Rc;
 
 use gpui::{
-    AccessibleAction, App, Bounds, Corners, CursorStyle, ElementId, FocusHandle,
-    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, RenderOnce, Role, ScrollHandle,
-    SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Window, canvas, div,
-    point, px, relative,
+    AccessibleAction, App, Bounds, Corners, ElementId, FocusHandle, InteractiveElement as _,
+    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ParentElement as _, Pixels, RenderOnce, Role, ScrollHandle, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, canvas, div, point, px,
+    relative,
 };
 use gpui_base::{StyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
@@ -388,7 +388,6 @@ impl RenderOnce for AnnotatedScrollBar {
                 .aria_label(item_label.clone())
                 .accessibility_id(btn_a11y_id)
                 .track_focus(&btn_focus.tab_stop(true))
-                .cursor(CursorStyle::PointingHand)
                 .rounded(control_radius)
                 .px(px(4.0))
                 .py(px(2.0))
@@ -584,7 +583,6 @@ impl RenderOnce for AnnotatedScrollBar {
             .h_full()
             .rounded(control_radius)
             .bg(rail_bg)
-            .cursor(CursorStyle::PointingHand)
             .role(Role::ScrollBar)
             .aria_numeric_value(f64::from(current_offset))
             .aria_min_numeric_value(0.0)

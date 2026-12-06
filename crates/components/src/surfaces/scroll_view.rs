@@ -414,7 +414,7 @@ impl ParentElement for ScrollView {
 
 fn scrollbar_mode_for(visibility: ScrollingScrollBarVisibility) -> Option<ScrollbarMode> {
     match visibility {
-        ScrollingScrollBarVisibility::Auto => Some(ScrollbarMode::Hover),
+        ScrollingScrollBarVisibility::Auto => Some(ScrollbarMode::Scrolling),
         ScrollingScrollBarVisibility::Visible => Some(ScrollbarMode::Always),
         ScrollingScrollBarVisibility::Hidden => None,
     }

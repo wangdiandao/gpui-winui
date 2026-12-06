@@ -23,7 +23,15 @@ use gpui_winui_icons::IconName;
 
 #[cfg(feature = "feedback")]
 use crate::feedback::ToolTip;
-use crate::{display::Icon, overlays::focus_visual_overlay, popup_scope::NavSearchFocusScope};
+use crate::{
+    chrome::{
+        PointerState, animated_control_colors, attach_pointer_tracking, faster_motion_spec,
+        lerp_hsla,
+    },
+    display::Icon,
+    overlays::focus_visual_overlay,
+    popup_scope::NavSearchFocusScope,
+};
 
 type NavSelectCallback = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type NavVoidCallback = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -688,11 +696,44 @@ fn render_nav_item(
         px((depth as f32) * 20.0)
     };
 
+    let item_id: ElementId = (
+        ElementId::from((ctx.root_id.clone(), "nav-item")),
+        key.clone(),
+    )
+        .into();
+    let pointer_state = PointerState::use_state(&item_id, window, cx);
+    let (hovered, pressed) = PointerState::snapshot(&pointer_state, disabled, cx);
+    let motion_spec = if disabled {
+        MotionSpec::Instant
+    } else {
+        faster_motion_spec(theme)
+    };
+    let hover_t = animate(
+        ElementId::NamedChild(item_id.clone().into(), "hover-mix".into()),
+        if !disabled && (hovered || pressed) {
+            1.0
+        } else {
+            0.0
+        },
+        motion_spec,
+        window,
+        cx,
+    );
+    let press_t = animate(
+        ElementId::NamedChild(item_id.clone().into(), "press-mix".into()),
+        if !disabled && pressed { 1.0 } else { 0.0 },
+        motion_spec,
+        window,
+        cx,
+    );
+    let animated_bg = if disabled {
+        bg
+    } else {
+        lerp_hsla(lerp_hsla(bg, hover_bg, hover_t), pressed_bg, press_t)
+    };
+
     let mut row = div()
-        .id((
-            ElementId::from((ctx.root_id.clone(), "nav-item")),
-            key.clone(),
-        ))
+        .id(item_id)
         .test_support()
         .relative()
         .role(Role::Tab)
@@ -701,7 +742,7 @@ fn render_nav_item(
         .track_focus(&focus_handle)
         .h(row_height)
         .rounded(control_radius)
-        .bg(bg)
+        .bg(animated_bg)
         .text_color(fg)
         .flex()
         .items_center()
@@ -712,7 +753,7 @@ fn render_nav_item(
     } else if ctx.is_compact_rail {
         row = row.w_full().justify_center().px(px(4.0));
     } else {
-        row = row.w_full().ps(px(8.0) + indent, cx).pe(px(8.0), cx);
+        row = row.w_full().ps(px(12.0) + indent, cx).pe(px(8.0), cx);
     }
 
     if is_rtl {
@@ -734,10 +775,7 @@ fn render_nav_item(
     let is_top = ctx.is_top;
     let is_compact_rail = ctx.is_compact_rail;
     if !disabled {
-        row = row
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover_bg))
-            .active(move |s| s.bg(pressed_bg))
+        row = attach_pointer_tracking(row, pointer_state, false)
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 activate_click(window, cx);
@@ -969,9 +1007,25 @@ fn nav_chrome_icon_button(
         .use_keyed_state((id.clone(), "focus"), cx, |_, cx| cx.focus_handle())
         .read(cx)
         .clone();
-    let rest = ControlColors::subtle(theme, false, false, disabled);
-    let hover = ControlColors::subtle(theme, true, false, disabled);
-    let pressed = ControlColors::subtle(theme, false, true, disabled);
+    let pointer_state = PointerState::use_state(&id, window, cx);
+    let (hovered, pressed) = PointerState::snapshot(&pointer_state, disabled, cx);
+    let rest = ControlColors::subtle(theme, false, false, false);
+    let hover = ControlColors::subtle(theme, true, false, false);
+    let press = ControlColors::subtle(theme, false, true, false);
+    let disabled_colors = ControlColors::subtle(theme, false, false, true);
+    let colors = animated_control_colors(
+        &id,
+        rest,
+        hover,
+        press,
+        disabled_colors,
+        hovered,
+        pressed,
+        disabled,
+        theme,
+        window,
+        cx,
+    );
     let height = px(if theme.layout.density == Density::Compact {
         28.0
     } else {
@@ -994,23 +1048,21 @@ fn nav_chrome_icon_button(
         .w(width)
         .h(height)
         .rounded(control_radius)
-        .bg(rest.background)
-        .text_color(rest.foreground)
+        .bg(colors.background)
+        .text_color(colors.foreground)
         .when(!disabled, |this| {
-            this.cursor_pointer()
-                .hover(move |s| s.bg(hover.background))
-                .active(move |s| s.bg(pressed.background))
-                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                    on_click_a11y(window, cx);
-                    window.refresh();
-                })
+            this.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                on_click_a11y(window, cx);
+                window.refresh();
+            })
         })
         .on_click(move |_, window, cx| {
             cx.stop_propagation();
             on_click_mouse(window, cx);
         })
-        .child(Icon::new(icon).size(px(16.0)).color(rest.foreground))
+        .child(Icon::new(icon).size(px(16.0)).color(colors.foreground))
         .child(focus_visual_overlay(focus, corners, focus_visual, disabled));
+    btn = attach_pointer_tracking(btn, pointer_state, disabled);
 
     if let Some(a11y_id) = a11y_id {
         btn = btn.accessibility_id(a11y_id);
@@ -1047,7 +1099,6 @@ impl RenderOnce for NavigationView {
         let overlay_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Overlay);
 
         let divider = resolve_color_role(ColorRole::DividerStrokeDefault, &theme);
-        let pane_bg = resolve_color_role(ColorRole::SolidBackgroundFillBase, &theme);
         let layer_bg = resolve_color_role(ColorRole::LayerFillDefault, &theme);
         let fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
         let card_stroke = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
@@ -1215,9 +1266,9 @@ impl RenderOnce for NavigationView {
                             )
                         } else {
                             let x = if is_rtl {
-                                target_bounds.origin.x + target_bounds.size.width - px(5.0)
+                                target_bounds.origin.x + target_bounds.size.width - px(7.0)
                             } else {
-                                target_bounds.origin.x + px(2.0)
+                                target_bounds.origin.x + px(4.0)
                             };
                             Bounds::new(point(x, px(current_center - 8.0)), size(px(3.0), px(16.0)))
                         };
@@ -1252,9 +1303,10 @@ impl RenderOnce for NavigationView {
             .min_w_0()
             .min_h_0()
             .bg(layer_bg)
-            .border_1()
+            .border_t_1()
+            .when(!is_rtl, |this| this.border_l_1().rounded_tl(overlay_radius))
+            .when(is_rtl, |this| this.border_r_1().rounded_tr(overlay_radius))
             .border_color(card_stroke)
-            .rounded(overlay_radius)
             .flex()
             .flex_col()
             .overflow_hidden()
@@ -1318,7 +1370,6 @@ impl RenderOnce for NavigationView {
                 .w_full()
                 .px(px(8.0))
                 .py(px(6.0))
-                .bg(pane_bg)
                 .border_b_1()
                 .border_color(divider)
                 .flex()
@@ -1376,7 +1427,6 @@ impl RenderOnce for NavigationView {
 
             root.flex()
                 .flex_col()
-                .gap(px(8.0))
                 .child(top_bar)
                 .child(content_area)
                 .into_any_element()
@@ -1444,7 +1494,6 @@ impl RenderOnce for NavigationView {
                 return root
                     .flex()
                     .flex_col()
-                    .gap(px(8.0))
                     .child(pane_top)
                     .child(content_area)
                     .into_any_element();
@@ -1516,7 +1565,6 @@ impl RenderOnce for NavigationView {
                 .h_full()
                 .flex_shrink_0()
                 .overflow_hidden()
-                .bg(pane_bg)
                 .p(px(4.0))
                 .flex()
                 .flex_col()
@@ -1556,6 +1604,7 @@ impl RenderOnce for NavigationView {
                     div()
                         .w_full()
                         .pt(px(4.0))
+                        .pb(px(6.0))
                         .border_t_1()
                         .border_color(divider)
                         .flex()
@@ -1610,7 +1659,7 @@ impl RenderOnce for NavigationView {
                     .child(overlay_pane)
                     .into_any_element()
             } else {
-                let mut layout = root.flex().gap(px(8.0));
+                let mut layout = root.flex();
                 if is_rtl {
                     layout = layout.flex_row_reverse();
                 } else {

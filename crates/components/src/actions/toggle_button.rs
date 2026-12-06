@@ -15,9 +15,10 @@ use gpui_winui_icons::IconName;
 
 use crate::{
     chrome::{
-        PointerState, animated_control_colors, attach_pointer_tracking, control_corners,
-        control_radius, faster_motion_spec, interaction_state, is_keyboard_focus_visible,
-        lerp_control_colors, paint_control_chrome, record_interaction, resolve_focus_handle,
+        PointerState, animated_control_colors, apply_button_padding, attach_pointer_tracking,
+        control_corners, control_radius, faster_motion_spec, interaction_state,
+        is_keyboard_focus_visible, lerp_control_colors, paint_control_chrome, record_interaction,
+        resolve_focus_handle,
     },
     display::Icon,
 };
@@ -225,22 +226,19 @@ impl RenderOnce for ToggleButton {
         }
 
         let a11y_label = self.accessibility_label.or(self.label);
-        let mut toggle = gpui_base::Toggle::new(self.id)
-            .pressed(self.checked)
-            .disabled(self.disabled)
-            .track_focus(&focus_handle)
-            .relative()
-            .min_h(px(metrics.control_height))
-            .px(px(metrics.padding_horizontal))
-            .py(px(metrics.padding_vertical))
-            .rounded(control_radius())
-            .bg(colors.background)
-            .text_color(colors.foreground)
-            .cursor(if self.disabled {
-                gpui::CursorStyle::Arrow
-            } else {
-                gpui::CursorStyle::PointingHand
-            });
+        let mut toggle = apply_button_padding(
+            gpui_base::Toggle::new(self.id)
+                .pressed(self.checked)
+                .disabled(self.disabled)
+                .track_focus(&focus_handle)
+                .relative()
+                .min_h(px(metrics.control_height)),
+            metrics,
+        )
+        .rounded(control_radius())
+        .bg(colors.background)
+        .text_color(colors.foreground)
+        .cursor(gpui::CursorStyle::Arrow);
 
         if let Some(label) = a11y_label {
             toggle = toggle.accessibility_label(label);

@@ -1,13 +1,14 @@
 //! Internal Fluent chrome helpers shared by WinUI 3 interactive controls.
+#![allow(dead_code)]
 
 use gpui::{
     AnyElement, App, Corners, ElementId, Entity, FocusHandle, Hsla, IntoElement, MouseButton,
     Pixels, Rgba, StatefulInteractiveElement, Styled, Window, canvas, px, transparent_black,
 };
 use gpui_winui_foundation::{
-    ControlColors, CornerRadiusRole, CornerShape, Direction, EasingCurve, ElevationBorder,
-    FocusVisual, InteractionSource, InteractionState, MaterialSurface, MotionDuration, MotionSpec,
-    WinUiTheme, animate, resolve_corners,
+    ControlColors, CornerRadiusRole, CornerShape, DensityMetrics, Direction, EasingCurve,
+    ElevationBorder, FocusVisual, InteractionSource, InteractionState, MaterialSurface,
+    MotionDuration, MotionSpec, WinUiTheme, animate, resolve_corners,
 };
 
 /// Keyed pointer state tracked per interactive control instance.
@@ -179,6 +180,19 @@ pub(crate) fn paint_control_chrome(
     .absolute()
     .inset_0()
     .into_any_element()
+}
+
+/// Applies WinUI 3 `ButtonPadding` (`11, 5, 11, 6` in Standard density; scaled proportionally
+/// in Compact density).
+pub(crate) fn apply_button_padding<E: Styled>(element: E, metrics: DensityMetrics) -> E {
+    let horizontal = (metrics.padding_horizontal - 1.0).max(4.0);
+    let top = (metrics.padding_vertical - 1.0).max(2.0);
+    let bottom = metrics.padding_vertical;
+    element
+        .pl(px(horizontal))
+        .pr(px(horizontal))
+        .pt(px(top))
+        .pb(px(bottom))
 }
 
 /// Resolves a WinUI 3 [`CornerRadiusRole`] token into GPUI [`Pixels`].

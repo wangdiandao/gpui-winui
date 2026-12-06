@@ -102,6 +102,7 @@ impl FontFamilies {
                 "Segoe UI Variable",
                 [
                     "Segoe UI",
+                    "Segoe UI Emoji",
                     "Microsoft YaHei UI",
                     "SF Pro Text",
                     "PingFang SC",

@@ -16,10 +16,12 @@ use gpui_winui_foundation::{
 use gpui_winui_icons::IconName;
 use jiff::civil::{Date, Weekday};
 
+use crate::support::{PointerState, attach_pointer_tracking};
+
 use super::{
     CalendarSelectionMode, CalendarView,
     helpers::{
-        chrome_overlay, finish_a11y_disabled, format_date_short, picker_trigger_colors,
+        animated_picker_trigger_colors, chrome_overlay, finish_a11y_disabled, format_date_short,
         render_picker_header, row_for_direction,
     },
 };
@@ -167,7 +169,18 @@ impl RenderOnce for CalendarDatePicker {
         let direction = theme.layout.direction;
         let height = px(theme.layout.metrics().control_height);
         let disabled = self.disabled;
-        let (rest, hover, press) = picker_trigger_colors(&theme, disabled);
+        let trigger_pointer = PointerState::use_state(&self.id, window, cx);
+        let (trigger_hovered, trigger_pressed) =
+            PointerState::snapshot(&trigger_pointer, disabled, cx);
+        let trigger_colors = animated_picker_trigger_colors(
+            &self.id,
+            &theme,
+            trigger_hovered,
+            trigger_pressed,
+            disabled,
+            window,
+            cx,
+        );
         let focus_visual = FocusVisual::from_theme(&theme);
 
         let open_state = window.use_keyed_state((self.id.clone(), "cdp-open"), cx, |_, _| false);
@@ -201,12 +214,12 @@ impl RenderOnce for CalendarDatePicker {
             .map(|d| SharedString::from(format_date_short(d)))
             .unwrap_or_else(|| resolved_placeholder.clone());
         let text_color = if disabled || self.date.is_some() {
-            rest.foreground
+            trigger_colors.foreground
         } else {
             resolve_color_role(ColorRole::TextFillSecondary, &theme)
         };
         let icon_color = if disabled {
-            rest.foreground
+            trigger_colors.foreground
         } else {
             resolve_color_role(ColorRole::TextFillSecondary, &theme)
         };
@@ -227,6 +240,7 @@ impl RenderOnce for CalendarDatePicker {
             let controlled_open = self.open;
             let trigger_focus = trigger_focus.clone();
             let cal_grid_focus = cal_grid_focus.clone();
+            let trigger_pointer = trigger_pointer.clone();
 
             move |expanded: bool, window: &Window, cx: &App| {
                 let mut btn = row_for_direction(
@@ -242,7 +256,7 @@ impl RenderOnce for CalendarDatePicker {
                         .h(height)
                         .px(px(12.0))
                         .rounded(px(4.0))
-                        .bg(rest.background)
+                        .bg(trigger_colors.background)
                         .items_center()
                         .justify_between()
                         .gap(px(10.0)),
@@ -259,7 +273,7 @@ impl RenderOnce for CalendarDatePicker {
                         .color(icon_color),
                 )
                 .child(chrome_overlay(
-                    rest.border,
+                    trigger_colors.border,
                     px(4.0),
                     focus_visible.then_some(focus_visual),
                 ));
@@ -293,11 +307,8 @@ impl RenderOnce for CalendarDatePicker {
                     let set_expand = set_open.clone();
                     let set_collapse = set_open.clone();
                     let set_key = set_open;
-                    btn = btn
+                    btn = attach_pointer_tracking(btn, trigger_pointer.clone(), false)
                         .track_focus(&trigger_focus)
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(hover.background))
-                        .active(move |s| s.bg(press.background))
                         .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
                             set_click(!expanded, false, window, cx);
                         })

@@ -2,7 +2,15 @@
 #![warn(missing_docs)]
 #![deny(rustdoc::broken_intra_doc_links)]
 
-#[cfg(any(feature = "actions", feature = "selection"))]
+#[cfg(any(
+    feature = "actions",
+    feature = "feedback",
+    feature = "inputs",
+    feature = "navigation",
+    feature = "overlays",
+    feature = "selection",
+    feature = "surfaces",
+))]
 pub(crate) mod chrome;
 
 pub(crate) mod popup_scope;

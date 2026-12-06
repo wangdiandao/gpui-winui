@@ -2,22 +2,26 @@ use std::rc::Rc;
 
 use gpui::{
     AccessibleAction, Anchor, AnyElement, App, Axis, Corners, ElementId, Entity, FocusHandle,
-    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Pixels, RenderOnce,
-    Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div, px,
+    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Pixels,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div, px,
+    transparent_black,
 };
 use gpui_base::{
     DeferredPopover, GlobalState, LogicalStyledExt as _, Popover, PopoverState, Popup,
     TestSupportExt as _,
 };
 use gpui_winui_foundation::{
-    ColorRole, CornerRadiusRole, Direction, FocusVisual, MaterialSurface, PopupThemeTransition,
-    ThemeMode, ThemeScope, TooltipPlacement, TypeRole, WinUiTheme, a11y::A11yDisabledExt as _,
-    current_winui_strings, current_winui_theme, move_roving_focus, resolve_color_role, text_style,
-    with_popup_transition,
+    ColorRole, CornerRadiusRole, Direction, FocusVisual, MaterialSurface, MotionSpec,
+    PopupThemeTransition, ThemeMode, ThemeScope, TooltipPlacement, TypeRole, WinUiTheme,
+    a11y::A11yDisabledExt as _, animate, current_winui_strings, current_winui_theme,
+    move_roving_focus, resolve_color_role, text_style, with_popup_transition,
 };
 use gpui_winui_icons::IconName;
 
-use crate::display::Icon;
+use crate::{
+    chrome::{PointerState, faster_motion_spec, lerp_hsla},
+    display::Icon,
+};
 
 use super::{
     FlyoutPlacement, flyout_to_tooltip_placement, focus_visual_overlay, resolve_popup_anchor,
@@ -715,6 +719,40 @@ fn render_menu_list(
                 let activate_key = activate.clone();
                 let activate_a11y = activate;
                 let nav_hover = nav_state.clone();
+                let pointer_state = PointerState::use_state(&item.id, window, cx);
+                let (hovered, pressed) = PointerState::snapshot(&pointer_state, disabled, cx);
+                let motion_spec = if disabled {
+                    MotionSpec::Instant
+                } else {
+                    faster_motion_spec(theme)
+                };
+                let hover_t = animate(
+                    ElementId::NamedChild(item.id.clone().into(), "hover-mix".into()),
+                    if !disabled && (hovered || pressed) {
+                        1.0
+                    } else {
+                        0.0
+                    },
+                    motion_spec,
+                    window,
+                    cx,
+                );
+                let press_t = animate(
+                    ElementId::NamedChild(item.id.clone().into(), "press-mix".into()),
+                    if !disabled && pressed { 1.0 } else { 0.0 },
+                    motion_spec,
+                    window,
+                    cx,
+                );
+                let row_bg = if disabled {
+                    transparent_black()
+                } else {
+                    lerp_hsla(
+                        lerp_hsla(transparent_black(), hover_bg, hover_t),
+                        pressed_bg,
+                        press_t,
+                    )
+                };
 
                 let mut row = div()
                     .id(item.id)
@@ -727,11 +765,18 @@ fn render_menu_list(
                     .w_full()
                     .px(px(10.0))
                     .rounded(item_radius)
+                    .bg(row_bg)
                     .flex()
                     .items_center()
                     .gap(px(10.0))
                     .text_color(if disabled { disabled_fg } else { fg });
 
+                if let Some(border) = hc_border
+                    && !disabled
+                    && (hovered || pressed)
+                {
+                    row = row.border_1().border_color(border);
+                }
                 if is_rtl {
                     row = row.flex_row_reverse();
                 } else {
@@ -744,24 +789,59 @@ fn render_menu_list(
                     row = row.aria_keyshortcuts(shortcut.clone());
                 }
                 if !disabled {
+                    let hover_ptr = pointer_state.clone();
+                    let down_ptr = pointer_state.clone();
+                    let up_ptr = pointer_state.clone();
+                    let up_out_ptr = pointer_state;
                     row = row
-                        .cursor_pointer()
-                        .hover(move |s| {
-                            let s = s.bg(hover_bg);
-                            if let Some(border) = hc_border {
-                                s.border_1().border_color(border)
-                            } else {
-                                s
+                        .on_hover(move |hovered, window, cx| {
+                            let changed = hover_ptr.update(cx, |s, _| {
+                                let changed = s.hovered != *hovered || (!*hovered && s.pressed);
+                                s.hovered = *hovered;
+                                if !*hovered {
+                                    s.pressed = false;
+                                }
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
                             }
-                        })
-                        .active(move |s| s.bg(pressed_bg))
-                        .on_hover(move |hovered, _, cx| {
                             if *hovered {
                                 nav_hover.update(cx, |state, cx| {
                                     if state.truncate(depth, cx) {
                                         cx.notify();
                                     }
                                 });
+                            }
+                        })
+                        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                            let changed = down_ptr.update(cx, |s, _| {
+                                let changed = !s.pressed;
+                                s.pressed = true;
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
+                            }
+                        })
+                        .on_mouse_up(MouseButton::Left, move |_, window, cx| {
+                            let changed = up_ptr.update(cx, |s, _| {
+                                let changed = s.pressed;
+                                s.pressed = false;
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
+                            }
+                        })
+                        .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                            let changed = up_out_ptr.update(cx, |s, _| {
+                                let changed = s.pressed;
+                                s.pressed = false;
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
                             }
                         })
                         .on_click(move |_, window, cx| {
@@ -831,6 +911,40 @@ fn render_menu_list(
                 let activate_key = activate.clone();
                 let activate_a11y = activate;
                 let nav_hover = nav_state.clone();
+                let pointer_state = PointerState::use_state(&item.id, window, cx);
+                let (hovered, pressed) = PointerState::snapshot(&pointer_state, disabled, cx);
+                let motion_spec = if disabled {
+                    MotionSpec::Instant
+                } else {
+                    faster_motion_spec(theme)
+                };
+                let hover_t = animate(
+                    ElementId::NamedChild(item.id.clone().into(), "hover-mix".into()),
+                    if !disabled && (hovered || pressed) {
+                        1.0
+                    } else {
+                        0.0
+                    },
+                    motion_spec,
+                    window,
+                    cx,
+                );
+                let press_t = animate(
+                    ElementId::NamedChild(item.id.clone().into(), "press-mix".into()),
+                    if !disabled && pressed { 1.0 } else { 0.0 },
+                    motion_spec,
+                    window,
+                    cx,
+                );
+                let row_bg = if disabled {
+                    transparent_black()
+                } else {
+                    lerp_hsla(
+                        lerp_hsla(transparent_black(), hover_bg, hover_t),
+                        pressed_bg,
+                        press_t,
+                    )
+                };
 
                 let mut row = div()
                     .id(item.id)
@@ -848,6 +962,7 @@ fn render_menu_list(
                     .w_full()
                     .px(px(10.0))
                     .rounded(item_radius)
+                    .bg(row_bg)
                     .flex()
                     .items_center()
                     .gap(px(10.0))
@@ -865,17 +980,59 @@ fn render_menu_list(
                     row = row.aria_keyshortcuts(shortcut.clone());
                 }
                 if !disabled {
+                    let hover_ptr = pointer_state.clone();
+                    let down_ptr = pointer_state.clone();
+                    let up_ptr = pointer_state.clone();
+                    let up_out_ptr = pointer_state;
                     row = row
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(hover_bg))
-                        .active(move |s| s.bg(pressed_bg))
-                        .on_hover(move |hovered, _, cx| {
+                        .on_hover(move |hovered, window, cx| {
+                            let changed = hover_ptr.update(cx, |s, _| {
+                                let changed = s.hovered != *hovered || (!*hovered && s.pressed);
+                                s.hovered = *hovered;
+                                if !*hovered {
+                                    s.pressed = false;
+                                }
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
+                            }
                             if *hovered {
                                 nav_hover.update(cx, |state, cx| {
                                     if state.truncate(depth, cx) {
                                         cx.notify();
                                     }
                                 });
+                            }
+                        })
+                        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                            let changed = down_ptr.update(cx, |s, _| {
+                                let changed = !s.pressed;
+                                s.pressed = true;
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
+                            }
+                        })
+                        .on_mouse_up(MouseButton::Left, move |_, window, cx| {
+                            let changed = up_ptr.update(cx, |s, _| {
+                                let changed = s.pressed;
+                                s.pressed = false;
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
+                            }
+                        })
+                        .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                            let changed = up_out_ptr.update(cx, |s, _| {
+                                let changed = s.pressed;
+                                s.pressed = false;
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
                             }
                         })
                         .on_click(move |_, window, cx| {
@@ -943,6 +1100,40 @@ fn render_menu_list(
                 let activate_a11y = activate;
                 let nav_hover = nav_state.clone();
                 let dot_color = if disabled { disabled_fg } else { fg };
+                let pointer_state = PointerState::use_state(&item.id, window, cx);
+                let (hovered, pressed) = PointerState::snapshot(&pointer_state, disabled, cx);
+                let motion_spec = if disabled {
+                    MotionSpec::Instant
+                } else {
+                    faster_motion_spec(theme)
+                };
+                let hover_t = animate(
+                    ElementId::NamedChild(item.id.clone().into(), "hover-mix".into()),
+                    if !disabled && (hovered || pressed) {
+                        1.0
+                    } else {
+                        0.0
+                    },
+                    motion_spec,
+                    window,
+                    cx,
+                );
+                let press_t = animate(
+                    ElementId::NamedChild(item.id.clone().into(), "press-mix".into()),
+                    if !disabled && pressed { 1.0 } else { 0.0 },
+                    motion_spec,
+                    window,
+                    cx,
+                );
+                let row_bg = if disabled {
+                    transparent_black()
+                } else {
+                    lerp_hsla(
+                        lerp_hsla(transparent_black(), hover_bg, hover_t),
+                        pressed_bg,
+                        press_t,
+                    )
+                };
 
                 let mut row = div()
                     .id(item.id)
@@ -960,6 +1151,7 @@ fn render_menu_list(
                     .w_full()
                     .px(px(10.0))
                     .rounded(item_radius)
+                    .bg(row_bg)
                     .flex()
                     .items_center()
                     .gap(px(10.0))
@@ -977,17 +1169,59 @@ fn render_menu_list(
                     row = row.aria_keyshortcuts(shortcut.clone());
                 }
                 if !disabled {
+                    let hover_ptr = pointer_state.clone();
+                    let down_ptr = pointer_state.clone();
+                    let up_ptr = pointer_state.clone();
+                    let up_out_ptr = pointer_state;
                     row = row
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(hover_bg))
-                        .active(move |s| s.bg(pressed_bg))
-                        .on_hover(move |hovered, _, cx| {
+                        .on_hover(move |hovered, window, cx| {
+                            let changed = hover_ptr.update(cx, |s, _| {
+                                let changed = s.hovered != *hovered || (!*hovered && s.pressed);
+                                s.hovered = *hovered;
+                                if !*hovered {
+                                    s.pressed = false;
+                                }
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
+                            }
                             if *hovered {
                                 nav_hover.update(cx, |state, cx| {
                                     if state.truncate(depth, cx) {
                                         cx.notify();
                                     }
                                 });
+                            }
+                        })
+                        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                            let changed = down_ptr.update(cx, |s, _| {
+                                let changed = !s.pressed;
+                                s.pressed = true;
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
+                            }
+                        })
+                        .on_mouse_up(MouseButton::Left, move |_, window, cx| {
+                            let changed = up_ptr.update(cx, |s, _| {
+                                let changed = s.pressed;
+                                s.pressed = false;
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
+                            }
+                        })
+                        .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                            let changed = up_out_ptr.update(cx, |s, _| {
+                                let changed = s.pressed;
+                                s.pressed = false;
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
                             }
                         })
                         .on_click(move |_, window, cx| {
@@ -1057,6 +1291,41 @@ fn render_menu_list(
                 let sub_id_a11y = sub_id.clone();
                 let sub_id_expand = sub_id.clone();
 
+                let pointer_state = PointerState::use_state(&sub.id, window, cx);
+                let (hovered, pressed) = PointerState::snapshot(&pointer_state, disabled, cx);
+                let motion_spec = if disabled {
+                    MotionSpec::Instant
+                } else {
+                    faster_motion_spec(theme)
+                };
+                let hover_t = animate(
+                    ElementId::NamedChild(sub.id.clone().into(), "hover-mix".into()),
+                    if !disabled && (hovered || pressed || is_sub_open) {
+                        1.0
+                    } else {
+                        0.0
+                    },
+                    motion_spec,
+                    window,
+                    cx,
+                );
+                let press_t = animate(
+                    ElementId::NamedChild(sub.id.clone().into(), "press-mix".into()),
+                    if !disabled && pressed { 1.0 } else { 0.0 },
+                    motion_spec,
+                    window,
+                    cx,
+                );
+                let row_bg = if disabled {
+                    transparent_black()
+                } else {
+                    lerp_hsla(
+                        lerp_hsla(transparent_black(), hover_bg, hover_t),
+                        pressed_bg,
+                        press_t,
+                    )
+                };
+
                 let mut trigger_row = div()
                     .id(sub.id.clone())
                     .test_support()
@@ -1069,14 +1338,12 @@ fn render_menu_list(
                     .w_full()
                     .px(px(10.0))
                     .rounded(item_radius)
+                    .bg(row_bg)
                     .flex()
                     .items_center()
                     .gap(px(10.0))
                     .text_color(if disabled { disabled_fg } else { fg });
 
-                if is_sub_open {
-                    trigger_row = trigger_row.bg(hover_bg);
-                }
                 if is_rtl {
                     trigger_row = trigger_row.flex_row_reverse();
                 } else {
@@ -1086,17 +1353,59 @@ fn render_menu_list(
                     trigger_row = trigger_row.accessibility_id(a11y_id);
                 }
                 if !disabled {
+                    let hover_ptr = pointer_state.clone();
+                    let down_ptr = pointer_state.clone();
+                    let up_ptr = pointer_state.clone();
+                    let up_out_ptr = pointer_state;
                     trigger_row = trigger_row
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(hover_bg))
-                        .active(move |s| s.bg(pressed_bg))
-                        .on_hover(move |hovered, _, cx| {
+                        .on_hover(move |hovered, window, cx| {
+                            let changed = hover_ptr.update(cx, |s, _| {
+                                let changed = s.hovered != *hovered || (!*hovered && s.pressed);
+                                s.hovered = *hovered;
+                                if !*hovered {
+                                    s.pressed = false;
+                                }
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
+                            }
                             if *hovered {
                                 nav_open_hover.update(cx, |state, cx| {
                                     if state.open_at(depth, sub_id_hover.clone(), cx) {
                                         cx.notify();
                                     }
                                 });
+                            }
+                        })
+                        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                            let changed = down_ptr.update(cx, |s, _| {
+                                let changed = !s.pressed;
+                                s.pressed = true;
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
+                            }
+                        })
+                        .on_mouse_up(MouseButton::Left, move |_, window, cx| {
+                            let changed = up_ptr.update(cx, |s, _| {
+                                let changed = s.pressed;
+                                s.pressed = false;
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
+                            }
+                        })
+                        .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                            let changed = up_out_ptr.update(cx, |s, _| {
+                                let changed = s.pressed;
+                                s.pressed = false;
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
                             }
                         })
                         .on_click(move |_, _, cx| {

@@ -348,7 +348,7 @@ impl RenderOnce for Slider {
         } else if is_dragging {
             8.0 * scale
         } else if hovered {
-            12.0 * scale
+            14.0 * scale
         } else {
             10.0 * scale
         };
@@ -630,11 +630,7 @@ impl RenderOnce for Slider {
             .id(self.id)
             .relative()
             .rounded(radius)
-            .cursor(if self.disabled {
-                gpui::CursorStyle::Arrow
-            } else {
-                gpui::CursorStyle::PointingHand
-            });
+            .cursor(gpui::CursorStyle::Arrow);
 
         if !self.disabled || focus_handle.is_focused(window) {
             host = host.track_focus(&focus_handle.clone().tab_stop(!self.disabled));

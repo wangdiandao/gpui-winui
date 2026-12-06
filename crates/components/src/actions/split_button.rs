@@ -19,10 +19,10 @@ use gpui_winui_icons::IconName;
 
 use crate::{
     chrome::{
-        PointerState, animated_control_colors, attach_pointer_tracking, control_corners,
-        control_radius, directional_corners, faster_motion_spec, interaction_state,
-        is_keyboard_focus_visible, lerp_control_colors, lerp_hsla, paint_control_chrome,
-        record_interaction, resolve_focus_handle,
+        PointerState, animated_control_colors, apply_button_padding, attach_pointer_tracking,
+        control_corners, control_radius, directional_corners, faster_motion_spec,
+        interaction_state, is_keyboard_focus_visible, lerp_control_colors, lerp_hsla,
+        paint_control_chrome, record_interaction, resolve_focus_handle,
     },
     display::Icon,
     popup_scope::{
@@ -685,20 +685,17 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
     let p_key_open = set_open.clone();
     let primary_segment: AnyElement = match cfg.primary_mode {
         PrimaryMode::Action(on_click) => {
-            let mut btn = gpui_base::Button::new(primary_id)
-                .disabled(disabled)
-                .track_focus(&primary_focus)
-                .relative()
-                .min_h(px(metrics.control_height))
-                .px(px(metrics.padding_horizontal))
-                .py(px(metrics.padding_vertical))
-                .bg(primary_colors.background)
-                .text_color(primary_colors.foreground)
-                .cursor(if disabled {
-                    gpui::CursorStyle::Arrow
-                } else {
-                    gpui::CursorStyle::PointingHand
-                });
+            let mut btn = apply_button_padding(
+                gpui_base::Button::new(primary_id)
+                    .disabled(disabled)
+                    .track_focus(&primary_focus)
+                    .relative()
+                    .min_h(px(metrics.control_height)),
+                metrics,
+            )
+            .bg(primary_colors.background)
+            .text_color(primary_colors.foreground)
+            .cursor(gpui::CursorStyle::Arrow);
             if is_rtl {
                 btn = btn.rounded_r(radius);
             } else {
@@ -744,21 +741,18 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
                 .into_any_element()
         }
         PrimaryMode::Toggle { checked, on_change } => {
-            let mut toggle = gpui_base::Toggle::new(primary_id)
-                .pressed(checked)
-                .disabled(disabled)
-                .track_focus(&primary_focus)
-                .relative()
-                .min_h(px(metrics.control_height))
-                .px(px(metrics.padding_horizontal))
-                .py(px(metrics.padding_vertical))
-                .bg(primary_colors.background)
-                .text_color(primary_colors.foreground)
-                .cursor(if disabled {
-                    gpui::CursorStyle::Arrow
-                } else {
-                    gpui::CursorStyle::PointingHand
-                });
+            let mut toggle = apply_button_padding(
+                gpui_base::Toggle::new(primary_id)
+                    .pressed(checked)
+                    .disabled(disabled)
+                    .track_focus(&primary_focus)
+                    .relative()
+                    .min_h(px(metrics.control_height)),
+                metrics,
+            )
+            .bg(primary_colors.background)
+            .text_color(primary_colors.foreground)
+            .cursor(gpui::CursorStyle::Arrow);
             if is_rtl {
                 toggle = toggle.rounded_r(radius);
             } else {
@@ -827,11 +821,7 @@ fn render_split_shell(cfg: SplitShellConfig, window: &mut Window, cx: &mut App) 
             .w(chevron_w)
             .bg(secondary_colors.background)
             .text_color(secondary_colors.foreground)
-            .cursor(if disabled {
-                gpui::CursorStyle::Arrow
-            } else {
-                gpui::CursorStyle::PointingHand
-            });
+            .cursor(gpui::CursorStyle::Arrow);
         if is_rtl {
             btn = btn.rounded_l(radius);
         } else {

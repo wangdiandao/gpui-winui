@@ -29,8 +29,8 @@ use crate::{
         commands::{CommandBinding, StandardUICommand, XamlUICommand},
     },
     support::{
-        apply_a11y, fluent_menu_surface, focus_visual_overlay, is_activation_key,
-        is_keyboard_focused, row_for_direction,
+        PointerState, animated_hsla, apply_a11y, attach_pointer_tracking, fluent_menu_surface,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
     },
 };
 
@@ -439,10 +439,25 @@ fn render_secondary_menu_items(
                     .clone()
                     .unwrap_or_else(|| SharedString::from(format!("{a11y_prefix}.{}", btn.id)));
 
+                let row_id = ElementId::Name(format!("{prefix}-sec-{}", btn.id).into());
+                let row_pointer = PointerState::use_state(&row_id, window, cx);
+                let (hovered, pressed) = PointerState::snapshot(&row_pointer, disabled, cx);
+                let row_bg = animated_hsla(
+                    &row_id,
+                    gpui::transparent_black(),
+                    hover_bg,
+                    active_bg,
+                    gpui::transparent_black(),
+                    hovered,
+                    pressed,
+                    disabled,
+                    theme,
+                    window,
+                    cx,
+                );
+
                 let mut row = apply_a11y(
-                    div()
-                        .id(ElementId::Name(format!("{prefix}-sec-{}", btn.id).into()))
-                        .test_support(),
+                    div().id(row_id).test_support(),
                     Role::MenuItem,
                     Some(label),
                     resolved_desc,
@@ -452,6 +467,7 @@ fn render_secondary_menu_items(
                 .h(row_h)
                 .px(px(10.0))
                 .rounded(px(4.0))
+                .bg(row_bg)
                 .items_center()
                 .justify_between()
                 .gap(px(12.0));
@@ -501,11 +517,8 @@ fn render_secondary_menu_items(
                     let close = on_close.clone();
                     let close_a11y = close.clone();
                     let close_key = close.clone();
-                    row = row
+                    row = attach_pointer_tracking(row, row_pointer, false)
                         .focusable()
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(hover_bg))
-                        .active(move |s| s.bg(active_bg))
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
                             on_click(&(), window, cx);
@@ -551,12 +564,25 @@ fn render_secondary_menu_items(
                     .clone()
                     .unwrap_or_else(|| SharedString::from(format!("{a11y_prefix}.{}", toggle.id)));
 
+                let row_id = ElementId::Name(format!("{prefix}-sectog-{}", toggle.id).into());
+                let row_pointer = PointerState::use_state(&row_id, window, cx);
+                let (hovered, pressed) = PointerState::snapshot(&row_pointer, disabled, cx);
+                let row_bg = animated_hsla(
+                    &row_id,
+                    gpui::transparent_black(),
+                    hover_bg,
+                    active_bg,
+                    gpui::transparent_black(),
+                    hovered,
+                    pressed,
+                    disabled,
+                    theme,
+                    window,
+                    cx,
+                );
+
                 let mut row = apply_a11y(
-                    div()
-                        .id(ElementId::Name(
-                            format!("{prefix}-sectog-{}", toggle.id).into(),
-                        ))
-                        .test_support(),
+                    div().id(row_id).test_support(),
                     Role::MenuItem,
                     Some(label),
                     None,
@@ -571,6 +597,7 @@ fn render_secondary_menu_items(
                 .h(row_h)
                 .px(px(10.0))
                 .rounded(px(4.0))
+                .bg(row_bg)
                 .items_center()
                 .justify_between()
                 .gap(px(12.0));
@@ -610,11 +637,8 @@ fn render_secondary_menu_items(
                     let close = on_close.clone();
                     let close_a11y = close.clone();
                     let close_key = close.clone();
-                    row = row
+                    row = attach_pointer_tracking(row, row_pointer, false)
                         .focusable()
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(hover_bg))
-                        .active(move |s| s.bg(active_bg))
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
                             if let Some(cb) = on_change.as_ref() {
@@ -1103,10 +1127,25 @@ impl RenderOnce for CommandBar {
                 .overflow_button_label
                 .unwrap_or_else(|| SharedString::from(strings.more_actions.as_ref().to_owned()));
 
+            let more_id = ElementId::Name(format!("{}-more-btn", self.id).into());
+            let more_pointer = PointerState::use_state(&more_id, window, cx);
+            let (hovered, pressed) = PointerState::snapshot(&more_pointer, self.disabled, cx);
+            let more_bg = animated_hsla(
+                &more_id,
+                if is_open { hover_bg } else { colors.background },
+                hover_bg,
+                active_bg,
+                colors.background,
+                hovered,
+                pressed,
+                self.disabled,
+                &theme,
+                window,
+                cx,
+            );
+
             let mut more_btn = apply_a11y(
-                div()
-                    .id(ElementId::Name(format!("{}-more-btn", self.id).into()))
-                    .test_support(),
+                div().id(more_id).test_support(),
                 Role::Button,
                 Some(btn_label),
                 None,
@@ -1117,7 +1156,7 @@ impl RenderOnce for CommandBar {
             .w(px(36.0))
             .h(px(theme.layout.metrics().control_height))
             .rounded(px(4.0))
-            .bg(if is_open { hover_bg } else { colors.background })
+            .bg(more_bg)
             .text_color(colors.foreground)
             .flex()
             .items_center()
@@ -1131,11 +1170,8 @@ impl RenderOnce for CommandBar {
                 let set_expand = set_open.clone();
                 let set_collapse = set_open.clone();
                 let set_key = set_open.clone();
-                more_btn = more_btn
+                more_btn = attach_pointer_tracking(more_btn, more_pointer, false)
                     .track_focus(&overflow_focus)
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover_bg))
-                    .active(move |s| s.bg(active_bg))
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
                         set_click(!is_open, window, cx);
@@ -1503,10 +1539,29 @@ impl CommandBarFlyout {
 
         if !self.secondary_commands.is_empty() && !self.always_expanded {
             let more_colors = ControlColors::subtle(theme, false, false, self.disabled);
+            let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, theme);
+            let more_id = ElementId::Name(format!("{}-cbf-expand", self.id).into());
+            let more_pointer = PointerState::use_state(&more_id, window, cx);
+            let (hovered, pressed) = PointerState::snapshot(&more_pointer, self.disabled, cx);
+            let more_bg = animated_hsla(
+                &more_id,
+                if expanded {
+                    hover_bg
+                } else {
+                    more_colors.background
+                },
+                hover_bg,
+                active_bg,
+                more_colors.background,
+                hovered,
+                pressed,
+                self.disabled,
+                theme,
+                window,
+                cx,
+            );
             let mut more_btn = apply_a11y(
-                div()
-                    .id(ElementId::Name(format!("{}-cbf-expand", self.id).into()))
-                    .test_support(),
+                div().id(more_id).test_support(),
                 Role::Button,
                 Some(SharedString::from(strings.more_actions.as_ref().to_owned())),
                 None,
@@ -1515,11 +1570,7 @@ impl CommandBarFlyout {
             .aria_expanded(expanded)
             .size(px(32.0))
             .rounded(px(4.0))
-            .bg(if expanded {
-                hover_bg
-            } else {
-                more_colors.background
-            })
+            .bg(more_bg)
             .text_color(more_colors.foreground)
             .flex()
             .items_center()
@@ -1532,10 +1583,8 @@ impl CommandBarFlyout {
                 let set_expand = set_expanded.clone();
                 let set_collapse = set_expanded.clone();
                 let set_key = set_expanded;
-                more_btn = more_btn
+                more_btn = attach_pointer_tracking(more_btn, more_pointer, false)
                     .focusable()
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover_bg))
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
                         set_click(!expanded, window, cx);

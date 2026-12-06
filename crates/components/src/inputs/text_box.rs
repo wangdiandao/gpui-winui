@@ -14,11 +14,12 @@ use gpui_winui_foundation::{
 use gpui_winui_icons::IconName;
 
 use crate::{
+    chrome::PointerState,
     inputs::chrome::{
-        animated_text_control_border, apply_logical_row, derived_child_a11y_id,
-        derived_child_label, inline_icon_button, input_corner_radius, input_min_height,
-        input_min_width, input_shell_padding, input_slot_gap, input_surface_fills,
-        text_control_border_overlay, wrap_field_chrome,
+        animated_input_surface_fill, animated_text_control_border, apply_logical_row,
+        attach_hover_tracking, derived_child_a11y_id, derived_child_label, inline_icon_button,
+        input_corner_radius, input_min_height, input_min_width, input_shell_padding,
+        input_slot_gap, text_control_border_overlay, wrap_field_chrome,
     },
     popup_scope::take_pending_nav_search_focus,
 };
@@ -292,7 +293,17 @@ impl RenderOnce for TextBox {
         let is_non_empty = !current_value.is_empty();
 
         let focused = is_focused && !disabled;
-        let (rest_fill, hover_fill) = input_surface_fills(&theme, focused, disabled);
+        let shell_pointer = PointerState::use_state(&self.id, window, cx);
+        let (shell_hovered, _) = PointerState::snapshot(&shell_pointer, disabled, cx);
+        let surface_fill = animated_input_surface_fill(
+            &self.id,
+            &theme,
+            shell_hovered,
+            focused,
+            disabled,
+            window,
+            cx,
+        );
         let text_color = resolve_color_role(
             if disabled {
                 ColorRole::TextFillDisabled
@@ -336,6 +347,7 @@ impl RenderOnce for TextBox {
                 &theme,
                 None,
                 window,
+                cx,
                 move |window, cx| match &backing_clear {
                     Err(single) => single.update(cx, |s, cx| {
                         s.clean(window, cx);
@@ -361,7 +373,7 @@ impl RenderOnce for TextBox {
                 .px(pad_x)
                 .py(pad_y)
                 .rounded(radius)
-                .bg(rest_fill)
+                .bg(surface_fill)
                 .text_color(text_color),
             theme.layout.direction,
         )
@@ -402,7 +414,7 @@ impl RenderOnce for TextBox {
                 TextBoxBacking::SingleLine(s) => Err(s.clone()),
                 TextBoxBacking::MultiLine(s) => Ok(s.clone()),
             };
-            frame = frame.hover(move |s| s.bg(hover_fill)).on_mouse_down(
+            frame = attach_hover_tracking(frame, shell_pointer, false).on_mouse_down(
                 MouseButton::Left,
                 move |_, window, cx| {
                     if !window.default_prevented() {

@@ -10,16 +10,19 @@ use gpui_base::{
     input::{Input, InputAccessibility, InputBase, InputState},
 };
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, Density, Direction, TypeRole, current_winui_strings,
-    current_winui_theme, resolve_color_role, text_style,
+    A11yDisabledExt as _, ColorRole, Density, Direction, MotionSpec, TypeRole, animate,
+    current_winui_strings, current_winui_theme, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
-use crate::inputs::chrome::{
-    animated_text_control_border, apply_logical_row, derived_child_a11y_id, derived_child_label,
-    inline_icon_button, input_corner_radius, input_min_height, input_min_width,
-    input_shell_padding, input_slot_gap, input_surface_fills, nested_input_corner_radius,
-    text_control_border_overlay, wrap_field_chrome,
+use crate::{
+    chrome::{PointerState, faster_motion_spec, lerp_hsla},
+    inputs::chrome::{
+        animated_input_surface_fill, animated_text_control_border, apply_logical_row,
+        attach_hover_tracking, derived_child_a11y_id, derived_child_label, inline_icon_button,
+        input_corner_radius, input_min_height, input_min_width, input_shell_padding,
+        input_slot_gap, nested_input_corner_radius, text_control_border_overlay, wrap_field_chrome,
+    },
 };
 
 /// Placement of increment/decrement spin buttons on a WinUI 3 [`NumberBox`].
@@ -358,7 +361,17 @@ impl RenderOnce for NumberBox {
             })
         };
 
-        let (rest_fill, hover_fill) = input_surface_fills(&theme, is_focused, disabled);
+        let shell_pointer = PointerState::use_state(&self.id, window, cx);
+        let (shell_hovered, _) = PointerState::snapshot(&shell_pointer, disabled, cx);
+        let surface_fill = animated_input_surface_fill(
+            &self.id,
+            &theme,
+            shell_hovered,
+            is_focused,
+            disabled,
+            window,
+            cx,
+        );
         let text_color = resolve_color_role(
             if disabled {
                 ColorRole::TextFillDisabled
@@ -411,6 +424,7 @@ impl RenderOnce for NumberBox {
                             &theme,
                             None,
                             window,
+                            cx,
                             move |window, cx| step_inc(small, window, cx),
                         ))
                         .child(inline_icon_button(
@@ -424,6 +438,7 @@ impl RenderOnce for NumberBox {
                             &theme,
                             None,
                             window,
+                            cx,
                             move |window, cx| step_dec(-small, window, cx),
                         ))
                         .into_any_element(),
@@ -433,6 +448,7 @@ impl RenderOnce for NumberBox {
                 let step_inc = step_by.clone();
                 let step_dec = step_by.clone();
                 let divider = resolve_color_role(ColorRole::DividerStrokeDefault, &theme);
+                let rest_bg = resolve_color_role(ColorRole::SubtleFillTransparent, &theme);
                 let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
                 let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
                 let fg = resolve_color_role(
@@ -443,14 +459,46 @@ impl RenderOnce for NumberBox {
                     },
                     &theme,
                 );
+                let spin_spec = if disabled {
+                    MotionSpec::Instant
+                } else {
+                    faster_motion_spec(&theme)
+                };
                 let spin_w = match theme.layout.density {
                     Density::Compact => px(18.0),
                     Density::Standard => px(22.0),
                 };
                 let half_h = px(((metrics.control_height - 2.0) * 0.5).max(10.0));
 
+                let up_id: ElementId = (self.id.clone(), "inc").into();
+                let up_pointer = PointerState::use_state(&up_id, window, cx);
+                let (up_hovered, up_pressed) = PointerState::snapshot(&up_pointer, disabled, cx);
+                let up_hover_t = animate(
+                    ElementId::NamedChild(up_id.clone().into(), "hover-mix".into()),
+                    if !disabled && (up_hovered || up_pressed) {
+                        1.0
+                    } else {
+                        0.0
+                    },
+                    spin_spec,
+                    window,
+                    cx,
+                );
+                let up_press_t = animate(
+                    ElementId::NamedChild(up_id.clone().into(), "press-mix".into()),
+                    if !disabled && up_pressed { 1.0 } else { 0.0 },
+                    spin_spec,
+                    window,
+                    cx,
+                );
+                let up_bg = lerp_hsla(
+                    lerp_hsla(rest_bg, hover_bg, up_hover_t),
+                    active_bg,
+                    up_press_t,
+                );
+
                 let mut up_btn = div()
-                    .id((self.id.clone(), "inc"))
+                    .id(up_id)
                     .test_support()
                     .role(Role::Button)
                     .aria_label(inc_label)
@@ -460,20 +508,50 @@ impl RenderOnce for NumberBox {
                     .w(spin_w)
                     .h(half_h)
                     .rounded_t(nested_radius)
+                    .bg(up_bg)
                     .text_color(fg)
-                    .child(crate::display::Icon::new(IconName::ChevronUp).size(px(10.0)));
+                    .cursor(gpui::CursorStyle::Arrow)
+                    .child(
+                        crate::display::Icon::new(IconName::ChevronUp)
+                            .size(px(10.0))
+                            .color(fg),
+                    );
                 if let Some(id) = inc_a11y_id {
                     up_btn = up_btn.accessibility_id(id);
                 }
                 if !disabled {
                     let step_inc_a11y = step_inc.clone();
+                    let up_h = up_pointer.clone();
+                    let up_d = up_pointer.clone();
+                    let up_u = up_pointer.clone();
+                    let up_uo = up_pointer;
                     up_btn = up_btn
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(hover_bg))
-                        .active(move |s| s.bg(active_bg))
-                        .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                        .on_hover(move |hovered, window, cx| {
+                            let changed = up_h.update(cx, |s, _| {
+                                let changed = s.hovered != *hovered || (!*hovered && s.pressed);
+                                s.hovered = *hovered;
+                                if !*hovered {
+                                    s.pressed = false;
+                                }
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
+                            }
+                        })
+                        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                             window.prevent_default();
                             cx.stop_propagation();
+                            up_d.update(cx, |s, _| s.pressed = true);
+                            window.refresh();
+                        })
+                        .on_mouse_up(MouseButton::Left, move |_, window, cx| {
+                            up_u.update(cx, |s, _| s.pressed = false);
+                            window.refresh();
+                        })
+                        .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                            up_uo.update(cx, |s, _| s.pressed = false);
+                            window.refresh();
                         })
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
@@ -484,8 +562,36 @@ impl RenderOnce for NumberBox {
                         });
                 }
 
+                let down_id: ElementId = (self.id.clone(), "dec").into();
+                let down_pointer = PointerState::use_state(&down_id, window, cx);
+                let (down_hovered, down_pressed) =
+                    PointerState::snapshot(&down_pointer, disabled, cx);
+                let down_hover_t = animate(
+                    ElementId::NamedChild(down_id.clone().into(), "hover-mix".into()),
+                    if !disabled && (down_hovered || down_pressed) {
+                        1.0
+                    } else {
+                        0.0
+                    },
+                    spin_spec,
+                    window,
+                    cx,
+                );
+                let down_press_t = animate(
+                    ElementId::NamedChild(down_id.clone().into(), "press-mix".into()),
+                    if !disabled && down_pressed { 1.0 } else { 0.0 },
+                    spin_spec,
+                    window,
+                    cx,
+                );
+                let down_bg = lerp_hsla(
+                    lerp_hsla(rest_bg, hover_bg, down_hover_t),
+                    active_bg,
+                    down_press_t,
+                );
+
                 let mut down_btn = div()
-                    .id((self.id.clone(), "dec"))
+                    .id(down_id)
                     .test_support()
                     .role(Role::Button)
                     .aria_label(dec_label)
@@ -495,20 +601,50 @@ impl RenderOnce for NumberBox {
                     .w(spin_w)
                     .h(half_h)
                     .rounded_b(nested_radius)
+                    .bg(down_bg)
                     .text_color(fg)
-                    .child(crate::display::Icon::new(IconName::ChevronDown).size(px(10.0)));
+                    .cursor(gpui::CursorStyle::Arrow)
+                    .child(
+                        crate::display::Icon::new(IconName::ChevronDown)
+                            .size(px(10.0))
+                            .color(fg),
+                    );
                 if let Some(id) = dec_a11y_id {
                     down_btn = down_btn.accessibility_id(id);
                 }
                 if !disabled {
                     let step_dec_a11y = step_dec.clone();
+                    let dn_h = down_pointer.clone();
+                    let dn_d = down_pointer.clone();
+                    let dn_u = down_pointer.clone();
+                    let dn_uo = down_pointer;
                     down_btn = down_btn
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(hover_bg))
-                        .active(move |s| s.bg(active_bg))
-                        .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                        .on_hover(move |hovered, window, cx| {
+                            let changed = dn_h.update(cx, |s, _| {
+                                let changed = s.hovered != *hovered || (!*hovered && s.pressed);
+                                s.hovered = *hovered;
+                                if !*hovered {
+                                    s.pressed = false;
+                                }
+                                changed
+                            });
+                            if changed {
+                                window.refresh();
+                            }
+                        })
+                        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                             window.prevent_default();
                             cx.stop_propagation();
+                            dn_d.update(cx, |s, _| s.pressed = true);
+                            window.refresh();
+                        })
+                        .on_mouse_up(MouseButton::Left, move |_, window, cx| {
+                            dn_u.update(cx, |s, _| s.pressed = false);
+                            window.refresh();
+                        })
+                        .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                            dn_uo.update(cx, |s, _| s.pressed = false);
+                            window.refresh();
                         })
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
@@ -550,7 +686,7 @@ impl RenderOnce for NumberBox {
                 .px(pad_x)
                 .py(pad_y)
                 .rounded(radius)
-                .bg(rest_fill)
+                .bg(surface_fill)
                 .text_color(text_color),
             direction,
         )
@@ -593,8 +729,7 @@ impl RenderOnce for NumberBox {
             let max = self.max;
             let state_wheel = self.state.clone();
 
-            frame = frame
-                .hover(move |s| s.bg(hover_fill))
+            frame = attach_hover_tracking(frame, shell_pointer, false)
                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                     if !window.default_prevented() {
                         state_focus.update(cx, |s, cx| s.focus(window, cx));

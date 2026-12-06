@@ -27,9 +27,9 @@ use crate::{
         list_view::{ListSelectionMode, compute_next_selection},
     },
     support::{
-        accent_selection_pill, focus_visual_overlay, is_activation_key, is_keyboard_focused,
-        is_primary_shortcut_modifier, row_for_direction, selection_checkbox_indicator,
-        subtle_selected_border,
+        PointerState, accent_selection_pill, animated_hsla, attach_pointer_tracking,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier,
+        row_for_direction, selection_checkbox_indicator, subtle_selected_border,
     },
 };
 
@@ -359,14 +359,20 @@ fn render_data_grid_row(
         .clone()
         .unwrap_or_else(|| SharedString::from(row_data.cells.join(", ")));
 
+    let row_el_id = ElementId::Name(format!("{}-row-{}", ctx.grid_id, row_data.id).into());
+    let row_pointer = PointerState::use_state(&row_el_id, window, cx);
+    let (hovered, pressed) = PointerState::snapshot(&row_pointer, disabled, cx);
+    let animated_row_bg = animated_hsla(
+        &row_el_id, base_bg, hover_bg, active_bg, base_bg, hovered, pressed, disabled, &ctx.theme,
+        window, cx,
+    );
+
     // Data rows expose `Role::Row` (UIA `DataItem`, localized "row") with an explicit AccessKit
     // `Click` listener so Windows UIA `InvokePattern` activates/selects the row. Each data cell
     // below exposes `Role::GridCell` (UIA `SelectionItemPattern`) with `aria_selected`, so
     // `desktop_select` works and selected rows report `selected` on their cells.
     let mut row = div()
-        .id(ElementId::Name(
-            format!("{}-row-{}", ctx.grid_id, row_data.id).into(),
-        ))
+        .id(row_el_id)
         .test_support()
         .role(Role::Row)
         .aria_row_index(row_ix + 2)
@@ -375,7 +381,7 @@ fn render_data_grid_row(
         .w_full()
         .min_h(ctx.row_height)
         .px(px(8.0))
-        .bg(base_bg)
+        .bg(animated_row_bg)
         .border_b_1()
         .border_color(if selected {
             subtle_selected_border(true, &ctx.theme)
@@ -435,11 +441,8 @@ fn render_data_grid_row(
         let row_handles = ctx.row_handles.clone();
         let row_enabled_flags = ctx.row_enabled_flags.clone();
 
-        row = row
+        row = attach_pointer_tracking(row, row_pointer, false)
             .track_focus(&handle)
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover_bg))
-            .active(move |s| s.bg(active_bg))
             .on_click(move |event, window, cx| {
                 if matches!(event, gpui::ClickEvent::Keyboard(_)) {
                     return;
@@ -818,18 +821,33 @@ impl RenderOnce for DataGrid {
                 SharedString::from(format!("Sort by {}{state}", col.title))
             });
 
-            let mut head = TableHead::new(
-                ElementId::Name(format!("{}-col-{}", self.id, col.key).into()),
-                col_ix + 1,
-            )
-            .aria_label(label)
-            .relative()
-            .min_w_0()
-            .h(header_height - px(6.0))
-            .px(px(6.0))
-            .rounded(radius)
-            .items_center()
-            .gap(px(6.0));
+            let col_id = ElementId::Name(format!("{}-col-{}", self.id, col.key).into());
+            let col_pointer = PointerState::use_state(&col_id, window, cx);
+            let (col_hovered, col_pressed) = PointerState::snapshot(&col_pointer, !sortable, cx);
+            let head_bg = animated_hsla(
+                &col_id,
+                gpui::transparent_black(),
+                hover_bg,
+                active_bg,
+                gpui::transparent_black(),
+                col_hovered,
+                col_pressed,
+                !sortable,
+                &theme,
+                window,
+                cx,
+            );
+
+            let mut head = TableHead::new(col_id, col_ix + 1)
+                .aria_label(label)
+                .relative()
+                .min_w_0()
+                .h(header_height - px(6.0))
+                .px(px(6.0))
+                .rounded(radius)
+                .bg(head_bg)
+                .items_center()
+                .gap(px(6.0));
 
             head = row_for_direction(head, direction);
             if col.align_end {
@@ -851,11 +869,8 @@ impl RenderOnce for DataGrid {
                 let key_for_a11y = key.clone();
                 let on_sort_key = on_sort.clone();
                 let key_for_key = key.clone();
-                head = head
+                head = attach_pointer_tracking(head, col_pointer, false)
                     .track_focus(&handle)
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover_bg))
-                    .active(move |s| s.bg(active_bg))
                     .on_click(move |_, window, cx| {
                         if let Some(cb) = on_sort.as_ref() {
                             cb(&(key.clone(), next_dir), window, cx);

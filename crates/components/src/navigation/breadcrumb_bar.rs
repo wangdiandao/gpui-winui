@@ -15,6 +15,7 @@ use gpui_winui_foundation::{
 use gpui_winui_icons::IconName;
 
 use crate::{
+    chrome::{PointerState, animated_control_colors, attach_pointer_tracking},
     display::Icon,
     overlays::{FlyoutPlacement, MenuFlyout, MenuFlyoutItem, focus_visual_overlay},
 };
@@ -198,29 +199,49 @@ impl RenderOnce for BreadcrumbBar {
                 .as_ref()
                 .map(|id| SharedString::from(format!("{id}.menu")));
 
+            let trigger_id: ElementId = (self.id.clone(), "overflow-trigger").into();
+            let trigger_pointer = PointerState::use_state(&trigger_id, window, cx);
+            let (trigger_hovered, trigger_pressed) =
+                PointerState::snapshot(&trigger_pointer, false, cx);
             let rest = ControlColors::subtle(&theme, false, false, false);
             let hover = ControlColors::subtle(&theme, true, false, false);
             let pressed = ControlColors::subtle(&theme, false, true, false);
+            let disabled_colors = ControlColors::subtle(&theme, false, false, true);
+            let trigger_colors = animated_control_colors(
+                &trigger_id,
+                rest,
+                hover,
+                pressed,
+                disabled_colors,
+                trigger_hovered,
+                trigger_pressed,
+                false,
+                &theme,
+                window,
+                cx,
+            );
 
-            let mut trigger_btn = BaseButton::new((self.id.clone(), "overflow-trigger"))
+            let mut trigger_btn = BaseButton::new(trigger_id)
                 .accessibility_label(overflow_label.clone())
                 .track_focus(&overflow_focus)
                 .relative()
                 .h(item_height)
                 .px(px(8.0))
                 .rounded(control_radius)
-                .bg(rest.background)
-                .text_color(rest.foreground)
-                .cursor_pointer()
-                .hover(move |s| s.bg(hover.background))
-                .active(move |s| s.bg(pressed.background))
-                .child(Icon::new(IconName::MoreHorizontal).size(px(16.0)))
+                .bg(trigger_colors.background)
+                .text_color(trigger_colors.foreground)
+                .child(
+                    Icon::new(IconName::MoreHorizontal)
+                        .size(px(16.0))
+                        .color(trigger_colors.foreground),
+                )
                 .child(focus_visual_overlay(
                     overflow_focus,
                     corners,
                     focus_visual,
                     false,
                 ));
+            trigger_btn = attach_pointer_tracking(trigger_btn, trigger_pointer, false);
             if let Some(a11y_id) = overflow_a11y_id {
                 trigger_btn = trigger_btn.accessibility_id(a11y_id);
             }
@@ -301,70 +322,82 @@ impl RenderOnce for BreadcrumbBar {
                 .clone();
             focus_handles.push((focus.clone(), !disabled));
 
-            let rest = ControlColors::subtle(&theme, false, false, disabled);
-            let hover = ControlColors::subtle(&theme, true, false, disabled);
-            let pressed = ControlColors::subtle(&theme, false, true, disabled);
-            let fg = if disabled {
-                resolve_color_role(ColorRole::TextFillDisabled, &theme)
-            } else if is_last {
+            let item_id: ElementId =
+                (self.id.clone(), SharedString::from(format!("item-{index}"))).into();
+            let item_pointer = PointerState::use_state(&item_id, window, cx);
+            let (item_hovered, item_pressed) = PointerState::snapshot(&item_pointer, disabled, cx);
+            let mut rest = ControlColors::subtle(&theme, false, false, false);
+            rest.foreground = if is_last {
                 resolve_color_role(ColorRole::TextFillPrimary, &theme)
             } else {
                 resolve_color_role(ColorRole::TextFillSecondary, &theme)
             };
+            let hover = ControlColors::subtle(&theme, true, false, false);
+            let pressed = ControlColors::subtle(&theme, false, true, false);
+            let disabled_colors = ControlColors::subtle(&theme, false, false, true);
+            let item_colors = animated_control_colors(
+                &item_id,
+                rest,
+                hover,
+                pressed,
+                disabled_colors,
+                item_hovered,
+                item_pressed,
+                disabled,
+                &theme,
+                window,
+                cx,
+            );
+            let fg = item_colors.foreground;
             let on_click = self.on_item_click.clone();
             let on_a11y_click = self.on_item_click.clone();
             let key_a11y = key.clone();
 
-            let mut btn =
-                BaseButton::new((self.id.clone(), SharedString::from(format!("item-{index}"))))
-                    .disabled(disabled)
-                    .track_focus(&focus)
-                    .accessibility_label(a11y_label)
-                    .relative()
-                    .h(item_height)
-                    .px(px(8.0))
-                    .rounded(control_radius)
-                    .bg(rest.background)
-                    .text_color(fg)
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .when(!disabled, |this| {
-                        this.cursor_pointer()
-                            .hover(move |s| s.bg(hover.background).text_color(hover.foreground))
-                            .active(move |s| {
-                                s.bg(pressed.background).text_color(pressed.foreground)
-                            })
-                            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                                if let Some(cb) = on_a11y_click.as_ref() {
-                                    cb(index, &key_a11y, window, cx);
-                                }
-                            })
-                    })
-                    .on_click(move |_, window, cx| {
-                        cx.stop_propagation();
-                        if let Some(cb) = on_click.as_ref() {
-                            cb(index, &key, window, cx);
+            let mut btn = BaseButton::new(item_id)
+                .disabled(disabled)
+                .track_focus(&focus)
+                .accessibility_label(a11y_label)
+                .relative()
+                .h(item_height)
+                .px(px(8.0))
+                .rounded(control_radius)
+                .bg(item_colors.background)
+                .text_color(fg)
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .when(!disabled, |this| {
+                    this.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        if let Some(cb) = on_a11y_click.as_ref() {
+                            cb(index, &key_a11y, window, cx);
                         }
                     })
-                    .children(
-                        item.icon
-                            .map(|icon| Icon::new(icon).size(px(14.0)).color(fg)),
+                })
+                .on_click(move |_, window, cx| {
+                    cx.stop_propagation();
+                    if let Some(cb) = on_click.as_ref() {
+                        cb(index, &key, window, cx);
+                    }
+                })
+                .children(
+                    item.icon
+                        .map(|icon| Icon::new(icon).size(px(14.0)).color(fg)),
+                )
+                .child(
+                    text_style(
+                        div(),
+                        if is_last {
+                            TypeRole::BodyStrong
+                        } else {
+                            TypeRole::Body
+                        },
+                        window,
+                        cx,
                     )
-                    .child(
-                        text_style(
-                            div(),
-                            if is_last {
-                                TypeRole::BodyStrong
-                            } else {
-                                TypeRole::Body
-                            },
-                            window,
-                            cx,
-                        )
-                        .child(item.label),
-                    )
-                    .child(focus_visual_overlay(focus, corners, focus_visual, disabled));
+                    .child(item.label),
+                )
+                .child(focus_visual_overlay(focus, corners, focus_visual, disabled));
+            btn = attach_pointer_tracking(btn, item_pointer, disabled);
 
             if let Some(a11y_id) = item.accessibility_id {
                 btn = btn.accessibility_id(a11y_id);

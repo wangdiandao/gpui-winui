@@ -26,8 +26,9 @@ pub use gpui_base::{TreeEntry, TreeEntryState, TreeEvent, TreeItem, TreeState};
 use crate::{
     collections::helpers::{control_radius, tri_state_checkbox_indicator},
     support::{
-        accent_selection_pill, apply_a11y, focus_visual_overlay, is_activation_key,
-        is_keyboard_focused, pad_start, row_for_direction, subtle_selected_border,
+        PointerState, accent_selection_pill, animated_hsla, apply_a11y, attach_pointer_tracking,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused, pad_start, row_for_direction,
+        subtle_selected_border,
     },
 };
 
@@ -294,7 +295,7 @@ fn render_tree_row(
     ctx: &TreeRenderContext,
     ix: usize,
     window: &mut Window,
-    _cx: &mut App,
+    cx: &mut App,
 ) -> AnyElement {
     let entry = &ctx.entries[ix];
     let item = entry.item();
@@ -346,6 +347,12 @@ fn render_tree_row(
 
     let indent = px(8.0 + (entry.depth() as f32) * 16.0);
     let row_el_id = ElementId::Name(format!("{}-node-{}", ctx.tree_id, item_id).into());
+    let row_pointer = PointerState::use_state(&row_el_id, window, cx);
+    let (hovered, pressed) = PointerState::snapshot(&row_pointer, disabled, cx);
+    let animated_row_bg = animated_hsla(
+        &row_el_id, row_bg, hover_bg, active_bg, row_bg, hovered, pressed, disabled, &ctx.theme,
+        window, cx,
+    );
     let mut row = apply_a11y(
         div().id(row_el_id).test_support(),
         Role::TreeItem,
@@ -364,7 +371,7 @@ fn render_tree_row(
     .w_full()
     .h(ctx.row_height)
     .rounded(radius)
-    .bg(row_bg)
+    .bg(animated_row_bg)
     .border_1()
     .border_color(border_color)
     .items_center()
@@ -430,11 +437,8 @@ fn render_tree_row(
         let enabled_for_key = ctx.enabled_flags.clone();
         let toggle_folder_on_row_click = selection_mode != TreeSelectionMode::Multiple;
 
-        row = row
+        row = attach_pointer_tracking(row, row_pointer, false)
             .track_focus(&handle)
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover_bg))
-            .active(move |s| s.bg(active_bg))
             .on_click(move |event, window, cx| {
                 if matches!(event, gpui::ClickEvent::Keyboard(_)) {
                     return;
@@ -506,14 +510,30 @@ fn render_tree_row(
         } else {
             IconName::ChevronRight
         };
+        let toggle_id = ElementId::Name(format!("{}-toggle-{}", ctx.tree_id, item_id).into());
+        let toggle_pointer = PointerState::use_state(&toggle_id, window, cx);
+        let (toggle_hovered, toggle_pressed) =
+            PointerState::snapshot(&toggle_pointer, disabled, cx);
+        let toggle_bg = animated_hsla(
+            &toggle_id,
+            gpui::transparent_black(),
+            hover_bg,
+            active_bg,
+            gpui::transparent_black(),
+            toggle_hovered,
+            toggle_pressed,
+            disabled,
+            &ctx.theme,
+            window,
+            cx,
+        );
         let mut chevron_btn = div()
-            .id(ElementId::Name(
-                format!("{}-toggle-{}", ctx.tree_id, item_id).into(),
-            ))
+            .id(toggle_id)
             .test_support()
             .size(px(18.0))
             .flex_shrink_0()
             .rounded(radius)
+            .bg(toggle_bg)
             .flex()
             .items_center()
             .justify_center()
@@ -525,14 +545,13 @@ fn render_tree_row(
         if !disabled {
             let state_entity = ctx.state.clone();
             let clicked_id = item_id.clone();
-            chevron_btn = chevron_btn
-                .cursor_pointer()
-                .hover(move |s| s.bg(hover_bg))
-                .on_click(move |_, window, cx| {
+            chevron_btn = attach_pointer_tracking(chevron_btn, toggle_pointer, false).on_click(
+                move |_, window, cx| {
                     cx.stop_propagation();
                     update_tree_entry(&state_entity, &clicked_id, None, true, cx);
                     window.refresh();
-                });
+                },
+            );
         }
         row = row.child(chevron_btn);
     } else {

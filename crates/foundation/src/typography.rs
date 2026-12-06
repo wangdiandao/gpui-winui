@@ -95,24 +95,40 @@ fn resolve_family_from_set(
 ) -> (SharedString, Option<FontFallbacks>) {
     let optical_candidate =
         optical.and_then(|ramp| optical_font_family(families.primary.as_ref(), ramp));
+    // On Windows 11, DirectWrite's typographic font collection often enumerates only
+    // `"Segoe UI Variable"` without listing the `"Small"/"Text"/"Display"` subfamilies
+    // separately, even though DirectWrite resolves those optical subfamily names directly.
+    let has_direct_segoe_variable = installed_lowercase.contains("segoe ui variable");
     let family = optical_candidate
         .into_iter()
         .chain(std::iter::once(families.primary.as_ref()))
         .chain(families.fallback.iter().map(AsRef::as_ref))
         .find(|name| {
-            *name == ".SystemUIFont" || installed_lowercase.contains(&name.to_ascii_lowercase())
+            *name == ".SystemUIFont"
+                || installed_lowercase.contains(&name.to_ascii_lowercase())
+                || (optical_candidate == Some(*name) && has_direct_segoe_variable)
         })
         .map_or_else(
             || SharedString::new_static(".SystemUIFont"),
             |name| SharedString::from(name.to_owned()),
         );
-    let fallbacks = Some(FontFallbacks::from_fonts(
+    let mut fallback_list: Vec<String> = Vec::with_capacity(families.fallback.len() + 2);
+    if family.as_ref() != families.primary.as_ref() && has_direct_segoe_variable {
+        fallback_list.push(families.primary.as_ref().to_owned());
+    }
+    fallback_list.extend(
         families
             .fallback
             .iter()
-            .map(|name| name.as_ref().to_owned())
-            .collect(),
-    ));
+            .map(|name| name.as_ref().to_owned()),
+    );
+    if !fallback_list
+        .iter()
+        .any(|name| name.eq_ignore_ascii_case("Segoe UI Emoji"))
+    {
+        fallback_list.push("Segoe UI Emoji".to_owned());
+    }
+    let fallbacks = Some(FontFallbacks::from_fonts(fallback_list));
     (family, fallbacks)
 }
 
@@ -127,6 +143,20 @@ impl InstalledFonts {
                 .collect(),
             revision: font_cache_revision(cx).wrapping_add(1),
             resolved: RefCell::new(Vec::new()),
+        }
+    }
+
+    fn contains(&self, family: &str) -> bool {
+        self.families.contains(&family.to_ascii_lowercase())
+    }
+
+    fn system_icon_font_family(&self) -> Option<&'static str> {
+        if self.contains("Segoe Fluent Icons") {
+            Some("Segoe Fluent Icons")
+        } else if self.contains("Segoe MDL2 Assets") {
+            Some("Segoe MDL2 Assets")
+        } else {
+            None
         }
     }
 
@@ -168,6 +198,32 @@ pub(crate) fn refresh_installed_fonts(cx: &mut App) -> bool {
 pub fn font_cache_revision(cx: &App) -> u64 {
     cx.try_global::<InstalledFonts>()
         .map_or(0, |fonts| fonts.revision)
+}
+
+fn with_installed_fonts<R>(cx: &App, f: impl FnOnce(&InstalledFonts) -> R) -> R {
+    match cx.try_global::<InstalledFonts>() {
+        Some(installed) => f(installed),
+        None => FALLBACK_INSTALLED_FONTS.with_borrow_mut(|slot| {
+            let installed = slot.get_or_insert_with(|| InstalledFonts::enumerate(cx));
+            f(installed)
+        }),
+    }
+}
+
+/// Returns `true` if `family` is installed on the host OS (case-insensitive, cached).
+pub fn is_font_installed(family: &str, cx: &App) -> bool {
+    with_installed_fonts(cx, |installed| installed.contains(family))
+}
+
+/// Returns `true` when Windows 11's `"Segoe Fluent Icons"` system glyph font is installed.
+pub fn has_segoe_fluent_icons(cx: &App) -> bool {
+    is_font_installed("Segoe Fluent Icons", cx)
+}
+
+/// Returns the preferred installed Windows system icon font (`"Segoe Fluent Icons"` on Windows 11,
+/// falling back to `"Segoe MDL2 Assets"` on Windows 10), or `None` when neither is installed.
+pub fn system_icon_font_family(cx: &App) -> Option<&'static str> {
+    with_installed_fonts(cx, InstalledFonts::system_icon_font_family)
 }
 
 /// Resolves the first installed UI font family for a [`TextStyleSpec`], selecting the matching
@@ -355,5 +411,55 @@ mod tests {
             resolve_family_from_set(&with_consolas, &mono, None).0,
             "Consolas"
         );
+    }
+
+    #[test]
+    fn direct_segoe_ui_variable_reporting_enables_optical_ramps_and_emoji_fallback() {
+        let directwrite_win11 = installed(&["Segoe UI Variable", "Segoe UI", "Segoe UI Emoji"]);
+        let ui = FontFamilies::ui_default();
+
+        assert_eq!(
+            resolve_family_from_set(&directwrite_win11, &ui, Some(OpticalRamp::Caption)).0,
+            "Segoe UI Variable Small"
+        );
+        assert_eq!(
+            resolve_family_from_set(&directwrite_win11, &ui, Some(OpticalRamp::Text)).0,
+            "Segoe UI Variable Text"
+        );
+        assert_eq!(
+            resolve_family_from_set(&directwrite_win11, &ui, Some(OpticalRamp::Display)).0,
+            "Segoe UI Variable Display"
+        );
+        assert!(
+            ui.fallback
+                .iter()
+                .any(|f| f.as_ref().eq_ignore_ascii_case("Segoe UI Emoji"))
+        );
+    }
+
+    #[test]
+    fn installed_fonts_detects_segoe_fluent_icons_and_mdl2_fallback() {
+        let win11 = InstalledFonts {
+            families: installed(&["Segoe Fluent Icons", "Segoe MDL2 Assets"]),
+            revision: 1,
+            resolved: RefCell::new(Vec::new()),
+        };
+        assert!(win11.contains("segoe fluent icons"));
+        assert_eq!(win11.system_icon_font_family(), Some("Segoe Fluent Icons"));
+
+        let win10 = InstalledFonts {
+            families: installed(&["Segoe MDL2 Assets"]),
+            revision: 1,
+            resolved: RefCell::new(Vec::new()),
+        };
+        assert!(!win10.contains("Segoe Fluent Icons"));
+        assert_eq!(win10.system_icon_font_family(), Some("Segoe MDL2 Assets"));
+
+        let linux = InstalledFonts {
+            families: installed(&["Noto Sans"]),
+            revision: 1,
+            resolved: RefCell::new(Vec::new()),
+        };
+        assert_eq!(linux.system_icon_font_family(), None);
     }
 }

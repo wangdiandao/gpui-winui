@@ -8,7 +8,7 @@ use std::{
 use gpui::{
     AccessibleAction, AnyElement, App, Corners, ElementId, FocusHandle, InteractiveElement,
     IntoElement, KeyDownEvent, ParentElement, Pixels, Role, SharedString,
-    StatefulInteractiveElement, Styled, Window, canvas, div, px,
+    StatefulInteractiveElement, Styled, Window, canvas, div, px, transparent_black,
 };
 use gpui_base::{A11yDisabledExt as _, TestSupportExt as _};
 use gpui_winui_components::display::Icon;
@@ -18,6 +18,11 @@ use gpui_winui_foundation::{
 };
 use gpui_winui_icons::IconName;
 use jiff::civil::{Date, Time, Weekday};
+
+use crate::support::{
+    PointerState, animated_control_colors, animated_hsla, attach_pointer_tracking,
+    paint_control_chrome,
+};
 
 use super::ClockIdentifier;
 
@@ -235,19 +240,7 @@ pub(crate) fn chrome_overlay(
     radius: Pixels,
     focus_visual: Option<FocusVisual>,
 ) -> AnyElement {
-    canvas(
-        move |bounds, _window, _cx| bounds,
-        move |bounds, _, window, _cx| {
-            let corners = Corners::all(radius);
-            border.paint(bounds, corners, window);
-            if let Some(focus) = focus_visual {
-                focus.paint(bounds, corners, window);
-            }
-        },
-    )
-    .absolute()
-    .inset_0()
-    .into_any_element()
+    paint_control_chrome(Some(border), Corners::all(radius), focus_visual)
 }
 
 /// Renders a WinUI 3 Flyout bottom Accept / Dismiss split action bar.
@@ -278,73 +271,111 @@ pub(crate) fn picker_action_bar(
     let on_dismiss_a11y = on_dismiss.clone();
     let on_dismiss_key = on_dismiss.clone();
 
-    let mut accept_btn = div()
-        .id((id_prefix.clone(), "accept"))
-        .test_support()
-        .role(Role::Button)
-        .aria_label(accept_label)
-        .focusable()
-        .cursor_pointer()
-        .flex_1()
-        .h(row_h)
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_color(fg)
-        .hover(move |s| s.bg(hover_bg))
-        .active(move |s| s.bg(active_bg))
-        .on_click(move |_, window, cx| {
+    let accept_id: ElementId = (id_prefix.clone(), "accept").into();
+    let accept_pointer = PointerState::use_state(&accept_id, window, cx);
+    let (accept_hovered, accept_pressed) = PointerState::snapshot(&accept_pointer, false, cx);
+    let accept_bg = animated_hsla(
+        &accept_id,
+        transparent_black(),
+        hover_bg,
+        active_bg,
+        transparent_black(),
+        accept_hovered,
+        accept_pressed,
+        false,
+        theme,
+        window,
+        cx,
+    );
+
+    let mut accept_btn = attach_pointer_tracking(
+        div()
+            .id(accept_id)
+            .test_support()
+            .role(Role::Button)
+            .aria_label(accept_label)
+            .focusable()
+            .flex_1()
+            .h(row_h)
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(accept_bg)
+            .text_color(fg),
+        accept_pointer,
+        false,
+    )
+    .on_click(move |_, window, cx| {
+        cx.stop_propagation();
+        on_accept(window, cx);
+    })
+    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+        on_accept_a11y(window, cx);
+    })
+    .on_key_down(move |event: &KeyDownEvent, window, cx| {
+        if !event.keystroke.modifiers.modified()
+            && matches!(event.keystroke.key.as_str(), "enter" | "space")
+        {
             cx.stop_propagation();
-            on_accept(window, cx);
-        })
-        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-            on_accept_a11y(window, cx);
-        })
-        .on_key_down(move |event: &KeyDownEvent, window, cx| {
-            if !event.keystroke.modifiers.modified()
-                && matches!(event.keystroke.key.as_str(), "enter" | "space")
-            {
-                cx.stop_propagation();
-                on_accept_key(window, cx);
-            }
-        })
-        .child(Icon::new(IconName::Checkmark).size(px(14.0)));
+            on_accept_key(window, cx);
+        }
+    })
+    .child(Icon::new(IconName::Checkmark).size(px(14.0)));
 
     if let Some(prefix) = a11y_id_prefix {
         accept_btn = accept_btn.accessibility_id(SharedString::from(format!("{prefix}.accept")));
     }
 
-    let mut dismiss_btn = div()
-        .id((id_prefix, "dismiss"))
-        .test_support()
-        .role(Role::Button)
-        .aria_label(dismiss_label)
-        .focusable()
-        .cursor_pointer()
-        .flex_1()
-        .h(row_h)
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_color(fg)
-        .hover(move |s| s.bg(hover_bg))
-        .active(move |s| s.bg(active_bg))
-        .on_click(move |_, window, cx| {
+    let dismiss_id: ElementId = (id_prefix, "dismiss").into();
+    let dismiss_pointer = PointerState::use_state(&dismiss_id, window, cx);
+    let (dismiss_hovered, dismiss_pressed) = PointerState::snapshot(&dismiss_pointer, false, cx);
+    let dismiss_bg = animated_hsla(
+        &dismiss_id,
+        transparent_black(),
+        hover_bg,
+        active_bg,
+        transparent_black(),
+        dismiss_hovered,
+        dismiss_pressed,
+        false,
+        theme,
+        window,
+        cx,
+    );
+
+    let mut dismiss_btn = attach_pointer_tracking(
+        div()
+            .id(dismiss_id)
+            .test_support()
+            .role(Role::Button)
+            .aria_label(dismiss_label)
+            .focusable()
+            .flex_1()
+            .h(row_h)
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(dismiss_bg)
+            .text_color(fg),
+        dismiss_pointer,
+        false,
+    )
+    .on_click(move |_, window, cx| {
+        cx.stop_propagation();
+        on_dismiss(window, cx);
+    })
+    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+        on_dismiss_a11y(window, cx);
+    })
+    .on_key_down(move |event: &KeyDownEvent, window, cx| {
+        if !event.keystroke.modifiers.modified()
+            && matches!(event.keystroke.key.as_str(), "enter" | "space")
+        {
             cx.stop_propagation();
-            on_dismiss(window, cx);
-        })
-        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-            on_dismiss_a11y(window, cx);
-        })
-        .on_key_down(move |event: &KeyDownEvent, window, cx| {
-            if !event.keystroke.modifiers.modified()
-                && matches!(event.keystroke.key.as_str(), "enter" | "space")
-            {
-                cx.stop_propagation();
-                on_dismiss_key(window, cx);
-            }
-        })
-        .child(Icon::new(IconName::Dismiss).size(px(14.0)));
+            on_dismiss_key(window, cx);
+        }
+    })
+    .child(Icon::new(IconName::Dismiss).size(px(14.0)));
 
     if let Some(prefix) = a11y_id_prefix {
         dismiss_btn = dismiss_btn.accessibility_id(SharedString::from(format!("{prefix}.dismiss")));
@@ -447,14 +478,32 @@ pub(crate) fn picker_selector_column(
     let step_next_row_a11y = on_step.clone();
     let step_key = on_step.clone();
 
+    let up_id: ElementId = (id.clone(), "up").into();
+    let up_pointer = PointerState::use_state(&up_id, window, cx);
+    let (up_hovered, up_pressed) = PointerState::snapshot(&up_pointer, !can_step_prev, cx);
+    let up_bg = animated_hsla(
+        &up_id,
+        transparent_black(),
+        hover_bg,
+        active_bg,
+        transparent_black(),
+        up_hovered,
+        up_pressed,
+        !can_step_prev,
+        theme,
+        window,
+        cx,
+    );
+
     let mut up_btn = div()
-        .id((id.clone(), "up"))
+        .id(up_id)
         .test_support()
         .role(Role::Button)
         .aria_label(SharedString::from(format!("Previous {column_name}")))
         .w_full()
         .h(px(24.0))
         .rounded(px(4.0))
+        .bg(up_bg)
         .flex()
         .items_center()
         .justify_center()
@@ -463,11 +512,8 @@ pub(crate) fn picker_selector_column(
 
     if can_step_prev {
         let col_focus_up = col_focus.clone();
-        up_btn = up_btn
+        up_btn = attach_pointer_tracking(up_btn, up_pointer, false)
             .focusable()
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover_bg))
-            .active(move |s| s.bg(active_bg))
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 col_focus_up.focus(window, cx);
@@ -478,14 +524,32 @@ pub(crate) fn picker_selector_column(
             });
     }
 
+    let down_id: ElementId = (id.clone(), "down").into();
+    let down_pointer = PointerState::use_state(&down_id, window, cx);
+    let (down_hovered, down_pressed) = PointerState::snapshot(&down_pointer, !can_step_next, cx);
+    let down_bg = animated_hsla(
+        &down_id,
+        transparent_black(),
+        hover_bg,
+        active_bg,
+        transparent_black(),
+        down_hovered,
+        down_pressed,
+        !can_step_next,
+        theme,
+        window,
+        cx,
+    );
+
     let mut down_btn = div()
-        .id((id.clone(), "down"))
+        .id(down_id)
         .test_support()
         .role(Role::Button)
         .aria_label(SharedString::from(format!("Next {column_name}")))
         .w_full()
         .h(px(24.0))
         .rounded(px(4.0))
+        .bg(down_bg)
         .flex()
         .items_center()
         .justify_center()
@@ -494,11 +558,8 @@ pub(crate) fn picker_selector_column(
 
     if can_step_next {
         let col_focus_down = col_focus.clone();
-        down_btn = down_btn
+        down_btn = attach_pointer_tracking(down_btn, down_pointer, false)
             .focusable()
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover_bg))
-            .active(move |s| s.bg(active_bg))
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 col_focus_down.focus(window, cx);
@@ -516,33 +577,52 @@ pub(crate) fn picker_selector_column(
 
     let prev_row: AnyElement = if let Some(label) = prev_label {
         let col_focus_prev = col_focus.clone();
-        div()
-            .id((id.clone(), "prev"))
-            .test_support()
-            .role(Role::Button)
-            .aria_label(label.clone())
-            .cursor_pointer()
-            .w_full()
-            .h(row_h)
-            .rounded(px(4.0))
-            .flex()
-            .items_center()
-            .justify_center()
-            .hover(move |s| s.bg(hover_bg))
-            .on_click(move |_, window, cx| {
-                cx.stop_propagation();
-                col_focus_prev.focus(window, cx);
-                step_prev_row(-1, window, cx);
-            })
-            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                step_prev_row_a11y(-1, window, cx);
-            })
-            .child(
-                text_style(div().truncate(), TypeRole::Body, window, cx)
-                    .text_color(muted_fg)
-                    .child(label),
-            )
-            .into_any_element()
+        let prev_id: ElementId = (id.clone(), "prev").into();
+        let prev_pointer = PointerState::use_state(&prev_id, window, cx);
+        let (prev_hovered, prev_pressed) = PointerState::snapshot(&prev_pointer, false, cx);
+        let prev_bg = animated_hsla(
+            &prev_id,
+            transparent_black(),
+            hover_bg,
+            active_bg,
+            transparent_black(),
+            prev_hovered,
+            prev_pressed,
+            false,
+            theme,
+            window,
+            cx,
+        );
+        attach_pointer_tracking(
+            div()
+                .id(prev_id)
+                .test_support()
+                .role(Role::Button)
+                .aria_label(label.clone())
+                .w_full()
+                .h(row_h)
+                .rounded(px(4.0))
+                .bg(prev_bg)
+                .flex()
+                .items_center()
+                .justify_center(),
+            prev_pointer,
+            false,
+        )
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            col_focus_prev.focus(window, cx);
+            step_prev_row(-1, window, cx);
+        })
+        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+            step_prev_row_a11y(-1, window, cx);
+        })
+        .child(
+            text_style(div().truncate(), TypeRole::Body, window, cx)
+                .text_color(muted_fg)
+                .child(label),
+        )
+        .into_any_element()
     } else {
         div().w_full().h(row_h).into_any_element()
     };
@@ -565,33 +645,52 @@ pub(crate) fn picker_selector_column(
 
     let next_row: AnyElement = if let Some(label) = next_label {
         let col_focus_next = col_focus.clone();
-        div()
-            .id((id.clone(), "next"))
-            .test_support()
-            .role(Role::Button)
-            .aria_label(label.clone())
-            .cursor_pointer()
-            .w_full()
-            .h(row_h)
-            .rounded(px(4.0))
-            .flex()
-            .items_center()
-            .justify_center()
-            .hover(move |s| s.bg(hover_bg))
-            .on_click(move |_, window, cx| {
-                cx.stop_propagation();
-                col_focus_next.focus(window, cx);
-                step_next_row(1, window, cx);
-            })
-            .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                step_next_row_a11y(1, window, cx);
-            })
-            .child(
-                text_style(div().truncate(), TypeRole::Body, window, cx)
-                    .text_color(muted_fg)
-                    .child(label),
-            )
-            .into_any_element()
+        let next_id: ElementId = (id.clone(), "next").into();
+        let next_pointer = PointerState::use_state(&next_id, window, cx);
+        let (next_hovered, next_pressed) = PointerState::snapshot(&next_pointer, false, cx);
+        let next_bg = animated_hsla(
+            &next_id,
+            transparent_black(),
+            hover_bg,
+            active_bg,
+            transparent_black(),
+            next_hovered,
+            next_pressed,
+            false,
+            theme,
+            window,
+            cx,
+        );
+        attach_pointer_tracking(
+            div()
+                .id(next_id)
+                .test_support()
+                .role(Role::Button)
+                .aria_label(label.clone())
+                .w_full()
+                .h(row_h)
+                .rounded(px(4.0))
+                .bg(next_bg)
+                .flex()
+                .items_center()
+                .justify_center(),
+            next_pointer,
+            false,
+        )
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            col_focus_next.focus(window, cx);
+            step_next_row(1, window, cx);
+        })
+        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+            step_next_row_a11y(1, window, cx);
+        })
+        .child(
+            text_style(div().truncate(), TypeRole::Body, window, cx)
+                .text_color(muted_fg)
+                .child(label),
+        )
+        .into_any_element()
     } else {
         div().w_full().h(row_h).into_any_element()
     };
@@ -685,15 +784,29 @@ pub(crate) fn render_picker_header(
     )
 }
 
-/// Applies WinUI standard button colors + optional disabled state helper.
-pub(crate) fn picker_trigger_colors(
+/// Applies WinUI standard button colors with `83 ms` animated hover/press fill and
+/// `ElevationBorder` flattening on press.
+pub(crate) fn animated_picker_trigger_colors(
+    id: &ElementId,
     theme: &WinUiTheme,
+    hovered: bool,
+    pressed: bool,
     disabled: bool,
-) -> (ControlColors, ControlColors, ControlColors) {
-    (
-        ControlColors::standard(theme, false, false, disabled),
-        ControlColors::standard(theme, true, false, disabled),
-        ControlColors::standard(theme, false, true, disabled),
+    window: &mut Window,
+    cx: &mut App,
+) -> ControlColors {
+    animated_control_colors(
+        id,
+        ControlColors::standard(theme, false, false, false),
+        ControlColors::standard(theme, true, false, false),
+        ControlColors::standard(theme, false, true, false),
+        ControlColors::standard(theme, false, false, true),
+        hovered,
+        pressed,
+        disabled,
+        theme,
+        window,
+        cx,
     )
 }
 

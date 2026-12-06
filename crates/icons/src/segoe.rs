@@ -38,7 +38,11 @@ pub const DOWN: char = '\u{E74B}';
 pub const HOME: char = '\u{E80F}';
 /// Horizontal overflow ellipsis (`E712`).
 pub const MORE: char = '\u{E712}';
-/// Vertical overflow ellipsis fallback to standard `More` glyph (`E712`).
+/// Vertical overflow ellipsis fallback aliasing horizontal [`MORE`] (`E712`).
+///
+/// `Segoe Fluent Icons` does not ship a distinct vertical three-dot ellipsis codepoint;
+/// callers requiring a true vertical ellipsis should render [`crate::IconName::MoreVertical`]
+/// using the embedded Fluent SVG instead.
 pub const MORE_VERTICAL: char = '\u{E712}';
 /// Open in new window (`E8A7`).
 pub const OPEN_IN_NEW: char = '\u{E8A7}';
@@ -361,7 +365,10 @@ impl SegoeGlyph {
     pub const HOME: char = HOME;
     /// Horizontal overflow ellipsis (`E712`).
     pub const MORE: char = MORE;
-    /// Vertical overflow ellipsis fallback (`E712`).
+    /// Vertical overflow ellipsis fallback aliasing horizontal [`Self::MORE`] (`E712`).
+    ///
+    /// `Segoe Fluent Icons` has no dedicated vertical-ellipsis codepoint; use
+    /// [`crate::IconName::MoreVertical`] SVG rendering when vertical dots are required.
     pub const MORE_VERTICAL: char = MORE_VERTICAL;
     /// Open in new window (`E8A7`).
     pub const OPEN_IN_NEW: char = OPEN_IN_NEW;

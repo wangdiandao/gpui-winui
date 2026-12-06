@@ -27,9 +27,9 @@ use crate::{
         list_view::{ListSelectionMode, compute_next_selection},
     },
     support::{
-        accent_selection_pill, apply_a11y, focus_visual_overlay, is_activation_key,
-        is_keyboard_focused, is_primary_shortcut_modifier, row_for_direction,
-        selection_checkbox_indicator, subtle_selected_border,
+        PointerState, accent_selection_pill, animated_hsla, apply_a11y, attach_pointer_tracking,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier,
+        row_for_direction, selection_checkbox_indicator, subtle_selected_border,
     },
 };
 
@@ -228,6 +228,31 @@ fn render_items_view_item(
         ItemsRepeaterLayout::UniformGrid(_) | ItemsRepeaterLayout::LinedFlow(_)
     );
     let el_id = ElementId::Name(format!("{}-item-{}", ctx.view_id, item.id).into());
+    let item_pointer = PointerState::use_state(&el_id, window, cx);
+    let (hovered, pressed) = PointerState::snapshot(&item_pointer, disabled, cx);
+    let (rest_bg, hover_bg, active_bg, disabled_bg) = if is_tile_layout {
+        (card_bg, control_hover, control_active, control_disabled)
+    } else {
+        let rest = if selected {
+            subtle_hover
+        } else {
+            resolve_color_role(ColorRole::SubtleFillTransparent, &ctx.theme)
+        };
+        (rest, subtle_hover, subtle_active, subtle_disabled)
+    };
+    let item_bg = animated_hsla(
+        &el_id,
+        rest_bg,
+        hover_bg,
+        active_bg,
+        disabled_bg,
+        hovered,
+        pressed,
+        disabled,
+        &ctx.theme,
+        window,
+        cx,
+    );
     let a11y_label = item
         .accessibility_label
         .clone()
@@ -255,7 +280,7 @@ fn render_items_view_item(
     if is_tile_layout {
         container = container
             .p(px(10.0))
-            .bg(if disabled { control_disabled } else { card_bg })
+            .bg(item_bg)
             .border(if selected { px(2.0) } else { px(1.0) })
             .border_color(if selected { accent } else { card_border })
             .flex()
@@ -275,19 +300,12 @@ fn render_items_view_item(
             ItemsRepeaterLayout::Stack(_) => {}
         }
     } else {
-        let bg = if disabled {
-            subtle_disabled
-        } else if selected {
-            subtle_hover
-        } else {
-            resolve_color_role(ColorRole::SubtleFillTransparent, &ctx.theme)
-        };
         container = row_for_direction(
             container
                 .min_h(ctx.row_height)
                 .px(px(8.0))
                 .py(px(6.0))
-                .bg(bg)
+                .bg(item_bg)
                 .border_1()
                 .border_color(subtle_selected_border(selected, &ctx.theme))
                 .items_center()
@@ -347,22 +365,8 @@ fn render_items_view_item(
         let layout = ctx.layout;
         let columns = ctx.columns;
 
-        let hover_bg = if is_tile_layout {
-            control_hover
-        } else {
-            subtle_hover
-        };
-        let active_bg = if is_tile_layout {
-            control_active
-        } else {
-            subtle_active
-        };
-
-        container = container
+        container = attach_pointer_tracking(container, item_pointer, false)
             .track_focus(&focus_handle)
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover_bg))
-            .active(move |s| s.bg(active_bg))
             .on_click(move |event, window, cx| {
                 if matches!(event, gpui::ClickEvent::Keyboard(_)) {
                     return;

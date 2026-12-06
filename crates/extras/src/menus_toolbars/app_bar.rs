@@ -19,7 +19,8 @@ use gpui_winui_icons::IconName;
 use crate::{
     menus_toolbars::commands::{CommandBinding, StandardUICommand, XamlUICommand},
     support::{
-        apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+        PointerState, animated_control_colors, apply_a11y, attach_pointer_tracking,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
     },
 };
 
@@ -236,9 +237,26 @@ impl RenderOnce for AppBarButton {
         });
         let focus_visible = !disabled && is_keyboard_focused(&focus_handle, window);
 
-        let rest = ControlColors::subtle(&theme, false, false, disabled);
-        let hover = ControlColors::subtle(&theme, true, false, disabled);
-        let active = ControlColors::subtle(&theme, false, true, disabled);
+        let pointer_state = PointerState::use_state(&self.id, window, cx);
+        let (hovered, pressed) = PointerState::snapshot(&pointer_state, disabled, cx);
+
+        let rest = ControlColors::subtle(&theme, false, false, false);
+        let hover = ControlColors::subtle(&theme, true, false, false);
+        let active = ControlColors::subtle(&theme, false, true, false);
+        let disabled_colors = ControlColors::subtle(&theme, false, false, true);
+        let colors = animated_control_colors(
+            &self.id,
+            rest,
+            hover,
+            active,
+            disabled_colors,
+            hovered,
+            pressed,
+            disabled,
+            &theme,
+            window,
+            cx,
+        );
         let fg_role = if disabled {
             ColorRole::TextFillDisabled
         } else {
@@ -256,10 +274,10 @@ impl RenderOnce for AppBarButton {
         )
         .relative()
         .rounded(px(4.0))
-        .bg(rest.background)
-        .text_color(rest.foreground)
-        .border(rest.border.stroke_width)
-        .border_color(rest.border.top)
+        .bg(colors.background)
+        .text_color(colors.foreground)
+        .border(colors.border.stroke_width)
+        .border_color(colors.border.top)
         .items_center()
         .justify_center();
 
@@ -332,11 +350,8 @@ impl RenderOnce for AppBarButton {
             let on_click = invoke.clone();
             let on_a11y = invoke.clone();
             let on_key = invoke;
-            el = el
+            el = attach_pointer_tracking(el, pointer_state, false)
                 .track_focus(&focus_handle)
-                .cursor_pointer()
-                .hover(move |s| s.bg(hover.background))
-                .active(move |s| s.bg(active.background))
                 .on_click(move |_, window, cx| {
                     on_click(&(), window, cx);
                 })
@@ -471,27 +486,45 @@ impl RenderOnce for AppBarToggleButton {
         });
         let focus_visible = !self.disabled && is_keyboard_focused(&focus_handle, window);
 
-        let (rest, hover, active, fg_role) = if self.checked {
-            let r = ControlColors::accent(&theme, false, false, self.disabled);
-            let h = ControlColors::accent(&theme, true, false, self.disabled);
-            let a = ControlColors::accent(&theme, false, true, self.disabled);
+        let pointer_state = PointerState::use_state(&self.id, window, cx);
+        let (hovered, pressed) = PointerState::snapshot(&pointer_state, self.disabled, cx);
+
+        let (rest, hover, active, disabled_colors, fg_role) = if self.checked {
+            let r = ControlColors::accent(&theme, false, false, false);
+            let h = ControlColors::accent(&theme, true, false, false);
+            let a = ControlColors::accent(&theme, false, true, false);
+            let d = ControlColors::accent(&theme, false, false, true);
             let fg = if self.disabled {
                 ColorRole::TextOnAccentFillDisabled
             } else {
                 ColorRole::TextOnAccentFillPrimary
             };
-            (r, h, a, fg)
+            (r, h, a, d, fg)
         } else {
-            let r = ControlColors::subtle(&theme, false, false, self.disabled);
-            let h = ControlColors::subtle(&theme, true, false, self.disabled);
-            let a = ControlColors::subtle(&theme, false, true, self.disabled);
+            let r = ControlColors::subtle(&theme, false, false, false);
+            let h = ControlColors::subtle(&theme, true, false, false);
+            let a = ControlColors::subtle(&theme, false, true, false);
+            let d = ControlColors::subtle(&theme, false, false, true);
             let fg = if self.disabled {
                 ColorRole::TextFillDisabled
             } else {
                 ColorRole::TextFillPrimary
             };
-            (r, h, a, fg)
+            (r, h, a, d, fg)
         };
+        let colors = animated_control_colors(
+            &self.id,
+            rest,
+            hover,
+            active,
+            disabled_colors,
+            hovered,
+            pressed,
+            self.disabled,
+            &theme,
+            window,
+            cx,
+        );
 
         let a11y_label = self
             .accessibility_label
@@ -511,10 +544,10 @@ impl RenderOnce for AppBarToggleButton {
         })
         .relative()
         .rounded(px(4.0))
-        .bg(rest.background)
-        .text_color(rest.foreground)
-        .border(rest.border.stroke_width)
-        .border_color(rest.border.top)
+        .bg(colors.background)
+        .text_color(colors.foreground)
+        .border(colors.border.stroke_width)
+        .border_color(colors.border.top)
         .items_center()
         .justify_center();
 
@@ -578,11 +611,8 @@ impl RenderOnce for AppBarToggleButton {
             let on_change = self.on_change.clone();
             let on_a11y = self.on_change.clone();
             let on_key = self.on_change;
-            el = el
+            el = attach_pointer_tracking(el, pointer_state, false)
                 .track_focus(&focus_handle)
-                .cursor_pointer()
-                .hover(move |s| s.bg(hover.background))
-                .active(move |s| s.bg(active.background))
                 .on_click(move |_, window, cx| {
                     if let Some(cb) = on_change.as_ref() {
                         cb(&next, window, cx);
