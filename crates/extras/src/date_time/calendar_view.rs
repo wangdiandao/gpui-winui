@@ -262,7 +262,7 @@ impl RenderOnce for CalendarView {
         let decade_start = (nav.display_year / 10) * 10;
 
         let bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &theme);
-        let border_color = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
+        let border_color = resolve_color_role(ColorRole::ControlStrokeDefault, &theme);
         let divider_color = resolve_color_role(ColorRole::DividerStrokeDefault, &theme);
         let text_primary = resolve_color_role(ColorRole::TextFillPrimary, &theme);
         let text_secondary = resolve_color_role(ColorRole::TextFillSecondary, &theme);

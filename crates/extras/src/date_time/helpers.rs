@@ -260,7 +260,8 @@ pub(crate) fn picker_action_bar(
     let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, theme);
     let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, theme);
     let fg = resolve_color_role(ColorRole::TextFillPrimary, theme);
-    let row_h = px(theme.layout.metrics().control_height.max(36.0));
+    // DatePickerFlyoutPresenterAcceptDismissHostGridHeight = 41 (1px top divider + 40px row).
+    let row_h = px(theme.layout.metrics().control_height.max(40.0));
 
     let accept_label = SharedString::from(format!("{label_prefix} {}", strings.confirm));
     let dismiss_label = SharedString::from(format!("{label_prefix} {}", strings.dismiss));

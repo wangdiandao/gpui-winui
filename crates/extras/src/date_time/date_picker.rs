@@ -154,7 +154,7 @@ impl RenderOnce for DatePicker {
             window,
             cx,
         );
-        let divider = resolve_color_role(ColorRole::DividerStrokeDefault, &theme);
+        let divider = resolve_color_role(ColorRole::ControlStrokeDefault, &theme);
         let secondary_fg = resolve_color_role(ColorRole::TextFillSecondary, &theme);
         let focus_visual = FocusVisual::from_theme(&theme);
 
