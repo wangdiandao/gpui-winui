@@ -10,16 +10,16 @@ use gpui::{
 use gpui_base::TestSupportExt as _;
 use gpui_winui_components::display::Icon;
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, ControlColors, Direction, EasingCurve, MotionDuration,
-    animate, animate_with_status, current_winui_theme, move_roving_focus, resolve_color_role,
+    A11yDisabledExt as _, ColorRole, Direction, EasingCurve, MotionDuration, ThemeMode, animate,
+    animate_with_status, current_winui_theme, move_roving_focus, resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
 use crate::{
     collections::helpers::control_radius,
     support::{
-        PointerState, animated_control_colors, animated_hsla, apply_a11y, attach_pointer_tracking,
-        focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+        PointerState, animated_hsla, apply_a11y, attach_pointer_tracking, focus_visual_overlay,
+        is_activation_key, is_keyboard_focused, row_for_direction,
     },
 };
 
@@ -149,8 +149,8 @@ impl RenderOnce for PipsPager {
         });
         let focus_handles = handles_entity.read(cx).clone();
 
-        let accent = resolve_color_role(ColorRole::AccentFillDefault, &theme);
-        let inactive = resolve_color_role(ColorRole::ControlStrongFillDefault, &theme);
+        let dot_default = resolve_color_role(ColorRole::ControlStrongFillDefault, &theme);
+        let dot_hover = resolve_color_role(ColorRole::TextFillSecondary, &theme);
         let disabled_dot = resolve_color_role(ColorRole::ControlStrongFillDisabled, &theme);
         let subtle_hover = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
         let id_prefix = self
@@ -205,16 +205,12 @@ impl RenderOnce for PipsPager {
             let btn_id = ElementId::Name(format!("{}-{suffix}", self.id).into());
             let pointer = PointerState::use_state(&btn_id, window, cx);
             let (hovered, pressed) = PointerState::snapshot(&pointer, !can_step, cx);
-            let rest_colors = ControlColors::subtle(&theme, false, false, false);
-            let hover_colors = ControlColors::subtle(&theme, true, false, false);
-            let active_colors = ControlColors::subtle(&theme, false, true, false);
-            let disabled_colors = ControlColors::subtle(&theme, false, false, true);
-            let colors = animated_control_colors(
+            let nav_fg = animated_hsla(
                 &btn_id,
-                rest_colors,
-                hover_colors,
-                active_colors,
-                disabled_colors,
+                dot_default,
+                dot_hover,
+                dot_hover,
+                disabled_dot,
                 hovered,
                 pressed,
                 !can_step,
@@ -232,13 +228,14 @@ impl RenderOnce for PipsPager {
                 Some(SharedString::from(format!("{id_prefix}.{suffix}"))),
             )
             .size(px(24.0))
+            .flex_shrink_0()
             .rounded(control_radius())
-            .bg(colors.background)
-            .text_color(colors.foreground)
+            .bg(resolve_color_role(ColorRole::ControlFillTransparent, &theme))
+            .text_color(nav_fg)
             .flex()
             .items_center()
             .justify_center()
-            .child(Icon::new(icon).size(px(12.0)));
+            .child(Icon::new(icon).size(px(10.0)).color(nav_fg));
 
             if can_step {
                 let on_change_a11y = on_change.clone();
@@ -275,11 +272,11 @@ impl RenderOnce for PipsPager {
             let is_edge_shrunk = (page_ix == start && start > 0)
                 || (page_ix + 1 == end && end < self.number_of_pages);
             let target_diameter = if is_selected {
-                7.0
+                6.0
             } else if is_edge_shrunk {
-                4.0
+                3.0
             } else {
-                5.0
+                4.0
             };
             let animated_diameter = animate(
                 ElementId::Name(format!("{}-pip-anim-{page_ix}", self.id).into()),
@@ -328,6 +325,7 @@ impl RenderOnce for PipsPager {
             .aria_size_of_set(self.number_of_pages)
             .relative()
             .size(px(20.0))
+            .flex_shrink_0()
             .rounded(radius)
             .bg(pip_bg)
             .flex()
@@ -339,10 +337,10 @@ impl RenderOnce for PipsPager {
                     .rounded(px(animated_diameter * 0.5))
                     .bg(if self.disabled {
                         disabled_dot
-                    } else if is_selected {
-                        accent
+                    } else if pip_hovered || pip_pressed {
+                        dot_hover
                     } else {
-                        inactive
+                        dot_default
                     }),
             );
 
@@ -529,8 +527,13 @@ impl RenderOnce for FlipView {
         let focus_visible = !self.disabled && is_keyboard_focused(&focus_handle, window);
 
         let radius = control_radius();
-        let card_bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &theme);
-        let card_border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
+        let surface_bg = resolve_color_role(ColorRole::SolidBackgroundFillBase, &theme);
+        let card_border = resolve_color_role(ColorRole::ControlStrokeDefault, &theme);
+        let nav_acrylic_bg = resolve_color_role(ColorRole::AcrylicInAppFillDefault, &theme);
+        let nav_arrow_rest = resolve_color_role(ColorRole::ControlStrongFillDefault, &theme);
+        let nav_arrow_hover = resolve_color_role(ColorRole::TextFillSecondary, &theme);
+        let nav_arrow_disabled = resolve_color_role(ColorRole::ControlStrongFillDisabled, &theme);
+        let nav_border_hc = resolve_color_role(ColorRole::ControlStrokeDefault, &theme);
         let id_prefix = self
             .accessibility_id
             .clone()
@@ -559,16 +562,12 @@ impl RenderOnce for FlipView {
             let btn_id = ElementId::Name(format!("{}-{suffix}", self.id).into());
             let pointer = PointerState::use_state(&btn_id, window, cx);
             let (hovered, pressed) = PointerState::snapshot(&pointer, !enabled, cx);
-            let rest_colors = ControlColors::standard(&theme, false, false, false);
-            let hover_colors = ControlColors::standard(&theme, true, false, false);
-            let active_colors = ControlColors::standard(&theme, false, true, false);
-            let disabled_colors = ControlColors::standard(&theme, false, false, true);
-            let colors = animated_control_colors(
+            let arrow_fg = animated_hsla(
                 &btn_id,
-                rest_colors,
-                hover_colors,
-                active_colors,
-                disabled_colors,
+                nav_arrow_rest,
+                nav_arrow_hover,
+                nav_arrow_hover,
+                nav_arrow_disabled,
                 hovered,
                 pressed,
                 !enabled,
@@ -588,18 +587,22 @@ impl RenderOnce for FlipView {
                 None,
                 Some(SharedString::from(format!("{id_prefix}.{suffix}"))),
             )
-            .w(px(28.0))
-            .h(px(36.0))
+            .w(px(20.0))
+            .h(px(38.0))
             .flex_shrink_0()
             .rounded(radius)
-            .bg(colors.background)
-            .text_color(colors.foreground)
-            .border_1()
-            .border_color(colors.border.top)
+            .bg(nav_acrylic_bg)
+            .text_color(arrow_fg)
+            .border(if theme.mode() == ThemeMode::HighContrast {
+                px(1.0)
+            } else {
+                px(0.0)
+            })
+            .border_color(nav_border_hc)
             .flex()
             .items_center()
             .justify_center()
-            .child(Icon::new(icon).size(px(14.0)));
+            .child(Icon::new(icon).size(px(10.0)).color(arrow_fg));
 
             if enabled {
                 let on_change_a11y = on_change.clone();
@@ -644,7 +647,7 @@ impl RenderOnce for FlipView {
         .px(px(8.0))
         .py(px(8.0))
         .rounded(radius)
-        .bg(card_bg)
+        .bg(surface_bg)
         .border_1()
         .border_color(card_border)
         .items_center()

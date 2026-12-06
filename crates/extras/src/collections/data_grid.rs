@@ -23,13 +23,13 @@ use gpui_winui_icons::IconName;
 
 use crate::{
     collections::{
-        helpers::control_radius,
+        helpers::{control_radius, list_selection_checkbox, selection_indicator_pill},
         list_view::{ListSelectionMode, compute_next_selection},
     },
     support::{
-        PointerState, accent_selection_pill, animated_hsla, attach_pointer_tracking,
-        focus_visual_overlay, is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier,
-        row_for_direction, selection_checkbox_indicator, subtle_selected_border,
+        PointerState, animated_hsla, attach_pointer_tracking, focus_visual_overlay,
+        is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier, row_for_direction,
+        subtle_selected_border,
     },
 };
 
@@ -348,6 +348,8 @@ fn render_data_grid_row(
     } else {
         card_bg
     };
+    let row_hover_bg = if selected { active_bg } else { hover_bg };
+    let row_active_bg = if selected { hover_bg } else { active_bg };
     let fg_role = if disabled {
         ColorRole::TextFillDisabled
     } else {
@@ -363,8 +365,17 @@ fn render_data_grid_row(
     let row_pointer = PointerState::use_state(&row_el_id, window, cx);
     let (hovered, pressed) = PointerState::snapshot(&row_pointer, disabled, cx);
     let animated_row_bg = animated_hsla(
-        &row_el_id, base_bg, hover_bg, active_bg, base_bg, hovered, pressed, disabled, &ctx.theme,
-        window, cx,
+        &row_el_id,
+        base_bg,
+        row_hover_bg,
+        row_active_bg,
+        base_bg,
+        hovered,
+        pressed,
+        disabled,
+        &ctx.theme,
+        window,
+        cx,
     );
 
     // Data rows expose `Role::Row` (UIA `DataItem`, localized "row") with an explicit AccessKit
@@ -379,6 +390,7 @@ fn render_data_grid_row(
         .aria_label(row_label)
         .relative()
         .w_full()
+        .flex_shrink_0()
         .min_h(ctx.row_height)
         .px(px(8.0))
         .bg(animated_row_bg)
@@ -482,10 +494,14 @@ fn render_data_grid_row(
     }
 
     if ctx.selection_mode != ListSelectionMode::None {
-        row = row.child(accent_selection_pill(selected, px(16.0), &ctx.theme));
+        row = row.child(selection_indicator_pill(
+            selected, disabled, px(16.0), &ctx.theme,
+        ));
     }
     if ctx.selection_mode == ListSelectionMode::Multiple {
-        row = row.child(selection_checkbox_indicator(selected, disabled, &ctx.theme));
+        row = row.child(list_selection_checkbox(
+            selected, hovered, pressed, disabled, &ctx.theme,
+        ));
     }
 
     for (col_ix, col) in ctx.columns.iter().enumerate() {
@@ -727,7 +743,7 @@ impl RenderOnce for DataGrid {
 
         let card_bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &theme);
         let alt_bg = resolve_color_role(ColorRole::CardBackgroundFillSecondary, &theme);
-        let border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
+        let border = resolve_color_role(ColorRole::ControlStrokeDefault, &theme);
         let divider = resolve_color_role(ColorRole::DividerStrokeDefault, &theme);
         let accent = resolve_color_role(ColorRole::AccentFillDefault, &theme);
         let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
@@ -786,6 +802,7 @@ impl RenderOnce for DataGrid {
             .role(Role::Row)
             .aria_row_index(1)
             .w_full()
+            .flex_shrink_0()
             .min_h(header_height)
             .px(px(8.0))
             .bg(alt_bg)
@@ -799,7 +816,7 @@ impl RenderOnce for DataGrid {
             header_row = header_row.child(div().w(px(3.0)).flex_shrink_0());
         }
         if self.selection_mode == ListSelectionMode::Multiple {
-            header_row = header_row.child(div().w(px(18.0)).flex_shrink_0());
+            header_row = header_row.child(div().w(px(20.0)).flex_shrink_0());
         }
 
         for (col_ix, col) in self.columns.iter().enumerate() {

@@ -8,7 +8,7 @@ use gpui::{
     AccessibleAction, AnyElement, App, Axis, Context, ElementId, Entity, FocusHandle,
     InteractiveElement, IntoElement, KeyDownEvent, ListSizingBehavior, ParentElement, Pixels,
     Render, RenderOnce, Role, SharedString, Size, StatefulInteractiveElement, Styled, Window, div,
-    prelude::FluentBuilder as _, px, size,
+    prelude::FluentBuilder as _, px, size, transparent_black,
 };
 use gpui_base::{
     Checkbox as BaseCheckbox, Scrollbar, TestSupportExt as _, VirtualListScrollHandle,
@@ -24,10 +24,12 @@ use gpui_winui_icons::IconName;
 pub use gpui_base::{TreeEntry, TreeEntryState, TreeEvent, TreeItem, TreeState};
 
 use crate::{
-    collections::helpers::{control_radius, tri_state_checkbox_indicator},
+    collections::helpers::{
+        control_radius, selection_indicator_overlay, tri_state_checkbox_indicator,
+    },
     support::{
-        PointerState, accent_selection_pill, animated_hsla, apply_a11y, attach_pointer_tracking,
-        focus_visual_overlay, is_activation_key, is_keyboard_focused, pad_start, row_for_direction,
+        PointerState, animated_hsla, apply_a11y, attach_pointer_tracking, focus_visual_overlay,
+        is_activation_key, is_keyboard_focused, pad_start, row_for_direction,
         subtle_selected_border,
     },
 };
@@ -336,8 +338,16 @@ fn render_tree_row(
     } else {
         resolve_color_role(ColorRole::SubtleFillTransparent, &ctx.theme)
     };
-    let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &ctx.theme);
-    let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &ctx.theme);
+    let hover_bg = if is_selected {
+        resolve_color_role(ColorRole::SubtleFillTertiary, &ctx.theme)
+    } else {
+        resolve_color_role(ColorRole::SubtleFillSecondary, &ctx.theme)
+    };
+    let active_bg = if is_selected {
+        resolve_color_role(ColorRole::SubtleFillSecondary, &ctx.theme)
+    } else {
+        resolve_color_role(ColorRole::SubtleFillTertiary, &ctx.theme)
+    };
     let fg_role = if disabled {
         ColorRole::TextFillDisabled
     } else {
@@ -345,7 +355,7 @@ fn render_tree_row(
     };
     let border_color = subtle_selected_border(is_selected, &ctx.theme);
 
-    let indent = px(8.0 + (entry.depth() as f32) * 16.0);
+    let indent = px(12.0 + (entry.depth() as f32) * 20.0);
     let row_el_id = ElementId::Name(format!("{}-node-{}", ctx.tree_id, item_id).into());
     let row_pointer = PointerState::use_state(&row_el_id, window, cx);
     let (hovered, pressed) = PointerState::snapshot(&row_pointer, disabled, cx);
@@ -369,14 +379,16 @@ fn render_tree_row(
     .aria_size_of_set(ctx.entries.len())
     .relative()
     .w_full()
+    .flex_shrink_0()
+    .min_h(ctx.row_height)
     .h(ctx.row_height)
     .rounded(radius)
     .bg(animated_row_bg)
     .border_1()
     .border_color(border_color)
     .items_center()
-    .gap(px(6.0))
-    .pr(px(8.0));
+    .gap(px(8.0))
+    .pr(px(12.0));
 
     if is_folder {
         row = row.aria_expanded(is_expanded);
@@ -498,12 +510,15 @@ fn render_tree_row(
         }
     }
 
-    // Accent selection pill
-    if ctx.selection_mode != TreeSelectionMode::None {
-        row = row.child(accent_selection_pill(is_selected, px(14.0), &ctx.theme));
+    // Accent selection pill (3 × 16 epx flush at the logical start edge)
+    if ctx.selection_mode != TreeSelectionMode::None
+        && let Some(pill) =
+            selection_indicator_overlay(is_selected, disabled, px(16.0), direction, &ctx.theme)
+    {
+        row = row.child(pill);
     }
 
-    // Chevron disclosure button
+    // Chevron disclosure button (16 × 16 epx)
     if is_folder {
         let chevron = if is_expanded {
             IconName::ChevronDown
@@ -530,7 +545,7 @@ fn render_tree_row(
         let mut chevron_btn = div()
             .id(toggle_id)
             .test_support()
-            .size(px(18.0))
+            .size(px(16.0))
             .flex_shrink_0()
             .rounded(radius)
             .bg(toggle_bg)
@@ -555,7 +570,7 @@ fn render_tree_row(
         }
         row = row.child(chevron_btn);
     } else {
-        row = row.child(div().w(px(18.0)).flex_shrink_0());
+        row = row.child(div().w(px(16.0)).flex_shrink_0());
     }
 
     // Optional hierarchical tri-state multi-select checkbox
@@ -753,9 +768,8 @@ impl RenderOnce for TreeView {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = (*current_winui_theme(window, cx)).clone();
         let radius = control_radius();
-        let row_height = px(theme.layout.metrics().list_item_height - 4.0);
-        let bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &theme);
-        let border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
+        let row_height = px(theme.layout.metrics().tree_item_height.max(28.0));
+        let border = resolve_color_role(ColorRole::ControlStrokeDefault, &theme);
 
         let (entries, roots, state_selected_ix) = {
             let st = self.state.read(cx);
@@ -852,7 +866,7 @@ impl RenderOnce for TreeView {
         .track_scroll(&scroll_handle)
         .with_sizing_behavior(ListSizingBehavior::Infer)
         .size_full()
-        .gap(px(2.0));
+        .gap(px(4.0));
 
         let scrollbar = Scrollbar::vertical(&scroll_handle).id(ElementId::Name(
             format!("{}-tree-scrollbar", self.id).into(),
@@ -870,10 +884,11 @@ impl RenderOnce for TreeView {
         .h(self.height)
         .overflow_hidden()
         .rounded(radius)
-        .bg(bg)
+        .bg(transparent_black())
         .border_1()
         .border_color(border)
-        .p(px(4.0))
+        .px(px(4.0))
+        .py(px(2.0))
         .child(vlist)
         .when(entry_count > 0, |this| this.child(scrollbar))
         .a11y_disabled(self.disabled)
