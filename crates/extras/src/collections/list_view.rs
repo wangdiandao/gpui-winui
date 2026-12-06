@@ -20,9 +20,10 @@ use gpui_winui_icons::IconName;
 use crate::{
     collections::helpers::control_radius,
     support::{
-        accent_selection_pill, apply_a11y, focus_visual_overlay, is_activation_key,
-        is_keyboard_focused, is_primary_shortcut_modifier, row_for_direction,
-        selection_checkbox_indicator, subtle_selected_border,
+        PointerState, accent_selection_pill, animated_hsla, apply_a11y, attach_pointer_tracking,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused,
+        is_primary_shortcut_modifier, row_for_direction, selection_checkbox_indicator,
+        subtle_selected_border,
     },
 };
 
@@ -241,6 +242,21 @@ fn render_list_row(
     let border_color = subtle_selected_border(selected, &ctx.theme);
 
     let row_el_id = ElementId::Name(format!("{}-item-{}", ctx.list_id, item.id).into());
+    let row_pointer = PointerState::use_state(&row_el_id, window, cx);
+    let (hovered, pressed) = PointerState::snapshot(&row_pointer, disabled, cx);
+    let animated_bg = animated_hsla(
+        &row_el_id,
+        bg,
+        hover_bg,
+        active_bg,
+        bg,
+        hovered,
+        pressed,
+        disabled,
+        &ctx.theme,
+        window,
+        cx,
+    );
     let a11y_label = item
         .accessibility_label
         .clone()
@@ -269,7 +285,7 @@ fn render_list_row(
     .px(px(8.0))
     .py(px(6.0))
     .rounded(control_radius())
-    .bg(bg)
+    .bg(animated_bg)
     .border_1()
     .border_color(border_color)
     .items_center()
@@ -278,11 +294,7 @@ fn render_list_row(
     row = row_for_direction(row, direction);
 
     if !disabled {
-        row = row
-            .track_focus(&focus_handle)
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover_bg))
-            .active(move |s| s.bg(active_bg));
+        row = attach_pointer_tracking(row, row_pointer, false).track_focus(&focus_handle);
     }
 
     if !disabled {

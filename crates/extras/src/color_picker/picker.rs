@@ -23,6 +23,8 @@ use gpui_winui_foundation::{
 };
 use gpui_winui_icons::IconName;
 
+use crate::support::{PointerState, animated_control_colors, attach_pointer_tracking};
+
 use super::color_math::{Hsv, argb_to_hsv, format_hex, hsv_to_argb, parse_hex};
 
 /// Numeric channel editing model displayed in [`ColorPicker`].
@@ -1282,7 +1284,6 @@ impl RenderOnce for ColorPicker {
                         cx,
                     )
                     .track_focus(&hue_focus)
-                    .cursor_pointer()
                     .on_mouse_down(MouseButton::Left, move |event, window, cx| {
                         cx.stop_propagation();
                         st_down.update(cx, |s, cx| {
@@ -1404,7 +1405,6 @@ impl RenderOnce for ColorPicker {
                         cx,
                     )
                     .track_focus(&val_focus)
-                    .cursor_pointer()
                     .on_mouse_down(MouseButton::Left, move |event, window, cx| {
                         cx.stop_propagation();
                         st_down.update(cx, |s, cx| {
@@ -1537,7 +1537,6 @@ impl RenderOnce for ColorPicker {
                     cx,
                 )
                 .track_focus(&alpha_focus)
-                .cursor_pointer()
                 .on_mouse_down(MouseButton::Left, move |event, window, cx| {
                     cx.stop_propagation();
                     st_down.update(cx, |s, cx| {
@@ -1585,9 +1584,24 @@ impl RenderOnce for ColorPicker {
                 .clone();
             let more_focus_visible =
                 !disabled && more_focus.is_focused(window) && window.last_input_was_keyboard();
-            let rest_c = ControlColors::subtle(&theme, false, false, disabled);
-            let hover_c = ControlColors::subtle(&theme, true, false, disabled);
-            let active_c = ControlColors::subtle(&theme, false, true, disabled);
+            let more_id: ElementId = (self.id.clone(), "more-button").into();
+            let more_interactive = !disabled && self.is_more_expanded.is_none();
+            let more_pointer = PointerState::use_state(&more_id, window, cx);
+            let (more_hovered, more_pressed) =
+                PointerState::snapshot(&more_pointer, !more_interactive, cx);
+            let more_colors = animated_control_colors(
+                &more_id,
+                ControlColors::subtle(&theme, false, false, false),
+                ControlColors::subtle(&theme, true, false, false),
+                ControlColors::subtle(&theme, false, true, false),
+                ControlColors::subtle(&theme, false, false, true),
+                more_hovered,
+                more_pressed,
+                disabled,
+                &theme,
+                window,
+                cx,
+            );
             let btn_text = if more_expanded {
                 SharedString::from(strings.collapse.as_ref().to_owned())
             } else {
@@ -1601,7 +1615,7 @@ impl RenderOnce for ColorPicker {
 
             let mut btn = row_for_direction(
                 div()
-                    .id((self.id.clone(), "more-button"))
+                    .id(more_id)
                     .test_support()
                     .relative()
                     .role(Role::Button)
@@ -1611,20 +1625,24 @@ impl RenderOnce for ColorPicker {
                     .h(px(theme.layout.metrics().control_height))
                     .px(px(8.0))
                     .rounded(px(4.0))
-                    .bg(rest_c.background)
-                    .text_color(rest_c.foreground)
+                    .bg(more_colors.background)
+                    .text_color(more_colors.foreground)
                     .items_center()
                     .justify_between()
                     .gap(px(6.0)),
                 direction,
             )
             .child(text_style(div(), TypeRole::Body, window, cx).child(btn_text))
-            .child(Icon::new(chevron).size(px(12.0)).color(rest_c.foreground));
+            .child(
+                Icon::new(chevron)
+                    .size(px(12.0))
+                    .color(more_colors.foreground),
+            );
 
             if let Some(aid) = make_a11y_id("more") {
                 btn = btn.accessibility_id(aid);
             }
-            if !disabled && self.is_more_expanded.is_none() {
+            if more_interactive {
                 // One shared state transition for pointer, keyboard and every UIA pattern:
                 // `aria_expanded` hides UIA Invoke, so desktop automation reaches this button
                 // through ExpandCollapse (Expand/Collapse) rather than Click, and gpui has no
@@ -1649,11 +1667,8 @@ impl RenderOnce for ColorPicker {
                 let on_expand = set_expanded.clone();
                 let on_collapse = set_expanded.clone();
                 let on_key = set_expanded;
-                btn = btn
+                btn = attach_pointer_tracking(btn, more_pointer, false)
                     .track_focus(&more_focus)
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover_c.background))
-                    .active(move |s| s.bg(active_c.background))
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
                         on_click(None, window, cx);
@@ -1699,25 +1714,52 @@ impl RenderOnce for ColorPicker {
                 row_for_direction(div().items_end().justify_between().gap(px(8.0)), direction);
 
             if self.is_color_channel_text_input_visible {
-                let make_mode_btn = |target: ColorChannelMode, text: &'static str, suffix: &str| {
+                let make_mode_btn = |target: ColorChannelMode,
+                                         text: &'static str,
+                                         suffix: &str,
+                                         window: &mut Window,
+                                         cx: &mut App| {
                     let active = mode == target;
-                    let colors = if active {
-                        ControlColors::accent(&theme, false, false, disabled)
+                    let btn_id: ElementId = (
+                        self.id.clone(),
+                        SharedString::from(format!("mode-{suffix}")),
+                    )
+                        .into();
+                    let btn_pointer = PointerState::use_state(&btn_id, window, cx);
+                    let (btn_hovered, btn_pressed) =
+                        PointerState::snapshot(&btn_pointer, disabled, cx);
+                    let (rest_c, hover_c, press_c, disabled_c) = if active {
+                        (
+                            ControlColors::accent(&theme, false, false, false),
+                            ControlColors::accent(&theme, true, false, false),
+                            ControlColors::accent(&theme, false, true, false),
+                            ControlColors::accent(&theme, false, false, true),
+                        )
                     } else {
-                        ControlColors::standard(&theme, false, false, disabled)
+                        (
+                            ControlColors::standard(&theme, false, false, false),
+                            ControlColors::standard(&theme, true, false, false),
+                            ControlColors::standard(&theme, false, true, false),
+                            ControlColors::standard(&theme, false, false, true),
+                        )
                     };
-                    let hover_colors = if active {
-                        ControlColors::accent(&theme, true, false, disabled)
-                    } else {
-                        ControlColors::standard(&theme, true, false, disabled)
-                    };
+                    let colors = animated_control_colors(
+                        &btn_id,
+                        rest_c,
+                        hover_c,
+                        press_c,
+                        disabled_c,
+                        btn_hovered,
+                        btn_pressed,
+                        disabled,
+                        &theme,
+                        window,
+                        cx,
+                    );
                     let st = internal.clone();
                     let st_a11y = internal.clone();
                     let mut btn = div()
-                        .id((
-                            self.id.clone(),
-                            SharedString::from(format!("mode-{suffix}")),
-                        ))
+                        .id(btn_id)
                         .test_support()
                         .role(Role::Tab)
                         .aria_label(SharedString::from(format!("{label_prefix} {text} Mode")))
@@ -1737,10 +1779,8 @@ impl RenderOnce for ColorPicker {
                         btn = btn.accessibility_id(aid);
                     }
                     if !disabled {
-                        btn = btn
+                        btn = attach_pointer_tracking(btn, btn_pointer, false)
                             .focusable()
-                            .cursor_pointer()
-                            .hover(move |s| s.bg(hover_colors.background))
                             .on_click(move |_, window, cx| {
                                 cx.stop_propagation();
                                 st.update(cx, |s, cx| {
@@ -1763,10 +1803,12 @@ impl RenderOnce for ColorPicker {
                         .a11y_disabled(disabled)
                 };
 
+                let rgb_btn = make_mode_btn(ColorChannelMode::Rgb, "RGB", "rgb", window, cx);
+                let hsv_btn = make_mode_btn(ColorChannelMode::Hsv, "HSV", "hsv", window, cx);
                 top_row = top_row.child(
                     row_for_direction(div().gap(px(4.0)), direction)
-                        .child(make_mode_btn(ColorChannelMode::Rgb, "RGB", "rgb"))
-                        .child(make_mode_btn(ColorChannelMode::Hsv, "HSV", "hsv")),
+                        .child(rgb_btn)
+                        .child(hsv_btn),
                 );
             }
 

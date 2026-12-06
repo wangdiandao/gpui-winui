@@ -22,7 +22,10 @@ use gpui_winui_foundation::{
 };
 use gpui_winui_icons::IconName;
 
-use crate::support::{apply_a11y, focus_visual_overlay, is_keyboard_focused, row_for_direction};
+use crate::support::{
+    PointerState, animated_control_colors, apply_a11y, attach_pointer_tracking,
+    focus_visual_overlay, is_keyboard_focused, row_for_direction,
+};
 
 type BoolHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type UnitHandler = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -829,11 +832,25 @@ impl RenderOnce for MediaTransportControls {
                 .clone();
             let focus_visible = !self.disabled && is_keyboard_focused(&rate_focus, window);
             let metrics = theme.layout.metrics();
-            let rest = ControlColors::subtle(&theme, false, false, self.disabled);
-            let hover = ControlColors::subtle(&theme, true, false, self.disabled);
-            let pressed = ControlColors::subtle(&theme, false, true, self.disabled);
+            let rate_id: ElementId = (self.id.clone(), "playback-rate").into();
+            let rate_pointer = PointerState::use_state(&rate_id, window, cx);
+            let (rate_hovered, rate_pressed) =
+                PointerState::snapshot(&rate_pointer, self.disabled, cx);
+            let rate_colors = animated_control_colors(
+                &rate_id,
+                ControlColors::subtle(&theme, false, false, false),
+                ControlColors::subtle(&theme, true, false, false),
+                ControlColors::subtle(&theme, false, true, false),
+                ControlColors::subtle(&theme, false, false, true),
+                rate_hovered,
+                rate_pressed,
+                self.disabled,
+                &theme,
+                window,
+                cx,
+            );
 
-            let mut trigger_btn = BaseButton::new((self.id.clone(), "playback-rate"))
+            let mut trigger_btn = BaseButton::new(rate_id)
                 .disabled(self.disabled)
                 .track_focus(&rate_focus)
                 .accessibility_label("Playback rate")
@@ -843,8 +860,8 @@ impl RenderOnce for MediaTransportControls {
                 .px(px(metrics.padding_horizontal))
                 .py(px(metrics.padding_vertical))
                 .rounded(control_radius)
-                .bg(rest.background)
-                .text_color(rest.foreground)
+                .bg(rate_colors.background)
+                .text_color(rate_colors.foreground)
                 .flex()
                 .items_center()
                 .justify_center()
@@ -854,10 +871,7 @@ impl RenderOnce for MediaTransportControls {
                     ColorRole::TextFillPrimary
                 }));
             if !self.disabled {
-                trigger_btn = trigger_btn
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover.background))
-                    .active(move |s| s.bg(pressed.background));
+                trigger_btn = attach_pointer_tracking(trigger_btn, rate_pointer, false);
             }
             if let Some(overlay) = focus_visual_overlay(focus_visible, control_radius, &theme) {
                 trigger_btn = trigger_btn.child(overlay);

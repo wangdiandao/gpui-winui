@@ -22,7 +22,8 @@ use crate::{
         refresh_visualizer::{PullDirection, RefreshVisualizer, RefreshVisualizerState},
     },
     support::{
-        apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+        PointerState, animated_control_colors, apply_a11y, attach_pointer_tracking,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
     },
 };
 
@@ -201,9 +202,22 @@ impl RenderOnce for RefreshContainer {
         });
 
         let btn_disabled = self.disabled || self.refreshing;
-        let btn_colors = ControlColors::standard(&theme, false, false, btn_disabled);
-        let btn_hover = ControlColors::standard(&theme, true, false, btn_disabled);
-        let btn_active = ControlColors::standard(&theme, false, true, btn_disabled);
+        let btn_id = ElementId::Name(format!("{}-refresh-btn", self.id).into());
+        let btn_pointer = PointerState::use_state(&btn_id, window, cx);
+        let (btn_hovered, btn_pressed) = PointerState::snapshot(&btn_pointer, btn_disabled, cx);
+        let btn_colors = animated_control_colors(
+            &btn_id,
+            ControlColors::standard(&theme, false, false, false),
+            ControlColors::standard(&theme, true, false, false),
+            ControlColors::standard(&theme, false, true, false),
+            ControlColors::standard(&theme, false, false, true),
+            btn_hovered,
+            btn_pressed,
+            btn_disabled,
+            &theme,
+            window,
+            cx,
+        );
 
         let btn_focus = window
             .use_keyed_state(
@@ -216,9 +230,7 @@ impl RenderOnce for RefreshContainer {
         let btn_focus_visible = !btn_disabled && is_keyboard_focused(&btn_focus, window);
 
         let mut refresh_btn = apply_a11y(
-            div()
-                .id(ElementId::Name(format!("{}-refresh-btn", self.id).into()))
-                .test_support(),
+            div().id(btn_id).test_support(),
             Role::Button,
             Some(btn_label.clone()),
             None,
@@ -250,11 +262,8 @@ impl RenderOnce for RefreshContainer {
             let on_refresh = self.on_refresh_requested.clone();
             let on_refresh_a11y = on_refresh.clone();
             let on_refresh_key = on_refresh.clone();
-            refresh_btn = refresh_btn
+            refresh_btn = attach_pointer_tracking(refresh_btn, btn_pointer, false)
                 .track_focus(&btn_focus)
-                .cursor_pointer()
-                .hover(move |s| s.bg(btn_hover.background))
-                .active(move |s| s.bg(btn_active.background))
                 .on_click(move |_, window, cx| {
                     if let Some(cb) = on_refresh.as_ref() {
                         cb(&(), window, cx);

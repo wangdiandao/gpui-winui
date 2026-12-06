@@ -17,6 +17,8 @@ use gpui_winui_foundation::{
 use gpui_winui_icons::IconName;
 use jiff::civil::{Date, Weekday};
 
+use crate::support::{PointerState, animated_hsla, attach_pointer_tracking};
+
 use super::helpers::{
     add_days, add_months, clamp_date, days_in_month, format_date_long, month_name,
     month_short_name, row_for_direction, today_utc, weekday_offset, weekday_order,
@@ -338,8 +340,25 @@ impl RenderOnce for CalendarView {
         let zoom_click = zoom_action.clone();
         let zoom_a11y = zoom_action;
 
+        let zoom_id: ElementId = (self.id.clone(), "header-zoom").into();
+        let zoom_pointer = PointerState::use_state(&zoom_id, window, cx);
+        let (zoom_hovered, zoom_pressed) = PointerState::snapshot(&zoom_pointer, disabled, cx);
+        let zoom_bg = animated_hsla(
+            &zoom_id,
+            transparent_black(),
+            subtle_hover,
+            subtle_press,
+            transparent_black(),
+            zoom_hovered,
+            zoom_pressed,
+            disabled,
+            &theme,
+            window,
+            cx,
+        );
+
         let mut title_btn = div()
-            .id((self.id.clone(), "header-zoom"))
+            .id(zoom_id)
             .test_support()
             .relative()
             .role(Role::Button)
@@ -349,6 +368,7 @@ impl RenderOnce for CalendarView {
             .px(px(8.0))
             .h(px(30.0))
             .rounded(px(4.0))
+            .bg(zoom_bg)
             .flex()
             .items_center()
             .text_color(if disabled {
@@ -361,11 +381,8 @@ impl RenderOnce for CalendarView {
             title_btn = title_btn.accessibility_id(id);
         }
         if !disabled {
-            title_btn = title_btn
+            title_btn = attach_pointer_tracking(title_btn, zoom_pointer, false)
                 .track_focus(&zoom_focus)
-                .cursor_pointer()
-                .hover(move |s| s.bg(subtle_hover))
-                .active(move |s| s.bg(subtle_press))
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
                     zoom_click(window, cx);
@@ -417,8 +434,25 @@ impl RenderOnce for CalendarView {
         let prev_click = prev_action.clone();
         let prev_a11y = prev_action;
 
+        let prev_id: ElementId = (self.id.clone(), "prev").into();
+        let prev_pointer = PointerState::use_state(&prev_id, window, cx);
+        let (prev_hovered, prev_pressed) = PointerState::snapshot(&prev_pointer, disabled, cx);
+        let prev_bg = animated_hsla(
+            &prev_id,
+            transparent_black(),
+            subtle_hover,
+            subtle_press,
+            transparent_black(),
+            prev_hovered,
+            prev_pressed,
+            disabled,
+            &theme,
+            window,
+            cx,
+        );
+
         let mut prev_btn = div()
-            .id((self.id.clone(), "prev"))
+            .id(prev_id)
             .test_support()
             .role(Role::Button)
             .aria_label(SharedString::from(format!(
@@ -427,6 +461,7 @@ impl RenderOnce for CalendarView {
             )))
             .size(px(30.0))
             .rounded(px(4.0))
+            .bg(prev_bg)
             .flex()
             .items_center()
             .justify_center()
@@ -439,11 +474,8 @@ impl RenderOnce for CalendarView {
             prev_btn = prev_btn.accessibility_id(id);
         }
         if !disabled {
-            prev_btn = prev_btn
+            prev_btn = attach_pointer_tracking(prev_btn, prev_pointer, false)
                 .focusable()
-                .cursor_pointer()
-                .hover(move |s| s.bg(subtle_hover))
-                .active(move |s| s.bg(subtle_press))
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
                     prev_click(window, cx);
@@ -484,8 +516,25 @@ impl RenderOnce for CalendarView {
         let next_click = next_action.clone();
         let next_a11y = next_action;
 
+        let next_id: ElementId = (self.id.clone(), "next").into();
+        let next_pointer = PointerState::use_state(&next_id, window, cx);
+        let (next_hovered, next_pressed) = PointerState::snapshot(&next_pointer, disabled, cx);
+        let next_bg = animated_hsla(
+            &next_id,
+            transparent_black(),
+            subtle_hover,
+            subtle_press,
+            transparent_black(),
+            next_hovered,
+            next_pressed,
+            disabled,
+            &theme,
+            window,
+            cx,
+        );
+
         let mut next_btn = div()
-            .id((self.id.clone(), "next"))
+            .id(next_id)
             .test_support()
             .role(Role::Button)
             .aria_label(SharedString::from(format!(
@@ -494,6 +543,7 @@ impl RenderOnce for CalendarView {
             )))
             .size(px(30.0))
             .rounded(px(4.0))
+            .bg(next_bg)
             .flex()
             .items_center()
             .justify_center()
@@ -506,11 +556,8 @@ impl RenderOnce for CalendarView {
             next_btn = next_btn.accessibility_id(id);
         }
         if !disabled {
-            next_btn = next_btn
+            next_btn = attach_pointer_tracking(next_btn, next_pointer, false)
                 .focusable()
-                .cursor_pointer()
-                .hover(move |s| s.bg(subtle_hover))
-                .active(move |s| s.bg(subtle_press))
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
                     next_click(window, cx);
@@ -638,11 +685,31 @@ impl RenderOnce for CalendarView {
                         // arrives as `AccessibleAction::Click` and is handled explicitly below.
                         // (`aria_toggled` exposed a Toggle "switch" that desktop automation
                         // could not use to pick a date.)
+                        let cell_id: ElementId = (
+                            self.id.clone(),
+                            SharedString::from(format!("day-{date_key}")),
+                        )
+                            .into();
+                        let cell_pointer = PointerState::use_state(&cell_id, window, cx);
+                        let (cell_hovered, cell_pressed) =
+                            PointerState::snapshot(&cell_pointer, cell_disabled, cx);
+                        let cell_press = if is_selected { accent_bg } else { subtle_press };
+                        let animated_cell_bg = animated_hsla(
+                            &cell_id,
+                            cell_bg,
+                            cell_hover,
+                            cell_press,
+                            cell_bg,
+                            cell_hovered,
+                            cell_pressed,
+                            cell_disabled,
+                            &theme,
+                            window,
+                            cx,
+                        );
+
                         let mut cell_btn = div()
-                            .id((
-                                self.id.clone(),
-                                SharedString::from(format!("day-{date_key}")),
-                            ))
+                            .id(cell_id)
                             .test_support()
                             .relative()
                             .role(Role::GridCell)
@@ -650,7 +717,7 @@ impl RenderOnce for CalendarView {
                             .aria_selected(is_selected)
                             .size(cell_size)
                             .rounded_full()
-                            .bg(cell_bg)
+                            .bg(animated_cell_bg)
                             .text_color(cell_fg)
                             .flex()
                             .items_center()
@@ -707,13 +774,8 @@ impl RenderOnce for CalendarView {
                             });
                             let click_h = handler.clone();
                             let a11y_h = handler;
-                            cell_btn = cell_btn
+                            cell_btn = attach_pointer_tracking(cell_btn, cell_pointer, false)
                                 .focusable()
-                                .cursor_pointer()
-                                .hover(move |s| s.bg(cell_hover))
-                                .active(move |s| {
-                                    s.bg(if is_selected { accent_bg } else { subtle_press })
-                                })
                                 .on_click(move |_, window, cx| {
                                     cx.stop_propagation();
                                     click_h(window, cx);
@@ -760,8 +822,41 @@ impl RenderOnce for CalendarView {
                             nav.display_year == today.year() && m == today.month();
                         let is_focused_month = nav.display_month == m;
                         let nav_clone = nav_state.clone();
+                        let tile_id: ElementId =
+                            (self.id.clone(), SharedString::from(format!("month-{m}"))).into();
+                        let tile_pointer = PointerState::use_state(&tile_id, window, cx);
+                        let (tile_hovered, tile_pressed) =
+                            PointerState::snapshot(&tile_pointer, disabled, cx);
+                        let tile_rest = if is_current_month {
+                            accent_bg
+                        } else {
+                            transparent_black()
+                        };
+                        let tile_hover = if is_current_month {
+                            accent_hover
+                        } else {
+                            subtle_hover
+                        };
+                        let tile_press = if is_current_month {
+                            accent_bg
+                        } else {
+                            subtle_press
+                        };
+                        let tile_bg = animated_hsla(
+                            &tile_id,
+                            tile_rest,
+                            tile_hover,
+                            tile_press,
+                            tile_rest,
+                            tile_hovered,
+                            tile_pressed,
+                            disabled,
+                            &theme,
+                            window,
+                            cx,
+                        );
                         let mut tile = div()
-                            .id((self.id.clone(), SharedString::from(format!("month-{m}"))))
+                            .id(tile_id)
                             .test_support()
                             .relative()
                             .role(Role::Button)
@@ -776,11 +871,7 @@ impl RenderOnce for CalendarView {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .bg(if is_current_month {
-                                accent_bg
-                            } else {
-                                transparent_black()
-                            })
+                            .bg(tile_bg)
                             .text_color(if is_current_month {
                                 accent_fg
                             } else if disabled {
@@ -793,16 +884,8 @@ impl RenderOnce for CalendarView {
                         }
                         if !disabled {
                             let nav_a11y = nav_clone.clone();
-                            tile = tile
+                            tile = attach_pointer_tracking(tile, tile_pointer, false)
                                 .focusable()
-                                .cursor_pointer()
-                                .hover(move |s| {
-                                    s.bg(if is_current_month {
-                                        accent_hover
-                                    } else {
-                                        subtle_hover
-                                    })
-                                })
                                 .on_click(move |_, window, cx| {
                                     cx.stop_propagation();
                                     nav_clone.update(cx, |s, cx| {
@@ -857,8 +940,41 @@ impl RenderOnce for CalendarView {
                         let is_current_year = y == today.year();
                         let is_focused_year = nav.display_year == y;
                         let nav_clone = nav_state.clone();
+                        let tile_id: ElementId =
+                            (self.id.clone(), SharedString::from(format!("year-{y}"))).into();
+                        let tile_pointer = PointerState::use_state(&tile_id, window, cx);
+                        let (tile_hovered, tile_pressed) =
+                            PointerState::snapshot(&tile_pointer, disabled, cx);
+                        let tile_rest = if is_current_year {
+                            accent_bg
+                        } else {
+                            transparent_black()
+                        };
+                        let tile_hover = if is_current_year {
+                            accent_hover
+                        } else {
+                            subtle_hover
+                        };
+                        let tile_press = if is_current_year {
+                            accent_bg
+                        } else {
+                            subtle_press
+                        };
+                        let tile_bg = animated_hsla(
+                            &tile_id,
+                            tile_rest,
+                            tile_hover,
+                            tile_press,
+                            tile_rest,
+                            tile_hovered,
+                            tile_pressed,
+                            disabled,
+                            &theme,
+                            window,
+                            cx,
+                        );
                         let mut tile = div()
-                            .id((self.id.clone(), SharedString::from(format!("year-{y}"))))
+                            .id(tile_id)
                             .test_support()
                             .relative()
                             .role(Role::Button)
@@ -869,11 +985,7 @@ impl RenderOnce for CalendarView {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .bg(if is_current_year {
-                                accent_bg
-                            } else {
-                                transparent_black()
-                            })
+                            .bg(tile_bg)
                             .text_color(if is_current_year {
                                 accent_fg
                             } else if disabled {
@@ -888,16 +1000,8 @@ impl RenderOnce for CalendarView {
                         }
                         if !disabled {
                             let nav_a11y = nav_clone.clone();
-                            tile = tile
+                            tile = attach_pointer_tracking(tile, tile_pointer, false)
                                 .focusable()
-                                .cursor_pointer()
-                                .hover(move |s| {
-                                    s.bg(if is_current_year {
-                                        accent_hover
-                                    } else {
-                                        subtle_hover
-                                    })
-                                })
                                 .on_click(move |_, window, cx| {
                                     cx.stop_propagation();
                                     nav_clone.update(cx, |s, cx| {

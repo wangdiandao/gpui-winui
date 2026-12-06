@@ -3,17 +3,21 @@
 use std::rc::Rc;
 
 use gpui::{
-    AccessibleAction, AnyElement, App, Corners, Decorations, ElementId, InteractiveElement,
-    IntoElement, MouseButton, ParentElement, Pixels, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement, Styled, Transformation, Window, WindowControlArea, canvas, div, px,
-    size, svg, transparent_black,
+    AccessibleAction, AnyElement, App, Decorations, ElementId, InteractiveElement, IntoElement,
+    MouseButton, ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement,
+    Styled, Transformation, Window, WindowControlArea, div, px, size, svg, transparent_black,
 };
 use gpui_base::{A11yDisabledExt as _, LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
-    Backdrop, ColorRole, Direction, FocusVisual, ThemeMode, TypeRole, current_winui_strings,
+    Backdrop, ColorRole, Direction, ThemeMode, TypeRole, current_winui_strings,
     current_winui_theme, resolve_color_role, text_style,
 };
-use gpui_winui_icons::IconName;
+use gpui_winui_icons::{IconName, SegoeGlyph};
+
+use crate::support::{
+    PointerState, animated_hsla, attach_pointer_tracking, focus_visual_overlay,
+    render_chrome_glyph,
+};
 
 use super::{CaptionButtonAction, CaptionButtons, platform};
 
@@ -525,9 +529,11 @@ impl RenderOnce for TitleBar {
         // Leading back button.
         if self.show_back_button {
             let back_disabled = self.disabled || self.back_disabled;
-            let focus_visual = FocusVisual::from_theme(&theme);
+            let back_id: ElementId = (self.id.clone(), "back").into();
             let focus_visible =
                 !back_disabled && back_focus.is_focused(window) && window.last_input_was_keyboard();
+            let pointer_state = PointerState::use_state(&back_id, window, cx);
+            let (hovered, pressed) = PointerState::snapshot(&pointer_state, back_disabled, cx);
             let rest_fg = if back_disabled {
                 resolve_color_role(ColorRole::TextFillDisabled, &theme)
             } else {
@@ -535,22 +541,35 @@ impl RenderOnce for TitleBar {
             };
             let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
             let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
+            let back_bg = animated_hsla(
+                &back_id,
+                transparent_black(),
+                hover_bg,
+                active_bg,
+                transparent_black(),
+                hovered,
+                pressed,
+                back_disabled,
+                &theme,
+                window,
+                cx,
+            );
 
             let back_label = self
                 .back_accessibility_label
                 .unwrap_or_else(|| SharedString::from(strings.back.as_ref().to_owned()));
 
-            let mut back_icon = svg()
-                .data(IconName::Back.svg_bytes(false))
-                .size(px(14.0))
-                .flex_shrink_0()
-                .text_color(rest_fg);
-            if is_rtl {
-                back_icon = back_icon.with_transformation(Transformation::scale(size(-1.0, 1.0)));
-            }
+            let back_icon = render_chrome_glyph(
+                SegoeGlyph::BACK,
+                IconName::Back,
+                px(14.0),
+                rest_fg,
+                direction,
+                cx,
+            );
 
             let mut back_btn = div()
-                .id((self.id.clone(), "back"))
+                .id(back_id)
                 .test_support()
                 .relative()
                 .role(Role::Button)
@@ -562,6 +581,7 @@ impl RenderOnce for TitleBar {
                 .flex()
                 .items_center()
                 .justify_center()
+                .bg(back_bg)
                 .text_color(rest_fg)
                 .flex_shrink_0();
 
@@ -573,11 +593,8 @@ impl RenderOnce for TitleBar {
                 let on_back_click = self.on_back.clone();
                 let on_back_a11y = self.on_back.clone();
                 let on_back_key = self.on_back;
-                back_btn = back_btn
+                back_btn = attach_pointer_tracking(back_btn, pointer_state, false)
                     .track_focus(&back_focus)
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover_bg))
-                    .active(move |s| s.bg(active_bg))
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
                         if let Some(ref cb) = on_back_click {
@@ -603,17 +620,8 @@ impl RenderOnce for TitleBar {
 
             back_btn = back_btn.child(back_icon);
 
-            if focus_visible {
-                back_btn = back_btn.child(
-                    canvas(
-                        move |bounds, _window, _cx| bounds,
-                        move |bounds, _, window, _cx| {
-                            focus_visual.paint(bounds, Corners::all(px(4.0)), window);
-                        },
-                    )
-                    .absolute()
-                    .inset_0(),
-                );
+            if let Some(overlay) = focus_visual_overlay(focus_visible, px(4.0), &theme) {
+                back_btn = back_btn.child(overlay);
             }
 
             root = root.child(back_btn.a11y_disabled(back_disabled));
@@ -622,10 +630,12 @@ impl RenderOnce for TitleBar {
         // Leading NavigationView pane toggle button (WinUI 3 TitleBar.IsPaneToggleButtonVisible).
         if self.is_pane_toggle_button_visible {
             let pane_disabled = self.disabled || self.pane_toggle_disabled;
-            let focus_visual = FocusVisual::from_theme(&theme);
+            let pane_id: ElementId = (self.id.clone(), "pane-toggle").into();
             let focus_visible = !pane_disabled
                 && pane_toggle_focus.is_focused(window)
                 && window.last_input_was_keyboard();
+            let pointer_state = PointerState::use_state(&pane_id, window, cx);
+            let (hovered, pressed) = PointerState::snapshot(&pointer_state, pane_disabled, cx);
             let rest_fg = if pane_disabled {
                 resolve_color_role(ColorRole::TextFillDisabled, &theme)
             } else {
@@ -633,6 +643,19 @@ impl RenderOnce for TitleBar {
             };
             let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
             let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
+            let pane_bg = animated_hsla(
+                &pane_id,
+                transparent_black(),
+                hover_bg,
+                active_bg,
+                transparent_black(),
+                hovered,
+                pressed,
+                pane_disabled,
+                &theme,
+                window,
+                cx,
+            );
 
             let pane_label = self.pane_toggle_accessibility_label.unwrap_or_else(|| {
                 let s = if self.is_pane_open {
@@ -643,14 +666,17 @@ impl RenderOnce for TitleBar {
                 SharedString::from(s.to_owned())
             });
 
-            let pane_icon = svg()
-                .data(IconName::Navigation.svg_bytes(false))
-                .size(px(14.0))
-                .flex_shrink_0()
-                .text_color(rest_fg);
+            let pane_icon = render_chrome_glyph(
+                SegoeGlyph::GLOBAL_NAV,
+                IconName::Navigation,
+                px(14.0),
+                rest_fg,
+                direction,
+                cx,
+            );
 
             let mut pane_btn = div()
-                .id((self.id.clone(), "pane-toggle"))
+                .id(pane_id)
                 .test_support()
                 .relative()
                 .role(Role::Button)
@@ -663,6 +689,7 @@ impl RenderOnce for TitleBar {
                 .flex()
                 .items_center()
                 .justify_center()
+                .bg(pane_bg)
                 .text_color(rest_fg)
                 .flex_shrink_0();
 
@@ -677,11 +704,8 @@ impl RenderOnce for TitleBar {
                 let on_toggle_expand = self.on_pane_toggle_requested.clone();
                 let on_toggle_collapse = self.on_pane_toggle_requested.clone();
                 let on_toggle_key = self.on_pane_toggle_requested;
-                pane_btn = pane_btn
+                pane_btn = attach_pointer_tracking(pane_btn, pointer_state, false)
                     .track_focus(&pane_toggle_focus)
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover_bg))
-                    .active(move |s| s.bg(active_bg))
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
                         if let Some(ref cb) = on_toggle_click {
@@ -717,17 +741,8 @@ impl RenderOnce for TitleBar {
 
             pane_btn = pane_btn.child(pane_icon);
 
-            if focus_visible {
-                pane_btn = pane_btn.child(
-                    canvas(
-                        move |bounds, _window, _cx| bounds,
-                        move |bounds, _, window, _cx| {
-                            focus_visual.paint(bounds, Corners::all(px(4.0)), window);
-                        },
-                    )
-                    .absolute()
-                    .inset_0(),
-                );
+            if let Some(overlay) = focus_visual_overlay(focus_visible, px(4.0), &theme) {
+                pane_btn = pane_btn.child(overlay);
             }
 
             root = root.child(pane_btn.a11y_disabled(pane_disabled));

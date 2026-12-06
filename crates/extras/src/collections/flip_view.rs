@@ -18,7 +18,8 @@ use gpui_winui_icons::IconName;
 use crate::{
     collections::helpers::control_radius,
     support::{
-        apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+        PointerState, animated_control_colors, animated_hsla, apply_a11y, attach_pointer_tracking,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
     },
 };
 
@@ -174,7 +175,7 @@ impl RenderOnce for PipsPager {
             Axis::Vertical => container.flex().flex_col(),
         };
 
-        let make_nav_btn = |is_prev: bool| {
+        let make_nav_btn = |is_prev: bool, window: &mut Window, cx: &mut App| {
             let can_step = !self.disabled
                 && if is_prev {
                     selected > 0
@@ -201,14 +202,30 @@ impl RenderOnce for PipsPager {
             } else {
                 "Next page"
             });
-            let colors = ControlColors::subtle(&theme, false, false, !can_step);
-            let hover_colors = ControlColors::subtle(&theme, true, false, !can_step);
+            let btn_id = ElementId::Name(format!("{}-{suffix}", self.id).into());
+            let pointer = PointerState::use_state(&btn_id, window, cx);
+            let (hovered, pressed) = PointerState::snapshot(&pointer, !can_step, cx);
+            let rest_colors = ControlColors::subtle(&theme, false, false, false);
+            let hover_colors = ControlColors::subtle(&theme, true, false, false);
+            let active_colors = ControlColors::subtle(&theme, false, true, false);
+            let disabled_colors = ControlColors::subtle(&theme, false, false, true);
+            let colors = animated_control_colors(
+                &btn_id,
+                rest_colors,
+                hover_colors,
+                active_colors,
+                disabled_colors,
+                hovered,
+                pressed,
+                !can_step,
+                &theme,
+                window,
+                cx,
+            );
             let on_change = self.on_selected_index_changed.clone();
 
             let mut btn = apply_a11y(
-                div()
-                    .id(ElementId::Name(format!("{}-{suffix}", self.id).into()))
-                    .test_support(),
+                div().id(btn_id).test_support(),
                 Role::Button,
                 Some(btn_label),
                 None,
@@ -225,10 +242,8 @@ impl RenderOnce for PipsPager {
 
             if can_step {
                 let on_change_a11y = on_change.clone();
-                btn = btn
+                btn = attach_pointer_tracking(btn, pointer, false)
                     .focusable()
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover_colors.background))
                     .on_click(move |_, window, cx| {
                         if let Some(cb) = on_change.as_ref() {
                             cb(&target, window, cx);
@@ -246,7 +261,7 @@ impl RenderOnce for PipsPager {
         };
 
         if self.show_navigation_buttons {
-            container = container.child(make_nav_btn(true));
+            container = container.child(make_nav_btn(true, window, cx));
         }
 
         let radius = control_radius();
@@ -282,13 +297,27 @@ impl RenderOnce for PipsPager {
                 page_ix + 1
             ));
             let pip_a11y_id = SharedString::from(format!("{id_prefix}.pip.{}", page_ix + 1));
+            let pip_id = ElementId::Name(format!("{}-pip-{}", self.id, page_ix).into());
+            let pip_ptr = PointerState::use_state(&pip_id, window, cx);
+            let (pip_hovered, pip_pressed) = PointerState::snapshot(&pip_ptr, self.disabled, cx);
+            let pip_rest = resolve_color_role(ColorRole::SubtleFillTransparent, &theme);
+            let pip_pressed_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
+            let pip_bg = animated_hsla(
+                &pip_id,
+                pip_rest,
+                subtle_hover,
+                pip_pressed_bg,
+                pip_rest,
+                pip_hovered,
+                pip_pressed,
+                self.disabled,
+                &theme,
+                window,
+                cx,
+            );
 
             let mut pip = apply_a11y(
-                div()
-                    .id(ElementId::Name(
-                        format!("{}-pip-{}", self.id, page_ix).into(),
-                    ))
-                    .test_support(),
+                div().id(pip_id).test_support(),
                 Role::Tab,
                 Some(pip_label),
                 None,
@@ -300,6 +329,7 @@ impl RenderOnce for PipsPager {
             .relative()
             .size(px(20.0))
             .rounded(radius)
+            .bg(pip_bg)
             .flex()
             .items_center()
             .justify_center()
@@ -325,10 +355,8 @@ impl RenderOnce for PipsPager {
                 let orientation = self.orientation;
                 let total = self.number_of_pages;
 
-                pip = pip
+                pip = attach_pointer_tracking(pip, pip_ptr, false)
                     .track_focus(&handle)
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(subtle_hover))
                     .on_click(move |_, window, cx| {
                         if let Some(cb) = on_change.as_ref() {
                             cb(&page_ix, window, cx);
@@ -374,7 +402,7 @@ impl RenderOnce for PipsPager {
         }
 
         if self.show_navigation_buttons {
-            container = container.child(make_nav_btn(false));
+            container = container.child(make_nav_btn(false, window, cx));
         }
 
         container.a11y_disabled(self.disabled)
@@ -515,7 +543,7 @@ impl RenderOnce for FlipView {
         let can_prev = !self.disabled && active_ix > 0;
         let can_next = !self.disabled && active_ix + 1 < page_count;
 
-        let build_nav = |is_prev: bool, enabled: bool| {
+        let build_nav = |is_prev: bool, enabled: bool, window: &mut Window, cx: &mut App| {
             let icon = match (self.orientation, is_prev) {
                 (Axis::Horizontal, true) => IconName::ChevronLeft,
                 (Axis::Horizontal, false) => IconName::ChevronRight,
@@ -528,15 +556,30 @@ impl RenderOnce for FlipView {
             } else {
                 (active_ix + 1).min(page_count.saturating_sub(1))
             };
-            let colors = ControlColors::standard(&theme, false, false, !enabled);
-            let hover_colors = ControlColors::standard(&theme, true, false, !enabled);
-            let active_colors = ControlColors::standard(&theme, false, true, !enabled);
+            let btn_id = ElementId::Name(format!("{}-{suffix}", self.id).into());
+            let pointer = PointerState::use_state(&btn_id, window, cx);
+            let (hovered, pressed) = PointerState::snapshot(&pointer, !enabled, cx);
+            let rest_colors = ControlColors::standard(&theme, false, false, false);
+            let hover_colors = ControlColors::standard(&theme, true, false, false);
+            let active_colors = ControlColors::standard(&theme, false, true, false);
+            let disabled_colors = ControlColors::standard(&theme, false, false, true);
+            let colors = animated_control_colors(
+                &btn_id,
+                rest_colors,
+                hover_colors,
+                active_colors,
+                disabled_colors,
+                hovered,
+                pressed,
+                !enabled,
+                &theme,
+                window,
+                cx,
+            );
             let on_change = self.on_selection_change.clone();
 
             let mut btn = apply_a11y(
-                div()
-                    .id(ElementId::Name(format!("{}-{suffix}", self.id).into()))
-                    .test_support(),
+                div().id(btn_id).test_support(),
                 Role::Button,
                 Some(SharedString::from(format!(
                     "{label_base} {}",
@@ -561,11 +604,8 @@ impl RenderOnce for FlipView {
             if enabled {
                 let on_change_a11y = on_change.clone();
                 let on_change_key = on_change.clone();
-                btn = btn
+                btn = attach_pointer_tracking(btn, pointer, false)
                     .focusable()
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover_colors.background))
-                    .active(move |s| s.bg(active_colors.background))
                     .on_click(move |_, window, cx| {
                         if let Some(cb) = on_change.as_ref() {
                             cb(&target, window, cx);
@@ -687,9 +727,9 @@ impl RenderOnce for FlipView {
             .child(animated_page);
 
         viewport = viewport
-            .child(build_nav(true, can_prev))
+            .child(build_nav(true, can_prev, window, cx))
             .child(content_slot)
-            .child(build_nav(false, can_next));
+            .child(build_nav(false, can_next, window, cx));
 
         if let Some(overlay) = focus_visual_overlay(focus_visible, radius, &theme) {
             viewport = viewport.child(overlay);

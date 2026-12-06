@@ -20,7 +20,8 @@ use gpui_winui_icons::IconName;
 use crate::{
     collections::helpers::control_radius,
     support::{
-        apply_a11y, focus_visual_overlay, is_activation_key, is_keyboard_focused,
+        PointerState, animated_control_colors, animated_hsla, apply_a11y, attach_pointer_tracking,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused,
         is_primary_shortcut_modifier, row_for_direction,
     },
 };
@@ -313,14 +314,26 @@ impl RenderOnce for SemanticZoom {
         } else {
             IconName::ZoomIn
         };
-        let btn_colors = ControlColors::subtle(&theme, false, false, !interactive);
-        let btn_hover = ControlColors::subtle(&theme, true, false, !interactive);
-        let btn_active = ControlColors::subtle(&theme, false, true, !interactive);
+        let toggle_id = ElementId::Name(format!("{}-toggle-btn", self.id).into());
+        let toggle_pointer = PointerState::use_state(&toggle_id, window, cx);
+        let (toggle_hovered, toggle_pressed) =
+            PointerState::snapshot(&toggle_pointer, !interactive, cx);
+        let btn_colors = animated_control_colors(
+            &toggle_id,
+            ControlColors::subtle(&theme, false, false, false),
+            ControlColors::subtle(&theme, true, false, false),
+            ControlColors::subtle(&theme, false, true, false),
+            ControlColors::subtle(&theme, false, false, true),
+            toggle_hovered,
+            toggle_pressed,
+            !interactive,
+            &theme,
+            window,
+            cx,
+        );
 
         let mut toggle_btn = apply_a11y(
-            div()
-                .id(ElementId::Name(format!("{}-toggle-btn", self.id).into()))
-                .test_support(),
+            div().id(toggle_id).test_support(),
             Role::Button,
             Some(header_label.clone()),
             None,
@@ -352,11 +365,8 @@ impl RenderOnce for SemanticZoom {
             let set_click = set_zoomed_in.clone();
             let set_a11y = set_zoomed_in.clone();
             let set_key = set_zoomed_in.clone();
-            toggle_btn = toggle_btn
+            toggle_btn = attach_pointer_tracking(toggle_btn, toggle_pointer, false)
                 .track_focus(&toggle_focus)
-                .cursor_pointer()
-                .hover(move |s| s.bg(btn_hover.background))
-                .active(move |s| s.bg(btn_active.background))
                 .on_click(move |event, window, cx| {
                     if matches!(event, gpui::ClickEvent::Keyboard(_)) {
                         return;
@@ -403,12 +413,25 @@ impl RenderOnce for SemanticZoom {
             for group in self.groups {
                 let g_disabled = self.disabled || group.disabled;
                 let g_id = group.id.clone();
+                let tile_id = ElementId::Name(format!("{}-group-{}", self.id, group.id).into());
+                let tile_pointer = PointerState::use_state(&tile_id, window, cx);
+                let (tile_hovered, tile_pressed) =
+                    PointerState::snapshot(&tile_pointer, g_disabled, cx);
+                let animated_tile_bg = animated_hsla(
+                    &tile_id,
+                    tile_bg,
+                    tile_hover,
+                    tile_active,
+                    tile_disabled,
+                    tile_hovered,
+                    tile_pressed,
+                    g_disabled,
+                    &theme,
+                    window,
+                    cx,
+                );
                 let mut tile = apply_a11y(
-                    div()
-                        .id(ElementId::Name(
-                            format!("{}-group-{}", self.id, group.id).into(),
-                        ))
-                        .test_support(),
+                    div().id(tile_id).test_support(),
                     Role::Button,
                     Some(group.label.clone()),
                     group.subtitle.clone(),
@@ -422,7 +445,7 @@ impl RenderOnce for SemanticZoom {
                 .px(px(10.0))
                 .py(px(8.0))
                 .rounded(radius)
-                .bg(if g_disabled { tile_disabled } else { tile_bg })
+                .bg(animated_tile_bg)
                 .border_1()
                 .border_color(tile_border)
                 .flex()
@@ -459,11 +482,8 @@ impl RenderOnce for SemanticZoom {
                     let set_in_key = set_zoomed_in.clone();
                     let gid_a11y = g_id.clone();
                     let gid_key = g_id.clone();
-                    tile = tile
+                    tile = attach_pointer_tracking(tile, tile_pointer, false)
                         .focusable()
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(tile_hover))
-                        .active(move |s| s.bg(tile_active))
                         .on_click(move |_, window, cx| {
                             if let Some(cb) = on_jump.as_ref() {
                                 cb(&g_id, window, cx);

@@ -14,10 +14,12 @@ use gpui_winui_foundation::{
 };
 use jiff::civil::Date;
 
+use crate::support::{PointerState, attach_pointer_tracking};
+
 use super::helpers::{
-    chrome_overlay, clamp_date, days_in_month, finish_a11y_disabled, format_date_long, month_name,
-    picker_action_bar, picker_looping_column, picker_trigger_colors, render_picker_header,
-    row_for_direction, today_utc, wrap_index,
+    animated_picker_trigger_colors, chrome_overlay, clamp_date, days_in_month,
+    finish_a11y_disabled, format_date_long, month_name, picker_action_bar, picker_looping_column,
+    render_picker_header, row_for_direction, today_utc, wrap_index,
 };
 
 type DateChangeCallback = Rc<dyn Fn(&Date, &mut Window, &mut App)>;
@@ -140,7 +142,18 @@ impl RenderOnce for DatePicker {
         let is_rtl = direction == Direction::Rtl;
         let height = px(theme.layout.metrics().control_height);
         let disabled = self.disabled;
-        let (rest, hover, press) = picker_trigger_colors(&theme, disabled);
+        let trigger_pointer = PointerState::use_state(&self.id, window, cx);
+        let (trigger_hovered, trigger_pressed) =
+            PointerState::snapshot(&trigger_pointer, disabled, cx);
+        let trigger_colors = animated_picker_trigger_colors(
+            &self.id,
+            &theme,
+            trigger_hovered,
+            trigger_pressed,
+            disabled,
+            window,
+            cx,
+        );
         let divider = resolve_color_role(ColorRole::DividerStrokeDefault, &theme);
         let secondary_fg = resolve_color_role(ColorRole::TextFillSecondary, &theme);
         let focus_visual = FocusVisual::from_theme(&theme);
@@ -207,7 +220,7 @@ impl RenderOnce for DatePicker {
             .unwrap_or_else(|| SharedString::from(strings.year.as_ref().to_owned()));
 
         let text_color = if disabled || self.date.is_some() {
-            rest.foreground
+            trigger_colors.foreground
         } else {
             secondary_fg
         };
@@ -236,6 +249,7 @@ impl RenderOnce for DatePicker {
             let state = state.clone();
             let trigger_focus = trigger_focus.clone();
             let first_col_focus = first_col_focus.clone();
+            let trigger_pointer = trigger_pointer.clone();
 
             move |expanded: bool, window: &Window, cx: &App| {
                 let mut segments: Vec<gpui::AnyElement> = Vec::new();
@@ -305,13 +319,13 @@ impl RenderOnce for DatePicker {
                         .aria_value(value_str.clone())
                         .h(height)
                         .rounded(px(4.0))
-                        .bg(rest.background)
+                        .bg(trigger_colors.background)
                         .items_stretch(),
                     direction,
                 )
                 .children(segments)
                 .child(chrome_overlay(
-                    rest.border,
+                    trigger_colors.border,
                     px(4.0),
                     focus_visible.then_some(focus_visual),
                 ));
@@ -345,11 +359,8 @@ impl RenderOnce for DatePicker {
                     let set_expand = set_open.clone();
                     let set_collapse = set_open.clone();
                     let set_key = set_open;
-                    btn = btn
+                    btn = attach_pointer_tracking(btn, trigger_pointer.clone(), false)
                         .track_focus(&trigger_focus)
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(hover.background))
-                        .active(move |s| s.bg(press.background))
                         .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
                             set_click(!expanded, false, window, cx);
                         })

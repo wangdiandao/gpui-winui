@@ -22,7 +22,7 @@ use gpui_winui_foundation::{
 };
 use gpui_winui_icons::IconName;
 
-use crate::support::{focus_visual_overlay, is_keyboard_focused};
+use crate::support::{PointerState, animated_hsla, focus_visual_overlay, is_keyboard_focused};
 
 const MAX_UNDO_HISTORY: usize = 128;
 
@@ -1646,6 +1646,20 @@ impl RenderOnce for RichEditBox {
                 resolve_color_role(ColorRole::ControlFillSecondary, &theme),
             )
         };
+        let frame_bg_id = ElementId::Name(format!("{}-frame-bg", self.id).into());
+        let frame_bg = animated_hsla(
+            &frame_bg_id,
+            rest_fill,
+            hover_fill,
+            rest_fill,
+            rest_fill,
+            !disabled && !is_focused && is_hovered,
+            false,
+            disabled,
+            &theme,
+            window,
+            cx,
+        );
 
         let mut border = if is_focused {
             ElevationBorder::resolve(ElevationBorderRole::TextControlFocused, &theme, false)
@@ -1770,7 +1784,7 @@ impl RenderOnce for RichEditBox {
             && !selection.is_empty();
 
         // Build formatting toolbar strip (reused for docked toolbar and selection CommandBarFlyout).
-        let build_toolbar_buttons = |is_flyout: bool, window: &Window| -> AnyElement {
+        let build_toolbar_buttons = |is_flyout: bool, window: &mut Window, cx: &mut App| -> AnyElement {
             let bar_id = if is_flyout {
                 (self.id.clone(), "selection-flyout")
             } else {
@@ -1864,6 +1878,7 @@ impl RenderOnce for RichEditBox {
                     &theme,
                     control_radius,
                     window,
+                    cx,
                     make_action(ToolbarAction::Bold),
                 ))
                 .child(toolbar_button(
@@ -1879,6 +1894,7 @@ impl RenderOnce for RichEditBox {
                     &theme,
                     control_radius,
                     window,
+                    cx,
                     make_action(ToolbarAction::Italic),
                 ))
                 .child(toolbar_button(
@@ -1894,6 +1910,7 @@ impl RenderOnce for RichEditBox {
                     &theme,
                     control_radius,
                     window,
+                    cx,
                     make_action(ToolbarAction::Underline),
                 ))
                 .child(toolbar_button(
@@ -1909,6 +1926,7 @@ impl RenderOnce for RichEditBox {
                     &theme,
                     control_radius,
                     window,
+                    cx,
                     make_action(ToolbarAction::Strikethrough),
                 ))
                 .child(div().w(px(1.0)).h(px(16.0)).mx(px(3.0)).bg(divider_color))
@@ -1925,6 +1943,7 @@ impl RenderOnce for RichEditBox {
                     &theme,
                     control_radius,
                     window,
+                    cx,
                     make_action(ToolbarAction::Align(RichTextAlignment::Start)),
                 ))
                 .child(toolbar_button(
@@ -1940,6 +1959,7 @@ impl RenderOnce for RichEditBox {
                     &theme,
                     control_radius,
                     window,
+                    cx,
                     make_action(ToolbarAction::Align(RichTextAlignment::Center)),
                 ))
                 .child(toolbar_button(
@@ -1955,6 +1975,7 @@ impl RenderOnce for RichEditBox {
                     &theme,
                     control_radius,
                     window,
+                    cx,
                     make_action(ToolbarAction::Align(RichTextAlignment::End)),
                 ))
                 .child(div().w(px(1.0)).h(px(16.0)).mx(px(3.0)).bg(divider_color))
@@ -1971,6 +1992,7 @@ impl RenderOnce for RichEditBox {
                     &theme,
                     control_radius,
                     window,
+                    cx,
                     make_action(ToolbarAction::Undo),
                 ))
                 .child(toolbar_button(
@@ -1986,6 +2008,7 @@ impl RenderOnce for RichEditBox {
                     &theme,
                     control_radius,
                     window,
+                    cx,
                     make_action(ToolbarAction::Redo),
                 ));
 
@@ -2280,7 +2303,7 @@ impl RenderOnce for RichEditBox {
             .flex()
             .flex_col()
             .rounded(control_radius)
-            .bg(rest_fill)
+            .bg(frame_bg)
             .text_color(default_fg);
 
         if let Some(ph) = self.placeholder_text.clone() {
@@ -2303,7 +2326,6 @@ impl RenderOnce for RichEditBox {
 
             frame = frame
                 .cursor_text()
-                .hover(move |s| s.bg(hover_fill))
                 .on_hover(move |hovered, window, cx| {
                     let changed = hover_track.update(cx, |s, _| {
                         let changed = s.hovered != *hovered;
@@ -2560,7 +2582,7 @@ impl RenderOnce for RichEditBox {
         }
 
         if self.show_toolbar {
-            frame = frame.child(build_toolbar_buttons(false, window));
+            frame = frame.child(build_toolbar_buttons(false, window, cx));
         }
 
         frame = frame.child(content_col);
@@ -2600,7 +2622,7 @@ impl RenderOnce for RichEditBox {
                     .w_full()
                     .flex()
                     .justify_start()
-                    .child(build_toolbar_buttons(true, window)),
+                    .child(build_toolbar_buttons(true, window, cx)),
             );
         }
         column = column.child(frame);
@@ -2641,20 +2663,36 @@ fn toolbar_button(
     disabled: bool,
     theme: &WinUiTheme,
     radius: Pixels,
-    window: &Window,
+    window: &mut Window,
+    cx: &mut App,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
+    let id = id.into();
     let is_active = toggled.unwrap_or(false);
     let focus_visible = !disabled && is_keyboard_focused(focus_handle, window);
-    let rest_bg = if disabled {
-        resolve_color_role(ColorRole::SubtleFillDisabled, theme)
-    } else if is_active {
+    let pointer = PointerState::use_state(&id, window, cx);
+    let (hovered, pressed) = PointerState::snapshot(&pointer, disabled, cx);
+    let disabled_bg = resolve_color_role(ColorRole::SubtleFillDisabled, theme);
+    let rest_bg = if is_active {
         resolve_color_role(ColorRole::SubtleFillSecondary, theme)
     } else {
         resolve_color_role(ColorRole::SubtleFillTransparent, theme)
     };
     let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, theme);
     let pressed_bg = resolve_color_role(ColorRole::SubtleFillTertiary, theme);
+    let bg = animated_hsla(
+        &id,
+        rest_bg,
+        hover_bg,
+        pressed_bg,
+        disabled_bg,
+        hovered,
+        pressed,
+        disabled,
+        theme,
+        window,
+        cx,
+    );
     let fg = resolve_color_role(
         if disabled {
             ColorRole::TextFillDisabled
@@ -2680,7 +2718,7 @@ fn toolbar_button(
         .flex_shrink_0()
         .size(btn_size)
         .rounded(radius)
-        .bg(rest_bg)
+        .bg(bg)
         .text_color(fg);
 
     if let Some(state) = toggled {
@@ -2690,15 +2728,47 @@ fn toolbar_button(
     if !disabled {
         let on_click = Rc::new(on_click);
         let a11y_click = on_click.clone();
+        let hover_ptr = pointer.clone();
+        let down_ptr = pointer.clone();
+        let up_ptr = pointer.clone();
+        let out_ptr = pointer;
         btn = btn
             .track_focus(&focus_handle.clone().tab_stop(true))
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover_bg))
-            .active(move |s| s.bg(pressed_bg))
-            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+            .on_hover(move |hovered, window, cx| {
+                PointerState::set_hovered(&hover_ptr, *hovered, window, cx);
+            })
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                let changed = down_ptr.update(cx, |state, _| {
+                    let c = !state.pressed;
+                    state.pressed = true;
+                    c
+                });
+                if changed {
+                    window.refresh();
+                }
                 // Keep keyboard focus inside the RichEditBox when clicking toolbar buttons.
                 window.prevent_default();
                 cx.stop_propagation();
+            })
+            .on_mouse_up(MouseButton::Left, move |_, window, cx| {
+                let changed = up_ptr.update(cx, |state, _| {
+                    let c = state.pressed;
+                    state.pressed = false;
+                    c
+                });
+                if changed {
+                    window.refresh();
+                }
+            })
+            .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                let changed = out_ptr.update(cx, |state, _| {
+                    let c = state.pressed;
+                    state.pressed = false;
+                    c
+                });
+                if changed {
+                    window.refresh();
+                }
             })
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
