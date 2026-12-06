@@ -614,7 +614,10 @@ impl FocusVisual {
     ) -> FocusVisualLayers {
         let expand_bounds = |inset: Pixels| Bounds {
             origin: point(bounds.origin.x - inset, bounds.origin.y - inset),
-            size: size(bounds.size.width + inset * 2.0, bounds.size.height + inset * 2.0),
+            size: size(
+                bounds.size.width + inset * 2.0,
+                bounds.size.height + inset * 2.0,
+            ),
         };
         let expand_corners = |delta: Pixels| Corners {
             top_left: (corners.top_left + delta).max(px(0.0)),
@@ -934,7 +937,12 @@ impl Backdrop {
         theme: &WinUiTheme,
         context: MaterialContext,
     ) -> ResolvedBackdrop {
-        Self::from_fallback(backdrop.resolve(theme.mode(), context), theme, true, context)
+        Self::from_fallback(
+            backdrop.resolve(theme.mode(), context),
+            theme,
+            true,
+            context,
+        )
     }
 
     /// Resolves any [`MaterialBackdrop`] for `theme` and an explicit [`MaterialContext`].

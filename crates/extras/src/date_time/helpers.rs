@@ -361,21 +361,21 @@ pub(crate) fn picker_action_bar(
         false,
     )
     .on_click(move |_, window, cx| {
+        cx.stop_propagation();
+        on_dismiss(window, cx);
+    })
+    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+        on_dismiss_a11y(window, cx);
+    })
+    .on_key_down(move |event: &KeyDownEvent, window, cx| {
+        if !event.keystroke.modifiers.modified()
+            && matches!(event.keystroke.key.as_str(), "enter" | "space")
+        {
             cx.stop_propagation();
-            on_dismiss(window, cx);
-        })
-        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-            on_dismiss_a11y(window, cx);
-        })
-        .on_key_down(move |event: &KeyDownEvent, window, cx| {
-            if !event.keystroke.modifiers.modified()
-                && matches!(event.keystroke.key.as_str(), "enter" | "space")
-            {
-                cx.stop_propagation();
-                on_dismiss_key(window, cx);
-            }
-        })
-        .child(Icon::new(IconName::Dismiss).size(px(14.0)));
+            on_dismiss_key(window, cx);
+        }
+    })
+    .child(Icon::new(IconName::Dismiss).size(px(14.0)));
 
     if let Some(prefix) = a11y_id_prefix {
         dismiss_btn = dismiss_btn.accessibility_id(SharedString::from(format!("{prefix}.dismiss")));

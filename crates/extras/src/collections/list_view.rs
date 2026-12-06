@@ -21,9 +21,8 @@ use crate::{
     collections::helpers::control_radius,
     support::{
         PointerState, accent_selection_pill, animated_hsla, apply_a11y, attach_pointer_tracking,
-        focus_visual_overlay, is_activation_key, is_keyboard_focused,
-        is_primary_shortcut_modifier, row_for_direction, selection_checkbox_indicator,
-        subtle_selected_border,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier,
+        row_for_direction, selection_checkbox_indicator, subtle_selected_border,
     },
 };
 
@@ -245,17 +244,7 @@ fn render_list_row(
     let row_pointer = PointerState::use_state(&row_el_id, window, cx);
     let (hovered, pressed) = PointerState::snapshot(&row_pointer, disabled, cx);
     let animated_bg = animated_hsla(
-        &row_el_id,
-        bg,
-        hover_bg,
-        active_bg,
-        bg,
-        hovered,
-        pressed,
-        disabled,
-        &ctx.theme,
-        window,
-        cx,
+        &row_el_id, bg, hover_bg, active_bg, bg, hovered, pressed, disabled, &ctx.theme, window, cx,
     );
     let a11y_label = item
         .accessibility_label

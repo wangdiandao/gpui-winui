@@ -446,8 +446,7 @@ impl RenderOnce for TeachingTip {
                 .clone();
             let dismiss_id: ElementId = (self.id.clone(), "dismiss").into();
             let close_pointer = PointerState::use_state(&dismiss_id, window, cx);
-            let (close_hovered, close_pressed) =
-                PointerState::snapshot(&close_pointer, false, cx);
+            let (close_hovered, close_pressed) = PointerState::snapshot(&close_pointer, false, cx);
             let subtle_rest = ControlColors::subtle(&theme, false, false, false);
             let subtle_hover = ControlColors::subtle(&theme, true, false, false);
             let subtle_press = ControlColors::subtle(&theme, false, true, false);
@@ -633,7 +632,9 @@ impl RenderOnce for TeachingTip {
                 .track_focus(&focus_handle)
                 .occlude()
         } else {
-            div().id((self.id.clone(), "exit-transition")).test_support()
+            div()
+                .id((self.id.clone(), "exit-transition"))
+                .test_support()
         };
         let mut card = MaterialSurface::desktop_acrylic(base_card, &theme, window)
             .text_color(fg)

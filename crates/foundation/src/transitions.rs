@@ -38,8 +38,12 @@ const DEFAULT_CONNECTED_PREPARE_TTL: Duration = Duration::from_secs(5);
 /// `Popup` / `AddDelete` entrance depth smoothly with zero layout reflow.
 const DEPTH_SCALE_LIFT_PX: f32 = 160.0;
 
-fn scale_depth_offset(scale: f32) -> Pixels {
-    if !scale.is_finite() || (scale - 1.0).abs() <= f32::EPSILON {
+fn scale_depth_offset(scale: f32, offset: Point<Pixels>) -> Pixels {
+    if !scale.is_finite()
+        || (scale - 1.0).abs() <= f32::EPSILON
+        || offset.x != px(0.0)
+        || offset.y != px(0.0)
+    {
         px(0.0)
     } else {
         px((1.0 - scale) * DEPTH_SCALE_LIFT_PX)
@@ -467,7 +471,7 @@ impl RenderOnce for PageTransitionContainer {
             window,
             cx,
         );
-        let depth_y = scale_depth_offset(frame.scale);
+        let depth_y = scale_depth_offset(frame.scale, frame.offset);
         let mut container = div()
             .relative()
             .left(frame.offset.x)
@@ -550,7 +554,7 @@ impl ThemeTransitionFrame {
 }
 
 fn apply_theme_frame_element(frame: ThemeTransitionFrame, child: AnyElement) -> AnyElement {
-    let depth_y = scale_depth_offset(frame.scale);
+    let depth_y = scale_depth_offset(frame.scale, frame.offset);
     div()
         .relative()
         .left(frame.offset.x)

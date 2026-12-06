@@ -246,14 +246,20 @@ impl Render for SuggestPopupState {
                                     PointerState::snapshot(&row_pointer, false, cx);
                                 let row_spec = faster_motion_spec(&theme);
                                 let row_hover_t = animate(
-                                    ElementId::NamedChild(row_id.clone().into(), "hover-mix".into()),
+                                    ElementId::NamedChild(
+                                        row_id.clone().into(),
+                                        "hover-mix".into(),
+                                    ),
                                     if row_hovered || row_pressed { 1.0 } else { 0.0 },
                                     row_spec,
                                     window,
                                     cx,
                                 );
                                 let row_press_t = animate(
-                                    ElementId::NamedChild(row_id.clone().into(), "press-mix".into()),
+                                    ElementId::NamedChild(
+                                        row_id.clone().into(),
+                                        "press-mix".into(),
+                                    ),
                                     if row_pressed { 1.0 } else { 0.0 },
                                     row_spec,
                                     window,

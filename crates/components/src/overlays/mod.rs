@@ -33,9 +33,7 @@ use gpui_base::LayoutDirection;
 use gpui_winui_foundation::{
     ControlColors, CornerRadiusRole, MaterialSurface, TypeRole, text_style,
 };
-use gpui_winui_foundation::{
-    Direction, FocusVisual, TooltipPlacement, WinUiTheme, logical_anchor,
-};
+use gpui_winui_foundation::{Direction, FocusVisual, TooltipPlacement, WinUiTheme, logical_anchor};
 
 #[cfg(feature = "actions")]
 use crate::actions::{Button, ButtonStyle};

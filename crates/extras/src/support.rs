@@ -12,9 +12,9 @@ use gpui::{
 #[cfg(feature = "collections")]
 use gpui_winui_components::display::Icon;
 use gpui_winui_foundation::{
-    ColorRole, ControlColors, Direction, EasingCurve, ElevationBorder, FocusVisual, MaterialSurface,
-    MotionDuration, MotionSpec, ThemeMode, WinUiTheme, animate, apply_control_a11y,
-    font_cache_revision, resolve_color_role,
+    ColorRole, ControlColors, Direction, EasingCurve, ElevationBorder, FocusVisual,
+    MaterialSurface, MotionDuration, MotionSpec, ThemeMode, WinUiTheme, animate,
+    apply_control_a11y, font_cache_revision, resolve_color_role,
 };
 use gpui_winui_icons::{IconName, SegoeGlyph};
 

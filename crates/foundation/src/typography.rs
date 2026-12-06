@@ -116,7 +116,12 @@ fn resolve_family_from_set(
     if family.as_ref() != families.primary.as_ref() && has_direct_segoe_variable {
         fallback_list.push(families.primary.as_ref().to_owned());
     }
-    fallback_list.extend(families.fallback.iter().map(|name| name.as_ref().to_owned()));
+    fallback_list.extend(
+        families
+            .fallback
+            .iter()
+            .map(|name| name.as_ref().to_owned()),
+    );
     if !fallback_list
         .iter()
         .any(|name| name.eq_ignore_ascii_case("Segoe UI Emoji"))

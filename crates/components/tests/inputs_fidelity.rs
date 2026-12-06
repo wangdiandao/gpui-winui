@@ -122,8 +122,8 @@ fn hsla_close(a: Hsla, b: Hsla, tol: f32) -> bool {
         && (ra.a - rb.a).abs() <= tol
 }
 
-/// Finds the bottom focus accent underline quad painted inside `control_bounds`
-/// (thin full-width bar aligned with the bottom edge, height in `(1.0, 2.2]` epx).
+/// Finds the bottom focus accent underline quad painted on `control_bounds`
+/// (bottom-only rounded border aligned with the control bounds, bottom width in `(1.0, 2.2]` epx).
 fn find_focus_underline_quad(
     window: &Window,
     control_bounds: gpui::Bounds<Pixels>,
@@ -132,13 +132,19 @@ fn find_focus_underline_quad(
     let bottom = f32::from(control_bounds.bottom());
     let min_width = f32::from(control_bounds.size.width) * 0.7;
     painted_quads(window).into_iter().find(|q| {
-        let h = unscale(q.bounds.size.height, scale);
+        let bw = unscale(q.border_widths.bottom, scale);
+        let tw = unscale(q.border_widths.top, scale);
+        let lw = unscale(q.border_widths.left, scale);
+        let rw = unscale(q.border_widths.right, scale);
         let w = unscale(q.bounds.size.width, scale);
         let q_bottom = unscale(q.bounds.bottom(), scale);
-        q.background.as_solid().is_some_and(|c| c.a > 0.05)
+        q.border_color.a > 0.05
             && w >= min_width
-            && h > 1.001
-            && h <= 2.2
+            && tw <= 0.01
+            && lw <= 0.01
+            && rw <= 0.01
+            && bw > 1.001
+            && bw <= 2.2
             && (q_bottom - bottom).abs() <= 1.0
     })
 }
@@ -429,12 +435,12 @@ fn focus_underline_animates_and_respects_reduced_motion(cx: &mut TestAppContext)
         let anim_bounds = window.find("tb-anim").bounds();
         let bar = find_focus_underline_quad(window, anim_bounds)
             .expect("animated focus underline quad should be visible mid-tween");
-        let h = unscale(bar.bounds.size.height, scale);
+        let h = unscale(bar.border_widths.bottom, scale);
         assert!(
             h > 1.05 && h < 1.98,
             "expected intermediate underline thickness at 40ms/167ms, got {h}"
         );
-        let bg = bar.background.as_solid().unwrap();
+        let bg = bar.border_color;
         assert!(
             !hsla_close(bg, accent, 0.01),
             "expected blended focus underline color mid-transition"
@@ -451,10 +457,10 @@ fn focus_underline_animates_and_respects_reduced_motion(cx: &mut TestAppContext)
         let bar = find_focus_underline_quad(window, anim_bounds)
             .expect("settled focus underline quad should be present");
         assert!(
-            (unscale(bar.bounds.size.height, scale) - 2.0).abs() <= 0.05,
+            (unscale(bar.border_widths.bottom, scale) - 2.0).abs() <= 0.05,
             "settled focus underline should be 2 epx"
         );
-        let bg = bar.background.as_solid().unwrap();
+        let bg = bar.border_color;
         assert!(
             hsla_close(bg, accent, 0.02),
             "settled focus underline should match AccentFillDefault"
@@ -467,12 +473,8 @@ fn focus_underline_animates_and_respects_reduced_motion(cx: &mut TestAppContext)
         let reduced_bounds = window.find("tb-reduced").bounds();
         let reduced_bar = find_focus_underline_quad(window, reduced_bounds)
             .expect("reduced_motion TextBox must settle to 2 epx focus bar immediately");
-        assert!((unscale(reduced_bar.bounds.size.height, scale) - 2.0).abs() <= 0.05);
-        assert!(hsla_close(
-            reduced_bar.background.as_solid().unwrap(),
-            accent,
-            0.02
-        ));
+        assert!((unscale(reduced_bar.border_widths.bottom, scale) - 2.0).abs() <= 0.05);
+        assert!(hsla_close(reduced_bar.border_color, accent, 0.02));
     })
     .unwrap();
 
@@ -485,7 +487,7 @@ fn focus_underline_animates_and_respects_reduced_motion(cx: &mut TestAppContext)
         let anim_bounds = window.find("tb-anim").bounds();
         let bar = find_focus_underline_quad(window, anim_bounds)
             .expect("blurring focus underline should still animate at 68ms/83ms");
-        let h = unscale(bar.bounds.size.height, scale);
+        let h = unscale(bar.border_widths.bottom, scale);
         assert!(h > 1.01 && h < 1.99, "expected mid-blur height, got {h}");
     })
     .unwrap();
@@ -503,11 +505,7 @@ fn focus_underline_animates_and_respects_reduced_motion(cx: &mut TestAppContext)
         let err_bounds = window.find("tb-error").bounds();
         let err_bar = find_focus_underline_quad(window, err_bounds)
             .expect("error TextBox should paint critical underline");
-        assert!(hsla_close(
-            err_bar.background.as_solid().unwrap(),
-            critical,
-            0.02
-        ));
+        assert!(hsla_close(err_bar.border_color, critical, 0.02));
         errored.update(cx, |s, cx| s.focus(window, cx));
         window.render_frame(cx);
     })
@@ -725,7 +723,7 @@ fn autosuggestbox_flyout_acrylic_and_popup_theme_transition(cx: &mut TestAppCont
         let light = WinUiTheme::light();
         let mat_ctx = gpui_winui_foundation::MaterialContext {
             active_window: window.is_window_active(),
-            transparency_enabled: false,
+            transparency_enabled: gpui_winui_foundation::system_transparency_enabled(),
             native_backdrop_supported: false,
         };
         let resolved_acrylic = gpui_winui_foundation::Backdrop::resolve_in_app_acrylic(&light, mat_ctx);
@@ -848,11 +846,7 @@ fn autosuggestbox_reduced_motion_and_dark_hc_inputs(cx: &mut TestAppContext) {
         let dark_bounds = window.find("tb-dark").bounds();
         let dark_bar = find_focus_underline_quad(window, dark_bounds)
             .expect("focused Dark TextBox should paint 2 epx Accent underline");
-        assert!(hsla_close(
-            dark_bar.background.as_solid().unwrap(),
-            dark_accent,
-            0.02
-        ));
+        assert!(hsla_close(dark_bar.border_color, dark_accent, 0.02));
 
         // High Contrast focused TextBox paints uniform 2 epx HC outline (no separate thick bottom bar).
         tb_hc.update(cx, |s, cx| s.focus(window, cx));

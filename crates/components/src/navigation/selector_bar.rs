@@ -2,8 +2,8 @@ use std::{collections::HashMap, rc::Rc};
 
 use gpui::{
     AccessibleAction, App, Axis, BorderStyle, Bounds, Corners, Edges, ElementId, IntoElement,
-    ParentElement as _, Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, canvas, div, point, px, quad, size,
-    transparent_black,
+    ParentElement as _, Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled,
+    Window, canvas, div, point, px, quad, size, transparent_black,
 };
 use gpui_base::{LogicalStyledExt as _, Tab, Tabs};
 use gpui_winui_foundation::{

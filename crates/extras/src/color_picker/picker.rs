@@ -1715,10 +1715,10 @@ impl RenderOnce for ColorPicker {
 
             if self.is_color_channel_text_input_visible {
                 let make_mode_btn = |target: ColorChannelMode,
-                                         text: &'static str,
-                                         suffix: &str,
-                                         window: &mut Window,
-                                         cx: &mut App| {
+                                     text: &'static str,
+                                     suffix: &str,
+                                     window: &mut Window,
+                                     cx: &mut App| {
                     let active = mode == target;
                     let btn_id: ElementId = (
                         self.id.clone(),

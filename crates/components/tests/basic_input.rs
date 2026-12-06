@@ -1880,7 +1880,13 @@ fn toggle_switch_drag_to_toggle_centering_and_button_loading_ring(cx: &mut TestA
 
     cx.update(|cx| {
         let state = view.read(cx);
-        assert!(state.checked, "expected horizontal drag to toggle switch on");
-        assert_eq!(state.changes, 1, "expected drag release to emit exactly one change");
+        assert!(
+            state.checked,
+            "expected horizontal drag to toggle switch on"
+        );
+        assert_eq!(
+            state.changes, 1,
+            "expected drag release to emit exactly one change"
+        );
     });
 }

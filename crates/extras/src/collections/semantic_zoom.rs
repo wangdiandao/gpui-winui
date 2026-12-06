@@ -21,8 +21,8 @@ use crate::{
     collections::helpers::control_radius,
     support::{
         PointerState, animated_control_colors, animated_hsla, apply_a11y, attach_pointer_tracking,
-        focus_visual_overlay, is_activation_key, is_keyboard_focused,
-        is_primary_shortcut_modifier, row_for_direction,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier,
+        row_for_direction,
     },
 };
 

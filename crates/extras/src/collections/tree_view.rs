@@ -350,17 +350,8 @@ fn render_tree_row(
     let row_pointer = PointerState::use_state(&row_el_id, window, cx);
     let (hovered, pressed) = PointerState::snapshot(&row_pointer, disabled, cx);
     let animated_row_bg = animated_hsla(
-        &row_el_id,
-        row_bg,
-        hover_bg,
-        active_bg,
-        row_bg,
-        hovered,
-        pressed,
-        disabled,
-        &ctx.theme,
-        window,
-        cx,
+        &row_el_id, row_bg, hover_bg, active_bg, row_bg, hovered, pressed, disabled, &ctx.theme,
+        window, cx,
     );
     let mut row = apply_a11y(
         div().id(row_el_id).test_support(),
@@ -521,7 +512,8 @@ fn render_tree_row(
         };
         let toggle_id = ElementId::Name(format!("{}-toggle-{}", ctx.tree_id, item_id).into());
         let toggle_pointer = PointerState::use_state(&toggle_id, window, cx);
-        let (toggle_hovered, toggle_pressed) = PointerState::snapshot(&toggle_pointer, disabled, cx);
+        let (toggle_hovered, toggle_pressed) =
+            PointerState::snapshot(&toggle_pointer, disabled, cx);
         let toggle_bg = animated_hsla(
             &toggle_id,
             gpui::transparent_black(),

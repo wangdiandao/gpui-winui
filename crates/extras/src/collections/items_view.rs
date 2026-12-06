@@ -28,9 +28,8 @@ use crate::{
     },
     support::{
         PointerState, accent_selection_pill, animated_hsla, apply_a11y, attach_pointer_tracking,
-        focus_visual_overlay, is_activation_key, is_keyboard_focused,
-        is_primary_shortcut_modifier, row_for_direction, selection_checkbox_indicator,
-        subtle_selected_border,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier,
+        row_for_direction, selection_checkbox_indicator, subtle_selected_border,
     },
 };
 

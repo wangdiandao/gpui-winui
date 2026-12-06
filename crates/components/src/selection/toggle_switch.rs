@@ -393,8 +393,8 @@ impl RenderOnce for ToggleSwitch {
             let click_drag_state = drag_state.clone();
             let next_checked = !self.checked;
             switch = switch.on_change(move |checked, ev, window, cx| {
-                let suppressed = click_drag_state
-                    .update(cx, |s, _| std::mem::take(&mut s.suppress_next_click));
+                let suppressed =
+                    click_drag_state.update(cx, |s, _| std::mem::take(&mut s.suppress_next_click));
                 if !suppressed {
                     on_change(checked, ev, window, cx);
                 }

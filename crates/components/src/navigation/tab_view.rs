@@ -354,8 +354,7 @@ impl RenderOnce for TabView {
             let on_select = self.on_select.clone();
             let key_select = key.clone();
 
-            let tab_id: ElementId =
-                (ElementId::from((self.id.clone(), "tab")), key.clone()).into();
+            let tab_id: ElementId = (ElementId::from((self.id.clone(), "tab")), key.clone()).into();
             let tab_focus = window
                 .use_keyed_state(tab_id.clone(), cx, |_, cx| {
                     cx.focus_handle().tab_stop(false)
@@ -479,7 +478,12 @@ impl RenderOnce for TabView {
             }
 
             if let Some(icon) = item.icon {
-                tab = tab.child(Icon::new(icon).filled(is_selected).size(px(14.0)).color(tab_fg));
+                tab = tab.child(
+                    Icon::new(icon)
+                        .filled(is_selected)
+                        .size(px(14.0))
+                        .color(tab_fg),
+                );
             }
 
             if !collapsed_compact {
@@ -738,11 +742,14 @@ impl RenderOnce for TabView {
                         handle_click.set_offset(point(px(-next), px(0.0)));
                         window.refresh();
                     })
-                    .on_a11y_action(AccessibleAction::Click, move |_, window, _| {
-                        let next = (current_scroll_x - TAB_SCROLL_STEP).max(0.0);
-                        handle_a11y.set_offset(point(px(-next), px(0.0)));
-                        window.refresh();
-                    })
+                    .on_a11y_action(
+                        AccessibleAction::Click,
+                        move |_, window, _| {
+                            let next = (current_scroll_x - TAB_SCROLL_STEP).max(0.0);
+                            handle_a11y.set_offset(point(px(-next), px(0.0)));
+                            window.refresh();
+                        },
+                    )
                 })
                 .child(Icon::new(icon).size(px(12.0)).color(colors.foreground))
                 .child(focus_visual_overlay(
@@ -817,11 +824,14 @@ impl RenderOnce for TabView {
                         handle_click.set_offset(point(px(-next), px(0.0)));
                         window.refresh();
                     })
-                    .on_a11y_action(AccessibleAction::Click, move |_, window, _| {
-                        let next = (current_scroll_x + TAB_SCROLL_STEP).min(max_scroll_x);
-                        handle_a11y.set_offset(point(px(-next), px(0.0)));
-                        window.refresh();
-                    })
+                    .on_a11y_action(
+                        AccessibleAction::Click,
+                        move |_, window, _| {
+                            let next = (current_scroll_x + TAB_SCROLL_STEP).min(max_scroll_x);
+                            handle_a11y.set_offset(point(px(-next), px(0.0)));
+                            window.refresh();
+                        },
+                    )
                 })
                 .child(Icon::new(icon).size(px(12.0)).color(colors.foreground))
                 .child(focus_visual_overlay(
@@ -899,7 +909,11 @@ impl RenderOnce for TabView {
                     }
                     window.refresh();
                 })
-                .child(Icon::new(IconName::Add).size(px(14.0)).color(colors.foreground))
+                .child(
+                    Icon::new(IconName::Add)
+                        .size(px(14.0))
+                        .color(colors.foreground),
+                )
                 .child(focus_visual_overlay(
                     add_focus.clone(),
                     Corners::all(control_radius),

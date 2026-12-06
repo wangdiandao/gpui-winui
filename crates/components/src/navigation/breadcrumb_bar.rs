@@ -322,11 +322,8 @@ impl RenderOnce for BreadcrumbBar {
                 .clone();
             focus_handles.push((focus.clone(), !disabled));
 
-            let item_id: ElementId = (
-                self.id.clone(),
-                SharedString::from(format!("item-{index}")),
-            )
-                .into();
+            let item_id: ElementId =
+                (self.id.clone(), SharedString::from(format!("item-{index}"))).into();
             let item_pointer = PointerState::use_state(&item_id, window, cx);
             let (item_hovered, item_pressed) = PointerState::snapshot(&item_pointer, disabled, cx);
             let mut rest = ControlColors::subtle(&theme, false, false, false);

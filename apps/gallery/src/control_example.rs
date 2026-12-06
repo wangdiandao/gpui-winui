@@ -453,9 +453,7 @@ impl RenderOnce for ControlExample {
                         generation
                     });
                     let task = window.spawn(cx, async move |cx| {
-                        cx.background_executor()
-                            .timer(Duration::from_secs(2))
-                            .await;
+                        cx.background_executor().timer(Duration::from_secs(2)).await;
                         state_for_reset.update(cx, |s, cx| {
                             if s.copied_generation == next_gen && s.copied_active {
                                 s.copied_active = false;

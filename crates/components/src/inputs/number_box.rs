@@ -491,7 +491,11 @@ impl RenderOnce for NumberBox {
                     window,
                     cx,
                 );
-                let up_bg = lerp_hsla(lerp_hsla(rest_bg, hover_bg, up_hover_t), active_bg, up_press_t);
+                let up_bg = lerp_hsla(
+                    lerp_hsla(rest_bg, hover_bg, up_hover_t),
+                    active_bg,
+                    up_press_t,
+                );
 
                 let mut up_btn = div()
                     .id(up_id)

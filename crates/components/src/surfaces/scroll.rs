@@ -160,8 +160,8 @@ impl RenderOnce for ScrollBar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
         let reduced_motion = cx.reduce_motion() || theme.motion.reduced_motion;
-        let thumb_rest = resolve_color_role(ColorRole::ControlStrongFillDefault, &theme)
-            .opacity(0.45);
+        let thumb_rest =
+            resolve_color_role(ColorRole::ControlStrongFillDefault, &theme).opacity(0.45);
         let thumb_hover = resolve_color_role(ColorRole::TextFillSecondary, &theme);
         let thumb_active = resolve_color_role(ColorRole::TextFillPrimary, &theme);
         let track_hover_bg =

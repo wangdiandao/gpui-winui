@@ -894,7 +894,11 @@ mod tests {
     #[test]
     fn segoe_icon_font_resolution_prefers_fluent_then_mdl2_then_none() {
         assert_eq!(
-            resolve_segoe_icon_font_from_names(&["Segoe UI", "Segoe MDL2 Assets", "Segoe Fluent Icons"]),
+            resolve_segoe_icon_font_from_names(&[
+                "Segoe UI",
+                "Segoe MDL2 Assets",
+                "Segoe Fluent Icons"
+            ]),
             Some(SegoeGlyph::FONT_FAMILY)
         );
         assert_eq!(

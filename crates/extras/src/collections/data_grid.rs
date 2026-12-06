@@ -28,9 +28,8 @@ use crate::{
     },
     support::{
         PointerState, accent_selection_pill, animated_hsla, attach_pointer_tracking,
-        focus_visual_overlay, is_activation_key, is_keyboard_focused,
-        is_primary_shortcut_modifier, row_for_direction, selection_checkbox_indicator,
-        subtle_selected_border,
+        focus_visual_overlay, is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier,
+        row_for_direction, selection_checkbox_indicator, subtle_selected_border,
     },
 };
 
@@ -364,17 +363,8 @@ fn render_data_grid_row(
     let row_pointer = PointerState::use_state(&row_el_id, window, cx);
     let (hovered, pressed) = PointerState::snapshot(&row_pointer, disabled, cx);
     let animated_row_bg = animated_hsla(
-        &row_el_id,
-        base_bg,
-        hover_bg,
-        active_bg,
-        base_bg,
-        hovered,
-        pressed,
-        disabled,
-        &ctx.theme,
-        window,
-        cx,
+        &row_el_id, base_bg, hover_bg, active_bg, base_bg, hovered, pressed, disabled, &ctx.theme,
+        window, cx,
     );
 
     // Data rows expose `Role::Row` (UIA `DataItem`, localized "row") with an explicit AccessKit

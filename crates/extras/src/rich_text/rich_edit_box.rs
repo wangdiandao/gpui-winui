@@ -1784,249 +1784,250 @@ impl RenderOnce for RichEditBox {
             && !selection.is_empty();
 
         // Build formatting toolbar strip (reused for docked toolbar and selection CommandBarFlyout).
-        let build_toolbar_buttons = |is_flyout: bool, window: &mut Window, cx: &mut App| -> AnyElement {
-            let bar_id = if is_flyout {
-                (self.id.clone(), "selection-flyout")
-            } else {
-                (self.id.clone(), "toolbar")
-            };
-            let bar_a11y_id = if is_flyout {
-                SharedString::from(format!("{a11y_prefix}.selection-flyout"))
-            } else {
-                SharedString::from(format!("{a11y_prefix}.toolbar"))
-            };
-            let btn_size = px(if compact { 24.0 } else { 28.0 });
-            let icon_size = px(if compact { 14.0 } else { 16.0 });
+        let build_toolbar_buttons =
+            |is_flyout: bool, window: &mut Window, cx: &mut App| -> AnyElement {
+                let bar_id = if is_flyout {
+                    (self.id.clone(), "selection-flyout")
+                } else {
+                    (self.id.clone(), "toolbar")
+                };
+                let bar_a11y_id = if is_flyout {
+                    SharedString::from(format!("{a11y_prefix}.selection-flyout"))
+                } else {
+                    SharedString::from(format!("{a11y_prefix}.toolbar"))
+                };
+                let btn_size = px(if compact { 24.0 } else { 28.0 });
+                let icon_size = px(if compact { 14.0 } else { 16.0 });
 
-            let mut row = div()
-                .id(bar_id)
-                .test_support()
-                .role(Role::Toolbar)
-                .aria_label(SharedString::new_static("Formatting toolbar"))
-                .accessibility_id(bar_a11y_id)
-                .flex()
-                .items_center()
-                .gap(px(2.0))
-                .px(px(6.0))
-                .py(px(4.0));
-            row = if is_rtl {
-                row.flex_row_reverse()
-            } else {
-                row.flex_row()
-            };
+                let mut row = div()
+                    .id(bar_id)
+                    .test_support()
+                    .role(Role::Toolbar)
+                    .aria_label(SharedString::new_static("Formatting toolbar"))
+                    .accessibility_id(bar_a11y_id)
+                    .flex()
+                    .items_center()
+                    .gap(px(2.0))
+                    .px(px(6.0))
+                    .py(px(4.0));
+                row = if is_rtl {
+                    row.flex_row_reverse()
+                } else {
+                    row.flex_row()
+                };
 
-            let make_action = |action: ToolbarAction| {
-                let state = self.state.clone();
-                let on_change = self.on_change.clone();
-                let focus = focus_handle.clone();
-                move |window: &mut Window, cx: &mut App| {
-                    let changed = state.update(cx, |s, cx| match action {
-                        ToolbarAction::Bold => {
-                            s.toggle_bold(cx);
-                            true
+                let make_action = |action: ToolbarAction| {
+                    let state = self.state.clone();
+                    let on_change = self.on_change.clone();
+                    let focus = focus_handle.clone();
+                    move |window: &mut Window, cx: &mut App| {
+                        let changed = state.update(cx, |s, cx| match action {
+                            ToolbarAction::Bold => {
+                                s.toggle_bold(cx);
+                                true
+                            }
+                            ToolbarAction::Italic => {
+                                s.toggle_italic(cx);
+                                true
+                            }
+                            ToolbarAction::Underline => {
+                                s.toggle_underline(cx);
+                                true
+                            }
+                            ToolbarAction::Strikethrough => {
+                                s.toggle_strikethrough(cx);
+                                true
+                            }
+                            ToolbarAction::Align(align) => {
+                                s.set_alignment(align, cx);
+                                true
+                            }
+                            ToolbarAction::Undo => s.undo(cx),
+                            ToolbarAction::Redo => s.redo(cx),
+                        });
+                        window.focus(&focus, cx);
+                        if changed && let Some(ref cb) = on_change {
+                            let text = state.read(cx).plain_text();
+                            cb(&text, window, cx);
                         }
-                        ToolbarAction::Italic => {
-                            s.toggle_italic(cx);
-                            true
-                        }
-                        ToolbarAction::Underline => {
-                            s.toggle_underline(cx);
-                            true
-                        }
-                        ToolbarAction::Strikethrough => {
-                            s.toggle_strikethrough(cx);
-                            true
-                        }
-                        ToolbarAction::Align(align) => {
-                            s.set_alignment(align, cx);
-                            true
-                        }
-                        ToolbarAction::Undo => s.undo(cx),
-                        ToolbarAction::Redo => s.redo(cx),
-                    });
-                    window.focus(&focus, cx);
-                    if changed && let Some(ref cb) = on_change {
-                        let text = state.read(cx).plain_text();
-                        cb(&text, window, cx);
+                        window.refresh();
                     }
-                    window.refresh();
+                };
+
+                let start_icon = if is_rtl {
+                    IconName::AlignRight
+                } else {
+                    IconName::AlignLeft
+                };
+                let end_icon = if is_rtl {
+                    IconName::AlignLeft
+                } else {
+                    IconName::AlignRight
+                };
+
+                row = row
+                    .child(toolbar_button(
+                        (self.id.clone(), "toolbar-bold"),
+                        IconName::Bold,
+                        icon_size,
+                        btn_size,
+                        SharedString::new_static("Bold"),
+                        SharedString::from(format!("{a11y_prefix}.bold")),
+                        &bold_focus,
+                        Some(sel_fmt.bold),
+                        !editable,
+                        &theme,
+                        control_radius,
+                        window,
+                        cx,
+                        make_action(ToolbarAction::Bold),
+                    ))
+                    .child(toolbar_button(
+                        (self.id.clone(), "toolbar-italic"),
+                        IconName::Italic,
+                        icon_size,
+                        btn_size,
+                        SharedString::new_static("Italic"),
+                        SharedString::from(format!("{a11y_prefix}.italic")),
+                        &italic_focus,
+                        Some(sel_fmt.italic),
+                        !editable,
+                        &theme,
+                        control_radius,
+                        window,
+                        cx,
+                        make_action(ToolbarAction::Italic),
+                    ))
+                    .child(toolbar_button(
+                        (self.id.clone(), "toolbar-underline"),
+                        IconName::Underline,
+                        icon_size,
+                        btn_size,
+                        SharedString::new_static("Underline"),
+                        SharedString::from(format!("{a11y_prefix}.underline")),
+                        &underline_focus,
+                        Some(sel_fmt.underline),
+                        !editable,
+                        &theme,
+                        control_radius,
+                        window,
+                        cx,
+                        make_action(ToolbarAction::Underline),
+                    ))
+                    .child(toolbar_button(
+                        (self.id.clone(), "toolbar-strikethrough"),
+                        IconName::Strikethrough,
+                        icon_size,
+                        btn_size,
+                        SharedString::new_static("Strikethrough"),
+                        SharedString::from(format!("{a11y_prefix}.strikethrough")),
+                        &strike_focus,
+                        Some(sel_fmt.strikethrough),
+                        !editable,
+                        &theme,
+                        control_radius,
+                        window,
+                        cx,
+                        make_action(ToolbarAction::Strikethrough),
+                    ))
+                    .child(div().w(px(1.0)).h(px(16.0)).mx(px(3.0)).bg(divider_color))
+                    .child(toolbar_button(
+                        (self.id.clone(), "toolbar-align-start"),
+                        start_icon,
+                        icon_size,
+                        btn_size,
+                        SharedString::new_static("Align start"),
+                        SharedString::from(format!("{a11y_prefix}.align-start")),
+                        &align_start_focus,
+                        Some(cur_align == RichTextAlignment::Start),
+                        !editable,
+                        &theme,
+                        control_radius,
+                        window,
+                        cx,
+                        make_action(ToolbarAction::Align(RichTextAlignment::Start)),
+                    ))
+                    .child(toolbar_button(
+                        (self.id.clone(), "toolbar-align-center"),
+                        IconName::AlignCenter,
+                        icon_size,
+                        btn_size,
+                        SharedString::new_static("Align center"),
+                        SharedString::from(format!("{a11y_prefix}.align-center")),
+                        &align_center_focus,
+                        Some(cur_align == RichTextAlignment::Center),
+                        !editable,
+                        &theme,
+                        control_radius,
+                        window,
+                        cx,
+                        make_action(ToolbarAction::Align(RichTextAlignment::Center)),
+                    ))
+                    .child(toolbar_button(
+                        (self.id.clone(), "toolbar-align-end"),
+                        end_icon,
+                        icon_size,
+                        btn_size,
+                        SharedString::new_static("Align end"),
+                        SharedString::from(format!("{a11y_prefix}.align-end")),
+                        &align_end_focus,
+                        Some(cur_align == RichTextAlignment::End),
+                        !editable,
+                        &theme,
+                        control_radius,
+                        window,
+                        cx,
+                        make_action(ToolbarAction::Align(RichTextAlignment::End)),
+                    ))
+                    .child(div().w(px(1.0)).h(px(16.0)).mx(px(3.0)).bg(divider_color))
+                    .child(toolbar_button(
+                        (self.id.clone(), "toolbar-undo"),
+                        IconName::Undo,
+                        icon_size,
+                        btn_size,
+                        SharedString::from(strings.undo.as_ref().to_owned()),
+                        SharedString::from(format!("{a11y_prefix}.undo")),
+                        &undo_focus,
+                        None,
+                        !editable || !can_undo,
+                        &theme,
+                        control_radius,
+                        window,
+                        cx,
+                        make_action(ToolbarAction::Undo),
+                    ))
+                    .child(toolbar_button(
+                        (self.id.clone(), "toolbar-redo"),
+                        IconName::Redo,
+                        icon_size,
+                        btn_size,
+                        SharedString::from(strings.redo.as_ref().to_owned()),
+                        SharedString::from(format!("{a11y_prefix}.redo")),
+                        &redo_focus,
+                        None,
+                        !editable || !can_redo,
+                        &theme,
+                        control_radius,
+                        window,
+                        cx,
+                        make_action(ToolbarAction::Redo),
+                    ));
+
+                if is_flyout {
+                    let overlay_radius = px(CornerRadiusRole::Overlay.radius().unwrap_or(8.0));
+                    MaterialSurface::flyout(div().flex().w_auto(), &theme, window)
+                        .rounded(overlay_radius)
+                        .child(row)
+                        .into_any_element()
+                } else {
+                    div()
+                        .w_full()
+                        .border_b_1()
+                        .border_color(divider_color)
+                        .child(row)
+                        .into_any_element()
                 }
             };
-
-            let start_icon = if is_rtl {
-                IconName::AlignRight
-            } else {
-                IconName::AlignLeft
-            };
-            let end_icon = if is_rtl {
-                IconName::AlignLeft
-            } else {
-                IconName::AlignRight
-            };
-
-            row = row
-                .child(toolbar_button(
-                    (self.id.clone(), "toolbar-bold"),
-                    IconName::Bold,
-                    icon_size,
-                    btn_size,
-                    SharedString::new_static("Bold"),
-                    SharedString::from(format!("{a11y_prefix}.bold")),
-                    &bold_focus,
-                    Some(sel_fmt.bold),
-                    !editable,
-                    &theme,
-                    control_radius,
-                    window,
-                    cx,
-                    make_action(ToolbarAction::Bold),
-                ))
-                .child(toolbar_button(
-                    (self.id.clone(), "toolbar-italic"),
-                    IconName::Italic,
-                    icon_size,
-                    btn_size,
-                    SharedString::new_static("Italic"),
-                    SharedString::from(format!("{a11y_prefix}.italic")),
-                    &italic_focus,
-                    Some(sel_fmt.italic),
-                    !editable,
-                    &theme,
-                    control_radius,
-                    window,
-                    cx,
-                    make_action(ToolbarAction::Italic),
-                ))
-                .child(toolbar_button(
-                    (self.id.clone(), "toolbar-underline"),
-                    IconName::Underline,
-                    icon_size,
-                    btn_size,
-                    SharedString::new_static("Underline"),
-                    SharedString::from(format!("{a11y_prefix}.underline")),
-                    &underline_focus,
-                    Some(sel_fmt.underline),
-                    !editable,
-                    &theme,
-                    control_radius,
-                    window,
-                    cx,
-                    make_action(ToolbarAction::Underline),
-                ))
-                .child(toolbar_button(
-                    (self.id.clone(), "toolbar-strikethrough"),
-                    IconName::Strikethrough,
-                    icon_size,
-                    btn_size,
-                    SharedString::new_static("Strikethrough"),
-                    SharedString::from(format!("{a11y_prefix}.strikethrough")),
-                    &strike_focus,
-                    Some(sel_fmt.strikethrough),
-                    !editable,
-                    &theme,
-                    control_radius,
-                    window,
-                    cx,
-                    make_action(ToolbarAction::Strikethrough),
-                ))
-                .child(div().w(px(1.0)).h(px(16.0)).mx(px(3.0)).bg(divider_color))
-                .child(toolbar_button(
-                    (self.id.clone(), "toolbar-align-start"),
-                    start_icon,
-                    icon_size,
-                    btn_size,
-                    SharedString::new_static("Align start"),
-                    SharedString::from(format!("{a11y_prefix}.align-start")),
-                    &align_start_focus,
-                    Some(cur_align == RichTextAlignment::Start),
-                    !editable,
-                    &theme,
-                    control_radius,
-                    window,
-                    cx,
-                    make_action(ToolbarAction::Align(RichTextAlignment::Start)),
-                ))
-                .child(toolbar_button(
-                    (self.id.clone(), "toolbar-align-center"),
-                    IconName::AlignCenter,
-                    icon_size,
-                    btn_size,
-                    SharedString::new_static("Align center"),
-                    SharedString::from(format!("{a11y_prefix}.align-center")),
-                    &align_center_focus,
-                    Some(cur_align == RichTextAlignment::Center),
-                    !editable,
-                    &theme,
-                    control_radius,
-                    window,
-                    cx,
-                    make_action(ToolbarAction::Align(RichTextAlignment::Center)),
-                ))
-                .child(toolbar_button(
-                    (self.id.clone(), "toolbar-align-end"),
-                    end_icon,
-                    icon_size,
-                    btn_size,
-                    SharedString::new_static("Align end"),
-                    SharedString::from(format!("{a11y_prefix}.align-end")),
-                    &align_end_focus,
-                    Some(cur_align == RichTextAlignment::End),
-                    !editable,
-                    &theme,
-                    control_radius,
-                    window,
-                    cx,
-                    make_action(ToolbarAction::Align(RichTextAlignment::End)),
-                ))
-                .child(div().w(px(1.0)).h(px(16.0)).mx(px(3.0)).bg(divider_color))
-                .child(toolbar_button(
-                    (self.id.clone(), "toolbar-undo"),
-                    IconName::Undo,
-                    icon_size,
-                    btn_size,
-                    SharedString::from(strings.undo.as_ref().to_owned()),
-                    SharedString::from(format!("{a11y_prefix}.undo")),
-                    &undo_focus,
-                    None,
-                    !editable || !can_undo,
-                    &theme,
-                    control_radius,
-                    window,
-                    cx,
-                    make_action(ToolbarAction::Undo),
-                ))
-                .child(toolbar_button(
-                    (self.id.clone(), "toolbar-redo"),
-                    IconName::Redo,
-                    icon_size,
-                    btn_size,
-                    SharedString::from(strings.redo.as_ref().to_owned()),
-                    SharedString::from(format!("{a11y_prefix}.redo")),
-                    &redo_focus,
-                    None,
-                    !editable || !can_redo,
-                    &theme,
-                    control_radius,
-                    window,
-                    cx,
-                    make_action(ToolbarAction::Redo),
-                ));
-
-            if is_flyout {
-                let overlay_radius = px(CornerRadiusRole::Overlay.radius().unwrap_or(8.0));
-                MaterialSurface::flyout(div().flex().w_auto(), &theme, window)
-                    .rounded(overlay_radius)
-                    .child(row)
-                    .into_any_element()
-            } else {
-                div()
-                    .w_full()
-                    .border_b_1()
-                    .border_color(divider_color)
-                    .child(row)
-                    .into_any_element()
-            }
-        };
 
         // Build rich editable document view.
         let body_spec = theme.type_style(TypeRole::Body);

@@ -18,8 +18,8 @@ use crate::support::{PointerState, attach_pointer_tracking};
 
 use super::helpers::{
     animated_picker_trigger_colors, chrome_overlay, finish_a11y_disabled, format_time,
-    from_12_hour, meridiem_label, picker_action_bar, picker_looping_column,
-    picker_selector_column, render_picker_header, row_for_direction, to_12_hour, wrap_index,
+    from_12_hour, meridiem_label, picker_action_bar, picker_looping_column, picker_selector_column,
+    render_picker_header, row_for_direction, to_12_hour, wrap_index,
 };
 
 /// Clock display mode for a WinUI 3 [`TimePicker`].

@@ -1304,12 +1304,8 @@ impl RenderOnce for NavigationView {
             .min_h_0()
             .bg(layer_bg)
             .border_t_1()
-            .when(!is_rtl, |this| {
-                this.border_l_1().rounded_tl(overlay_radius)
-            })
-            .when(is_rtl, |this| {
-                this.border_r_1().rounded_tr(overlay_radius)
-            })
+            .when(!is_rtl, |this| this.border_l_1().rounded_tl(overlay_radius))
+            .when(is_rtl, |this| this.border_r_1().rounded_tr(overlay_radius))
             .border_color(card_stroke)
             .flex()
             .flex_col()

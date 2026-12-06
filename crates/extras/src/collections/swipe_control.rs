@@ -353,63 +353,63 @@ impl RenderOnce for SwipeControl {
                 .px(px(10.0))
                 .py(px(6.0))
                 .bg(animated_bg)
-            .text_color(fg)
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(px(2.0));
+                .text_color(fg)
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(px(2.0));
 
-            if let Some(icon) = item.icon {
-                btn = btn.child(Icon::new(icon).size(px(16.0)).color(fg));
-            }
-            btn = btn.child(
-                TextBlock::new(item.label)
-                    .type_role(TypeRole::Caption)
-                    .color(if disabled {
-                        ColorRole::TextFillDisabled
-                    } else if item.accent || item.destructive {
-                        ColorRole::TextOnAccentFillPrimary
-                    } else {
-                        ColorRole::TextFillPrimary
-                    }),
-            );
+                if let Some(icon) = item.icon {
+                    btn = btn.child(Icon::new(icon).size(px(16.0)).color(fg));
+                }
+                btn = btn.child(
+                    TextBlock::new(item.label)
+                        .type_role(TypeRole::Caption)
+                        .color(if disabled {
+                            ColorRole::TextFillDisabled
+                        } else if item.accent || item.destructive {
+                            ColorRole::TextOnAccentFillPrimary
+                        } else {
+                            ColorRole::TextFillPrimary
+                        }),
+                );
 
-            if !disabled {
-                let on_invoke = item.on_invoke;
-                let set_rev = set_revealed.clone();
-                let on_invoke_a11y = on_invoke.clone();
-                let set_rev_a11y = set_rev.clone();
-                let on_invoke_key = on_invoke.clone();
-                let set_rev_key = set_rev.clone();
-                btn = attach_pointer_tracking(btn, btn_pointer, false)
-                    .focusable()
-                    .on_click(move |_, window, cx| {
-                        cx.stop_propagation();
-                        if let Some(cb) = on_invoke.as_ref() {
-                            cb(&(), window, cx);
-                        }
-                        set_rev(false, window, cx);
-                    })
-                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                        if let Some(cb) = on_invoke_a11y.as_ref() {
-                            cb(&(), window, cx);
-                        }
-                        set_rev_a11y(false, window, cx);
-                    })
-                    .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                        if is_activation_key(event.keystroke.key.as_str()) {
-                            if let Some(cb) = on_invoke_key.as_ref() {
+                if !disabled {
+                    let on_invoke = item.on_invoke;
+                    let set_rev = set_revealed.clone();
+                    let on_invoke_a11y = on_invoke.clone();
+                    let set_rev_a11y = set_rev.clone();
+                    let on_invoke_key = on_invoke.clone();
+                    let set_rev_key = set_rev.clone();
+                    btn = attach_pointer_tracking(btn, btn_pointer, false)
+                        .focusable()
+                        .on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            if let Some(cb) = on_invoke.as_ref() {
                                 cb(&(), window, cx);
                             }
-                            set_rev_key(false, window, cx);
-                            cx.stop_propagation();
-                        }
-                    });
-            }
+                            set_rev(false, window, cx);
+                        })
+                        .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                            if let Some(cb) = on_invoke_a11y.as_ref() {
+                                cb(&(), window, cx);
+                            }
+                            set_rev_a11y(false, window, cx);
+                        })
+                        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                            if is_activation_key(event.keystroke.key.as_str()) {
+                                if let Some(cb) = on_invoke_key.as_ref() {
+                                    cb(&(), window, cx);
+                                }
+                                set_rev_key(false, window, cx);
+                                cx.stop_propagation();
+                            }
+                        });
+                }
 
-            btn.a11y_disabled(disabled)
-        };
+                btn.a11y_disabled(disabled)
+            };
 
         let reveal_spec = theme
             .motion

@@ -15,8 +15,7 @@ use gpui_winui_foundation::{
 use gpui_winui_icons::{IconName, SegoeGlyph};
 
 use crate::support::{
-    PointerState, animated_hsla, attach_pointer_tracking, focus_visual_overlay,
-    render_chrome_glyph,
+    PointerState, animated_hsla, attach_pointer_tracking, focus_visual_overlay, render_chrome_glyph,
 };
 
 use super::{CaptionButtonAction, CaptionButtons, platform};
