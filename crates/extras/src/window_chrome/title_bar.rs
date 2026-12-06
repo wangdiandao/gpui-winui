@@ -15,7 +15,8 @@ use gpui_winui_foundation::{
 use gpui_winui_icons::{IconName, SegoeGlyph};
 
 use crate::support::{
-    PointerState, animated_hsla, attach_pointer_tracking, focus_visual_overlay, render_chrome_glyph,
+    PointerState, animated_bg_fg, attach_pointer_tracking, focus_visual_overlay,
+    render_chrome_glyph,
 };
 
 use super::{CaptionButtonAction, CaptionButtons, platform};
@@ -76,6 +77,7 @@ pub struct TitleBar {
     custom_icon: Option<AnyElement>,
     left_header: Option<AnyElement>,
     content: Option<AnyElement>,
+    content_max_width: Option<Pixels>,
     right_header: Option<AnyElement>,
     center_content: bool,
     tab_view_integration: bool,
@@ -115,6 +117,7 @@ impl TitleBar {
             custom_icon: None,
             left_header: None,
             content: None,
+            content_max_width: None,
             right_header: None,
             center_content: false,
             tab_view_integration: false,
@@ -204,6 +207,13 @@ impl TitleBar {
     /// Centers the custom content slot horizontally within the title bar (default: inline start).
     pub fn center_content(mut self, centered: bool) -> Self {
         self.center_content = centered;
+        self
+    }
+
+    /// Constrains the maximum width of the custom content slot (e.g. `px(580.0)` for WinUI 3
+    /// Gallery's centered search box).
+    pub fn content_max_width(mut self, max_width: impl Into<Pixels>) -> Self {
+        self.content_max_width = Some(max_width.into());
         self
     }
 
@@ -438,7 +448,7 @@ impl RenderOnce for TitleBar {
             resolve_color_role(ColorRole::TextFillPrimary, &theme)
         };
         let subtitle_fg = if !is_active {
-            resolve_color_role(ColorRole::TextFillDisabled, &theme)
+            resolve_color_role(ColorRole::TextFillTertiary, &theme)
         } else {
             resolve_color_role(ColorRole::TextFillSecondary, &theme)
         };
@@ -474,16 +484,10 @@ impl RenderOnce for TitleBar {
             .read(cx)
             .clone();
 
-        let btn_w = if self.height == TitleBarHeight::Compact {
-            px(36.0)
-        } else {
-            px(40.0)
-        };
-        let btn_h = if self.height == TitleBarHeight::Compact {
-            px(28.0)
-        } else {
-            px(36.0)
-        };
+        // WinUI 3 TitleBar_themeresources.xaml: TitleBarBackButtonWidth /
+        // TitleBarPaneToggleButtonWidth = 40, VerticalAlignment = Stretch, Margin = 2.
+        let btn_w = px(40.0);
+        let btn_h = (height - px(4.0)).max(px(24.0));
 
         let mut root = row_for_direction(
             div()
@@ -535,17 +539,23 @@ impl RenderOnce for TitleBar {
             let (hovered, pressed) = PointerState::snapshot(&pointer_state, back_disabled, cx);
             let rest_fg = if back_disabled {
                 resolve_color_role(ColorRole::TextFillDisabled, &theme)
+            } else if !is_active {
+                resolve_color_role(ColorRole::TextFillTertiary, &theme)
             } else {
                 resolve_color_role(ColorRole::TextFillPrimary, &theme)
             };
+            let hover_fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
+            let pressed_fg = resolve_color_role(ColorRole::TextFillSecondary, &theme);
+            let disabled_fg = resolve_color_role(ColorRole::TextFillDisabled, &theme);
             let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
             let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
-            let back_bg = animated_hsla(
+            let disabled_bg = resolve_color_role(ColorRole::ControlFillDisabled, &theme);
+            let (back_bg, back_fg) = animated_bg_fg(
                 &back_id,
-                transparent_black(),
-                hover_bg,
-                active_bg,
-                transparent_black(),
+                (transparent_black(), rest_fg),
+                (hover_bg, hover_fg),
+                (active_bg, pressed_fg),
+                (disabled_bg, disabled_fg),
                 hovered,
                 pressed,
                 back_disabled,
@@ -561,8 +571,8 @@ impl RenderOnce for TitleBar {
             let back_icon = render_chrome_glyph(
                 SegoeGlyph::BACK,
                 IconName::Back,
-                px(14.0),
-                rest_fg,
+                px(16.0),
+                back_fg,
                 direction,
                 cx,
             );
@@ -581,7 +591,7 @@ impl RenderOnce for TitleBar {
                 .items_center()
                 .justify_center()
                 .bg(back_bg)
-                .text_color(rest_fg)
+                .text_color(back_fg)
                 .flex_shrink_0();
 
             if let Some(id) = back_a11y_id {
@@ -637,17 +647,23 @@ impl RenderOnce for TitleBar {
             let (hovered, pressed) = PointerState::snapshot(&pointer_state, pane_disabled, cx);
             let rest_fg = if pane_disabled {
                 resolve_color_role(ColorRole::TextFillDisabled, &theme)
+            } else if !is_active {
+                resolve_color_role(ColorRole::TextFillTertiary, &theme)
             } else {
                 resolve_color_role(ColorRole::TextFillPrimary, &theme)
             };
+            let hover_fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
+            let pressed_fg = resolve_color_role(ColorRole::TextFillSecondary, &theme);
+            let disabled_fg = resolve_color_role(ColorRole::TextFillDisabled, &theme);
             let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
             let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
-            let pane_bg = animated_hsla(
+            let disabled_bg = resolve_color_role(ColorRole::ControlFillDisabled, &theme);
+            let (pane_bg, pane_fg) = animated_bg_fg(
                 &pane_id,
-                transparent_black(),
-                hover_bg,
-                active_bg,
-                transparent_black(),
+                (transparent_black(), rest_fg),
+                (hover_bg, hover_fg),
+                (active_bg, pressed_fg),
+                (disabled_bg, disabled_fg),
                 hovered,
                 pressed,
                 pane_disabled,
@@ -668,8 +684,8 @@ impl RenderOnce for TitleBar {
             let pane_icon = render_chrome_glyph(
                 SegoeGlyph::GLOBAL_NAV,
                 IconName::Navigation,
-                px(14.0),
-                rest_fg,
+                px(16.0),
+                pane_fg,
                 direction,
                 cx,
             );
@@ -689,7 +705,7 @@ impl RenderOnce for TitleBar {
                 .items_center()
                 .justify_center()
                 .bg(pane_bg)
-                .text_color(rest_fg)
+                .text_color(pane_fg)
                 .flex_shrink_0();
 
             if let Some(id) = pane_toggle_a11y_id {
@@ -914,21 +930,25 @@ impl RenderOnce for TitleBar {
 
             if let Some(content) = self.content {
                 // The content host may shrink below the content's preferred width (e.g. a fixed
-                // 360px search box) and clips it, so the content never paints underneath the
-                // RightHeader or caption buttons in narrow windows.
-                middle = middle.child(
-                    div()
-                        .id((self.id.clone(), "content"))
-                        .test_support()
-                        .flex()
-                        .items_center()
-                        .flex_shrink(1.0)
-                        .min_w_0()
-                        .max_w_full()
-                        .h_full()
-                        .overflow_hidden()
-                        .child(content),
-                );
+                // 360px or MaxWidth=580 search box) and clips it, so the content never paints
+                // underneath the RightHeader or caption buttons in narrow windows.
+                let mut content_host = div()
+                    .id((self.id.clone(), "content"))
+                    .test_support()
+                    .flex()
+                    .items_center()
+                    .flex_shrink(1.0)
+                    .min_w_0()
+                    .max_w_full()
+                    .h_full()
+                    .overflow_hidden();
+                if self.center_content {
+                    content_host = content_host.w_full().justify_center();
+                }
+                if let Some(max_w) = self.content_max_width {
+                    content_host = content_host.max_w(max_w);
+                }
+                middle = middle.child(content_host.child(content));
             }
 
             root = root.child(middle);

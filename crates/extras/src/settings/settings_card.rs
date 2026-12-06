@@ -145,17 +145,7 @@ impl RenderOnce for SettingsCard {
         let dense = theme.layout.density == Density::Compact;
         let pad_x = px(if dense { 12.0 } else { 16.0 });
         let pad_y = px(if dense { 10.0 } else { 14.0 });
-        let min_h = px(if dense {
-            if self.description.is_some() {
-                52.0
-            } else {
-                44.0
-            }
-        } else if self.description.is_some() {
-            64.0
-        } else {
-            54.0
-        });
+        let min_h = px(if dense { 56.0 } else { 68.0 });
 
         let rest_bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &theme);
         let disabled_bg = resolve_color_role(ColorRole::ControlFillDisabled, &theme);

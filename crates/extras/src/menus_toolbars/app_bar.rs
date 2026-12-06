@@ -4,8 +4,8 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    AccessibleAction, AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement,
-    KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
+    AccessibleAction, AnyElement, App, Corners, ElementId, FocusHandle, InteractiveElement,
+    IntoElement, KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
     StatefulInteractiveElement, Styled, Toggled, Window, div, px,
 };
 use gpui_base::TestSupportExt as _;
@@ -20,7 +20,7 @@ use crate::{
     menus_toolbars::commands::{CommandBinding, StandardUICommand, XamlUICommand},
     support::{
         PointerState, animated_control_colors, apply_a11y, attach_pointer_tracking,
-        focus_visual_overlay, is_activation_key, is_keyboard_focused, row_for_direction,
+        is_activation_key, is_keyboard_focused, paint_control_chrome, row_for_direction,
     },
 };
 
@@ -276,8 +276,6 @@ impl RenderOnce for AppBarButton {
         .rounded(px(4.0))
         .bg(colors.background)
         .text_color(colors.foreground)
-        .border(colors.border.stroke_width)
-        .border_color(colors.border.top)
         .items_center()
         .justify_center();
 
@@ -366,9 +364,11 @@ impl RenderOnce for AppBarButton {
                 });
         }
 
-        if let Some(overlay) = focus_visual_overlay(focus_visible, px(4.0), &theme) {
-            el = el.child(overlay);
-        }
+        el = el.child(paint_control_chrome(
+            Some(colors.border),
+            Corners::all(px(4.0)),
+            focus_visible.then(|| gpui_winui_foundation::FocusVisual::from_theme(&theme)),
+        ));
 
         el.a11y_disabled(disabled)
     }
@@ -546,8 +546,6 @@ impl RenderOnce for AppBarToggleButton {
         .rounded(px(4.0))
         .bg(colors.background)
         .text_color(colors.foreground)
-        .border(colors.border.stroke_width)
-        .border_color(colors.border.top)
         .items_center()
         .justify_center();
 
@@ -636,9 +634,11 @@ impl RenderOnce for AppBarToggleButton {
                 });
         }
 
-        if let Some(overlay) = focus_visual_overlay(focus_visible, px(4.0), &theme) {
-            el = el.child(overlay);
-        }
+        el = el.child(paint_control_chrome(
+            Some(colors.border),
+            Corners::all(px(4.0)),
+            focus_visible.then(|| gpui_winui_foundation::FocusVisual::from_theme(&theme)),
+        ));
 
         el.a11y_disabled(self.disabled)
     }

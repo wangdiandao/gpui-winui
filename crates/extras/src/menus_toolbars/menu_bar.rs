@@ -813,10 +813,12 @@ impl RenderOnce for MenuBar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = (*current_winui_theme(window, cx)).clone();
         let direction = theme.layout.direction;
+        // WinUI 3 MenuBar_themeresources.xaml: MenuBarHeight = 40, MenuBarItemMargin = 4,4,4,4
+        // yielding 32px MenuBarItem triggers.
         let bar_height = px(if theme.layout.density == Density::Compact {
-            30.0
+            32.0
         } else {
-            36.0
+            40.0
         });
         let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
         let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
@@ -950,7 +952,7 @@ impl RenderOnce for MenuBar {
             let trigger_bg = animated_hsla(
                 &trigger_id,
                 if is_open {
-                    hover_bg
+                    active_bg
                 } else {
                     gpui::transparent_black()
                 },
@@ -974,7 +976,7 @@ impl RenderOnce for MenuBar {
             )
             .aria_expanded(is_open)
             .relative()
-            .h(bar_height - px(6.0))
+            .h(bar_height - px(8.0))
             .px(px(10.0))
             .rounded(px(4.0))
             .bg(trigger_bg)
