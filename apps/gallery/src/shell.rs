@@ -502,7 +502,7 @@ impl GalleryShell {
             .child(
                 ScrollBar::vertical(&self.content_scroll)
                     .id("gallery-content-scrollbar")
-                    .mode(ScrollbarMode::Always),
+                    .mode(ScrollbarMode::Scrolling),
             );
 
         nav.footer_item(

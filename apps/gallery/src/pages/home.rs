@@ -467,7 +467,7 @@ impl HomePage {
 
         Card::interactive(card_id)
             .w_full()
-            .min_w(px(300.0))
+            .min_w_0()
             .min_h(px(96.0))
             .corner_radius(CornerRadiusRole::Overlay)
             .padding(px(16.0))
@@ -562,7 +562,7 @@ impl HomePage {
 
         Card::interactive(card_id)
             .w_full()
-            .min_w(px(300.0))
+            .min_w_0()
             .min_h(px(96.0))
             .corner_radius(CornerRadiusRole::Overlay)
             .padding(px(16.0))
