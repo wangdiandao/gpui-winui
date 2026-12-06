@@ -328,7 +328,7 @@ impl SettingsPage {
 
         let picker_expander =
             SettingsExpander::new("settings-expander-accent-picker", "Custom accent color")
-                .header_icon(IconName::Sparkle)
+                .header_icon(IconName::Color)
                 .description(
                     "Expand the WinUI 3 ColorPicker to derive any custom accent via AccentPalette::from_seed.",
                 )

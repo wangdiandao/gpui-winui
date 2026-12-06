@@ -220,7 +220,7 @@ impl RenderOnce for TextBlock {
             }
         }
         if let Some(max_lines) = self.max_lines {
-            el = el.overflow_hidden().line_clamp(max_lines);
+            el = el.overflow_hidden().text_ellipsis().line_clamp(max_lines);
         }
         el.child(self.text).into_any_element()
     }

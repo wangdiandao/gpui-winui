@@ -9,8 +9,9 @@ use gpui::{
 };
 use gpui_base::{LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui::{
-    Button, Card, ColorRole, Direction, Icon, IconName, InfoBadge, InfoBadgeSeverity, StackPanel,
-    TextBlock, ThemeMode, WrapPanel, current_winui_theme, resolve_color_role,
+    Button, Card, ColorRole, CornerRadiusRole, Direction, Icon, IconName, InfoBadge,
+    InfoBadgeSeverity, MaterialSurface, StackPanel, TextBlock, TextTrimming, ThemeMode, WrapPanel,
+    current_winui_theme, resolve_color_role,
 };
 
 use crate::{
@@ -200,7 +201,7 @@ impl HomePage {
 
         Card::interactive(SharedString::from(format!("home-featured-{id}")))
             .w_full()
-            .min_h(px(124.0))
+            .min_h(px(132.0))
             .padding(px(16.0))
             .accessibility_label(format!("Open {title}"))
             .accessibility_id(format!("gallery.home.featured.{id}"))
@@ -240,7 +241,8 @@ impl HomePage {
                                 TextBlock::caption(subtitle)
                                     .color(ColorRole::TextFillSecondary)
                                     .wrap(true)
-                                    .max_lines(2),
+                                    .trimming(TextTrimming::WordEllipsis)
+                                    .max_lines(3),
                             ),
                     ),
             )
@@ -326,12 +328,15 @@ impl HomePage {
                 icon_badge_bg,
             ));
 
+        let overlay_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Overlay);
+
         div()
             .id("home-hero-banner")
             .test_support()
             .accessibility_id("gallery.home.hero")
             .relative()
             .w_full()
+            .rounded(overlay_radius)
             .overflow_hidden()
             .bg(linear_gradient(
                 135.0,
@@ -462,7 +467,7 @@ impl HomePage {
 
         Card::interactive(card_id)
             .w_full()
-            .h(px(96.0))
+            .min_h(px(108.0))
             .padding(px(16.0))
             .accessibility_label(format!(
                 "Open {} ({})",
@@ -509,7 +514,8 @@ impl HomePage {
                                 TextBlock::caption(highlight.subtitle)
                                     .color(ColorRole::TextFillSecondary)
                                     .wrap(true)
-                                    .max_lines(2),
+                                    .trimming(TextTrimming::WordEllipsis)
+                                    .max_lines(3),
                             ),
                     )
                     .child(corner_badge),
@@ -554,7 +560,7 @@ impl HomePage {
 
         Card::interactive(card_id)
             .w_full()
-            .h(px(96.0))
+            .min_h(px(108.0))
             .padding(px(16.0))
             .accessibility_label(format!("Browse {} ({count} items)", category.title()))
             .accessibility_id(a11y_id)
@@ -597,7 +603,8 @@ impl HomePage {
                                 TextBlock::caption(category.description())
                                     .color(ColorRole::TextFillSecondary)
                                     .wrap(true)
-                                    .max_lines(2),
+                                    .trimming(TextTrimming::WordEllipsis)
+                                    .max_lines(3),
                             ),
                     )
                     .child(corner_badge),

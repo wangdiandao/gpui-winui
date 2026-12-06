@@ -411,10 +411,18 @@ impl RenderOnce for ControlExample {
         // Optional collapsible Rust source code drawer attached flush inside the unified card.
         let source_drawer = self.source_code.map(|code| {
             let state_expand_click = state.clone();
-            let state_expand_a11y = state.clone();
+            let state_expand_a11y_click = state.clone();
+            let state_expand_a11y_expand = state.clone();
+            let state_expand_a11y_collapse = state.clone();
             let state_expand_key = state.clone();
             let state_copy = state.clone();
             let code_for_copy = code.clone();
+            let source_focus_handle = window
+                .use_keyed_state((self.id.clone(), "source-expander-focus"), cx, |_, cx| {
+                    cx.focus_handle()
+                })
+                .read(cx)
+                .clone();
 
             let reduced_motion = current_theme.motion.reduced_motion;
             let spec = MotionSpec::resolve(
@@ -469,6 +477,7 @@ impl RenderOnce for ControlExample {
             let source_header = div()
                 .id((self.id.clone(), "source-expander"))
                 .test_support()
+                .track_focus(&source_focus_handle)
                 .role(Role::Button)
                 .aria_label(format!("Toggle {} source code", self.title))
                 .aria_expanded(source_expanded)
@@ -487,20 +496,39 @@ impl RenderOnce for ControlExample {
                 .items_center()
                 .justify_between()
                 .gap(px(12.0))
-                .on_click(move |_, _, cx| {
+                .on_click(move |_, window, cx| {
                     state_expand_click.update(cx, |s, cx| {
-                        s.source_expanded = Some(!source_expanded);
-                        cx.notify();
-                    });
-                })
-                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
-                    state_expand_a11y.update(cx, |s, cx| {
                         s.source_expanded = Some(!source_expanded);
                         cx.notify();
                     });
                     window.refresh();
                 })
-                .on_key_down(move |event: &KeyDownEvent, _, cx| {
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    state_expand_a11y_click.update(cx, |s, cx| {
+                        s.source_expanded = Some(!source_expanded);
+                        cx.notify();
+                    });
+                    window.refresh();
+                })
+                .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+                    if !source_expanded {
+                        state_expand_a11y_expand.update(cx, |s, cx| {
+                            s.source_expanded = Some(true);
+                            cx.notify();
+                        });
+                        window.refresh();
+                    }
+                })
+                .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+                    if source_expanded {
+                        state_expand_a11y_collapse.update(cx, |s, cx| {
+                            s.source_expanded = Some(false);
+                            cx.notify();
+                        });
+                        window.refresh();
+                    }
+                })
+                .on_key_down(move |event: &KeyDownEvent, window, cx| {
                     if !event.keystroke.modifiers.modified()
                         && matches!(event.keystroke.key.as_str(), "enter" | "space")
                     {
@@ -509,6 +537,7 @@ impl RenderOnce for ControlExample {
                             s.source_expanded = Some(!source_expanded);
                             cx.notify();
                         });
+                        window.refresh();
                     }
                 })
                 .child(
