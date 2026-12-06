@@ -201,7 +201,7 @@ impl SettingsPage {
             .content(theme_combo);
 
         let mut stack = StackPanel::vertical()
-            .spacing(px(8.0))
+            .spacing(px(4.0))
             .w_full()
             .child(theme_card);
 
@@ -357,7 +357,7 @@ impl SettingsPage {
                 );
 
         StackPanel::vertical()
-            .spacing(px(8.0))
+            .spacing(px(4.0))
             .w_full()
             .child(presets_card)
             .child(picker_expander)
@@ -404,7 +404,7 @@ impl SettingsPage {
         let rtl_entity = self.page_ctx.app_state.clone();
 
         StackPanel::vertical()
-            .spacing(px(8.0))
+            .spacing(px(4.0))
             .w_full()
             .child(
                 SettingsCard::new("settings-card-density", "Density")
@@ -625,7 +625,7 @@ impl SettingsPage {
             );
 
         StackPanel::vertical()
-            .spacing(px(8.0))
+            .spacing(px(4.0))
             .w_full()
             .child(motion_card)
             .child(text_scale_card)
@@ -702,48 +702,38 @@ impl SettingsPage {
 impl Render for SettingsPage {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let state = self.page_ctx.app_state.read(cx).clone();
+        fn section_header(title: &'static str, cx: &App) -> impl IntoElement + use<> {
+            div()
+                .ps(px(1.0), cx)
+                .pt(px(26.0))
+                .pb(px(2.0))
+                .child(TextBlock::body_strong(title))
+        }
 
-        StackPanel::vertical().spacing(px(20.0)).w_full().child(
+        div().w_full().px(px(36.0)).pt(px(24.0)).child(
             div()
                 .id("settings-page-root")
                 .test_support()
                 .accessibility_id("gallery.settings.root")
                 .w_full()
-                .max_w(px(1000.0))
+                .max_w(px(1064.0))
+                .flex()
+                .flex_col()
+                .child(TextBlock::title("Settings"))
                 .child(
                     StackPanel::vertical()
-                        .spacing(px(20.0))
+                        .spacing(px(4.0))
                         .w_full()
-                        .child(
-                            StackPanel::vertical()
-                                .spacing(px(8.0))
-                                .w_full()
-                                .child(TextBlock::subtitle("Appearance & behavior"))
-                                .child(self.render_theme_section(&state))
-                                .child(self.render_accent_section(&state, cx))
-                                .child(self.render_backdrop_section(&state)),
-                        )
-                        .child(
-                            StackPanel::vertical()
-                                .spacing(px(8.0))
-                                .w_full()
-                                .child(TextBlock::subtitle("Density & layout"))
-                                .child(self.render_density_layout_section(&state)),
-                        )
-                        .child(
-                            StackPanel::vertical()
-                                .spacing(px(8.0))
-                                .w_full()
-                                .child(TextBlock::subtitle("Motion, scaling & sound"))
-                                .child(self.render_motion_scaling_sound_section(&state, cx)),
-                        )
-                        .child(
-                            StackPanel::vertical()
-                                .spacing(px(8.0))
-                                .w_full()
-                                .child(TextBlock::subtitle("About"))
-                                .child(self.render_about_section()),
-                        ),
+                        .child(section_header("Appearance & behavior", cx))
+                        .child(self.render_theme_section(&state))
+                        .child(self.render_accent_section(&state, cx))
+                        .child(self.render_backdrop_section(&state))
+                        .child(section_header("Density & layout", cx))
+                        .child(self.render_density_layout_section(&state))
+                        .child(section_header("Motion, scaling & sound", cx))
+                        .child(self.render_motion_scaling_sound_section(&state, cx))
+                        .child(section_header("About", cx))
+                        .child(self.render_about_section()),
                 ),
         )
     }

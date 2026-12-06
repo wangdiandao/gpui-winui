@@ -405,6 +405,7 @@ impl Render for AccessibilityGuidancePage {
             "design-a11y-preferences",
             "TextScale, ReduceMotion & RTL bidirectionality preview",
         )
+        .theme_toggle(true)
         .description(
             "Test Windows Ease of Access preferences locally inside a ThemeScope before applying them across the application.",
         )

@@ -8,19 +8,20 @@ use gpui::{
     SharedString, Styled, Window, div, px,
 };
 use gpui_winui::{
-    Border, Button, ColorRole, CornerRadiusRole, DataGrid, DataGridColumn, DataGridRow, FlipView,
-    GridView, GridViewItem, Icon, IconName, ItemsRepeater, ItemsRepeaterLayout, ItemsView,
-    ItemsViewItem, ItemsViewSelectionMode, LinedFlowLayout, ListBox, ListBoxItem,
-    ListBoxSelectionMode, ListSelectionMode, ListView, ListViewItem, PipsPager, PullDirection,
-    RefreshContainer, RefreshVisualizer, RefreshVisualizerState, SemanticZoom, SemanticZoomGroup,
-    SortDirection, StackLayout, StackPanel, SwipeControl, SwipeItem, TextBlock, TreeItem,
-    TreeSelectionMode, TreeState, TreeView, TypeRole, UniformGridLayout,
+    Border, Button, ColorRole, ComboBox, ComboBoxItem, CornerRadiusRole, DataGrid, DataGridColumn,
+    DataGridRow, FlipView, GridView, GridViewItem, Icon, IconName, ItemsRepeater,
+    ItemsRepeaterLayout, ItemsView, ItemsViewItem, ItemsViewSelectionMode, LinedFlowLayout,
+    ListBox, ListBoxItem, ListBoxSelectionMode, ListSelectionMode, ListView, ListViewItem,
+    PipsPager, PullDirection, RefreshContainer, RefreshVisualizer, RefreshVisualizerState,
+    SemanticZoom, SemanticZoomGroup, SortDirection, StackLayout, StackPanel, SwipeControl,
+    SwipeItem, TextBlock, TreeItem, TreeSelectionMode, TreeState, TreeView, TypeRole,
+    UniformGridLayout,
 };
 
 use crate::{
     ControlExample, StoryEntry, StoryMeta,
     stories::helpers::{
-        density_scope, option_checkbox, option_choice_button, option_choice_group, story_examples,
+        option_checkbox, option_choice_button, option_choice_group, story_examples,
     },
 };
 
@@ -72,9 +73,9 @@ pub(crate) fn build_for_control(
 
     cx.new(|_| CollectionsStory {
         focus_control,
+        basic_list_selected: vec![SharedString::from("kendall")],
         list_mode: ListSelectionMode::Single,
-        list_selected: vec![SharedString::from("inbox")],
-        list_compact: false,
+        list_selected: vec![SharedString::from("kendall")],
         grid_selected: vec![SharedString::from("fluent-mica")],
         grid_mode: ListSelectionMode::Single,
         listbox_mode: ListBoxSelectionMode::Single,
@@ -108,9 +109,9 @@ pub(crate) fn build_for_control(
 /// Interactive Collections showcase view.
 pub struct CollectionsStory {
     focus_control: Option<&'static str>,
+    basic_list_selected: Vec<SharedString>,
     list_mode: ListSelectionMode,
     list_selected: Vec<SharedString>,
-    list_compact: bool,
     grid_selected: Vec<SharedString>,
     grid_mode: ListSelectionMode,
     listbox_mode: ListBoxSelectionMode,
@@ -217,101 +218,175 @@ impl Render for CollectionsStory {
             }
         };
 
-        // 1. ListView
-        let list_example = ControlExample::new("ex-list-view", "ListView")
-            .description("Virtualized vertical list supporting Single, Multiple, and Extended selection with animated accent pill.")
-            .doc_url("https://learn.microsoft.com/en-us/windows/apps/design/controls/listview-and-gridview")
-            .source_code(
-                "ListView::new(\"messages\")\n\
-                 \x20   .selection_mode(ListSelectionMode::Single)\n\
-                 \x20   .selected_ids(selected)\n\
-                 \x20   .items([ListViewItem::new(\"inbox\", \"Design Review Notes\").icon(IconName::Mail)]);",
-            )
-            .preview(density_scope(
-                self.list_compact,
-                StackPanel::vertical()
-                    .spacing(px(10.0))
-                    .child(
-                        ListView::new("story-listview")
-                            .selection_mode(self.list_mode)
-                            .selected_ids(self.list_selected.clone())
-                            .accessibility_label("Messages ListView")
-                            .accessibility_id("gallery.collections.listview")
-                            .items([
-                                ListViewItem::new("inbox", "Design Review Notes")
-                                    .subtitle("Updated 5 minutes ago by Fluent Team")
-                                    .icon(IconName::Mail)
-                                    .trailing_text("10:24")
-                                    .accessibility_id("gallery.collections.listview.inbox"),
-                                ListViewItem::new("release", "WinUI 3 Token Sync")
-                                    .subtitle("Verified Light, Dark, and High Contrast tokens")
-                                    .icon(IconName::Sparkle)
-                                    .trailing_text("09:10")
-                                    .accessibility_id("gallery.collections.listview.release"),
-                                ListViewItem::new("a11y", "Accessibility Audit")
-                                    .subtitle("Keyboard focus rings and UIA AutomationIds")
-                                    .icon(IconName::CheckmarkCircle)
-                                    .trailing_text("Yesterday")
-                                    .accessibility_id("gallery.collections.listview.a11y"),
-                                ListViewItem::new("archived", "Legacy Archive (Disabled)")
-                                    .subtitle("Read-only archived snapshot")
-                                    .icon(IconName::Lock)
-                                    .disabled(true)
-                                    .accessibility_id("gallery.collections.listview.archived"),
-                            ])
-                            .on_selection_change(cx.listener(|this, ids: &[SharedString], _, cx| {
-                                this.list_selected = ids.to_vec();
-                                cx.notify();
-                            })),
+        // 1a. Basic ListView with Simple DataTemplate (matching ListViewPage.xaml)
+        let list_basic_example = ControlExample::new(
+            "ex-list-view",
+            "Basic ListView with Simple DataTemplate",
+        )
+        .source_code(
+            "ListView::new(\"basic-contacts\")\n\
+             \x20   .selection_mode(ListSelectionMode::Single)\n\
+             \x20   .selected_ids(selected)\n\
+             \x20   .items([\n\
+             \x20       ListViewItem::new(\"kendall\", \"Kendall Collins\"),\n\
+             \x20       ListViewItem::new(\"arlene\", \"Arlene Huff\"),\n\
+             \x20   ]);",
+        )
+        .preview(
+            StackPanel::vertical()
+                .spacing(px(12.0))
+                .child(
+                    TextBlock::body(
+                        "This is a basic ListView that has the full source code below. Other samples on this page display only the additional markup needed to customize a simple ListView like this one.",
                     )
-                    .child(TextBlock::caption(format!(
-                        "Selected ({:?}): {}",
-                        self.list_mode,
-                        join_ids(&self.list_selected)
-                    ))),
-            ))
-            .option(option_choice_group(
-                "SelectionMode",
-                [
-                    ("Single", ListSelectionMode::Single, "single"),
-                    ("Multiple", ListSelectionMode::Multiple, "multiple"),
-                    ("Extended", ListSelectionMode::Extended, "extended"),
-                ]
-                .into_iter()
-                .map(|(label, mode, slug)| {
-                    let entity = entity.clone();
-                    option_choice_button(
-                        SharedString::from(format!("opt-list-mode-{slug}")),
-                        format!("gallery.collections.opt.list-{slug}"),
-                        label,
-                        self.list_mode == mode,
-                        move |_, cx| {
-                            entity.update(cx, |this, cx| {
+                    .wrap(true),
+                )
+                .child(
+                    Border::new()
+                        .w(px(320.0))
+                        .border_color_spec(ColorRole::ControlStrongStrokeDefault)
+                        .border_thickness(px(1.0))
+                        .corner_radius(CornerRadiusRole::Control)
+                        .child(
+                            ListView::new("story-listview-basic")
+                                .selection_mode(ListSelectionMode::Single)
+                                .selected_ids(self.basic_list_selected.clone())
+                                .max_height(px(280.0))
+                                .accessibility_label("Basic Contacts ListView")
+                                .accessibility_id("gallery.collections.listview.basic")
+                                .items([
+                                    ListViewItem::new("kendall", "Kendall Collins")
+                                        .accessibility_id("gallery.collections.listview.basic.kendall"),
+                                    ListViewItem::new("arlene", "Arlene Huff")
+                                        .accessibility_id("gallery.collections.listview.basic.arlene"),
+                                    ListViewItem::new("wangari", "Wangari Maathai")
+                                        .accessibility_id("gallery.collections.listview.basic.wangari"),
+                                    ListViewItem::new("soren", "Soren Lindqvist")
+                                        .accessibility_id("gallery.collections.listview.basic.soren"),
+                                    ListViewItem::new("priya", "Priya Nair")
+                                        .accessibility_id("gallery.collections.listview.basic.priya"),
+                                    ListViewItem::new("mateo", "Mateo Silva")
+                                        .accessibility_id("gallery.collections.listview.basic.mateo"),
+                                    ListViewItem::new("elena", "Elena Rostova")
+                                        .accessibility_id("gallery.collections.listview.basic.elena"),
+                                ])
+                                .on_selection_change(cx.listener(|this, ids: &[SharedString], _, cx| {
+                                    this.basic_list_selected = ids.to_vec();
+                                    cx.notify();
+                                })),
+                        ),
+                ),
+        );
+
+        // 1b. ListView with Selection Support (matching ListViewPage.xaml with SelectionMode ComboBox)
+        let list_mode_index = match self.list_mode {
+            ListSelectionMode::None => 0,
+            ListSelectionMode::Single => 1,
+            ListSelectionMode::Multiple => 2,
+            ListSelectionMode::Extended => 3,
+        };
+        let entity_list_mode = entity.clone();
+        let list_selection_example = ControlExample::new(
+            "ex-list-view-selection",
+            "ListView with Selection Support",
+        )
+        .source_code(
+            "ListView::new(\"selectable-contacts\")\n\
+             \x20   .selection_mode(ListSelectionMode::Multiple)\n\
+             \x20   .selected_ids(selected)\n\
+             \x20   .items([\n\
+             \x20       ListViewItem::new(\"kendall\", \"Kendall Collins\").subtitle(\"Contoso\").icon(IconName::Person),\n\
+             \x20   ]);",
+        )
+        .preview(
+            StackPanel::vertical()
+                .spacing(px(12.0))
+                .child(
+                    TextBlock::body(
+                        "Choose None, Single, Multiple, or Extended from the SelectionMode combo box on the right.",
+                    )
+                    .wrap(true),
+                )
+                .child(
+                    Border::new()
+                        .w(px(380.0))
+                        .border_color_spec(ColorRole::ControlStrongStrokeDefault)
+                        .border_thickness(px(1.0))
+                        .corner_radius(CornerRadiusRole::Control)
+                        .child(
+                            ListView::new("story-listview")
+                                .selection_mode(self.list_mode)
+                                .selected_ids(self.list_selected.clone())
+                                .max_height(px(280.0))
+                                .accessibility_label("Selectable Contacts ListView")
+                                .accessibility_id("gallery.collections.listview")
+                                .items([
+                                    ListViewItem::new("kendall", "Kendall Collins")
+                                        .subtitle("Contoso Design")
+                                        .icon(IconName::Person)
+                                        .accessibility_id("gallery.collections.listview.kendall"),
+                                    ListViewItem::new("arlene", "Arlene Huff")
+                                        .subtitle("Northwind Traders")
+                                        .icon(IconName::Person)
+                                        .accessibility_id("gallery.collections.listview.arlene"),
+                                    ListViewItem::new("wangari", "Wangari Maathai")
+                                        .subtitle("Fabrikam Labs")
+                                        .icon(IconName::Person)
+                                        .accessibility_id("gallery.collections.listview.wangari"),
+                                    ListViewItem::new("soren", "Soren Lindqvist")
+                                        .subtitle("Adventure Works")
+                                        .icon(IconName::Person)
+                                        .accessibility_id("gallery.collections.listview.soren"),
+                                    ListViewItem::new("priya", "Priya Nair")
+                                        .subtitle("Tailspin Toys")
+                                        .icon(IconName::Person)
+                                        .accessibility_id("gallery.collections.listview.priya"),
+                                ])
+                                .on_selection_change(cx.listener(|this, ids: &[SharedString], _, cx| {
+                                    this.list_selected = ids.to_vec();
+                                    cx.notify();
+                                })),
+                        ),
+                )
+                .child(TextBlock::caption(format!(
+                    "Selected ({:?}): {}",
+                    self.list_mode,
+                    join_ids(&self.list_selected)
+                ))),
+        )
+        .option(
+            StackPanel::vertical()
+                .spacing(px(6.0))
+                .child(TextBlock::body("SelectionMode"))
+                .child(
+                    ComboBox::new("opt-list-selection-mode")
+                        .width(px(180.0))
+                        .selected_index(Some(list_mode_index))
+                        .accessibility_label("ListView SelectionMode")
+                        .accessibility_id("gallery.collections.opt.list-selection-mode")
+                        .item(ComboBoxItem::new("None"))
+                        .item(ComboBoxItem::new("Single"))
+                        .item(ComboBoxItem::new("Multiple"))
+                        .item(ComboBoxItem::new("Extended"))
+                        .on_select(move |idx, _, _, cx| {
+                            let mode = match idx {
+                                0 => ListSelectionMode::None,
+                                1 => ListSelectionMode::Single,
+                                2 => ListSelectionMode::Multiple,
+                                _ => ListSelectionMode::Extended,
+                            };
+                            entity_list_mode.update(cx, |this, cx| {
                                 this.list_mode = mode;
-                                if mode == ListSelectionMode::Single {
-                                    this.list_selected.truncate(1);
+                                match mode {
+                                    ListSelectionMode::None => this.list_selected.clear(),
+                                    ListSelectionMode::Single => this.list_selected.truncate(1),
+                                    ListSelectionMode::Multiple | ListSelectionMode::Extended => {}
                                 }
                                 cx.notify();
                             });
-                        },
-                    )
-                }),
-            ))
-            .option(option_checkbox(
-                "opt-list-compact",
-                "gallery.collections.opt.list-compact",
-                "Compact density",
-                self.list_compact,
-                {
-                    let entity = entity.clone();
-                    move |checked, _, cx| {
-                        entity.update(cx, |this, cx| {
-                            this.list_compact = checked;
-                            cx.notify();
-                        });
-                    }
-                },
-            ));
+                        }),
+                ),
+        );
 
         // 2. GridView & ListBox
         let grid_listbox_example = ControlExample::new("ex-grid-listbox", "GridView & ListBox")
@@ -1108,7 +1183,8 @@ impl Render for CollectionsStory {
         story_examples(
             self.focus_control,
             vec![
-                (&["list-view"], list_example),
+                (&["list-view"], list_basic_example),
+                (&["list-view"], list_selection_example),
                 (&["grid-view", "list-box"], grid_listbox_example),
                 (&["tree-view"], tree_example),
                 (&["data-grid"], datagrid_example),

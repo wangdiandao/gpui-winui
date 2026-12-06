@@ -369,8 +369,8 @@ async fn settings_page_live_mutations_drive_winui_theme_and_app_state(cx: &mut T
         window.render_frame(cx);
         let root_el = window.find("settings-page-root");
         assert!(
-            f32::from(root_el.bounds().size.width) <= 1000.5,
-            "SettingsPage root column should be constrained to max_w(1000.0), got {:?}",
+            f32::from(root_el.bounds().size.width) <= 1064.5,
+            "SettingsPage root column should be constrained to max_w(1064.0), got {:?}",
             root_el.bounds().size.width
         );
 

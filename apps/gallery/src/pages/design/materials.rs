@@ -460,6 +460,7 @@ impl Render for MaterialsGuidancePage {
             "design-materials-showcase",
             "Fluent Materials, Layers & Fallback Precedence",
         )
+        .theme_toggle(true)
         .description(
             "WinUI 3 materials degrade gracefully from native DWM Mica/MicaAlt and translucent Acrylic down to official solid tokens whenever a window is inactive, High Contrast is enabled, or native backdrops are unavailable.",
         )

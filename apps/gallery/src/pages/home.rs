@@ -467,7 +467,9 @@ impl HomePage {
 
         Card::interactive(card_id)
             .w_full()
-            .min_h(px(108.0))
+            .min_w(px(300.0))
+            .min_h(px(96.0))
+            .corner_radius(CornerRadiusRole::Overlay)
             .padding(px(16.0))
             .accessibility_label(format!(
                 "Open {} ({})",
@@ -560,7 +562,9 @@ impl HomePage {
 
         Card::interactive(card_id)
             .w_full()
-            .min_h(px(108.0))
+            .min_w(px(300.0))
+            .min_h(px(96.0))
+            .corner_radius(CornerRadiusRole::Overlay)
             .padding(px(16.0))
             .accessibility_label(format!("Browse {} ({count} items)", category.title()))
             .accessibility_id(a11y_id)

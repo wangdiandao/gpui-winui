@@ -1,6 +1,5 @@
-//! WinUI 3 Gallery application shell with live [`TitleBar`] chrome, hierarchical
-//! [`NavigationView`], [`AutoSuggestBox`] live search, back stack, [`BreadcrumbBar`],
-//! and [`PageTransitionContainer`].
+//! WinUI 3 Gallery application shell with live [`TitleBar`] chrome, hierarchical expandable
+//! [`NavigationView`], [`AutoSuggestBox`] live search, back stack, and [`PageTransitionContainer`].
 //!
 //! Every interactive control in the shell carries both a unique accessible label (`aria_label`)
 //! and a unique Windows UIA `AutomationId` (`gallery.shell.<id>`) so `agent-desktop` never hits
@@ -13,18 +12,18 @@ use gpui::{
     KeyDownEvent, MouseButton, ParentElement as _, Render, ScrollHandle, SharedString,
     StatefulInteractiveElement, Styled, Subscription, Window, div, point, px,
 };
-use gpui_base::{LogicalStyledExt as _, TestSupportExt as _};
+use gpui_base::TestSupportExt as _;
 use gpui_winui::{
-    AutoSuggestBox, AutoSuggestItem, BreadcrumbBar, BreadcrumbItem, Button, ColorRole,
-    HyperlinkButton, IconName, NavigationView, NavigationViewItem, NavigationViewPaneDisplayMode,
-    PageTransition, PageTransitionContainer, PageTransitionKind, ScrollBar, ScrollbarMode, Surface,
-    TextBlock, TextBoxEvent, TextBoxState, ThemeMode, TitleBar, TitleBarHeight, ToolTip, TypeRole,
-    current_winui_theme, foundation::text_style, resolve_color_role,
+    AutoSuggestBox, AutoSuggestItem, IconName, NavigationView, NavigationViewItem,
+    NavigationViewPaneDisplayMode, PageTransition, PageTransitionContainer, PageTransitionKind,
+    ScrollBar, ScrollbarMode, Surface, TextBlock, TextBoxEvent, TextBoxState, TitleBar,
+    TitleBarHeight,
 };
 
 use crate::{
     catalog::{
-        CatalogItem, DesignTopic, GalleryCategory, control_count, find_catalog_item, search_catalog,
+        CatalogItem, DesignTopic, GalleryCategory, control_count, find_catalog_item,
+        items_in_category, search_catalog,
     },
     pages::{self, GalleryAppState, GalleryRoute, PageContext},
 };
@@ -53,7 +52,7 @@ impl GalleryShell {
     ) -> Self {
         let app_state = cx.new(|cx| GalleryAppState::from_current_theme(window, cx));
         let search_state =
-            cx.new(|cx| TextBoxState::new(window, cx).placeholder("Search controls & guidance..."));
+            cx.new(|cx| TextBoxState::new(window, cx).placeholder("Search controls and samples.."));
 
         let mut subscriptions = Vec::new();
         subscriptions.push(cx.observe(&app_state, |_, _, cx| {
@@ -266,18 +265,6 @@ impl GalleryShell {
         cx.notify();
     }
 
-    fn toggle_quick_theme(&mut self, cx: &mut Context<Self>) {
-        self.app_state.update(cx, |state, cx| {
-            let next_mode = match state.mode {
-                ThemeMode::Dark => ThemeMode::Light,
-                ThemeMode::Light | ThemeMode::HighContrast => ThemeMode::Dark,
-            };
-            state.set_mode(next_mode);
-            state.apply(cx);
-            cx.notify();
-        });
-    }
-
     fn effective_pane_open(&self, window: &Window) -> bool {
         self.pane_open.unwrap_or_else(|| {
             let mode = NavigationViewPaneDisplayMode::Auto
@@ -287,19 +274,10 @@ impl GalleryShell {
     }
 
     fn build_title_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> TitleBar {
-        let current_mode = self.app_state.read(cx).mode;
         let is_pane_open = self.effective_pane_open(window);
-        let (theme_icon, theme_label) = match current_mode {
-            ThemeMode::Dark => (IconName::LightTheme, "Switch to Light theme"),
-            ThemeMode::Light | ThemeMode::HighContrast => {
-                (IconName::DarkTheme, "Switch to Dark theme")
-            }
-        };
 
         let search_slot = div()
-            .w(px(380.0))
-            .max_w(px(380.0))
-            .flex_shrink(1.0)
+            .w_full()
             .min_w_0()
             .on_mouse_down(MouseButton::Left, |_, _, cx| {
                 // Prevent TitleBar's drag region from starting a window move or double-click maximize
@@ -307,28 +285,6 @@ impl GalleryShell {
                 cx.stop_propagation();
             })
             .child(self.build_search_box(cx));
-
-        let quick_theme_btn = div()
-            .flex_shrink_0()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| {
-                // Prevent TitleBar's drag region from starting a window move or double-click maximize
-                // when clicking interactive title bar controls (especially on Linux CSD / headless tests).
-                cx.stop_propagation();
-            })
-            .child(
-                ToolTip::new(
-                    "gallery-titlebar-theme-tooltip",
-                    Button::new("gallery-titlebar-theme-toggle")
-                        .subtle()
-                        .leading_icon(theme_icon)
-                        .accessibility_label(theme_label)
-                        .accessibility_id("gallery.shell.titlebar.theme-toggle")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.toggle_quick_theme(cx);
-                        })),
-                )
-                .text(theme_label),
-            );
 
         TitleBar::new("gallery-titlebar")
             .height(TitleBarHeight::Standard)
@@ -351,8 +307,8 @@ impl GalleryShell {
                 cx.notify();
             }))
             .center_content(true)
+            .content_max_width(px(580.0))
             .content(search_slot)
-            .right_header(quick_theme_btn)
             .caption_accessibility_id("gallery.shell.caption")
             .accessibility_label("WinUI 3 Gallery Title Bar")
             .accessibility_id("gallery.shell.titlebar")
@@ -372,7 +328,7 @@ impl GalleryShell {
 
         let shell = cx.entity().clone();
         AutoSuggestBox::new("gallery-search", &self.search_state)
-            .placeholder("Search controls & guidance...")
+            .placeholder("Search controls and samples..")
             .suggestions(suggestions)
             .show_no_results(true)
             .accessibility_label("Search WinUI 3 Gallery")
@@ -408,80 +364,8 @@ impl GalleryShell {
             )
     }
 
-    fn build_page_header(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = (*current_winui_theme(window, cx)).clone();
-        let accent_bg = resolve_color_role(ColorRole::AccentFillDefault, &theme);
-        let accent_fg = resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme);
-        let breadcrumbs = self.active_route.breadcrumbs();
+    fn build_simple_page_header(&self) -> impl IntoElement {
         let header_info = self.active_route.header_info();
-
-        let shell_for_bc = cx.entity().clone();
-        let mut breadcrumb_bar = BreadcrumbBar::new("gallery-breadcrumb")
-            .accessibility_label("Gallery Location")
-            .accessibility_id("gallery.shell.breadcrumb")
-            .on_item_click(move |_idx, key: &SharedString, window, cx| {
-                if let Some(route) = GalleryRoute::from_key(key.as_ref()) {
-                    shell_for_bc.update(cx, |this, cx| {
-                        this.navigate_to(route, window, cx);
-                    });
-                }
-            });
-
-        for entry in breadcrumbs {
-            let key = entry.route.route_key();
-            let mut item = BreadcrumbItem::new(
-                match entry.route {
-                    GalleryRoute::Control(id) => SharedString::new_static(id),
-                    _ => key.clone(),
-                },
-                entry.label,
-            )
-            .accessibility_id(format!("gallery.shell.breadcrumb.{key}"));
-            if let Some(icon) = entry.icon {
-                item = item.icon(icon);
-            }
-            breadcrumb_bar = breadcrumb_bar.item(item);
-        }
-
-        let mut title_cluster = div()
-            .flex_1()
-            .min_w_0()
-            .flex_row_dir(cx)
-            .flex_wrap()
-            .items_center()
-            .gap(px(10.0))
-            .child(TextBlock::title(header_info.title));
-
-        if let Some(badge_label) = header_info.badge {
-            title_cluster = title_cluster.child(
-                div()
-                    .px(px(8.0))
-                    .py(px(2.0))
-                    .rounded_full()
-                    .bg(accent_bg)
-                    .child(
-                        text_style(div(), TypeRole::Caption, window, cx)
-                            .text_color(accent_fg)
-                            .child(badge_label),
-                    ),
-            );
-        }
-
-        let doc_link = header_info.doc_url.map(|url| {
-            HyperlinkButton::new("gallery-page-doc-link", "WinUI 3 Docs")
-                .href(url)
-                .leading_icon(IconName::Book)
-                .trailing_icon(IconName::OpenInNew)
-                .accessibility_label(format!(
-                    "Open WinUI 3 documentation for {}",
-                    header_info.title
-                ))
-                .accessibility_id("gallery.shell.header.docs")
-                .open_with(|href, _, _, cx| {
-                    cx.open_url(href);
-                })
-        });
-
         div()
             .id("gallery-page-header")
             .test_support()
@@ -489,21 +373,15 @@ impl GalleryShell {
             .flex()
             .flex_col()
             .gap(px(6.0))
-            .child(breadcrumb_bar)
-            .child(
-                div()
-                    .w_full()
-                    .flex_row_dir(cx)
-                    .items_center()
-                    .justify_between()
-                    .gap(px(12.0))
-                    .child(title_cluster)
-                    .children(doc_link),
-            )
+            .child(TextBlock::title(header_info.title))
             .child(TextBlock::caption(header_info.subtitle).wrap(true))
     }
 
-    fn build_navigation_view(&self, window: &mut Window, cx: &mut Context<Self>) -> NavigationView {
+    fn build_navigation_view(
+        &self,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> NavigationView {
         let design_children = DesignTopic::ALL.iter().copied().map(|topic| {
             NavigationViewItem::new(topic.id(), topic.title())
                 .icon(topic.icon())
@@ -518,7 +396,7 @@ impl GalleryShell {
         let shell_for_pane = cx.entity().clone();
         let mut nav = NavigationView::new("gallery-nav-view")
             .pane_display_mode(NavigationViewPaneDisplayMode::Auto)
-            .open_pane_length(px(280.0))
+            .open_pane_length(px(320.0))
             .is_back_button_visible(false)
             .is_pane_toggle_visible(false)
             .accessibility_label("WinUI 3 Gallery Navigation")
@@ -546,10 +424,15 @@ impl GalleryShell {
             .item_header("Controls");
 
         for &category in GalleryCategory::CONTROL_CATEGORIES {
+            let control_children = items_in_category(category).into_iter().map(|item| {
+                NavigationViewItem::new(item.id, item.title)
+                    .accessibility_id(format!("gallery.shell.nav.{}", item.id))
+            });
             nav = nav.item(
                 NavigationViewItem::new(category.id(), category.title())
                     .icon(category.icon())
-                    .accessibility_id(format!("gallery.shell.nav.{}", category.id())),
+                    .accessibility_id(format!("gallery.shell.nav.{}", category.id()))
+                    .children(control_children),
             );
         }
 
@@ -568,7 +451,6 @@ impl GalleryShell {
             self.transition_seq
         ));
 
-        let is_home = self.active_route == GalleryRoute::Home;
         let page_container = PageTransitionContainer::new(
             "gallery-page-transition",
             transition_key,
@@ -578,18 +460,25 @@ impl GalleryShell {
         .animate_on_mount(false)
         .w_full();
 
-        let scroll_content = if is_home {
-            div().w_full().pb(px(32.0)).child(page_container)
+        let self_framed = matches!(
+            self.active_route,
+            GalleryRoute::Home
+                | GalleryRoute::Category(_)
+                | GalleryRoute::Control(_)
+                | GalleryRoute::Settings
+        );
+        let scroll_content = if self_framed {
+            div().w_full().pb(px(36.0)).child(page_container)
         } else {
             div()
                 .w_full()
                 .px(px(36.0))
-                .pt(px(20.0))
-                .pb(px(32.0))
+                .pt(px(24.0))
+                .pb(px(36.0))
                 .flex()
                 .flex_col()
                 .gap(px(20.0))
-                .child(self.build_page_header(window, cx))
+                .child(self.build_simple_page_header())
                 .child(page_container)
         };
 
