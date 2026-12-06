@@ -263,7 +263,7 @@ impl Render for TextInputsStory {
             )
             .preview(
                 StackPanel::vertical()
-                    .spacing(px(6.0))
+                    .spacing(px(12.0))
                     .child(TextBlock::title("Title · 28/36 SemiBold"))
                     .child(TextBlock::subtitle("Subtitle · 20/28 SemiBold"))
                     .child(TextBlock::body_large_strong("BodyLargeStrong · 18/24 SemiBold"))
@@ -279,7 +279,7 @@ impl Render for TextInputsStory {
                         }
                     })
                     .child(TextBlock::caption("Caption · 12/16 Regular — secondary metadata"))
-                    .child(Divider::horizontal())
+                    .child(div().py(px(4.0)).child(Divider::horizontal()))
                     .child(
                         div().w(px(280.0)).child(
                             TextBlock::body(
@@ -349,13 +349,13 @@ impl Render for TextInputsStory {
             .preview(density_scope(
                 self.textbox_compact,
                 StackPanel::vertical()
-                    .spacing(px(12.0))
+                    .spacing(px(16.0))
                     .child(
                         WrapPanel::new()
-                            .horizontal_spacing(px(12.0))
-                            .vertical_spacing(px(12.0))
+                            .horizontal_spacing(px(16.0))
+                            .vertical_spacing(px(16.0))
                             .child(
-                                div().w(px(260.0)).child(
+                                div().w(px(260.0)).pb(px(4.0)).child(
                                     TextBox::new("story-textbox-single", &self.single_line)
                                         .header("Display Name")
                                         .placeholder("Type your display name...")
@@ -365,7 +365,7 @@ impl Render for TextInputsStory {
                                         .accessibility_id("gallery.text-inputs.single-line"),
                                 ),
                             )
-                            .child(div().w(px(260.0)).child(email_box)),
+                            .child(div().w(px(280.0)).pb(px(4.0)).child(email_box)),
                     )
                     .child(
                         div().w_full().max_w(px(532.0)).child(

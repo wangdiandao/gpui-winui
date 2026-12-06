@@ -16,11 +16,12 @@ use gpui::{
 };
 use gpui_base::{LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui::{
-    Argb, Border, Button, ColorPicker, ColorRole, CornerRadiusRole, Density, Direction,
-    ElementSoundPlayerState, ElementSpatialAudioMode, HyperlinkButton, IconName, RadioButtonOption,
-    RadioButtons, ReduceMotionPreference, SelectorBar, SelectorBarItem, SettingsCard,
-    SettingsExpander, SettingsExpanderItem, Slider, SliderEvent, SliderState, StackPanel,
-    TextBlock, ThemeMode, TickPlacement, ToggleButton, ToggleSwitch, WrapPanel,
+    Argb, Border, Button, ColorPicker, ColorRole, ComboBox, ComboBoxItem, CornerRadiusRole,
+    Density, Direction, ElementSoundPlayerState, ElementSpatialAudioMode, HyperlinkButton,
+    IconName, RadioButtonOption, RadioButtons, ReduceMotionPreference, SelectorBar,
+    SelectorBarItem, SettingsCard, SettingsExpander, SettingsExpanderItem, Slider, SliderEvent,
+    SliderState, StackPanel, TextBlock, ThemeMode, TickPlacement, ToggleButton, ToggleSwitch,
+    WrapPanel,
 };
 
 use crate::{
@@ -142,22 +143,6 @@ impl SettingsPage {
         }
     }
 
-    fn theme_summary_label(state: &GalleryAppState) -> SharedString {
-        match state.theme_preference {
-            AppThemePreference::Light => SharedString::new_static("Light"),
-            AppThemePreference::Dark => SharedString::new_static("Dark"),
-            AppThemePreference::HighContrast => SharedString::from(format!(
-                "High Contrast ({})",
-                state.high_contrast_preset.label()
-            )),
-            AppThemePreference::System => match state.mode {
-                ThemeMode::Light => SharedString::new_static("System (Light)"),
-                ThemeMode::Dark => SharedString::new_static("System (Dark)"),
-                ThemeMode::HighContrast => SharedString::new_static("System (High Contrast)"),
-            },
-        }
-    }
-
     fn format_hex_rgb(color: Argb) -> SharedString {
         SharedString::from(format!(
             "#{:02X}{:02X}{:02X}",
@@ -185,32 +170,22 @@ impl SettingsPage {
 
     fn render_theme_section(&self, state: &GalleryAppState) -> impl IntoElement {
         let app_state = self.page_ctx.app_state.clone();
-        let theme_radios = RadioButtons::new("settings-theme-radios")
-            .max_columns(4)
+        let theme_combo = ComboBox::new("settings-theme-combo")
+            .width(px(200.0))
             .selected_index(Some(Self::theme_pref_index(state.theme_preference)))
             .accessibility_label("Select application theme")
-            .accessibility_id("gallery.settings.theme.radios")
+            .accessibility_id("gallery.settings.theme.combo")
+            .item(ComboBoxItem::new("Light").accessibility_id("gallery.settings.theme.light"))
+            .item(ComboBoxItem::new("Dark").accessibility_id("gallery.settings.theme.dark"))
             .item(
-                RadioButtonOption::new("Light")
-                    .accessibility_label("Light theme")
-                    .accessibility_id("gallery.settings.theme.light"),
-            )
-            .item(
-                RadioButtonOption::new("Dark")
-                    .accessibility_label("Dark theme")
-                    .accessibility_id("gallery.settings.theme.dark"),
-            )
-            .item(
-                RadioButtonOption::new("High Contrast")
-                    .accessibility_label("High Contrast theme")
+                ComboBoxItem::new("High Contrast")
                     .accessibility_id("gallery.settings.theme.high-contrast"),
             )
             .item(
-                RadioButtonOption::new("Use system setting")
-                    .accessibility_label("Use system theme setting")
+                ComboBoxItem::new("Use system setting")
                     .accessibility_id("gallery.settings.theme.system"),
             )
-            .on_select(move |index, _, cx| {
+            .on_select(move |index, _, _, cx| {
                 let pref = Self::theme_pref_from_index(index);
                 app_state.update(cx, |s, cx| {
                     s.set_theme_preference(pref, cx);
@@ -219,18 +194,16 @@ impl SettingsPage {
                 });
             });
 
-        let mut expander = SettingsExpander::new("settings-expander-theme", "App theme")
+        let theme_card = SettingsCard::new("settings-card-theme", "App theme")
             .header_icon(IconName::DarkTheme)
-            .description("Select which Windows 11 theme mode to display across the entire app.")
-            .default_expanded(true)
+            .description("Select which app theme to display")
             .accessibility_id("gallery.settings.card.theme")
-            .header_content(TextBlock::caption(Self::theme_summary_label(state)))
-            .item(
-                SettingsExpanderItem::new("settings-theme-mode-row", "Theme mode")
-                    .description("Switch live between Light, Dark, High Contrast, or System.")
-                    .accessibility_id("gallery.settings.theme.mode-row")
-                    .content(theme_radios),
-            );
+            .content(theme_combo);
+
+        let mut stack = StackPanel::vertical()
+            .spacing(px(8.0))
+            .w_full()
+            .child(theme_card);
 
         if state.mode == ThemeMode::HighContrast {
             let hc_state = self.page_ctx.app_state.clone();
@@ -259,8 +232,9 @@ impl SettingsPage {
                         .accessibility_id(format!("gallery.settings.hc-preset.{}", preset.slug())),
                 );
             }
-            expander = expander.item(
-                SettingsExpanderItem::new("settings-hc-preset-row", "High Contrast preset")
+            stack = stack.child(
+                SettingsCard::new("settings-hc-preset-row", "High Contrast preset")
+                    .header_icon(IconName::Contrast)
                     .description(
                         "Choose one of Windows 11's four opaque High Contrast system color palettes.",
                     )
@@ -269,7 +243,7 @@ impl SettingsPage {
             );
         }
 
-        expander
+        stack
     }
 
     fn render_accent_section(
@@ -305,8 +279,12 @@ impl SettingsPage {
                                     .h(px(14.0))
                                     .corner_radius(CornerRadiusRole::Control)
                                     .background(swatch_color)
-                                    .border_color_spec(ColorRole::ControlStrokeDefault)
-                                    .border_thickness(px(1.0)),
+                                    .border_color_spec(if checked {
+                                        ColorRole::TextOnAccentFillPrimary
+                                    } else {
+                                        ColorRole::ControlStrokeDefault
+                                    })
+                                    .border_thickness(px(if checked { 1.5 } else { 1.0 })),
                             )
                             .child(TextBlock::caption(label).color(if checked {
                                 ColorRole::TextOnAccentFillPrimary
@@ -731,6 +709,7 @@ impl Render for SettingsPage {
                 .test_support()
                 .accessibility_id("gallery.settings.root")
                 .w_full()
+                .max_w(px(1000.0))
                 .child(
                     StackPanel::vertical()
                         .spacing(px(20.0))

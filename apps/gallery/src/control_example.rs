@@ -8,17 +8,20 @@
 //!   [`mono_text_style`] with a **Copy** button backed by the GPUI clipboard
 //! - Optional WinUI 3 official documentation link and related-control navigation chips
 
-use std::rc::Rc;
+use std::{rc::Rc, time::Duration};
 
 use gpui::{
-    AnyElement, App, ClipboardItem, ElementId, InteractiveElement, IntoElement, ParentElement,
-    Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
+    AccessibleAction, AnyElement, App, ClipboardItem, ElementId, InteractiveElement, IntoElement,
+    KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, Styled, Task, Transformation, Window, div, px, radians,
 };
-use gpui_base::{LogicalStyledExt as _, TestSupportExt as _};
+use gpui_base::{Collapsible, LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui::{
-    Button, Card, ColorRole, ColorScheme, CornerRadiusRole, Direction, Divider, Expander,
-    HyperlinkButton, Icon, IconName, MaterialSurface, StackPanel, Surface, TextBlock, ThemeMode,
-    ThemeScope, TypeRole, WinUiTheme, WrapPanel, current_winui_theme, foundation::mono_text_style,
+    Button, ColorRole, ColorScheme, CornerRadiusRole, Direction, Divider, EasingCurve,
+    HyperlinkButton, Icon, IconName, MaterialSurface, MotionDuration, MotionSpec, StackPanel,
+    TextBlock, ThemeMode, ThemeScope, ToolTip, TypeRole, WinUiTheme, WrapPanel,
+    current_winui_theme,
+    foundation::{animate_with_status, mono_text_style},
     resolve_color_role,
 };
 
@@ -47,7 +50,9 @@ impl RelatedControl {
 struct ControlExampleState {
     preview_mode_override: Option<ThemeMode>,
     source_expanded: Option<bool>,
-    copied_once: bool,
+    copied_active: bool,
+    copied_generation: u64,
+    _copy_reset_task: Option<Task<()>>,
 }
 
 /// Authentic WinUI-Gallery interactive example card with preview surface, optional right-side
@@ -196,7 +201,7 @@ impl ControlExample {
 
 fn derived_theme_for_mode(base: &WinUiTheme, mode: ThemeMode) -> WinUiTheme {
     let mut next = base.clone();
-    next.colors = ColorScheme::baseline(mode);
+    next.colors = ColorScheme::with_accent(mode, base.colors.accent());
     next
 }
 
@@ -215,15 +220,22 @@ impl RenderOnce for ControlExample {
             .read(cx)
             .source_expanded
             .unwrap_or(self.source_initially_expanded);
-        let copied_once = state.read(cx).copied_once;
+        let copied_active = state.read(cx).copied_active;
 
         let a11y_prefix = self
             .accessibility_id
             .clone()
             .unwrap_or_else(|| SharedString::from(format!("gallery.example.{}", self.id)));
+        let card_bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &current_theme);
+        let card_stroke = resolve_color_role(ColorRole::CardStrokeDefault, &current_theme);
         let divider_color = resolve_color_role(ColorRole::DividerStrokeDefault, &current_theme);
         let code_bg = resolve_color_role(ColorRole::LayerFillAlt, &current_theme);
         let code_fg = resolve_color_role(ColorRole::TextFillPrimary, &current_theme);
+        let source_header_bg =
+            resolve_color_role(ColorRole::CardBackgroundFillSecondary, &current_theme);
+        let source_hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &current_theme);
+        let source_active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &current_theme);
+        let fg = resolve_color_role(ColorRole::TextFillPrimary, &current_theme);
 
         // Header row: title + optional description on start; doc link + ThemeScope toggle on end.
         let mut title_col = div().flex_1().min_w_0().flex().flex_col().gap(px(2.0));
@@ -284,18 +296,21 @@ impl RenderOnce for ControlExample {
                 format!("Switch {} preview to {label}", self.title)
             };
             header_actions = header_actions.child(
-                Button::new((self.id.clone(), "theme-toggle"))
-                    .subtle()
-                    .leading_icon(icon)
-                    .label(label)
-                    .accessibility_label(theme_a11y_label)
-                    .accessibility_id(format!("{a11y_prefix}.theme-toggle"))
-                    .on_click(move |_, _, cx| {
-                        state_for_theme.update(cx, |s, cx| {
-                            s.preview_mode_override = next_override;
-                            cx.notify();
-                        });
-                    }),
+                ToolTip::new(
+                    (self.id.clone(), "theme-toggle-tooltip"),
+                    Button::new((self.id.clone(), "theme-toggle"))
+                        .subtle()
+                        .leading_icon(icon)
+                        .accessibility_label(theme_a11y_label)
+                        .accessibility_id(format!("{a11y_prefix}.theme-toggle"))
+                        .on_click(move |_, _, cx| {
+                            state_for_theme.update(cx, |s, cx| {
+                                s.preview_mode_override = next_override;
+                                cx.notify();
+                            });
+                        }),
+                )
+                .text(format!("Switch preview to {label}")),
             );
         }
 
@@ -310,12 +325,11 @@ impl RenderOnce for ControlExample {
 
         // Main preview canvas (wrapped in ThemeScope when toggled locally).
         let has_options = !self.options.is_empty();
+        let has_source = self.source_code.is_some();
         let is_rtl = current_theme.layout.direction == Direction::Rtl;
+        let overlay_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Overlay);
         // Nested corner radius inside the 1 epx bordered Card (`OverlayCornerRadius` 8 epx - 1 epx = 7 epx).
-        let inner_radius = px((f32::from(MaterialSurface::corner_radius_pixels(
-            CornerRadiusRole::Overlay,
-        )) - 1.0)
-            .max(0.0));
+        let inner_radius = px((f32::from(overlay_radius) - 1.0).max(0.0));
 
         let preview_inner = div()
             .id((self.id.clone(), "preview-surface"))
@@ -331,12 +345,13 @@ impl RenderOnce for ControlExample {
 
         let apply_preview_corners = |el: gpui::Div| {
             let el = el.overflow_hidden();
-            if !has_options {
-                el.rounded(inner_radius)
-            } else if is_rtl {
-                el.rounded_tr(inner_radius).rounded_br(inner_radius)
-            } else {
-                el.rounded_tl(inner_radius).rounded_bl(inner_radius)
+            match (has_options, has_source, is_rtl) {
+                (false, false, _) => el.rounded(inner_radius),
+                (false, true, _) => el.rounded_t(inner_radius),
+                (true, false, false) => el.rounded_tl(inner_radius).rounded_bl(inner_radius),
+                (true, false, true) => el.rounded_tr(inner_radius).rounded_br(inner_radius),
+                (true, true, false) => el.rounded_tl(inner_radius),
+                (true, true, true) => el.rounded_tr(inner_radius),
             }
         };
 
@@ -374,14 +389,15 @@ impl RenderOnce for ControlExample {
                 .overflow_hidden()
                 .bg(options_bg)
                 .p(px(16.0));
-            options_panel = if is_rtl {
-                options_panel
-                    .rounded_tl(inner_radius)
-                    .rounded_bl(inner_radius)
-            } else {
-                options_panel
+            options_panel = match (has_source, is_rtl) {
+                (false, false) => options_panel
                     .rounded_tr(inner_radius)
-                    .rounded_br(inner_radius)
+                    .rounded_br(inner_radius),
+                (false, true) => options_panel
+                    .rounded_tl(inner_radius)
+                    .rounded_bl(inner_radius),
+                (true, false) => options_panel.rounded_tr(inner_radius),
+                (true, true) => options_panel.rounded_tl(inner_radius),
             };
             let options_panel = options_panel.child(
                 StackPanel::vertical()
@@ -392,99 +408,200 @@ impl RenderOnce for ControlExample {
             stage_row = stage_row.child(Divider::vertical()).child(options_panel);
         }
 
-        let stage_card = Card::new()
-            .padding(px(0.0))
-            .w_full()
-            .overflow_hidden()
-            .child(stage_row);
-
-        // Optional collapsible Rust source code Expander + Copy button.
-        let source_section = self.source_code.map(|code| {
-            let state_expand = state.clone();
+        // Optional collapsible Rust source code drawer attached flush inside the unified card.
+        let source_drawer = self.source_code.map(|code| {
+            let state_expand_click = state.clone();
+            let state_expand_a11y = state.clone();
+            let state_expand_key = state.clone();
             let state_copy = state.clone();
             let code_for_copy = code.clone();
 
+            let reduced_motion = current_theme.motion.reduced_motion;
+            let spec = MotionSpec::resolve(
+                MotionDuration::Normal,
+                EasingCurve::FastOutSlowIn,
+                reduced_motion,
+            );
+            let progress = animate_with_status(
+                (self.id.clone(), "source-expander-progress"),
+                if source_expanded { 1.0 } else { 0.0 },
+                spec,
+                window,
+                cx,
+            );
+            let is_open_or_animating = source_expanded || progress.is_running();
+            let chevron_angle = std::f32::consts::PI * progress.value;
+
             let copy_btn = Button::new((self.id.clone(), "copy-source"))
                 .subtle()
-                .leading_icon(if copied_once {
+                .leading_icon(if copied_active {
                     IconName::Checkmark
                 } else {
                     IconName::Copy
                 })
-                .label(if copied_once { "Copied" } else { "Copy" })
+                .label(if copied_active { "Copied" } else { "Copy" })
                 .accessibility_label(format!("Copy {} Rust source code", self.title))
                 .accessibility_id(format!("{a11y_prefix}.copy"))
-                .on_click(move |_, _, cx| {
+                .on_click(move |_, window, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(code_for_copy.to_string()));
-                    state_copy.update(cx, |s, cx| {
-                        s.copied_once = true;
+                    let state_for_reset = state_copy.clone();
+                    let next_gen = state_copy.update(cx, |s, cx| {
+                        s.copied_active = true;
+                        s.copied_generation = s.copied_generation.wrapping_add(1);
+                        let generation = s.copied_generation;
                         cx.notify();
+                        generation
+                    });
+                    let task = window.spawn(cx, async move |cx| {
+                        cx.background_executor()
+                            .timer(Duration::from_secs(2))
+                            .await;
+                        state_for_reset.update(cx, |s, cx| {
+                            if s.copied_generation == next_gen && s.copied_active {
+                                s.copied_active = false;
+                                cx.notify();
+                            }
+                        });
+                    });
+                    state_copy.update(cx, |s, _| {
+                        s._copy_reset_task = Some(task);
                     });
                 });
 
-            let code_surface = Surface::layer().padding(px(12.0)).child(
-                div()
-                    .w_full()
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.0))
-                    .child(
-                        div()
-                            .w_full()
-                            .flex_row_dir(cx)
-                            .items_center()
-                            .justify_between()
-                            .gap(px(8.0))
-                            .child(
-                                div()
-                                    .flex_row_dir(cx)
-                                    .items_center()
-                                    .gap(px(6.0))
-                                    .child(
-                                        Icon::new(IconName::Code)
-                                            .size(px(14.0))
-                                            .color_spec(ColorRole::TextFillSecondary),
-                                    )
-                                    .child(TextBlock::caption("Rust (gpui-winui)")),
-                            )
-                            .child(copy_btn),
-                    )
-                    .child(
-                        div()
-                            .id((self.id.clone(), "source-code-block"))
-                            .test_support()
-                            .w_full()
-                            .p(px(12.0))
-                            .rounded(MaterialSurface::corner_radius_pixels(
-                                CornerRadiusRole::Control,
-                            ))
-                            .bg(code_bg)
-                            .border_1()
-                            .border_color(divider_color)
-                            .child(
-                                mono_text_style(div().w_full(), TypeRole::Caption, window, cx)
-                                    .text_color(code_fg)
-                                    .whitespace_normal()
-                                    .child(code),
-                            ),
-                    ),
-            );
-
-            Expander::new((self.id.clone(), "source-expander"))
-                .icon(IconName::Code)
-                .title("Source code")
-                .subtitle("Rust usage snippet for gpui-winui")
-                .expanded(source_expanded)
-                .accessibility_label(format!("Toggle {} source code", self.title))
+            let source_header = div()
+                .id((self.id.clone(), "source-expander"))
+                .test_support()
+                .role(Role::Button)
+                .aria_label(format!("Toggle {} source code", self.title))
+                .aria_expanded(source_expanded)
                 .accessibility_id(format!("{a11y_prefix}.source"))
-                .on_change(move |next, _, cx| {
-                    state_expand.update(cx, |s, cx| {
-                        s.source_expanded = Some(next);
+                .w_full()
+                .min_h(px(44.0))
+                .px(px(16.0))
+                .py(px(10.0))
+                .border_t_1()
+                .border_color(card_stroke)
+                .bg(source_header_bg)
+                .text_color(fg)
+                .hover(move |s| s.bg(source_hover_bg))
+                .active(move |s| s.bg(source_active_bg))
+                .flex_row_dir(cx)
+                .items_center()
+                .justify_between()
+                .gap(px(12.0))
+                .on_click(move |_, _, cx| {
+                    state_expand_click.update(cx, |s, cx| {
+                        s.source_expanded = Some(!source_expanded);
                         cx.notify();
                     });
                 })
-                .content(code_surface)
+                .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    state_expand_a11y.update(cx, |s, cx| {
+                        s.source_expanded = Some(!source_expanded);
+                        cx.notify();
+                    });
+                    window.refresh();
+                })
+                .on_key_down(move |event: &KeyDownEvent, _, cx| {
+                    if !event.keystroke.modifiers.modified()
+                        && matches!(event.keystroke.key.as_str(), "enter" | "space")
+                    {
+                        cx.stop_propagation();
+                        state_expand_key.update(cx, |s, cx| {
+                            s.source_expanded = Some(!source_expanded);
+                            cx.notify();
+                        });
+                    }
+                })
+                .child(
+                    div()
+                        .flex_row_dir(cx)
+                        .items_center()
+                        .gap(px(10.0))
+                        .child(
+                            Icon::new(IconName::Code)
+                                .size(px(16.0))
+                                .color_spec(ColorRole::TextFillSecondary),
+                        )
+                        .child(TextBlock::body("Source code")),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.0))
+                        .child(
+                            gpui::svg()
+                                .data(IconName::ChevronDown.svg_bytes(false))
+                                .size(px(12.0))
+                                .text_color(fg)
+                                .with_transformation(Transformation::rotate(radians(
+                                    chevron_angle,
+                                ))),
+                        ),
+                );
+
+            let source_body = div()
+                .w_full()
+                .border_t_1()
+                .border_color(divider_color)
+                .bg(code_bg)
+                .px(px(16.0))
+                .py(px(12.0))
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .w_full()
+                        .flex_row_dir(cx)
+                        .items_center()
+                        .justify_between()
+                        .gap(px(8.0))
+                        .child(TextBlock::caption("Rust (gpui-winui)"))
+                        .child(copy_btn),
+                )
+                .child(
+                    div()
+                        .id((self.id.clone(), "source-code-block"))
+                        .test_support()
+                        .w_full()
+                        .py(px(4.0))
+                        .child(
+                            mono_text_style(div().w_full(), TypeRole::Caption, window, cx)
+                                .text_color(code_fg)
+                                .whitespace_normal()
+                                .child(code),
+                        ),
+                );
+
+            let mut collapsible = Collapsible::new()
+                .open(source_expanded)
+                .w_full()
+                .flex()
+                .flex_col()
+                .overflow_hidden();
+            if is_open_or_animating {
+                collapsible =
+                    collapsible.reveal((self.id.clone(), "source-expander-reveal"), progress.value);
+            }
+            collapsible.child(source_header).content(source_body)
         });
+
+        // Unified WinUI 3 Gallery ControlExample card: stage + flush source drawer in one
+        // `CardStrokeDefault`-bordered `OverlayCornerRadius` (8 epx) container.
+        let unified_card = div()
+            .w_full()
+            .rounded(overlay_radius)
+            .border_1()
+            .border_color(card_stroke)
+            .bg(card_bg)
+            .overflow_hidden()
+            .flex()
+            .flex_col()
+            .child(stage_row)
+            .children(source_drawer);
 
         // Optional related controls chips footer.
         let related_section = (!self.related_controls.is_empty()).then(|| {
@@ -531,8 +648,7 @@ impl RenderOnce for ControlExample {
             .flex_col()
             .gap(px(10.0))
             .child(header)
-            .child(stage_card)
-            .children(source_section)
+            .child(unified_card)
             .children(related_section)
     }
 }

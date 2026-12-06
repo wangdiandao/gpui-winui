@@ -367,23 +367,32 @@ async fn settings_page_live_mutations_drive_winui_theme_and_app_state(cx: &mut T
 
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        assert!(window.try_find("settings-page-root").is_some());
-
-        // 1. App theme RadioButtons: Light -> Dark -> High Contrast.
-        let dark_radio: ElementId = ElementId::NamedChild(
-            ElementId::from("settings-theme-radios").into(),
-            "item-1".into(),
+        let root_el = window.find("settings-page-root");
+        assert!(
+            f32::from(root_el.bounds().size.width) <= 1000.5,
+            "SettingsPage root column should be constrained to max_w(1000.0), got {:?}",
+            root_el.bounds().size.width
         );
-        window.click(dark_radio, cx);
+
+        // 1. App theme ComboBox: Light -> Dark -> High Contrast.
+        window.click("settings-theme-combo", cx);
+        window.render_frame(cx);
+        let dark_option: ElementId = ElementId::NamedChild(
+            ElementId::from("settings-theme-combo").into(),
+            "option-1".into(),
+        );
+        window.click(dark_option, cx);
         window.render_frame(cx);
         assert_eq!(current_winui_theme(window, cx).mode(), ThemeMode::Dark);
 
-        // High Contrast radio reveals High Contrast preset selector.
-        let hc_radio: ElementId = ElementId::NamedChild(
-            ElementId::from("settings-theme-radios").into(),
-            "item-2".into(),
+        // High Contrast option reveals High Contrast preset selector.
+        window.click("settings-theme-combo", cx);
+        window.render_frame(cx);
+        let hc_option: ElementId = ElementId::NamedChild(
+            ElementId::from("settings-theme-combo").into(),
+            "option-2".into(),
         );
-        window.click(hc_radio, cx);
+        window.click(hc_option, cx);
         window.render_frame(cx);
         assert_eq!(
             current_winui_theme(window, cx).mode(),
@@ -424,11 +433,13 @@ async fn settings_page_live_mutations_drive_winui_theme_and_app_state(cx: &mut T
         );
 
         // Return to Light mode (hides High Contrast presets) to verify Accent palette projections.
-        let light_radio: ElementId = ElementId::NamedChild(
-            ElementId::from("settings-theme-radios").into(),
-            "item-0".into(),
+        window.click("settings-theme-combo", cx);
+        window.render_frame(cx);
+        let light_option: ElementId = ElementId::NamedChild(
+            ElementId::from("settings-theme-combo").into(),
+            "option-0".into(),
         );
-        window.click(light_radio, cx);
+        window.click(light_option, cx);
         window.render_frame(cx);
         assert_eq!(current_winui_theme(window, cx).mode(), ThemeMode::Light);
         assert!(window.try_find("settings-hc-preset-row").is_none());
