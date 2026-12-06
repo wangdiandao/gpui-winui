@@ -1,4 +1,5 @@
 //! Internal Fluent chrome helpers shared by WinUI 3 interactive controls.
+#![allow(dead_code)]
 
 use gpui::{
     AnyElement, App, Corners, ElementId, Entity, FocusHandle, Hsla, IntoElement, MouseButton,

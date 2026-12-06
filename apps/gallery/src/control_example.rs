@@ -4,7 +4,7 @@
 //! - A title (`TypeRole::BodyStrong`) and optional description
 //! - An interactive preview surface with an optional per-card Light/Dark [`ThemeScope`] toggle
 //! - An optional right-side **Options** panel (`StackPanel`) separated by a vertical [`Divider`]
-//! - A collapsible **Source code** [`Expander`] rendering Rust `gpui-winui` code in
+//! - A collapsible **Source code** [`gpui_winui::Expander`] rendering Rust `gpui-winui` code in
 //!   [`mono_text_style`] with a **Copy** button backed by the GPUI clipboard
 //! - Optional WinUI 3 official documentation link and related-control navigation chips
 
@@ -57,7 +57,7 @@ struct ControlExampleState {
 
 /// Authentic WinUI-Gallery interactive example card with preview surface, optional right-side
 /// Options panel, per-example Light/Dark [`ThemeScope`] toggle, collapsible Rust source code
-/// [`Expander`] with clipboard Copy button, WinUI 3 doc link, and related control chips.
+/// [`gpui_winui::Expander`] with clipboard Copy button, WinUI 3 doc link, and related control chips.
 #[derive(IntoElement)]
 pub struct ControlExample {
     id: ElementId,
@@ -137,13 +137,13 @@ impl ControlExample {
     }
 
     /// Attaches a Rust `gpui-winui` usage snippet shown inside the collapsible **Source code**
-    /// [`Expander`] with a clipboard Copy button.
+    /// [`gpui_winui::Expander`] with a clipboard Copy button.
     pub fn source_code(mut self, code: impl Into<SharedString>) -> Self {
         self.source_code = Some(code.into());
         self
     }
 
-    /// Controls whether the **Source code** [`Expander`] starts expanded (`false` by default).
+    /// Controls whether the **Source code** [`gpui_winui::Expander`] starts expanded (`false` by default).
     pub fn source_initially_expanded(mut self, expanded: bool) -> Self {
         self.source_initially_expanded = expanded;
         self
