@@ -16,10 +16,10 @@ use gpui_winui_icons::IconName;
 use crate::{
     chrome::PointerState,
     inputs::chrome::{
-        animated_input_surface_fill, animated_text_control_border, apply_logical_row,
-        attach_hover_tracking, derived_child_a11y_id, derived_child_label, inline_icon_button,
-        input_corner_radius, input_min_height, input_min_width, input_shell_padding,
-        input_slot_gap, text_control_border_overlay, wrap_field_chrome,
+        animated_input_surface_fill, animated_text_control_border, apply_input_shell_padding,
+        apply_logical_row, attach_hover_tracking, derived_child_a11y_id, derived_child_label,
+        inline_icon_button, input_corner_radius, input_min_height, input_min_width, input_slot_gap,
+        text_control_border_overlay, wrap_field_chrome,
     },
     popup_scope::take_pending_nav_search_focus,
 };
@@ -324,7 +324,6 @@ impl RenderOnce for TextBox {
         let radius = input_corner_radius();
         let min_height = input_min_height(&theme, is_multiline);
         let min_width = input_min_width(&theme);
-        let (pad_x, pad_y) = input_shell_padding(&theme, is_multiline);
         let slot_gap = input_slot_gap(&theme);
 
         let show_clear = self.clear_button && focused && is_non_empty && !disabled && !read_only;
@@ -362,20 +361,22 @@ impl RenderOnce for TextBox {
             .into_any_element()
         });
 
-        let mut frame = apply_logical_row(
-            InputBase::new(self.id)
-                .focused(focused)
-                .disabled(disabled)
-                .relative()
-                .w_full()
-                .min_w(min_width)
-                .min_h(min_height)
-                .px(pad_x)
-                .py(pad_y)
-                .rounded(radius)
-                .bg(surface_fill)
-                .text_color(text_color),
-            theme.layout.direction,
+        let mut frame = apply_input_shell_padding(
+            apply_logical_row(
+                InputBase::new(self.id)
+                    .focused(focused)
+                    .disabled(disabled)
+                    .relative()
+                    .w_full()
+                    .min_w(min_width)
+                    .min_h(min_height)
+                    .rounded(radius)
+                    .bg(surface_fill)
+                    .text_color(text_color),
+                theme.layout.direction,
+            ),
+            &theme,
+            is_multiline,
         )
         .gap(slot_gap);
 

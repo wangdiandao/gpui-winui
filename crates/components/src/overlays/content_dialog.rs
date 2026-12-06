@@ -384,9 +384,9 @@ impl RenderOnce for ContentDialog {
         let dialog_offset_y = content_dialog_offset_y(progress);
         let dialog_opacity = progress.clamp(0.0, 1.0);
 
-        let top_bg = resolve_color_role(ColorRole::SolidBackgroundFillQuarternary, &theme);
-        let footer_bg = resolve_color_role(ColorRole::SolidBackgroundFillBase, &theme);
-        let divider = resolve_color_role(ColorRole::DividerStrokeDefault, &theme);
+        let base_bg = resolve_color_role(ColorRole::SolidBackgroundFillBase, &theme);
+        let top_overlay = resolve_color_role(ColorRole::LayerFillAlt, &theme);
+        let divider = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
         let stroke = resolve_color_role(ColorRole::SurfaceStrokeDefault, &theme);
         let border_width = px(if theme.mode() == ThemeMode::HighContrast {
             2.0
@@ -543,7 +543,7 @@ impl RenderOnce for ContentDialog {
 
         let has_footer = !footer_buttons.is_empty();
         let mut top_area = div()
-            .bg(top_bg)
+            .bg(top_overlay)
             .p(content_pad)
             .flex()
             .flex_col()
@@ -573,7 +573,7 @@ impl RenderOnce for ContentDialog {
             .min_w(self.min_width)
             .max_w(self.max_width)
             .opacity(dialog_opacity)
-            .bg(top_bg)
+            .bg(base_bg)
             .rounded(overlay_radius)
             .overflow_hidden()
             .border(border_width)
@@ -584,7 +584,7 @@ impl RenderOnce for ContentDialog {
             .child(top_area)
             .children(has_footer.then(|| {
                 let mut footer = div()
-                    .bg(footer_bg)
+                    .bg(base_bg)
                     .rounded_b(overlay_radius)
                     .border_t_1()
                     .border_color(divider)
