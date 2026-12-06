@@ -337,7 +337,7 @@ impl RenderOnce for RatingControl {
                 let allow_half = self.allow_half;
 
                 star_cell = star_cell
-                    .cursor(gpui::CursorStyle::PointingHand)
+                    .cursor(gpui::CursorStyle::Arrow)
                     .on_hover(move |entered, window, cx| {
                         let changed = hover_cell.update(cx, |s, _| {
                             let next = entered.then_some(star_val);

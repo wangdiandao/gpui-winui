@@ -17,7 +17,7 @@ use gpui_winui_icons::IconName;
 use crate::{
     actions::ButtonStyle,
     chrome::{
-        PointerState, control_corners, control_radius, interaction_state,
+        PointerState, apply_button_padding, control_corners, control_radius, interaction_state,
         is_keyboard_focus_visible, paint_control_chrome, record_interaction, resolve_focus_handle,
     },
     display::Icon,
@@ -281,25 +281,22 @@ impl RenderOnce for RepeatButton {
         }
 
         let a11y_label = self.accessibility_label.or(self.label);
-        let mut root = div()
-            .id(self.id)
-            .test_support()
-            .role(Role::Button)
-            .relative()
-            .flex()
-            .items_center()
-            .justify_center()
-            .min_h(px(metrics.control_height))
-            .px(px(metrics.padding_horizontal))
-            .py(px(metrics.padding_vertical))
-            .rounded(control_radius())
-            .bg(colors.background)
-            .text_color(colors.foreground)
-            .cursor(if self.disabled {
-                gpui::CursorStyle::Arrow
-            } else {
-                gpui::CursorStyle::PointingHand
-            });
+        let mut root = apply_button_padding(
+            div()
+                .id(self.id)
+                .test_support()
+                .role(Role::Button)
+                .relative()
+                .flex()
+                .items_center()
+                .justify_center()
+                .min_h(px(metrics.control_height)),
+            metrics,
+        )
+        .rounded(control_radius())
+        .bg(colors.background)
+        .text_color(colors.foreground)
+        .cursor(gpui::CursorStyle::Arrow);
 
         if let Some(label) = a11y_label {
             root = root.aria_label(label);

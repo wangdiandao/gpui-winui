@@ -24,7 +24,8 @@ use crate::{
     chrome::{
         PointerState, animated_control_colors, attach_pointer_tracking, control_corners,
         control_radius, faster_motion_spec, interaction_state, is_keyboard_focus_visible,
-        overlay_radius, paint_control_chrome, record_interaction, resolve_focus_handle,
+        lerp_elevation_border, lerp_hsla, overlay_radius, paint_control_chrome, record_interaction,
+        resolve_focus_handle,
     },
     display::Icon,
     popup_scope::{
@@ -464,7 +465,7 @@ impl RenderOnce for ComboBox {
             ControlColors::standard(&theme, true, true, false),
             ControlColors::standard(&theme, false, false, true),
             hovered,
-            pressed && !self.editable,
+            !self.editable && (pressed || is_open),
             self.disabled,
             &theme,
             window,
@@ -475,6 +476,17 @@ impl RenderOnce for ComboBox {
         } else {
             faster_motion_spec(&theme)
         };
+        let focus_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "editable-focus-mix".into()),
+            if self.editable && is_focused && !self.disabled {
+                1.0
+            } else {
+                0.0
+            },
+            chevron_spec,
+            window,
+            cx,
+        );
         let chevron_offset_y = animate(
             ElementId::NamedChild(self.id.clone().into(), "chevron-nudge".into()),
             if !self.disabled && (is_open || (pressed && !self.editable)) {
@@ -487,17 +499,28 @@ impl RenderOnce for ComboBox {
             cx,
         );
         let border = if self.editable {
-            let role = if is_focused && !self.disabled {
-                ElevationBorderRole::TextControlFocused
+            if self.disabled {
+                ElevationBorder::resolve(ElevationBorderRole::TextControl, &theme, true)
             } else {
-                ElevationBorderRole::TextControl
-            };
-            ElevationBorder::resolve(role, &theme, self.disabled)
+                lerp_elevation_border(
+                    ElevationBorder::resolve(ElevationBorderRole::TextControl, &theme, false),
+                    ElevationBorder::resolve(
+                        ElevationBorderRole::TextControlFocused,
+                        &theme,
+                        false,
+                    ),
+                    focus_t,
+                )
+            }
         } else {
             colors.border
         };
-        let trigger_bg = if self.editable && is_focused && !self.disabled {
-            resolve_color_role(ColorRole::ControlFillInputActive, &theme)
+        let trigger_bg = if self.editable && !self.disabled {
+            lerp_hsla(
+                colors.background,
+                resolve_color_role(ColorRole::ControlFillInputActive, &theme),
+                focus_t,
+            )
         } else {
             colors.background
         };
@@ -534,11 +557,7 @@ impl RenderOnce for ComboBox {
             .rounded(radius)
             .bg(trigger_bg)
             .text_color(colors.foreground)
-            .cursor(if self.disabled {
-                gpui::CursorStyle::Arrow
-            } else {
-                gpui::CursorStyle::PointingHand
-            });
+            .cursor(gpui::CursorStyle::Arrow);
 
         if is_rtl {
             trigger = trigger.flex_row_reverse();
@@ -559,6 +578,22 @@ impl RenderOnce for ComboBox {
             let toggle_open = set_open.clone();
             let toggle_btn_id =
                 ElementId::NamedChild(self.id.clone().into(), "dropdown-toggle".into());
+            let toggle_pointer = PointerState::use_state(&toggle_btn_id, window, cx);
+            let (toggle_hovered, toggle_pressed) =
+                PointerState::snapshot(&toggle_pointer, self.disabled, cx);
+            let toggle_colors = animated_control_colors(
+                &toggle_btn_id,
+                ControlColors::subtle(&theme, false, false, false),
+                ControlColors::subtle(&theme, true, false, false),
+                ControlColors::subtle(&theme, true, true, false),
+                ControlColors::subtle(&theme, false, false, true),
+                toggle_hovered,
+                toggle_pressed || is_open,
+                self.disabled,
+                &theme,
+                window,
+                cx,
+            );
             let toggle_btn_size = px((metrics.control_height - 10.0).clamp(16.0, 20.0));
             let mut chevron_btn = div()
                 .id(toggle_btn_id)
@@ -567,6 +602,8 @@ impl RenderOnce for ComboBox {
                 .justify_center()
                 .size(toggle_btn_size)
                 .rounded(inner_btn_radius)
+                .bg(toggle_colors.background)
+                .cursor(gpui::CursorStyle::Arrow)
                 .child(
                     div().relative().top(px(chevron_offset_y)).child(
                         Icon::new(IconName::ChevronDown)
@@ -575,10 +612,11 @@ impl RenderOnce for ComboBox {
                     ),
                 );
             if !self.disabled {
-                chevron_btn = chevron_btn.on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                    cx.stop_propagation();
-                    toggle_open(!is_open, false, window, cx);
-                });
+                chevron_btn = attach_pointer_tracking(chevron_btn, toggle_pointer, false)
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        cx.stop_propagation();
+                        toggle_open(!is_open, false, window, cx);
+                    });
             }
 
             trigger = trigger
@@ -789,6 +827,48 @@ impl RenderOnce for ComboBox {
                         .map(|prefix| SharedString::from(format!("{prefix}.option-{ix}")))
                 });
 
+                let option_pointer = PointerState::use_state(&option_id, window, cx);
+                let (option_hovered, option_pressed) =
+                    PointerState::snapshot(&option_pointer, item.disabled, cx);
+                let option_spec = if item.disabled {
+                    MotionSpec::Instant
+                } else {
+                    faster_motion_spec(&theme)
+                };
+                let option_hover_t = animate(
+                    ElementId::NamedChild(option_id.clone().into(), "hover-mix".into()),
+                    if !item.disabled && (option_hovered || option_pressed) {
+                        1.0
+                    } else {
+                        0.0
+                    },
+                    option_spec,
+                    window,
+                    cx,
+                );
+                let option_press_t = animate(
+                    ElementId::NamedChild(option_id.clone().into(), "press-mix".into()),
+                    if !item.disabled && option_pressed {
+                        1.0
+                    } else {
+                        0.0
+                    },
+                    option_spec,
+                    window,
+                    cx,
+                );
+                let option_base_bg = if is_selected || is_highlighted {
+                    selected_bg
+                } else {
+                    gpui::transparent_black()
+                };
+                let option_press_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
+                let option_bg = lerp_hsla(
+                    lerp_hsla(option_base_bg, hover_bg, option_hover_t),
+                    option_press_bg,
+                    option_press_t,
+                );
+
                 // Expose `aria_selected(is_selected)` alongside `AccessibleAction::Click` so
                 // Windows UIA exposes `SelectionItemPattern` (`states: ["selected"]` on the active
                 // option and `Select()` -> `AccessibleAction::Click` to commit selection).
@@ -806,7 +886,9 @@ impl RenderOnce for ComboBox {
                     .px(px(10.0))
                     .py(px(4.0))
                     .rounded(option_radius)
-                    .text_color(if item.disabled { disabled_fg } else { text_fg });
+                    .bg(option_bg)
+                    .text_color(if item.disabled { disabled_fg } else { text_fg })
+                    .cursor(gpui::CursorStyle::Arrow);
 
                 if is_rtl {
                     row = row.flex_row_reverse();
@@ -816,15 +898,10 @@ impl RenderOnce for ComboBox {
                 if let Some(a11y_id) = option_a11y_id {
                     row = row.accessibility_id(a11y_id);
                 }
-                if is_selected || is_highlighted {
-                    row = row.bg(selected_bg);
-                }
                 if !item.disabled {
                     let select = commit_selection.clone();
                     let a11y_select = commit_selection.clone();
-                    row = row
-                        .cursor(gpui::CursorStyle::PointingHand)
-                        .hover(move |s| s.bg(hover_bg))
+                    row = attach_pointer_tracking(row, option_pointer, false)
                         .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                             cx.stop_propagation();
                             select(ix, window, cx);

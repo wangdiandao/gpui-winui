@@ -3,9 +3,10 @@
 use std::rc::Rc;
 
 use gpui::{
-    AccessibleAction, App, ClickEvent, Corners, ElementId, Entity, FocusHandle,
-    InteractiveElement as _, IntoElement, KeyboardClickEvent, ParentElement as _, RenderOnce,
-    SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
+    AccessibleAction, App, ClickEvent, Corners, DispatchPhase, ElementId, Entity, FocusHandle,
+    InteractiveElement as _, IntoElement, KeyboardClickEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement as _, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, canvas, div, px,
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_foundation::{
@@ -20,6 +21,18 @@ use crate::chrome::{
 };
 
 type SwitchChangeHandler = Rc<dyn Fn(bool, &ClickEvent, &mut Window, &mut App)>;
+
+const DRAG_THRESHOLD_PX: f32 = 4.0;
+
+#[derive(Clone, Copy, Debug, Default)]
+struct ToggleDragState {
+    active: bool,
+    dragged: bool,
+    start_x: f32,
+    start_checked: bool,
+    drag_progress: f32,
+    suppress_next_click: bool,
+}
 
 /// WinUI 3 toggle switch (`40 × 20 epx` pill track, animated scaling thumb, optional header,
 /// and localized On/Off status text from [`gpui_winui_foundation::WinUiStrings`]).
@@ -136,13 +149,31 @@ impl RenderOnce for ToggleSwitch {
         let is_rtl = theme.layout.direction == Direction::Rtl;
         let pointer_state = PointerState::use_state(&self.id, window, cx);
         let (hovered, pressed) = PointerState::snapshot(&pointer_state, self.disabled, cx);
+        let drag_state =
+            window.use_keyed_state((self.id.clone(), "winui-toggle-drag"), cx, |_, _| {
+                ToggleDragState::default()
+            });
+        if self.disabled {
+            let cur = *drag_state.read(cx);
+            if cur.active || cur.dragged || cur.suppress_next_click {
+                drag_state.update(cx, |s, _| *s = ToggleDragState::default());
+            }
+        }
+        let drag_snapshot = *drag_state.read(cx);
+        let effective_pressed = pressed || (!self.disabled && drag_snapshot.active);
         let focus_handle = resolve_focus_handle(&self.id, self.focus_handle.as_ref(), window, cx);
         let focus_visible = is_keyboard_focus_visible(&focus_handle, self.disabled, window);
 
         record_interaction(
             self.interaction_source.as_ref(),
             &self.id,
-            interaction_state(hovered, pressed, focus_visible, self.disabled, false),
+            interaction_state(
+                hovered,
+                effective_pressed,
+                focus_visible,
+                self.disabled,
+                drag_snapshot.dragged,
+            ),
             window,
             cx,
         );
@@ -158,16 +189,21 @@ impl RenderOnce for ToggleSwitch {
             faster_motion_spec(&theme)
         };
 
-        let progress = animate(
+        let animated_progress = animate(
             (self.id.clone(), "thumb-travel"),
             if self.checked { 1.0 } else { 0.0 },
             fast_spec,
             window,
             cx,
         );
+        let progress = if !self.disabled && drag_snapshot.dragged {
+            drag_snapshot.drag_progress
+        } else {
+            animated_progress
+        };
         let hover_t = animate(
             ElementId::NamedChild(self.id.clone().into(), "hover-mix".into()),
-            if !self.disabled && (hovered || pressed) {
+            if !self.disabled && (hovered || effective_pressed) {
                 1.0
             } else {
                 0.0
@@ -178,7 +214,11 @@ impl RenderOnce for ToggleSwitch {
         );
         let press_t = animate(
             ElementId::NamedChild(self.id.clone().into(), "press-mix".into()),
-            if !self.disabled && pressed { 1.0 } else { 0.0 },
+            if !self.disabled && effective_pressed {
+                1.0
+            } else {
+                0.0
+            },
             faster_spec,
             window,
             cx,
@@ -241,7 +281,7 @@ impl RenderOnce for ToggleSwitch {
         let scale = track_h / 20.0;
         let (target_thumb_w, target_thumb_h) = if self.disabled {
             (12.0 * scale, 12.0 * scale)
-        } else if pressed {
+        } else if effective_pressed {
             (17.0 * scale, 14.0 * scale)
         } else if hovered {
             (14.0 * scale, 14.0 * scale)
@@ -283,15 +323,21 @@ impl RenderOnce for ToggleSwitch {
             .h(px(track_h))
             .rounded_full()
             .bg(track_bg)
-            .border_1()
-            .border_color(track_border)
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded_full()
+                    .border_1()
+                    .border_color(track_border),
+            )
             .child(
                 div()
                     .id(thumb_id)
                     .test_support()
                     .absolute()
-                    .top(px((track_h - thumb_h) * 0.5 - 1.0))
-                    .left(px(physical_left - 1.0))
+                    .top(px((track_h - thumb_h) * 0.5))
+                    .left(px(physical_left))
                     .w(px(thumb_w))
                     .h(px(thumb_h))
                     .rounded_full()
@@ -331,11 +377,7 @@ impl RenderOnce for ToggleSwitch {
             .min_h(px(metrics.control_height))
             .px(px(2.0))
             .rounded(control_radius())
-            .cursor(if self.disabled {
-                gpui::CursorStyle::Arrow
-            } else {
-                gpui::CursorStyle::PointingHand
-            });
+            .cursor(gpui::CursorStyle::Arrow);
 
         if is_rtl {
             switch = switch.flex_row_reverse();
@@ -345,11 +387,17 @@ impl RenderOnce for ToggleSwitch {
         if let Some(a11y_id) = self.accessibility_id {
             switch = switch.accessibility_id(a11y_id);
         }
+        let drag_on_change = self.on_change.clone();
         if let Some(on_change) = self.on_change {
             let a11y_change = on_change.clone();
+            let click_drag_state = drag_state.clone();
             let next_checked = !self.checked;
             switch = switch.on_change(move |checked, ev, window, cx| {
-                on_change(checked, ev, window, cx);
+                let suppressed = click_drag_state
+                    .update(cx, |s, _| std::mem::take(&mut s.suppress_next_click));
+                if !suppressed {
+                    on_change(checked, ev, window, cx);
+                }
             });
             if !self.disabled {
                 switch = switch.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
@@ -359,7 +407,99 @@ impl RenderOnce for ToggleSwitch {
                 });
             }
         }
-        switch = attach_pointer_tracking(switch, pointer_state, self.disabled);
+        switch = attach_pointer_tracking(switch, pointer_state.clone(), self.disabled);
+        if !self.disabled {
+            let down_drag = drag_state.clone();
+            let start_checked = self.checked;
+            switch = switch.on_mouse_down(
+                MouseButton::Left,
+                move |event: &MouseDownEvent, _window, cx| {
+                    down_drag.update(cx, |s, _| {
+                        s.active = true;
+                        s.dragged = false;
+                        s.start_x = f32::from(event.position.x);
+                        s.start_checked = start_checked;
+                        s.drag_progress = if start_checked { 1.0 } else { 0.0 };
+                        s.suppress_next_click = false;
+                    });
+                },
+            );
+        }
+        if !self.disabled && drag_snapshot.active {
+            let move_drag = drag_state.clone();
+            let up_drag = drag_state;
+            let up_pointer = pointer_state;
+            let drag_travel = travel.max(1.0);
+            let drag_listener = canvas(
+                |bounds, _, _| bounds,
+                move |_bounds, _, window, _cx| {
+                    let move_drag = move_drag.clone();
+                    window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                        if phase != DispatchPhase::Bubble {
+                            return;
+                        }
+                        let changed = move_drag.update(cx, |s, _| {
+                            if !s.active {
+                                return false;
+                            }
+                            let raw_dx = f32::from(event.position.x) - s.start_x;
+                            let logical_dx = if is_rtl { -raw_dx } else { raw_dx };
+                            if !s.dragged && logical_dx.abs() >= DRAG_THRESHOLD_PX {
+                                s.dragged = true;
+                            }
+                            if s.dragged {
+                                let base = if s.start_checked { 1.0 } else { 0.0 };
+                                let next = (base + logical_dx / drag_travel).clamp(0.0, 1.0);
+                                let diff = (next - s.drag_progress).abs() > 1e-4;
+                                s.drag_progress = next;
+                                diff || true
+                            } else {
+                                false
+                            }
+                        });
+                        if changed {
+                            window.refresh();
+                        }
+                    });
+                    let up_drag = up_drag.clone();
+                    let up_pointer = up_pointer.clone();
+                    let drag_on_change = drag_on_change.clone();
+                    window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                        if phase != DispatchPhase::Capture || event.button != MouseButton::Left {
+                            return;
+                        }
+                        let completed = up_drag.update(cx, |s, _| {
+                            if !s.active {
+                                return None;
+                            }
+                            let was_dragged = s.dragged;
+                            let final_progress = s.drag_progress;
+                            let start_checked = s.start_checked;
+                            s.active = false;
+                            s.dragged = false;
+                            if was_dragged {
+                                s.suppress_next_click = true;
+                            }
+                            Some((was_dragged, final_progress >= 0.5, start_checked))
+                        });
+                        if let Some((was_dragged, next_checked, start_checked)) = completed {
+                            up_pointer.update(cx, |p, _| p.pressed = false);
+                            if was_dragged
+                                && next_checked != start_checked
+                                && let Some(on_change) = &drag_on_change
+                            {
+                                let ev = ClickEvent::Keyboard(KeyboardClickEvent::default());
+                                on_change(next_checked, &ev, window, cx);
+                            }
+                            window.refresh();
+                        }
+                    });
+                },
+            )
+            .absolute()
+            .inset_0();
+            switch = switch.child(drag_listener);
+        }
         switch = switch.child(track);
         if self.show_content {
             switch = switch.child(

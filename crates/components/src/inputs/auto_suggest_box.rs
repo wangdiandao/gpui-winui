@@ -13,18 +13,19 @@ use gpui_base::{
 };
 use gpui_winui_foundation::{
     ColorRole, CornerRadiusRole, Direction, MaterialSurface, PopupThemeTransition, ThemeScope,
-    TooltipPlacement, TypeRole, current_winui_strings, current_winui_theme, resolve_color_role,
-    text_style, with_popup_transition,
+    TooltipPlacement, TypeRole, animate, current_winui_strings, current_winui_theme,
+    resolve_color_role, text_style, with_popup_transition,
 };
 use gpui_winui_icons::IconName;
 
 use crate::{
+    chrome::{PointerState, faster_motion_spec, lerp_hsla},
     display::{Icon, TextBlock},
     inputs::chrome::{
-        animated_text_control_border, apply_logical_row, derived_child_a11y_id,
-        derived_child_label, inline_icon_button, input_corner_radius, input_min_height,
-        input_min_width, input_shell_padding, input_slot_gap, input_surface_fills,
-        resolve_popup_anchor, text_control_border_overlay, wrap_field_chrome,
+        animated_input_surface_fill, animated_text_control_border, apply_logical_row,
+        attach_hover_tracking, derived_child_a11y_id, derived_child_label, inline_icon_button,
+        input_corner_radius, input_min_height, input_min_width, input_shell_padding,
+        input_slot_gap, resolve_popup_anchor, text_control_border_overlay, wrap_field_chrome,
     },
     popup_scope::{
         PopupDismissCallback, clear_active_transient_popup, sync_active_transient_popup,
@@ -238,13 +239,45 @@ impl Render for SuggestPopupState {
                             .filter_map(|ix| {
                                 let item = this.items.get(ix)?.clone();
                                 let is_highlighted = highlighted == Some(ix);
-                                let row_id =
-                                    SharedString::from(format!("suggest-item-{}", item.id));
+                                let row_id: ElementId =
+                                    SharedString::from(format!("suggest-item-{}", item.id)).into();
+                                let row_pointer = PointerState::use_state(&row_id, window, cx);
+                                let (row_hovered, row_pressed) =
+                                    PointerState::snapshot(&row_pointer, false, cx);
+                                let row_spec = faster_motion_spec(&theme);
+                                let row_hover_t = animate(
+                                    ElementId::NamedChild(row_id.clone().into(), "hover-mix".into()),
+                                    if row_hovered || row_pressed { 1.0 } else { 0.0 },
+                                    row_spec,
+                                    window,
+                                    cx,
+                                );
+                                let row_press_t = animate(
+                                    ElementId::NamedChild(row_id.clone().into(), "press-mix".into()),
+                                    if row_pressed { 1.0 } else { 0.0 },
+                                    row_spec,
+                                    window,
+                                    cx,
+                                );
+                                let row_base_bg = if is_highlighted {
+                                    selected_bg
+                                } else {
+                                    gpui::transparent_black()
+                                };
+                                let row_bg = lerp_hsla(
+                                    lerp_hsla(row_base_bg, hover_bg, row_hover_t),
+                                    active_bg,
+                                    row_press_t,
+                                );
                                 let row_a11y_id = parent_a11y_id
                                     .as_ref()
                                     .map(|p| SharedString::from(format!("{p}.item.{}", item.id)));
                                 let on_choose_click = on_choose.clone();
                                 let on_choose_a11y = on_choose.clone();
+                                let row_h = row_pointer.clone();
+                                let row_d = row_pointer.clone();
+                                let row_u = row_pointer.clone();
+                                let row_uo = row_pointer;
 
                                 let mut row = apply_logical_row(
                                     div()
@@ -257,22 +290,40 @@ impl Render for SuggestPopupState {
                                         .h(this.row_height)
                                         .px(px(8.0))
                                         .rounded(row_radius)
-                                        .cursor_pointer()
+                                        .cursor(gpui::CursorStyle::Arrow)
                                         .text_color(fg)
-                                        .bg(if is_highlighted {
-                                            selected_bg
-                                        } else {
-                                            gpui::transparent_black()
-                                        })
-                                        .hover(move |s| s.bg(hover_bg))
-                                        .active(move |s| s.bg(active_bg)),
+                                        .bg(row_bg),
                                     direction,
                                 )
                                 .items_center()
                                 .gap(px(8.0))
-                                .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                                .on_hover(move |hovered, window, cx| {
+                                    let changed = row_h.update(cx, |s, _| {
+                                        let changed =
+                                            s.hovered != *hovered || (!*hovered && s.pressed);
+                                        s.hovered = *hovered;
+                                        if !*hovered {
+                                            s.pressed = false;
+                                        }
+                                        changed
+                                    });
+                                    if changed {
+                                        window.refresh();
+                                    }
+                                })
+                                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                                     window.prevent_default();
                                     cx.stop_propagation();
+                                    row_d.update(cx, |s, _| s.pressed = true);
+                                    window.refresh();
+                                })
+                                .on_mouse_up(MouseButton::Left, move |_, window, cx| {
+                                    row_u.update(cx, |s, _| s.pressed = false);
+                                    window.refresh();
+                                })
+                                .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                                    row_uo.update(cx, |s, _| s.pressed = false);
+                                    window.refresh();
                                 })
                                 .on_click(move |_, window, cx| {
                                     cx.stop_propagation();
@@ -649,7 +700,17 @@ impl RenderOnce for AutoSuggestBox {
             );
         }
 
-        let (rest_fill, hover_fill) = input_surface_fills(&theme, is_focused, disabled);
+        let shell_pointer = PointerState::use_state(&self.id, window, cx);
+        let (shell_hovered, _) = PointerState::snapshot(&shell_pointer, disabled, cx);
+        let surface_fill = animated_input_surface_fill(
+            &self.id,
+            &theme,
+            shell_hovered,
+            is_focused,
+            disabled,
+            window,
+            cx,
+        );
         let text_color = resolve_color_role(
             if disabled {
                 ColorRole::TextFillDisabled
@@ -691,6 +752,7 @@ impl RenderOnce for AutoSuggestBox {
                 &theme,
                 None,
                 window,
+                cx,
                 move |window, cx| {
                     input_state.update(cx, |s, cx| {
                         s.clean(window, cx);
@@ -733,6 +795,7 @@ impl RenderOnce for AutoSuggestBox {
                 &theme,
                 None,
                 window,
+                cx,
                 move |window, cx| {
                     let query = input_state.read(cx).value();
                     popup_entity.update(cx, |st, cx| {
@@ -790,7 +853,7 @@ impl RenderOnce for AutoSuggestBox {
                 .px(pad_x)
                 .py(pad_y)
                 .rounded(radius)
-                .bg(rest_fill)
+                .bg(surface_fill)
                 .text_color(text_color),
             theme.layout.direction,
         )
@@ -828,8 +891,7 @@ impl RenderOnce for AutoSuggestBox {
             let choose_key = choose_index.clone();
             let on_submitted = self.on_query_submitted.clone();
 
-            frame = frame
-                .hover(move |s| s.bg(hover_fill))
+            frame = attach_hover_tracking(frame, shell_pointer, false)
                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                     if !window.default_prevented() {
                         state_focus.update(cx, |s, cx| s.focus(window, cx));

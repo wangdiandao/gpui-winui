@@ -11,18 +11,19 @@ use gpui_base::{
     input::{InputAccessibility, InputBase, InputState},
 };
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, Direction, FocusVisual, TypeRole, current_winui_strings,
-    current_winui_theme, resolve_color_role, text_style,
+    A11yDisabledExt as _, ColorRole, Direction, FocusVisual, MotionSpec, TypeRole, animate,
+    current_winui_strings, current_winui_theme, resolve_color_role, text_style,
 };
 use gpui_winui_icons::IconName;
 
 use crate::{
+    chrome::{PointerState, faster_motion_spec, lerp_hsla},
     display::Icon,
     inputs::chrome::{
-        animated_text_control_border, apply_logical_row, derived_child_a11y_id,
-        derived_child_label, inline_button_size, input_corner_radius, input_min_height,
-        input_min_width, input_shell_padding, input_slot_gap, input_surface_fills,
-        text_control_border_overlay, wrap_field_chrome,
+        animated_input_surface_fill, animated_text_control_border, apply_logical_row,
+        attach_hover_tracking, derived_child_a11y_id, derived_child_label, inline_button_size,
+        input_corner_radius, input_min_height, input_min_width, input_shell_padding,
+        input_slot_gap, text_control_border_overlay, wrap_field_chrome,
     },
 };
 
@@ -353,7 +354,17 @@ impl RenderOnce for PasswordBox {
             }
         });
 
-        let (rest_fill, hover_fill) = input_surface_fills(&theme, is_focused, disabled);
+        let shell_pointer = PointerState::use_state(&self.id, window, cx);
+        let (shell_hovered, _) = PointerState::snapshot(&shell_pointer, disabled, cx);
+        let surface_fill = animated_input_surface_fill(
+            &self.id,
+            &theme,
+            shell_hovered,
+            is_focused,
+            disabled,
+            window,
+            cx,
+        );
         let text_color = resolve_color_role(
             if disabled {
                 ColorRole::TextFillDisabled
@@ -391,24 +402,64 @@ impl RenderOnce for PasswordBox {
             };
             let reveal_label = derived_child_label(explicit_label.as_ref(), action_text);
             let reveal_a11y_id = derived_child_a11y_id(self.accessibility_id.as_ref(), "reveal");
-            let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
-            let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
-            let fg = resolve_color_role(
-                if disabled {
-                    ColorRole::TextFillDisabled
+            let reveal_id: ElementId = (self.id.clone(), "reveal").into();
+            let reveal_pointer = PointerState::use_state(&reveal_id, window, cx);
+            let (reveal_hovered, reveal_pressed) =
+                PointerState::snapshot(&reveal_pointer, disabled, cx);
+            let reveal_spec = if disabled {
+                MotionSpec::Instant
+            } else {
+                faster_motion_spec(&theme)
+            };
+            let reveal_hover_t = animate(
+                ElementId::NamedChild(reveal_id.clone().into(), "hover-mix".into()),
+                if !disabled && (reveal_hovered || reveal_pressed || is_revealed) {
+                    1.0
                 } else {
-                    ColorRole::TextFillSecondary
+                    0.0
                 },
-                &theme,
+                reveal_spec,
+                window,
+                cx,
             );
-            let hover_fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
+            let reveal_press_t = animate(
+                ElementId::NamedChild(reveal_id.clone().into(), "press-mix".into()),
+                if !disabled && (reveal_pressed || is_revealed) {
+                    1.0
+                } else {
+                    0.0
+                },
+                reveal_spec,
+                window,
+                cx,
+            );
+            let (reveal_bg, reveal_fg) = if disabled {
+                (
+                    resolve_color_role(ColorRole::SubtleFillDisabled, &theme),
+                    resolve_color_role(ColorRole::TextFillDisabled, &theme),
+                )
+            } else {
+                let rest_bg = resolve_color_role(ColorRole::SubtleFillTransparent, &theme);
+                let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
+                let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
+                let rest_fg = resolve_color_role(ColorRole::TextFillSecondary, &theme);
+                let hover_fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
+                (
+                    lerp_hsla(
+                        lerp_hsla(rest_bg, hover_bg, reveal_hover_t),
+                        active_bg,
+                        reveal_press_t,
+                    ),
+                    lerp_hsla(rest_fg, hover_fg, reveal_hover_t),
+                )
+            };
             let focus_visible = !disabled && reveal_focused && window.last_input_was_keyboard();
             let focus_visual = FocusVisual::from_theme(&theme);
             let btn_size = inline_button_size(&theme);
             let controlled = self.revealed.is_some();
 
             let mut btn = div()
-                .id((self.id.clone(), "reveal"))
+                .id(reveal_id)
                 .test_support()
                 .relative()
                 .role(Role::Button)
@@ -425,16 +476,20 @@ impl RenderOnce for PasswordBox {
                 .flex_shrink_0()
                 .size(btn_size)
                 .rounded(radius)
-                .text_color(fg);
+                .bg(reveal_bg)
+                .text_color(reveal_fg)
+                .cursor(gpui::CursorStyle::Arrow);
 
-            if is_revealed && !disabled {
-                btn = btn.bg(active_bg).text_color(hover_fg);
-            }
             if let Some(a11y_id) = reveal_a11y_id {
                 btn = btn.accessibility_id(a11y_id);
             }
 
             if !disabled {
+                let ptr_down = reveal_pointer.clone();
+                let ptr_up = reveal_pointer.clone();
+                let ptr_up_out = reveal_pointer.clone();
+                let ptr_hover = reveal_pointer;
+
                 let peek_down = peek_state.clone();
                 let input_down = self.state.clone();
                 let cb_down = self.on_reveal_change.clone();
@@ -464,13 +519,11 @@ impl RenderOnce for PasswordBox {
                 let cb_a11y = self.on_reveal_change.clone();
 
                 btn = btn
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover_bg).text_color(hover_fg))
-                    .active(move |s| s.bg(active_bg))
                     // WinUI 3 PasswordRevealMode::Peek: press-and-hold pointer reveal.
                     .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                         window.prevent_default();
                         cx.stop_propagation();
+                        ptr_down.update(cx, |s, _| s.pressed = true);
                         input_down.update(cx, |s, cx| s.focus(window, cx));
                         peek_down.update(cx, |peek, _| {
                             peek.pointer_held = true;
@@ -487,6 +540,7 @@ impl RenderOnce for PasswordBox {
                     })
                     .on_mouse_up(MouseButton::Left, move |_, window, cx| {
                         cx.stop_propagation();
+                        ptr_up.update(cx, |s, _| s.pressed = false);
                         let still_held = peek_up.update(cx, |peek, _| {
                             peek.pointer_held = false;
                             peek.key_held
@@ -498,6 +552,7 @@ impl RenderOnce for PasswordBox {
                         }
                     })
                     .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                        ptr_up_out.update(cx, |s, _| s.pressed = false);
                         let still_held = peek_up_out.update(cx, |peek, _| {
                             peek.pointer_held = false;
                             peek.key_held
@@ -515,6 +570,14 @@ impl RenderOnce for PasswordBox {
                         }
                     })
                     .on_hover(move |hovered, window, cx| {
+                        let ptr_changed = ptr_hover.update(cx, |s, _| {
+                            let changed = s.hovered != *hovered || (!*hovered && s.pressed);
+                            s.hovered = *hovered;
+                            if !*hovered {
+                                s.pressed = false;
+                            }
+                            changed
+                        });
                         if !*hovered {
                             let (was_pointer_held, still_key_held) =
                                 peek_hover.update(cx, |peek, _| {
@@ -533,6 +596,9 @@ impl RenderOnce for PasswordBox {
                                     cx,
                                 );
                             }
+                        }
+                        if ptr_changed {
+                            window.refresh();
                         }
                     })
                     // Keyboard hold-to-peek when the reveal button has focus (Space / Enter).
@@ -609,7 +675,7 @@ impl RenderOnce for PasswordBox {
                 );
             }
 
-            btn.child(Icon::new(icon).size(px(14.0)))
+            btn.child(Icon::new(icon).size(px(14.0)).color(reveal_fg))
                 .a11y_disabled(disabled)
                 .into_any_element()
         });
@@ -625,7 +691,7 @@ impl RenderOnce for PasswordBox {
                 .px(pad_x)
                 .py(pad_y)
                 .rounded(radius)
-                .bg(rest_fill)
+                .bg(surface_fill)
                 .text_color(text_color),
             theme.layout.direction,
         )
@@ -654,7 +720,7 @@ impl RenderOnce for PasswordBox {
 
         if !disabled {
             let state_focus = self.state.clone();
-            frame = frame.hover(move |s| s.bg(hover_fill)).on_mouse_down(
+            frame = attach_hover_tracking(frame, shell_pointer, false).on_mouse_down(
                 MouseButton::Left,
                 move |_, window, cx| {
                     if !window.default_prevented() {

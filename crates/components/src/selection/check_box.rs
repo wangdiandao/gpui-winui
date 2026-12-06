@@ -224,8 +224,11 @@ impl RenderOnce for CheckBox {
                 resolve_color_role(ColorRole::ControlAltFillQuarternary, &theme),
                 press_t,
             );
-            let unchecked_border =
-                resolve_color_role(ColorRole::ControlStrongStrokeDefault, &theme);
+            let unchecked_border = lerp_hsla(
+                resolve_color_role(ColorRole::ControlStrongStrokeDefault, &theme),
+                resolve_color_role(ColorRole::ControlStrongStrokeDisabled, &theme),
+                press_t,
+            );
 
             let checked_bg = lerp_hsla(
                 lerp_hsla(
@@ -344,11 +347,7 @@ impl RenderOnce for CheckBox {
             .min_h(px(metrics.control_height))
             .px(px(2.0))
             .rounded(radius)
-            .cursor(if self.disabled {
-                gpui::CursorStyle::Arrow
-            } else {
-                gpui::CursorStyle::PointingHand
-            });
+            .cursor(gpui::CursorStyle::Arrow);
 
         if is_rtl {
             checkbox = checkbox.flex_row_reverse();

@@ -1,20 +1,23 @@
 use std::rc::Rc;
 
 use gpui::{
-    AccessibleAction, Anchor, AnyElement, App, Corners, ElementId, FocusHandle, Hsla,
-    InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Rgba, Role, SharedString,
+    AccessibleAction, Anchor, AnyElement, App, Corners, ElementId, Entity, FocusHandle, Hsla,
+    InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Role, SharedString,
     StatefulInteractiveElement, Styled, Toggled, Window, canvas, div, px,
 };
 use gpui_base::{LayoutDirection, TestSupportExt as _};
 use gpui_winui_foundation::{
     A11yDisabledExt as _, ColorRole, CornerRadiusRole, CornerShape, Density, Direction,
     EasingCurve, ElevationBorder, ElevationBorderRole, FocusVisual, MaterialSurface,
-    MotionDuration, MotionSpec, ThemeMode, WinUiTheme, animate_with_status, logical_anchor,
-    resolve_color_role,
+    MotionDuration, MotionSpec, ThemeMode, WinUiTheme, animate, animate_with_status,
+    logical_anchor, resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
-use crate::display::{Icon, TextBlock};
+use crate::{
+    chrome::{PointerState, faster_motion_spec, lerp_hsla},
+    display::{Icon, TextBlock},
+};
 
 /// Resolves the WinUI 3 `ControlCornerRadius` (`4 epx`) from [`CornerRadiusRole::Control`].
 pub(crate) fn input_corner_radius() -> Pixels {
@@ -93,38 +96,68 @@ pub(crate) fn resolve_popup_anchor(anchor: Anchor, theme: &WinUiTheme, cx: &App)
     }
 }
 
-/// Linearly interpolates two GPUI [`Hsla`] colors in sRGB/RGBA space to avoid hue-wheel artifacts.
-fn lerp_hsla_srgb(from: Hsla, to: Hsla, t: f32) -> Hsla {
-    let t = t.clamp(0.0, 1.0);
-    let a: Rgba = from.into();
-    let b: Rgba = to.into();
-    Rgba {
-        r: a.r + (b.r - a.r) * t,
-        g: a.g + (b.g - a.g) * t,
-        b: a.b + (b.b - a.b) * t,
-        a: a.a + (b.a - a.a) * t,
+/// Attaches hover tracking for an input shell without interfering with mouse-down focus handlers.
+pub(crate) fn attach_hover_tracking<E: StatefulInteractiveElement>(
+    element: E,
+    state: Entity<PointerState>,
+    disabled: bool,
+) -> E {
+    if disabled {
+        return element;
     }
-    .into()
+    element.on_hover(move |hovered, window, cx| {
+        let changed = state.update(cx, |s, _| {
+            let changed = s.hovered != *hovered;
+            s.hovered = *hovered;
+            changed
+        });
+        if changed {
+            window.refresh();
+        }
+    })
 }
 
-/// Resolves the WinUI 3 input surface fill colors (`rest`, `hover`) for `focused`/`disabled`.
-pub(crate) fn input_surface_fills(
+/// Animates WinUI 3 `83 ms` (`MotionDuration::Faster`) hover and focus fill transitions for
+/// text input shells (`TextBox`, `PasswordBox`, `NumberBox`, `AutoSuggestBox`).
+pub(crate) fn animated_input_surface_fill(
+    id: &ElementId,
     theme: &WinUiTheme,
+    hovered: bool,
     focused: bool,
     disabled: bool,
-) -> (Hsla, Hsla) {
-    if disabled {
-        let fill = resolve_color_role(ColorRole::ControlFillDisabled, theme);
-        (fill, fill)
-    } else if focused {
-        let fill = resolve_color_role(ColorRole::ControlFillInputActive, theme);
-        (fill, fill)
+    window: &mut Window,
+    cx: &mut App,
+) -> Hsla {
+    let spec = if disabled {
+        MotionSpec::Instant
     } else {
-        (
-            resolve_color_role(ColorRole::ControlFillDefault, theme),
-            resolve_color_role(ColorRole::ControlFillSecondary, theme),
-        )
+        faster_motion_spec(theme)
+    };
+    let hover_t = animate(
+        ElementId::NamedChild(id.clone().into(), "input-hover-mix".into()),
+        if !disabled && hovered && !focused {
+            1.0
+        } else {
+            0.0
+        },
+        spec,
+        window,
+        cx,
+    );
+    let focus_t = animate(
+        ElementId::NamedChild(id.clone().into(), "input-focus-mix".into()),
+        if !disabled && focused { 1.0 } else { 0.0 },
+        spec,
+        window,
+        cx,
+    );
+    if disabled {
+        return resolve_color_role(ColorRole::ControlFillDisabled, theme);
     }
+    let rest = resolve_color_role(ColorRole::ControlFillDefault, theme);
+    let hover = resolve_color_role(ColorRole::ControlFillSecondary, theme);
+    let active = resolve_color_role(ColorRole::ControlFillInputActive, theme);
+    lerp_hsla(lerp_hsla(rest, hover, hover_t), active, focus_t)
 }
 
 /// Resolves WinUI 3 `TextControlElevationBorder` (1 epx bottom line at rest, 2 epx Accent or
@@ -221,8 +254,8 @@ fn interpolate_text_control_border(
     }
     let lerp_px = |a: Pixels, b: Pixels| px(f32::from(a) + (f32::from(b) - f32::from(a)) * t);
     ElevationBorder {
-        top: lerp_hsla_srgb(rest.top, focused.top, t),
-        bottom: lerp_hsla_srgb(rest.bottom, focused.bottom, t),
+        top: lerp_hsla(rest.top, focused.top, t),
+        bottom: lerp_hsla(rest.bottom, focused.bottom, t),
         stroke_width: lerp_px(rest.stroke_width, focused.stroke_width),
         bottom_stroke_width: lerp_px(rest.bottom_stroke_width, focused.bottom_stroke_width),
         flattened: theme.mode() == ThemeMode::HighContrast,
@@ -283,7 +316,8 @@ pub(crate) fn wrap_field_chrome(
 }
 
 /// Renders a compact subtle WinUI 3 inline input action button (clear `×`, query search,
-/// or inline spin button) with hover/press states, theme corner radius, and keyboard `FocusVisual`.
+/// or inline spin button) with `83 ms` hover/press transitions, Arrow cursor, theme corner radius,
+/// and keyboard `FocusVisual`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn inline_icon_button(
     id: impl Into<ElementId>,
@@ -295,20 +329,53 @@ pub(crate) fn inline_icon_button(
     disabled: bool,
     theme: &WinUiTheme,
     focus_handle: Option<&FocusHandle>,
-    window: &Window,
+    window: &mut Window,
+    cx: &mut App,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
-    let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, theme);
-    let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, theme);
-    let fg = resolve_color_role(
-        if disabled {
-            ColorRole::TextFillDisabled
+    let id = id.into();
+    let pointer_state = PointerState::use_state(&id, window, cx);
+    let (hovered, pressed) = PointerState::snapshot(&pointer_state, disabled, cx);
+    let spec = if disabled {
+        MotionSpec::Instant
+    } else {
+        faster_motion_spec(theme)
+    };
+    let hover_t = animate(
+        ElementId::NamedChild(id.clone().into(), "hover-mix".into()),
+        if !disabled && (hovered || pressed) {
+            1.0
         } else {
-            ColorRole::TextFillSecondary
+            0.0
         },
-        theme,
+        spec,
+        window,
+        cx,
     );
-    let hover_fg = resolve_color_role(ColorRole::TextFillPrimary, theme);
+    let press_t = animate(
+        ElementId::NamedChild(id.clone().into(), "press-mix".into()),
+        if !disabled && pressed { 1.0 } else { 0.0 },
+        spec,
+        window,
+        cx,
+    );
+
+    let (bg, fg) = if disabled {
+        (
+            resolve_color_role(ColorRole::SubtleFillDisabled, theme),
+            resolve_color_role(ColorRole::TextFillDisabled, theme),
+        )
+    } else {
+        let rest_bg = resolve_color_role(ColorRole::SubtleFillTransparent, theme);
+        let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, theme);
+        let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, theme);
+        let rest_fg = resolve_color_role(ColorRole::TextFillSecondary, theme);
+        let hover_fg = resolve_color_role(ColorRole::TextFillPrimary, theme);
+        (
+            lerp_hsla(lerp_hsla(rest_bg, hover_bg, hover_t), active_bg, press_t),
+            lerp_hsla(rest_fg, hover_fg, hover_t),
+        )
+    };
     let focus_visible = !disabled
         && focus_handle.is_some_and(|h| h.is_focused(window) && window.last_input_was_keyboard());
     let focus_visual = FocusVisual::from_theme(theme);
@@ -327,7 +394,9 @@ pub(crate) fn inline_icon_button(
         .flex_shrink_0()
         .size(btn_size)
         .rounded(radius)
-        .text_color(fg);
+        .bg(bg)
+        .text_color(fg)
+        .cursor(gpui::CursorStyle::Arrow);
 
     if let Some(a11y_id) = accessibility_id {
         btn = btn.accessibility_id(a11y_id);
@@ -346,14 +415,56 @@ pub(crate) fn inline_icon_button(
     if !disabled {
         let on_click = Rc::new(on_click);
         let a11y_click = on_click.clone();
+        let hover_state = pointer_state.clone();
+        let down_state = pointer_state.clone();
+        let up_state = pointer_state.clone();
+        let up_out_state = pointer_state;
         btn = btn
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover_bg).text_color(hover_fg))
-            .active(move |s| s.bg(active_bg))
-            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+            .on_hover(move |hovered, window, cx| {
+                let changed = hover_state.update(cx, |s, _| {
+                    let changed = s.hovered != *hovered || (!*hovered && s.pressed);
+                    s.hovered = *hovered;
+                    if !*hovered {
+                        s.pressed = false;
+                    }
+                    changed
+                });
+                if changed {
+                    window.refresh();
+                }
+            })
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 // Keep text input focused when pressing inline buttons like Clear / Search / Spin.
                 window.prevent_default();
                 cx.stop_propagation();
+                let changed = down_state.update(cx, |s, _| {
+                    let changed = !s.pressed;
+                    s.pressed = true;
+                    changed
+                });
+                if changed {
+                    window.refresh();
+                }
+            })
+            .on_mouse_up(MouseButton::Left, move |_, window, cx| {
+                let changed = up_state.update(cx, |s, _| {
+                    let changed = s.pressed;
+                    s.pressed = false;
+                    changed
+                });
+                if changed {
+                    window.refresh();
+                }
+            })
+            .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                let changed = up_out_state.update(cx, |s, _| {
+                    let changed = s.pressed;
+                    s.pressed = false;
+                    changed
+                });
+                if changed {
+                    window.refresh();
+                }
             })
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
@@ -378,7 +489,7 @@ pub(crate) fn inline_icon_button(
         );
     }
 
-    btn.child(Icon::new(icon).size(icon_size))
+    btn.child(Icon::new(icon).size(icon_size).color(fg))
         .a11y_disabled(disabled)
 }
 

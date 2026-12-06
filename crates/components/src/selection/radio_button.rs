@@ -232,10 +232,12 @@ impl RenderOnce for RadioButton {
             } else {
                 checked_bg
             };
+            let unchecked_dot = resolve_color_role(ColorRole::TextFillSecondary, &theme);
+            let checked_dot = resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme);
             (
                 lerp_hsla(unchecked_bg, checked_bg, checked_t),
                 lerp_hsla(unchecked_border, checked_border, checked_t),
-                resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme),
+                lerp_hsla(unchecked_dot, checked_dot, checked_t),
             )
         };
 
@@ -291,11 +293,7 @@ impl RenderOnce for RadioButton {
             .min_h(px(metrics.control_height))
             .px(px(2.0))
             .rounded(control_radius())
-            .cursor(if self.disabled {
-                gpui::CursorStyle::Arrow
-            } else {
-                gpui::CursorStyle::PointingHand
-            });
+            .cursor(gpui::CursorStyle::Arrow);
 
         if is_rtl {
             radio = radio.flex_row_reverse();

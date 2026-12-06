@@ -15,11 +15,12 @@ use gpui_winui_icons::IconName;
 
 use crate::{
     chrome::{
-        PointerState, animated_control_colors, attach_pointer_tracking, control_corners,
-        control_radius, interaction_state, is_keyboard_focus_visible, paint_control_chrome,
-        record_interaction, resolve_focus_handle,
+        PointerState, animated_control_colors, apply_button_padding, attach_pointer_tracking,
+        control_corners, control_radius, interaction_state, is_keyboard_focus_visible,
+        paint_control_chrome, record_interaction, resolve_focus_handle,
     },
     display::Icon,
+    feedback::ProgressRing,
     popup_scope::{current_flyout_dismiss, current_flyout_trigger},
 };
 
@@ -299,21 +300,19 @@ impl RenderOnce for Button {
             inner = inner.opacity(0.0);
         }
 
-        let mut button = gpui_base::Button::new(self.id)
-            .disabled(effective_disabled)
-            .track_focus(&focus_handle)
-            .relative()
-            .min_h(px(metrics.control_height))
-            .px(px(metrics.padding_horizontal))
-            .py(px(metrics.padding_vertical))
-            .rounded(control_radius())
-            .bg(colors.background)
-            .text_color(colors.foreground)
-            .cursor(if effective_disabled {
-                gpui::CursorStyle::Arrow
-            } else {
-                gpui::CursorStyle::PointingHand
-            });
+        let loading_ring_id = ElementId::NamedChild(self.id.clone().into(), "loading-ring".into());
+        let mut button = apply_button_padding(
+            gpui_base::Button::new(self.id)
+                .disabled(effective_disabled)
+                .track_focus(&focus_handle)
+                .relative()
+                .min_h(px(metrics.control_height)),
+            metrics,
+        )
+        .rounded(control_radius())
+        .bg(colors.background)
+        .text_color(colors.foreground)
+        .cursor(gpui::CursorStyle::Arrow);
 
         let flyout_trigger = (!effective_disabled).then(current_flyout_trigger).flatten();
         let flyout_dismiss = (!effective_disabled && flyout_trigger.is_none())
@@ -403,7 +402,6 @@ impl RenderOnce for Button {
 
         button = button.child(inner);
         if self.loading {
-            let dot_color = colors.foreground;
             button = button.child(
                 div()
                     .absolute()
@@ -411,19 +409,10 @@ impl RenderOnce for Button {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .gap(px(4.0))
-                    .child(div().size(px(4.0)).rounded_full().bg(dot_color))
                     .child(
-                        div()
-                            .size(px(4.0))
-                            .rounded_full()
-                            .bg(dot_color.opacity(0.65)),
-                    )
-                    .child(
-                        div()
-                            .size(px(4.0))
-                            .rounded_full()
-                            .bg(dot_color.opacity(0.35)),
+                        ProgressRing::new(loading_ring_id)
+                            .size(px(16.0))
+                            .stroke_width(px(1.5)),
                     ),
             );
         }
