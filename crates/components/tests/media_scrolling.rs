@@ -20,8 +20,8 @@ use gpui_winui_components::{
         compute_parallax_offset,
     },
     surfaces::{
-        AnnotatedScrollBar, AnnotatedScrollBarLabel, ScrollSnapPoint, ScrollView,
-        ScrollingContentOrientation, ScrollingScrollBarVisibility, ZoomMode,
+        AnnotatedScrollBar, AnnotatedScrollBarLabel, ScrollBar, ScrollSnapPoint, ScrollView,
+        ScrollbarMode, ScrollingContentOrientation, ScrollingScrollBarVisibility, ZoomMode,
         active_annotated_label, clamp_zoom_factor, snap_scroll_offset,
     },
 };
@@ -117,6 +117,38 @@ fn scroll_view_zoom_clamping_and_snap_points_math() {
     assert_eq!(snap_scroll_offset(110.0, &snaps), 120.0);
     assert_eq!(snap_scroll_offset(250.0, &snaps), 240.0);
     assert_eq!(snap_scroll_offset(590.0, &snaps), 600.0);
+}
+
+#[test]
+fn scroll_bar_resting_opacity_hides_completely_when_idle() {
+    assert_eq!(
+        ScrollBar::resting_opacity(ScrollbarMode::Scrolling, false, false, false),
+        0.0
+    );
+    assert_eq!(
+        ScrollBar::resting_opacity(ScrollbarMode::Scrolling, false, false, true),
+        1.0
+    );
+    assert_eq!(
+        ScrollBar::resting_opacity(ScrollbarMode::Scrolling, true, false, false),
+        1.0
+    );
+    assert_eq!(
+        ScrollBar::resting_opacity(ScrollbarMode::Scrolling, false, true, false),
+        1.0
+    );
+    assert_eq!(
+        ScrollBar::resting_opacity(ScrollbarMode::Hover, false, false, true),
+        0.0
+    );
+    assert_eq!(
+        ScrollBar::resting_opacity(ScrollbarMode::Hover, true, false, false),
+        1.0
+    );
+    assert_eq!(
+        ScrollBar::resting_opacity(ScrollbarMode::Always, false, false, false),
+        1.0
+    );
 }
 
 #[test]
