@@ -1,11 +1,13 @@
 use gpui::{
-    AbsoluteLength, AppContext as _, Context, Corners, Fill, Hsla, IntoElement, ParentElement as _,
-    Render, Styled, TestAppContext, Window, WindowOptions, canvas, div, linear_gradient, px,
+    AbsoluteLength, AppContext as _, Bounds, Context, Corners, Fill, Hsla, IntoElement,
+    ParentElement as _, Render, Styled, TestAppContext, Window, WindowOptions, canvas, div,
+    linear_gradient, point, px, size,
 };
 use gpui_winui_foundation::{
     Argb, Backdrop, ColorRole, CornerRadiusRole, ElevationBorder, ElevationBorderRole,
-    MaterialBackdrop, MaterialContext, MaterialSurface, ThemeMode, WinUiRoot, WinUiTheme,
-    argb_to_hsla, hsla_to_argb, test::TestWindowExt as _,
+    ElevationLevel, FocusVisual, MaterialBackdrop, MaterialContext, MaterialSurface, ThemeMode,
+    WinUiRoot, WinUiTheme, argb_to_hsla, elevation_shadows, hsla_to_argb, project_base_theme,
+    system_transparency_enabled, test::TestWindowExt as _,
 };
 use gpui_winui_theme::AcrylicKind;
 
@@ -528,8 +530,103 @@ fn headless_materials_and_elevation_borders_render_cleanly_in_all_modes(cx: &mut
     }
 }
 
+#[test]
+fn focus_visual_two_layer_rings_do_not_occlude_inner_contrast_ring() {
+    let visual = FocusVisual::from_theme(&WinUiTheme::light());
+    let bounds = Bounds {
+        origin: point(px(10.0), px(20.0)),
+        size: size(px(100.0), px(32.0)),
+    };
+    let corners = Corners::all(px(4.0));
+    let layers = visual.layer_geometry(bounds, corners);
+
+    // Inner 1 epx ring expands by 1 epx ([-1..0] adjacent to control, corners + 1 epx).
+    assert_eq!(layers.inner_bounds.origin, point(px(9.0), px(19.0)));
+    assert_eq!(layers.inner_bounds.size, size(px(102.0), px(34.0)));
+    assert_eq!(layers.inner_corners, Corners::all(px(5.0)));
+
+    // Outer 2 epx ring expands by 3 epx ([-3..-1] outside inner ring, corners + 3 epx).
+    assert_eq!(layers.outer_bounds.origin, point(px(7.0), px(17.0)));
+    assert_eq!(layers.outer_bounds.size, size(px(106.0), px(38.0)));
+    assert_eq!(layers.outer_corners, Corners::all(px(7.0)));
+}
+
+#[test]
+fn window_level_acrylic_uses_native_dwm_when_active_and_falls_back_otherwise() {
+    let dark = WinUiTheme::dark().backdrop(MaterialBackdrop::Acrylic);
+    let hc = WinUiTheme::high_contrast().backdrop(MaterialBackdrop::Acrylic);
+
+    let active_native = Backdrop::resolve_window_with_context(
+        MaterialBackdrop::Acrylic,
+        &dark,
+        MaterialContext::active_native(),
+    );
+    assert!(active_native.uses_native_dwm);
+    assert_eq!(active_native.fill.a, 0.0);
+    assert_eq!(active_native.border, None);
+
+    for fallback_ctx in [
+        MaterialContext::inactive(),
+        MaterialContext::fallback_only(),
+        MaterialContext {
+            active_window: true,
+            transparency_enabled: false,
+            native_backdrop_supported: true,
+        },
+    ] {
+        let fallback =
+            Backdrop::resolve_window_with_context(MaterialBackdrop::Acrylic, &dark, fallback_ctx);
+        assert!(!fallback.uses_native_dwm);
+        assert_eq!(
+            hsla_to_argb(fallback.fill),
+            dark.color(ColorRole::AcrylicBackgroundFillDefaultFallback)
+        );
+        assert_eq!(fallback.border, None);
+    }
+
+    let hc_window = Backdrop::resolve_window_with_context(
+        MaterialBackdrop::Acrylic,
+        &hc,
+        MaterialContext::active_native(),
+    );
+    assert!(!hc_window.uses_native_dwm);
+    assert_eq!(
+        hsla_to_argb(hc_window.fill),
+        hc.color(ColorRole::AcrylicBackgroundFillDefaultFallback)
+    );
+    assert!(hc_window.border.is_some());
+}
+
 #[gpui::test]
-fn sub_element_acrylic_surfaces_use_opaque_fallback_without_bleed_through(cx: &mut TestAppContext) {
+fn base_projection_uses_calibrated_elevation_level_shadows(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        WinUiRoot::init(WinUiTheme::light(), cx);
+        for theme in [
+            WinUiTheme::light(),
+            WinUiTheme::dark(),
+            WinUiTheme::high_contrast(),
+        ] {
+            let projected = project_base_theme(&theme, cx);
+            assert_eq!(
+                projected.tokens.shadow.sm,
+                elevation_shadows(ElevationLevel::Tooltip, theme.mode())
+            );
+            assert_eq!(
+                projected.tokens.shadow.md,
+                elevation_shadows(ElevationLevel::Flyout, theme.mode())
+            );
+            assert_eq!(
+                projected.tokens.shadow.lg,
+                elevation_shadows(ElevationLevel::Dialog, theme.mode())
+            );
+        }
+    });
+}
+
+#[gpui::test]
+fn sub_element_acrylic_surfaces_honor_transparency_and_high_contrast_fallback(
+    cx: &mut TestAppContext,
+) {
     cx.update(|cx| WinUiRoot::init(WinUiTheme::light(), cx));
 
     struct EmptyView;
@@ -546,47 +643,51 @@ fn sub_element_acrylic_surfaces_use_opaque_fallback_without_bleed_through(cx: &m
         .expect("open window");
 
     cx.update_window(handle.into(), |_, window, _| {
+        let expect_translucent = window.is_window_active() && system_transparency_enabled();
+
         for theme in [WinUiTheme::light(), WinUiTheme::dark()] {
             let mut desktop = MaterialSurface::desktop_acrylic(div(), &theme, window);
             let desktop_bg = solid_fill(desktop.style().background.as_ref())
-                .expect("desktop acrylic fill must be solid fallback");
-            assert!(
-                desktop_bg.a >= 0.99,
-                "MaterialSurface::desktop_acrylic must be opaque on sub-elements (got alpha={})",
-                desktop_bg.a
-            );
-            assert_eq!(
-                hsla_to_argb(desktop_bg),
+                .expect("desktop acrylic fill must resolve");
+            let expected_desktop = if expect_translucent {
+                theme.color(ColorRole::AcrylicBackgroundFillDefault)
+            } else {
                 theme.color(ColorRole::AcrylicBackgroundFillDefaultFallback)
-            );
+            };
+            assert_eq!(hsla_to_argb(desktop_bg), expected_desktop);
 
             let mut in_app = MaterialSurface::in_app_acrylic(div(), &theme, window);
             let in_app_bg = solid_fill(in_app.style().background.as_ref())
-                .expect("in-app acrylic fill must be solid fallback");
-            assert!(
-                in_app_bg.a >= 0.99,
-                "MaterialSurface::in_app_acrylic must be opaque on sub-elements (got alpha={})",
-                in_app_bg.a
-            );
-            assert_eq!(
-                hsla_to_argb(in_app_bg),
+                .expect("in-app acrylic fill must resolve");
+            let expected_in_app = if expect_translucent {
+                theme.color(ColorRole::AcrylicInAppFillDefault)
+            } else {
                 theme.color(ColorRole::AcrylicInAppFillDefaultFallback)
-            );
+            };
+            assert_eq!(hsla_to_argb(in_app_bg), expected_in_app);
 
             let mut base =
                 MaterialSurface::acrylic_base(div(), AcrylicKind::Desktop, &theme, window);
             let base_bg = solid_fill(base.style().background.as_ref())
-                .expect("base acrylic fill must be solid fallback");
-            assert!(
-                base_bg.a >= 0.99,
-                "MaterialSurface::acrylic_base must be opaque on sub-elements (got alpha={})",
-                base_bg.a
-            );
-            assert_eq!(
-                hsla_to_argb(base_bg),
+                .expect("base acrylic fill must resolve");
+            let expected_base = if expect_translucent {
+                theme.color(ColorRole::AcrylicBackgroundFillBase)
+            } else {
                 theme.color(ColorRole::AcrylicBackgroundFillBaseFallback)
-            );
+            };
+            assert_eq!(hsla_to_argb(base_bg), expected_base);
         }
+
+        // High Contrast always falls back to opaque solid tokens.
+        let hc = WinUiTheme::high_contrast();
+        let mut hc_flyout = MaterialSurface::desktop_acrylic(div(), &hc, window);
+        let hc_bg = solid_fill(hc_flyout.style().background.as_ref())
+            .expect("HC acrylic fill must resolve");
+        assert!(hsla_to_argb(hc_bg).is_opaque());
+        assert_eq!(
+            hsla_to_argb(hc_bg),
+            hc.color(ColorRole::AcrylicBackgroundFillDefaultFallback)
+        );
     })
-    .expect("verify opaque sub-element acrylic");
+    .expect("verify sub-element acrylic behavior");
 }

@@ -10,7 +10,9 @@ use windows::{
         Foundation::HWND,
         Graphics::{
             Dwm::{
-                DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
+                DWM_WINDOW_CORNER_PREFERENCE, DWMWA_SYSTEMBACKDROP_TYPE,
+                DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+                DwmSetWindowAttribute,
             },
             Gdi::{
                 COLOR_BTNFACE, COLOR_BTNTEXT, COLOR_GRAYTEXT, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT,
@@ -54,6 +56,27 @@ pub(crate) fn set_immersive_dark_mode(window: &Window, dark: bool) -> bool {
             DWMWA_USE_IMMERSIVE_DARK_MODE,
             (&raw const enabled).cast(),
             size_of::<BOOL>() as u32,
+        )
+        .is_ok()
+    }
+}
+
+/// Requests Windows 11 rounded window corners (`DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND`)
+/// on the window's native `HWND`.
+///
+/// Silently ignored on Windows 10 where `DWMWA_WINDOW_CORNER_PREFERENCE` is unsupported.
+pub(crate) fn set_rounded_window_corners(window: &Window) -> bool {
+    let Some(hwnd) = window_hwnd(window) else {
+        return false;
+    };
+    let preference: DWM_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND;
+    // SAFETY: `hwnd` is a live window handle and `preference` outlives the DWM call.
+    unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            (&raw const preference).cast(),
+            size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
         )
         .is_ok()
     }

@@ -30,6 +30,21 @@ const MAX_STAGGER_ITEMS: usize = 10;
 
 const DEFAULT_GRAVITY_ARC_MAX_DIP: f32 = 24.0;
 const DEFAULT_CONNECTED_PREPARE_TTL: Duration = Duration::from_secs(5);
+/// Layout-preserving vertical depth lift factor (`epx` per `1.0` unit of scale delta).
+///
+/// GPUI `Div` does not expose a GPU `transform: scale()` matrix on arbitrary subtrees; mutating
+/// width/height or padding during transitions would cause text reflow on every frame. Translating
+/// by `(1.0 - scale) * DEPTH_SCALE_LIFT_PX` via `relative().top(...)` conveys WinUI 3 `DrillIn` /
+/// `Popup` / `AddDelete` entrance depth smoothly with zero layout reflow.
+const DEPTH_SCALE_LIFT_PX: f32 = 160.0;
+
+fn scale_depth_offset(scale: f32) -> Pixels {
+    if !scale.is_finite() || (scale - 1.0).abs() <= f32::EPSILON {
+        px(0.0)
+    } else {
+        px((1.0 - scale) * DEPTH_SCALE_LIFT_PX)
+    }
+}
 
 fn lerp_f32(from: f32, to: f32, t: f32) -> f32 {
     from + (to - from) * t
@@ -452,10 +467,11 @@ impl RenderOnce for PageTransitionContainer {
             window,
             cx,
         );
+        let depth_y = scale_depth_offset(frame.scale);
         let mut container = div()
             .relative()
             .left(frame.offset.x)
-            .top(frame.offset.y)
+            .top(frame.offset.y + depth_y)
             .opacity(frame.opacity);
         if self.full_width {
             container = container.w_full();
@@ -534,10 +550,11 @@ impl ThemeTransitionFrame {
 }
 
 fn apply_theme_frame_element(frame: ThemeTransitionFrame, child: AnyElement) -> AnyElement {
+    let depth_y = scale_depth_offset(frame.scale);
     div()
         .relative()
         .left(frame.offset.x)
-        .top(frame.offset.y)
+        .top(frame.offset.y + depth_y)
         .opacity(frame.opacity)
         .child(child)
         .into_any_element()

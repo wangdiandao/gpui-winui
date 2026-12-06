@@ -77,9 +77,19 @@ impl WinUiRoot {
         }
 
         cx.open_window(options, move |window, cx| {
+            #[cfg(target_os = "windows")]
+            windows_platform::set_rounded_window_corners(window);
             apply_window_backdrop(&active_theme, window);
             let view = AnyView::from(build(window, cx));
-            cx.new(|cx| Root::new(view, window, cx))
+            cx.new(|cx| {
+                cx.observe_window_activation(window, |_, window, cx| {
+                    let theme = window_theme_handle(window, cx).clone();
+                    apply_window_backdrop(&theme, window);
+                    window.refresh();
+                })
+                .detach();
+                Root::new(view, window, cx)
+            })
         })
     }
 
@@ -156,7 +166,9 @@ pub(crate) fn preferred_window_background(
             backdrop: MaterialBackdrop::MicaAlt,
             ..
         } => WindowBackgroundAppearance::MicaAltBackdrop,
-        MaterialFallback::AcrylicSurface { .. } => WindowBackgroundAppearance::Blurred,
+        MaterialFallback::AcrylicSurface { .. } if context.native_backdrop_supported => {
+            WindowBackgroundAppearance::Blurred
+        }
         _ => WindowBackgroundAppearance::Opaque,
     }
 }
