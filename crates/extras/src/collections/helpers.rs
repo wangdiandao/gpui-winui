@@ -22,7 +22,124 @@ pub(crate) fn overlay_radius() -> Pixels {
     px(CornerRadiusRole::Overlay.radius().unwrap_or(8.0))
 }
 
-/// Renders a decorative WinUI 3 `18 × 18 epx` tri-state checkbox indicator supporting
+/// Renders WinUI 3's signature `3 × height` epx vertical Accent selection indicator pill
+/// (`ListViewItemSelectionIndicatorCornerRadius = 1.5`, `AccentFillDefault` / `AccentFillDisabled`).
+pub(crate) fn selection_indicator_pill(
+    selected: bool,
+    disabled: bool,
+    height: Pixels,
+    theme: &WinUiTheme,
+) -> AnyElement {
+    let color = if !selected {
+        transparent_black()
+    } else if disabled {
+        resolve_color_role(ColorRole::AccentFillDisabled, theme)
+    } else {
+        resolve_color_role(ColorRole::AccentFillDefault, theme)
+    };
+    div()
+        .w(px(3.0))
+        .h(height)
+        .rounded(px(1.5))
+        .flex_shrink_0()
+        .bg(color)
+        .into_any_element()
+}
+
+/// Renders an absolutely positioned `3 × height` epx WinUI 3 selection indicator pill anchored
+/// at the logical start edge of a relative-positioned row (`ListViewItem` / `TreeViewItem`).
+pub(crate) fn selection_indicator_overlay(
+    selected: bool,
+    disabled: bool,
+    height: Pixels,
+    direction: Direction,
+    theme: &WinUiTheme,
+) -> Option<AnyElement> {
+    if !selected {
+        return None;
+    }
+    let mut slot = div()
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .flex()
+        .items_center()
+        .child(selection_indicator_pill(true, disabled, height, theme));
+    slot = match direction {
+        Direction::Ltr => slot.left(px(0.0)),
+        Direction::Rtl => slot.right(px(0.0)),
+    };
+    Some(slot.into_any_element())
+}
+
+/// Renders a crisp WinUI 3 `20 × 20 epx` multi-select checkbox matching `ListViewItem` /
+/// `TreeViewItem` selection check visuals (`ListViewItemCheckBoxCornerRadius = 3`).
+pub(crate) fn list_selection_checkbox(
+    checked: bool,
+    hovered: bool,
+    pressed: bool,
+    disabled: bool,
+    theme: &WinUiTheme,
+) -> AnyElement {
+    let (bg, border, fg) = if checked {
+        if disabled {
+            (
+                resolve_color_role(ColorRole::AccentFillDisabled, theme),
+                resolve_color_role(ColorRole::AccentFillDisabled, theme),
+                resolve_color_role(ColorRole::TextOnAccentFillDisabled, theme),
+            )
+        } else if pressed {
+            (
+                resolve_color_role(ColorRole::AccentFillTertiary, theme),
+                resolve_color_role(ColorRole::AccentFillTertiary, theme),
+                resolve_color_role(ColorRole::TextOnAccentFillSecondary, theme),
+            )
+        } else if hovered {
+            (
+                resolve_color_role(ColorRole::AccentFillSecondary, theme),
+                resolve_color_role(ColorRole::AccentFillSecondary, theme),
+                resolve_color_role(ColorRole::TextOnAccentFillPrimary, theme),
+            )
+        } else {
+            (
+                resolve_color_role(ColorRole::AccentFillDefault, theme),
+                resolve_color_role(ColorRole::AccentFillDefault, theme),
+                resolve_color_role(ColorRole::TextOnAccentFillPrimary, theme),
+            )
+        }
+    } else if disabled {
+        (
+            resolve_color_role(ColorRole::ControlAltFillDisabled, theme),
+            resolve_color_role(ColorRole::ControlStrongStrokeDisabled, theme),
+            transparent_black(),
+        )
+    } else {
+        (
+            resolve_color_role(ColorRole::ControlAltFillSecondary, theme),
+            resolve_color_role(ColorRole::ControlStrongStrokeDefault, theme),
+            transparent_black(),
+        )
+    };
+
+    let mut box_el = div()
+        .size(px(20.0))
+        .flex_shrink_0()
+        .rounded(px(3.0))
+        .border_1()
+        .border_color(border)
+        .bg(bg)
+        .flex()
+        .items_center()
+        .justify_center();
+
+    if checked {
+        box_el = box_el.child(Icon::new(IconName::Checkmark).size(px(12.0)).color(fg));
+    }
+
+    box_el.into_any_element()
+}
+
+/// Renders a decorative WinUI 3 `20 × 20 epx` tri-state checkbox indicator supporting
 /// [`CheckboxState::Unchecked`], [`CheckboxState::Checked`], and [`CheckboxState::Indeterminate`].
 pub(crate) fn tri_state_checkbox_indicator(
     state: CheckboxState,
@@ -47,7 +164,7 @@ pub(crate) fn tri_state_checkbox_indicator(
     } else if disabled {
         (
             resolve_color_role(ColorRole::ControlAltFillDisabled, theme),
-            resolve_color_role(ColorRole::ControlStrokeDefault, theme),
+            resolve_color_role(ColorRole::ControlStrongStrokeDisabled, theme),
             transparent_black(),
         )
     } else {
@@ -59,9 +176,9 @@ pub(crate) fn tri_state_checkbox_indicator(
     };
 
     let mut box_el = div()
-        .size(px(18.0))
+        .size(px(20.0))
         .flex_shrink_0()
-        .rounded(control_radius())
+        .rounded(px(3.0))
         .border_1()
         .border_color(border)
         .bg(bg)

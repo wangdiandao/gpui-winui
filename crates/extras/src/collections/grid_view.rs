@@ -208,6 +208,25 @@ fn render_grid_tile(
         .accessibility_label
         .unwrap_or_else(|| item.title.clone());
 
+    let accent_border = if disabled {
+        resolve_color_role(ColorRole::AccentFillDisabled, &ctx.theme)
+    } else if pressed {
+        resolve_color_role(ColorRole::AccentFillTertiary, &ctx.theme)
+    } else if hovered {
+        resolve_color_role(ColorRole::AccentFillSecondary, &ctx.theme)
+    } else {
+        accent
+    };
+    let check_fg = if disabled {
+        resolve_color_role(ColorRole::TextOnAccentFillDisabled, &ctx.theme)
+    } else if pressed {
+        resolve_color_role(ColorRole::TextOnAccentFillSecondary, &ctx.theme)
+    } else {
+        on_accent
+    };
+    let base_pad = if ctx.is_compact { 10.0 } else { 12.0 };
+    let pad = if selected { base_pad - 1.0 } else { base_pad };
+
     // Selectable tiles mirror `ListBox`: expose `aria_selected` so Windows UIA publishes
     // `SelectionItemPattern` (`IsSelected` / `Select`, routed to the explicit AccessKit `Click`
     // listener below) and reports `selected` on active tiles. `ListSelectionMode::None` keeps
@@ -227,11 +246,12 @@ fn render_grid_tile(
     .relative()
     .w(ctx.tile_width)
     .min_h(ctx.tile_min_height)
-    .p(px(if ctx.is_compact { 10.0 } else { 12.0 }))
+    .flex_shrink_0()
+    .p(px(pad))
     .rounded(radius)
     .bg(tile_bg)
     .border(if selected { px(2.0) } else { px(1.0) })
-    .border_color(if selected { accent } else { card_border })
+    .border_color(if selected { accent_border } else { card_border })
     .flex()
     .flex_col()
     .justify_between()
@@ -335,16 +355,47 @@ fn render_grid_tile(
         header = header.child(
             div()
                 .size(px(20.0))
-                .rounded(radius)
-                .bg(accent)
+                .flex_shrink_0()
+                .rounded(px(3.0))
+                .bg(accent_border)
                 .flex()
                 .items_center()
                 .justify_center()
                 .child(
                     Icon::new(IconName::Checkmark)
                         .size(px(12.0))
-                        .color(on_accent),
+                        .color(check_fg),
                 ),
+        );
+    } else if ctx.selection_mode == ListSelectionMode::Multiple {
+        let cb_bg = resolve_color_role(
+            if disabled {
+                ColorRole::ControlOnImageFillDisabled
+            } else if pressed {
+                ColorRole::ControlOnImageFillTertiary
+            } else if hovered {
+                ColorRole::ControlOnImageFillSecondary
+            } else {
+                ColorRole::ControlOnImageFillDefault
+            },
+            &ctx.theme,
+        );
+        let cb_border = resolve_color_role(
+            if disabled || pressed {
+                ColorRole::ControlStrongStrokeDisabled
+            } else {
+                ColorRole::ControlStrongStrokeDefault
+            },
+            &ctx.theme,
+        );
+        header = header.child(
+            div()
+                .size(px(20.0))
+                .flex_shrink_0()
+                .rounded(px(3.0))
+                .border_1()
+                .border_color(cb_border)
+                .bg(cb_bg),
         );
     }
     tile = tile.child(header);
@@ -395,7 +446,10 @@ fn render_grid_row(
     }
     drop(items_guard);
 
-    row_for_direction(div().w_full().gap(ctx.gap), ctx.theme.layout.direction)
+    row_for_direction(
+        div().w_full().flex_shrink_0().gap(ctx.gap),
+        ctx.theme.layout.direction,
+    )
         .children(tiles)
         .into_any_element()
 }

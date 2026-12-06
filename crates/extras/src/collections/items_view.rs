@@ -8,7 +8,7 @@ use gpui::{
     AccessibleAction, AnyElement, App, Axis, Context, ElementId, FocusHandle, InteractiveElement,
     IntoElement, KeyDownEvent, ListSizingBehavior, ParentElement, Pixels, Render, RenderOnce, Role,
     SharedString, Size, StatefulInteractiveElement, Styled, Window, canvas, div,
-    prelude::FluentBuilder as _, px, size,
+    prelude::FluentBuilder as _, px, size, transparent_black,
 };
 use gpui_base::{
     Scrollbar, TestSupportExt as _, VirtualListScrollHandle, h_virtual_list, v_virtual_list,
@@ -22,14 +22,17 @@ use gpui_winui_icons::IconName;
 
 use crate::{
     collections::{
-        helpers::{control_radius, move_grid_roving_focus},
+        helpers::{
+            control_radius, list_selection_checkbox, move_grid_roving_focus,
+            selection_indicator_overlay,
+        },
         items_repeater::{ItemsRepeaterLayout, StackLayout},
         list_view::{ListSelectionMode, compute_next_selection},
     },
     support::{
-        PointerState, accent_selection_pill, animated_hsla, apply_a11y, attach_pointer_tracking,
-        focus_visual_overlay, is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier,
-        row_for_direction, selection_checkbox_indicator, subtle_selected_border,
+        PointerState, animated_hsla, apply_a11y, attach_pointer_tracking, focus_visual_overlay,
+        is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier, row_for_direction,
+        subtle_selected_border,
     },
 };
 
@@ -232,13 +235,31 @@ fn render_items_view_item(
     let (hovered, pressed) = PointerState::snapshot(&item_pointer, disabled, cx);
     let (rest_bg, hover_bg, active_bg, disabled_bg) = if is_tile_layout {
         (card_bg, control_hover, control_active, control_disabled)
+    } else if selected {
+        (subtle_hover, subtle_active, subtle_hover, subtle_hover)
     } else {
-        let rest = if selected {
-            subtle_hover
-        } else {
-            resolve_color_role(ColorRole::SubtleFillTransparent, &ctx.theme)
-        };
-        (rest, subtle_hover, subtle_active, subtle_disabled)
+        (
+            resolve_color_role(ColorRole::SubtleFillTransparent, &ctx.theme),
+            subtle_hover,
+            subtle_active,
+            subtle_disabled,
+        )
+    };
+    let accent_border = if disabled {
+        resolve_color_role(ColorRole::AccentFillDisabled, &ctx.theme)
+    } else if pressed {
+        resolve_color_role(ColorRole::AccentFillTertiary, &ctx.theme)
+    } else if hovered {
+        resolve_color_role(ColorRole::AccentFillSecondary, &ctx.theme)
+    } else {
+        accent
+    };
+    let check_fg = if disabled {
+        resolve_color_role(ColorRole::TextOnAccentFillDisabled, &ctx.theme)
+    } else if pressed {
+        resolve_color_role(ColorRole::TextOnAccentFillSecondary, &ctx.theme)
+    } else {
+        on_accent
     };
     let item_bg = animated_hsla(
         &el_id,
@@ -279,10 +300,10 @@ fn render_items_view_item(
 
     if is_tile_layout {
         container = container
-            .p(px(10.0))
+            .p(px(if selected { 9.0 } else { 10.0 }))
             .bg(item_bg)
             .border(if selected { px(2.0) } else { px(1.0) })
-            .border_color(if selected { accent } else { card_border })
+            .border_color(if selected { accent_border } else { card_border })
             .flex()
             .flex_col()
             .justify_between()
@@ -303,22 +324,21 @@ fn render_items_view_item(
         container = row_for_direction(
             container
                 .min_h(ctx.row_height)
-                .px(px(8.0))
+                .flex_shrink_0()
+                .px(px(12.0))
                 .py(px(6.0))
                 .bg(item_bg)
                 .border_1()
                 .border_color(subtle_selected_border(selected, &ctx.theme))
                 .items_center()
-                .gap(px(10.0)),
+                .gap(px(12.0)),
             direction,
         );
-        match ctx.layout {
-            ItemsRepeaterLayout::Stack(s) if s.orientation == Axis::Vertical => {
-                container = container.w_full();
-            }
-            _ => {
-                container = container.flex_shrink_0();
-            }
+        if matches!(
+            ctx.layout,
+            ItemsRepeaterLayout::Stack(s) if s.orientation == Axis::Vertical
+        ) {
+            container = container.w_full();
         }
     }
 
@@ -418,7 +438,9 @@ fn render_items_view_item(
     if is_tile_layout {
         let mut header = row_for_direction(div().items_center().justify_between(), direction);
         if ctx.selection_mode == ItemsViewSelectionMode::Multiple {
-            header = header.child(selection_checkbox_indicator(selected, disabled, &ctx.theme));
+            header = header.child(list_selection_checkbox(
+                selected, hovered, pressed, disabled, &ctx.theme,
+            ));
         } else if let Some(icon) = item.icon {
             header = header.child(Icon::new(icon).size(px(18.0)).filled(selected).color_spec(
                 if selected && !disabled {
@@ -433,16 +455,17 @@ fn render_items_view_item(
         if selected && ctx.selection_mode != ItemsViewSelectionMode::Multiple {
             header = header.child(
                 div()
-                    .size(px(18.0))
-                    .rounded(radius)
-                    .bg(accent)
+                    .size(px(20.0))
+                    .flex_shrink_0()
+                    .rounded(px(3.0))
+                    .bg(accent_border)
                     .flex()
                     .items_center()
                     .justify_center()
                     .child(
                         Icon::new(IconName::Checkmark)
-                            .size(px(11.0))
-                            .color(on_accent),
+                            .size(px(12.0))
+                            .color(check_fg),
                     ),
             );
         }
@@ -467,12 +490,16 @@ fn render_items_view_item(
             container = container.child(footer);
         }
     } else {
-        if ctx.selection_mode != ItemsViewSelectionMode::None {
-            container = container.child(accent_selection_pill(selected, px(16.0), &ctx.theme));
+        if ctx.selection_mode != ItemsViewSelectionMode::None
+            && let Some(pill) =
+                selection_indicator_overlay(selected, disabled, px(16.0), direction, &ctx.theme)
+        {
+            container = container.child(pill);
         }
         if ctx.selection_mode == ItemsViewSelectionMode::Multiple {
-            container =
-                container.child(selection_checkbox_indicator(selected, disabled, &ctx.theme));
+            container = container.child(list_selection_checkbox(
+                selected, hovered, pressed, disabled, &ctx.theme,
+            ));
         }
         if let Some(icon) = item.icon {
             container =
@@ -536,7 +563,7 @@ fn render_items_view_row(
         cells.push(render_items_view_item(ctx, ix, window, cx));
     }
     row_for_direction(
-        div().w_full().gap(col_gap).items_stretch(),
+        div().w_full().flex_shrink_0().gap(col_gap).items_stretch(),
         ctx.theme.layout.direction,
     )
     .children(cells)
@@ -727,8 +754,7 @@ impl RenderOnce for ItemsView {
             .map(|i| !self.disabled && !i.disabled)
             .collect();
 
-        let bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &theme);
-        let border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
+        let border = resolve_color_role(ColorRole::ControlStrokeDefault, &theme);
 
         let render_ctx = Rc::new(ItemsViewRenderContext {
             view_id: self.id.clone(),
@@ -795,10 +821,11 @@ impl RenderOnce for ItemsView {
         .relative()
         .w_full()
         .rounded(radius)
-        .bg(bg)
+        .bg(transparent_black())
         .border_1()
         .border_color(border)
-        .p(px(4.0));
+        .px(px(4.0))
+        .py(px(2.0));
 
         match self.layout {
             ItemsRepeaterLayout::Stack(stack) if stack.orientation == Axis::Vertical => {

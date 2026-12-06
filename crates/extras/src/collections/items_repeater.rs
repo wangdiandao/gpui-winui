@@ -319,7 +319,7 @@ impl RepeaterRenderContext {
         let mut wrapper = div().id(wrapper_id).test_support();
         match self.layout {
             ItemsRepeaterLayout::Stack(stack) => match stack.orientation {
-                Axis::Vertical => wrapper = wrapper.w_full(),
+                Axis::Vertical => wrapper = wrapper.w_full().flex_shrink_0(),
                 Axis::Horizontal => wrapper = wrapper.flex_shrink_0(),
             },
             ItemsRepeaterLayout::UniformGrid(grid) => {
@@ -348,7 +348,7 @@ impl RepeaterRenderContext {
             children.push(self.render_item(ix, window, cx));
         }
         row_for_direction(
-            div().w_full().gap(col_gap).items_stretch(),
+            div().w_full().flex_shrink_0().gap(col_gap).items_stretch(),
             self.theme.layout.direction,
         )
         .children(children)
