@@ -155,13 +155,26 @@ fn gallery_shell_boots_navigates_updates_back_stack_and_filters_search(cx: &mut 
 
         // Verify shell landmarks and TitleBar + NavigationView render with non-trivial layout bounds.
         assert!(window.try_find("gallery-titlebar").is_some());
+        assert!(
+            window.try_find("gallery-titlebar-badge").is_none(),
+            "GPUI pill badge should be removed from TitleBar"
+        );
+        let titlebar_pane_toggle: ElementId =
+            (ElementId::from("gallery-titlebar"), "pane-toggle").into();
+        assert!(
+            window.try_find(titlebar_pane_toggle).is_some(),
+            "TitleBar should host the NavigationView pane toggle button"
+        );
         let nav = window.find("gallery-nav-view");
         assert!(
             f32::from(nav.bounds().size.height) > 500.0,
             "NavigationView should fill vertical window height, got {:?}",
             nav.bounds().size
         );
-        assert!(window.try_find("gallery-breadcrumb").is_some());
+        assert!(
+            window.try_find("gallery-breadcrumb").is_none(),
+            "BreadcrumbBar/header should be suppressed on HomePage"
+        );
         assert!(window.try_find("gallery-search").is_some());
 
         // Initial state: Home with empty back stack.
@@ -182,6 +195,10 @@ fn gallery_shell_boots_navigates_updates_back_stack_and_filters_search(cx: &mut 
             window.render_frame(cx);
             assert_eq!(shell.read(cx).active_route(), route);
             assert!(shell.read(cx).can_go_back());
+            assert!(
+                window.try_find("gallery-breadcrumb").is_some(),
+                "BreadcrumbBar should render on non-Home route {route:?}"
+            );
         }
         assert_eq!(shell.read(cx).history().len(), routes.len());
 

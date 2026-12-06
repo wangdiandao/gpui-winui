@@ -18,7 +18,7 @@ use gpui_winui::{
     AutoSuggestBox, AutoSuggestItem, BreadcrumbBar, BreadcrumbItem, Button, ColorRole,
     HyperlinkButton, IconName, NavigationView, NavigationViewItem, NavigationViewPaneDisplayMode,
     PageTransition, PageTransitionContainer, PageTransitionKind, ScrollBar, ScrollbarMode, Surface,
-    TextBlock, TextBoxEvent, TextBoxState, ThemeMode, TitleBar, TitleBarHeight, TypeRole,
+    TextBlock, TextBoxEvent, TextBoxState, ThemeMode, TitleBar, TitleBarHeight, ToolTip, TypeRole,
     current_winui_theme, foundation::text_style, resolve_color_role,
 };
 
@@ -38,6 +38,7 @@ pub struct GalleryShell {
     last_transition_kind: PageTransitionKind,
     transition_seq: u64,
     search_state: Entity<TextBoxState>,
+    pane_open: Option<bool>,
     content_scroll: ScrollHandle,
     content_focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -85,6 +86,7 @@ impl GalleryShell {
             last_transition_kind: PageTransitionKind::Entrance,
             transition_seq: 0,
             search_state,
+            pane_open: None,
             content_scroll: ScrollHandle::new(),
             content_focus: cx.focus_handle(),
             _subscriptions: subscriptions,
@@ -276,11 +278,17 @@ impl GalleryShell {
         });
     }
 
+    fn effective_pane_open(&self, window: &Window) -> bool {
+        self.pane_open.unwrap_or_else(|| {
+            let mode = NavigationViewPaneDisplayMode::Auto
+                .resolve_for_width(f32::from(window.viewport_size().width));
+            matches!(mode, NavigationViewPaneDisplayMode::Left)
+        })
+    }
+
     fn build_title_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> TitleBar {
-        let theme = (*current_winui_theme(window, cx)).clone();
-        let accent_bg = resolve_color_role(ColorRole::AccentFillDefault, &theme);
-        let accent_fg = resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme);
         let current_mode = self.app_state.read(cx).mode;
+        let is_pane_open = self.effective_pane_open(window);
         let (theme_icon, theme_label) = match current_mode {
             ThemeMode::Dark => (IconName::LightTheme, "Switch to Light theme"),
             ThemeMode::Light | ThemeMode::HighContrast => {
@@ -288,18 +296,17 @@ impl GalleryShell {
             }
         };
 
-        let badge = div()
-            .id("gallery-titlebar-badge")
-            .px(px(7.0))
-            .py(px(1.0))
-            .rounded_full()
-            .bg(accent_bg)
-            .flex_shrink_0()
-            .child(
-                text_style(div(), TypeRole::Caption, window, cx)
-                    .text_color(accent_fg)
-                    .child("GPUI"),
-            );
+        let search_slot = div()
+            .w(px(380.0))
+            .max_w(px(380.0))
+            .flex_shrink(1.0)
+            .min_w_0()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                // Prevent TitleBar's drag region from starting a window move or double-click maximize
+                // when interacting with the centered search box.
+                cx.stop_propagation();
+            })
+            .child(self.build_search_box(cx));
 
         let quick_theme_btn = div()
             .flex_shrink_0()
@@ -309,24 +316,19 @@ impl GalleryShell {
                 cx.stop_propagation();
             })
             .child(
-                Button::new("gallery-titlebar-theme-toggle")
-                    .subtle()
-                    .leading_icon(theme_icon)
-                    .accessibility_label(theme_label)
-                    .accessibility_id("gallery.shell.titlebar.theme-toggle")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.toggle_quick_theme(cx);
-                    })),
+                ToolTip::new(
+                    "gallery-titlebar-theme-tooltip",
+                    Button::new("gallery-titlebar-theme-toggle")
+                        .subtle()
+                        .leading_icon(theme_icon)
+                        .accessibility_label(theme_label)
+                        .accessibility_id("gallery.shell.titlebar.theme-toggle")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.toggle_quick_theme(cx);
+                        })),
+                )
+                .text(theme_label),
             );
-
-        let titlebar_content = div()
-            .w_full()
-            .flex_row_dir(cx)
-            .items_center()
-            .justify_between()
-            .gap(px(8.0))
-            .child(badge)
-            .child(quick_theme_btn);
 
         TitleBar::new("gallery-titlebar")
             .height(TitleBarHeight::Standard)
@@ -339,7 +341,18 @@ impl GalleryShell {
             .on_back(cx.listener(|this, _, window, cx| {
                 this.go_back(window, cx);
             }))
-            .content(titlebar_content)
+            .is_pane_toggle_button_visible(true)
+            .is_pane_open(is_pane_open)
+            .pane_toggle_accessibility_label("Toggle Navigation Pane")
+            .pane_toggle_accessibility_id("gallery.shell.titlebar.pane-toggle")
+            .on_pane_toggle_requested(cx.listener(|this, _, window, cx| {
+                let next = !this.effective_pane_open(window);
+                this.pane_open = Some(next);
+                cx.notify();
+            }))
+            .center_content(true)
+            .content(search_slot)
+            .right_header(quick_theme_btn)
             .caption_accessibility_id("gallery.shell.caption")
             .accessibility_label("WinUI 3 Gallery Title Bar")
             .accessibility_id("gallery.shell.titlebar")
@@ -502,17 +515,21 @@ impl GalleryShell {
             .accessibility_id("gallery.shell.nav.design-guidance")
             .children(design_children);
 
+        let shell_for_pane = cx.entity().clone();
         let mut nav = NavigationView::new("gallery-nav-view")
             .pane_display_mode(NavigationViewPaneDisplayMode::Auto)
             .open_pane_length(px(280.0))
             .is_back_button_visible(false)
-            .is_pane_toggle_visible(true)
-            .pane_toggle_accessibility_label("Toggle Navigation Pane")
-            .pane_toggle_accessibility_id("gallery.shell.nav.pane-toggle")
+            .is_pane_toggle_visible(false)
             .accessibility_label("WinUI 3 Gallery Navigation")
             .accessibility_id("gallery.shell.nav")
             .selected_key(self.active_route.nav_selection_key())
-            .search_box(self.build_search_box(cx))
+            .on_pane_open_change(move |open, _, cx| {
+                shell_for_pane.update(cx, |this, cx| {
+                    this.pane_open = Some(open);
+                    cx.notify();
+                });
+            })
             .item(
                 NavigationViewItem::new("home", "Home")
                     .icon(IconName::Home)
@@ -536,6 +553,10 @@ impl GalleryShell {
             );
         }
 
+        if let Some(open) = self.pane_open {
+            nav = nav.is_pane_open(open);
+        }
+
         let transition_kind = if self.app_state.read(cx).is_reduced_motion() {
             PageTransitionKind::Suppress
         } else {
@@ -546,6 +567,31 @@ impl GalleryShell {
             self.active_route.route_key(),
             self.transition_seq
         ));
+
+        let is_home = self.active_route == GalleryRoute::Home;
+        let page_container = PageTransitionContainer::new(
+            "gallery-page-transition",
+            transition_key,
+            PageTransition::from_kind(transition_kind),
+            self.active_view.clone(),
+        )
+        .animate_on_mount(false)
+        .w_full();
+
+        let scroll_content = if is_home {
+            div().w_full().pb(px(32.0)).child(page_container)
+        } else {
+            div()
+                .w_full()
+                .px(px(36.0))
+                .pt(px(20.0))
+                .pb(px(32.0))
+                .flex()
+                .flex_col()
+                .gap(px(20.0))
+                .child(self.build_page_header(window, cx))
+                .child(page_container)
+        };
 
         let body = div()
             .relative()
@@ -562,18 +608,7 @@ impl GalleryShell {
                     .min_h_0()
                     .overflow_y_scroll()
                     .track_scroll(&self.content_scroll)
-                    .pe(px(14.0), cx)
-                    .pb(px(24.0))
-                    .child(
-                        PageTransitionContainer::new(
-                            "gallery-page-transition",
-                            transition_key,
-                            PageTransition::from_kind(transition_kind),
-                            self.active_view.clone(),
-                        )
-                        .animate_on_mount(false)
-                        .w_full(),
-                    ),
+                    .child(scroll_content),
             )
             .child(
                 ScrollBar::vertical(&self.content_scroll)
@@ -586,7 +621,6 @@ impl GalleryShell {
                 .icon(IconName::Settings)
                 .accessibility_id("gallery.shell.nav.settings"),
         )
-        .header(self.build_page_header(window, cx))
         .content(body)
         .on_select(cx.listener(|this, key: &SharedString, window, cx| {
             if let Some(route) = GalleryRoute::from_key(key.as_ref()) {
@@ -617,8 +651,6 @@ impl Render for GalleryShell {
                         .flex_1()
                         .min_h_0()
                         .w_full()
-                        .px(px(8.0))
-                        .pb(px(8.0))
                         .flex()
                         .flex_row()
                         .items_stretch()
