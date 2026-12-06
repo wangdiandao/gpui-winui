@@ -3,17 +3,20 @@ use std::rc::Rc;
 use gpui::{
     AccessibleAction, AnyElement, App, Corners, ElementId, FocusHandle, InteractiveElement,
     IntoElement, KeyDownEvent, ParentElement, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement, Styled, Transformation, Window, canvas, div, px, radians,
+    StatefulInteractiveElement, Styled, Window, canvas, div, px, transparent_black,
 };
 use gpui_base::{Collapsible, LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui_foundation::{
-    A11yDisabledExt as _, ColorRole, CornerRadiusRole, Direction, EasingCurve, ElevationBorder,
-    ElevationBorderRole, FocusVisual, MaterialSurface, MotionDuration, MotionSpec,
-    animate_with_status, current_winui_strings, current_winui_theme, resolve_color_role,
+    A11yDisabledExt as _, ColorRole, CornerRadiusRole, Direction, EasingCurve, FocusVisual,
+    MaterialSurface, MotionDuration, MotionSpec, animate, animate_with_status,
+    current_winui_strings, current_winui_theme, resolve_color_role,
 };
 use gpui_winui_icons::IconName;
 
-use crate::display::{Icon, TextBlock};
+use crate::{
+    chrome::{PointerState, attach_pointer_tracking, faster_motion_spec, lerp_hsla},
+    display::{Icon, TextBlock},
+};
 
 /// Direction in which a WinUI 3 [`Expander`] reveals its content panel relative to its header.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -206,7 +209,6 @@ impl RenderOnce for Expander {
         );
         let chevron_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
         let focus_visual = FocusVisual::from_theme(&theme);
-        let elev_border = ElevationBorder::resolve(ElevationBorderRole::Control, &theme, disabled);
 
         let header_min_h = px(metrics.expander_header_height);
         let radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
@@ -256,10 +258,50 @@ impl RenderOnce for Expander {
             row.child(text_col).into_any_element()
         };
 
-        // Smooth chevron rotation: Down rotates 0 -> PI, Up rotates PI -> 0.
-        let angle = match direction {
-            ExpandDirection::Down => std::f32::consts::PI * progress.value,
-            ExpandDirection::Up => std::f32::consts::PI * (1.0 - progress.value),
+        let is_interactive = self.on_change.is_some() && !disabled;
+        let pointer_state = PointerState::use_state(&self.id, window, cx);
+        let (hovered, pressed) = PointerState::snapshot(&pointer_state, !is_interactive, cx);
+        let pointer_spec = if is_interactive {
+            faster_motion_spec(&theme)
+        } else {
+            MotionSpec::Instant
+        };
+        let hover_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "hover-mix".into()),
+            if is_interactive && (hovered || pressed) {
+                1.0
+            } else {
+                0.0
+            },
+            pointer_spec,
+            window,
+            cx,
+        );
+        let press_t = animate(
+            ElementId::NamedChild(self.id.clone().into(), "press-mix".into()),
+            if is_interactive && pressed { 1.0 } else { 0.0 },
+            pointer_spec,
+            window,
+            cx,
+        );
+        let animated_header_bg = if is_interactive {
+            lerp_hsla(
+                lerp_hsla(header_bg, header_hover_bg, hover_t),
+                header_active_bg,
+                press_t,
+            )
+        } else {
+            header_bg
+        };
+        let animated_chevron_bg = if is_interactive {
+            lerp_hsla(transparent_black(), chevron_bg, hover_t)
+        } else {
+            transparent_black()
+        };
+
+        let chevron_icon = match (direction, progress.value >= 0.5) {
+            (ExpandDirection::Down, false) | (ExpandDirection::Up, true) => IconName::ChevronDown,
+            (ExpandDirection::Down, true) | (ExpandDirection::Up, false) => IconName::ChevronUp,
         };
         let chevron_badge = div()
             .flex()
@@ -267,17 +309,9 @@ impl RenderOnce for Expander {
             .justify_center()
             .size(px(28.0))
             .rounded(radius)
+            .bg(animated_chevron_bg)
             .flex_shrink_0()
-            .hover(move |s| s.bg(chevron_bg))
-            .child(
-                div().flex().items_center().justify_center().child(
-                    gpui::svg()
-                        .data(IconName::ChevronDown.svg_bytes(false))
-                        .size(px(14.0))
-                        .text_color(fg)
-                        .with_transformation(Transformation::rotate(radians(angle))),
-                ),
-            );
+            .child(Icon::new(chevron_icon).size(px(12.0)).color(fg));
 
         let mut header_btn = div()
             .id(self.id.clone())
@@ -294,7 +328,7 @@ impl RenderOnce for Expander {
             } else {
                 12.0
             }))
-            .bg(header_bg)
+            .bg(animated_header_bg)
             .text_color(fg)
             .flex()
             .items_center()
@@ -327,10 +361,7 @@ impl RenderOnce for Expander {
             let on_a11y_click = on_change.clone();
             let on_a11y_expand = on_change.clone();
             let on_a11y_collapse = on_change.clone();
-            header_btn = header_btn
-                .cursor_pointer()
-                .hover(move |s| s.bg(header_hover_bg))
-                .active(move |s| s.bg(header_active_bg))
+            header_btn = attach_pointer_tracking(header_btn, pointer_state, false)
                 .on_click(move |_, window, cx| {
                     on_change(next, window, cx);
                 })
@@ -355,18 +386,7 @@ impl RenderOnce for Expander {
                 });
         }
 
-        header_btn = header_btn.child(header_content).child(chevron_badge).child(
-            canvas(
-                |bounds, _, _| bounds,
-                move |bounds, _, window, _| {
-                    if !is_open_or_animating {
-                        elev_border.paint(bounds, Corners::all(radius), window);
-                    }
-                },
-            )
-            .absolute()
-            .inset_0(),
-        );
+        header_btn = header_btn.child(header_content).child(chevron_badge);
 
         if focus_visible {
             header_btn = header_btn.child(

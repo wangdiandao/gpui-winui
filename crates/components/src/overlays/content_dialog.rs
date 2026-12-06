@@ -18,12 +18,12 @@ use gpui_winui_foundation::{
 
 use super::{OverlayButtonStyle, overlay_button};
 
-/// Official WinUI 3 `ContentDialog` entrance/exit starting scale factor (`1.05 -> 1.0`).
-const DIALOG_START_SCALE: f32 = 1.05;
+/// Subtle non-reflowing vertical slide offset for `ContentDialog` entrance/exit (`-8 epx -> 0`).
+const DIALOG_ENTRANCE_OFFSET_PX: f32 = -8.0;
 
-fn content_dialog_scale(progress: f32) -> f32 {
+fn content_dialog_offset_y(progress: f32) -> Pixels {
     let t = progress.clamp(0.0, 1.0);
-    DIALOG_START_SCALE + (1.0 - DIALOG_START_SCALE) * t
+    px(DIALOG_ENTRANCE_OFFSET_PX * (1.0 - t))
 }
 
 type DialogActionCallback = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -381,7 +381,7 @@ impl RenderOnce for ContentDialog {
         let footer_pad_y = px(if is_compact { 12.0 } else { 24.0 });
         let footer_pad_x = content_pad;
         let overlay_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Overlay);
-        let dialog_scale = content_dialog_scale(progress);
+        let dialog_offset_y = content_dialog_offset_y(progress);
         let dialog_opacity = progress.clamp(0.0, 1.0);
 
         let top_bg = resolve_color_role(ColorRole::SolidBackgroundFillQuarternary, &theme);
@@ -568,8 +568,10 @@ impl RenderOnce for ContentDialog {
 
         let mut surface = div()
             .id((self.id.clone(), "surface"))
-            .min_w(self.min_width * dialog_scale)
-            .max_w(self.max_width * dialog_scale)
+            .relative()
+            .top(dialog_offset_y)
+            .min_w(self.min_width)
+            .max_w(self.max_width)
             .opacity(dialog_opacity)
             .bg(top_bg)
             .rounded(overlay_radius)
