@@ -1,7 +1,7 @@
 //! Interactive WinUI 3 Fluent Design System guidance pages (all 9 official topics).
 //!
 //! Provides the Design Guidance landing overview and dedicated interactive pages for:
-//! - [`color`]: All 96 semantic `ColorRole` tokens across Light/Dark/High Contrast + 7-step `AccentPalette`.
+//! - [`color`]: All 104 semantic `ColorRole` tokens across Light/Dark/High Contrast + 7-step `AccentPalette`.
 //! - [`typography`]: Full 9-step Windows Type Ramp, live `TextScale`, font fallbacks, and `mono_text_style`.
 //! - [`icons`]: Searchable browser of every `IconName` SVG, `SegoeGlyph` codepoint, and `Symbol` mapping.
 //! - [`geometry`]: `CornerRadiusRole` hierarchy, interactive `CornerShape::nested(inset)`, and RTL mirroring.

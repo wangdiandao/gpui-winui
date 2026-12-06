@@ -1,4 +1,4 @@
-//! Interactive **Color** Design Guidance page covering all 96 semantic [`ColorRole`] tokens
+//! Interactive **Color** Design Guidance page covering all 104 semantic [`ColorRole`] tokens
 //! across Light, Dark, and High Contrast themes plus the live 7-step [`AccentPalette`] ramp.
 
 use gpui::{
@@ -36,7 +36,7 @@ pub struct ColorGroup {
     pub roles: &'static [ColorRole],
 }
 
-/// Complete partition of all 96 WinUI 3 [`ColorRole`] semantic tokens across 12 groups.
+/// Complete partition of all 104 WinUI 3 [`ColorRole`] semantic tokens across 12 groups.
 pub const COLOR_GROUPS: &[ColorGroup] = &[
     ColorGroup {
         id: "text",
@@ -80,6 +80,8 @@ pub const COLOR_GROUPS: &[ColorGroup] = &[
             ColorRole::ControlFillDefault,
             ColorRole::ControlFillSecondary,
             ColorRole::ControlFillTertiary,
+            ColorRole::ControlFillQuarternary,
+            ColorRole::ControlSolidFillDefault,
             ColorRole::ControlFillInputActive,
             ColorRole::ControlFillDisabled,
             ColorRole::ControlFillTransparent,
@@ -148,6 +150,8 @@ pub const COLOR_GROUPS: &[ColorGroup] = &[
             ColorRole::LayerFillDefault,
             ColorRole::LayerFillAlt,
             ColorRole::LayerOnAcrylicFillDefault,
+            ColorRole::LayerOnThinAcrylicFillDefault,
+            ColorRole::LayerOnAccentAcrylicFillDefault,
             ColorRole::LayerOnMicaBaseAltFillDefault,
             ColorRole::LayerOnMicaBaseAltFillSecondary,
             ColorRole::LayerOnMicaBaseAltFillTertiary,
@@ -155,6 +159,9 @@ pub const COLOR_GROUPS: &[ColorGroup] = &[
             ColorRole::CardBackgroundFillDefault,
             ColorRole::CardBackgroundFillDefaultSolid,
             ColorRole::CardBackgroundFillSecondary,
+            ColorRole::CardBackgroundFillTertiary,
+            ColorRole::CardBackgroundFillOnThinAcrylicDefault,
+            ColorRole::CardBackgroundFillOnThinAcrylicSecondary,
         ],
     },
     ColorGroup {
@@ -191,6 +198,7 @@ pub const COLOR_GROUPS: &[ColorGroup] = &[
             ColorRole::ControlStrongStrokeDisabled,
             ColorRole::SurfaceStrokeDefault,
             ColorRole::SurfaceStrokeFlyout,
+            ColorRole::SurfaceStrokeInverse,
             ColorRole::CardStrokeDefault,
             ColorRole::CardStrokeDefaultSolid,
             ColorRole::DividerStrokeDefault,
@@ -246,7 +254,7 @@ impl ColorGuidancePage {
     fn new(page_ctx: PageContext, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let filter_state = cx.new(|cx| {
             TextBoxState::new(window, cx)
-                .placeholder("Filter 96 color roles (e.g. accent, stroke, mica)...")
+                .placeholder("Filter 104 color roles (e.g. accent, stroke, mica)...")
         });
         let sub = cx.subscribe(&filter_state, |_, _, event: &TextBoxEvent, cx| {
             if matches!(event, TextBoxEvent::Change) {
@@ -547,7 +555,7 @@ impl Render for ColorGuidancePage {
                 ToggleButton::new("color-group-all")
                     .label(format!("All ({})", ColorRole::ALL.len()))
                     .checked(self.selected_group.is_none())
-                    .accessibility_label("Show all 96 color roles")
+                    .accessibility_label("Show all 104 color roles")
                     .accessibility_id("gallery.design.color.group.all")
                     .on_change(move |_, _, _, cx| {
                         this_all.update(cx, |this, cx| {
@@ -676,7 +684,7 @@ impl Render for ColorGuidancePage {
 
         let browser_example = ControlExample::new(
             "design-color-token-browser",
-            "Semantic ColorRole token browser (all 96 roles)",
+            "Semantic ColorRole token browser (all 104 roles)",
         )
         .description(
             "Compare every WinUI 3 semantic color role across Light, Dark, and High Contrast themes simultaneously and copy its canonical token identifier.",

@@ -230,7 +230,10 @@ impl RenderOnce for PipsPager {
             .size(px(24.0))
             .flex_shrink_0()
             .rounded(control_radius())
-            .bg(resolve_color_role(ColorRole::ControlFillTransparent, &theme))
+            .bg(resolve_color_role(
+                ColorRole::ControlFillTransparent,
+                &theme,
+            ))
             .text_color(nav_fg)
             .flex()
             .items_center()

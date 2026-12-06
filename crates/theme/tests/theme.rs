@@ -461,14 +461,20 @@ fn elevation_tiers_shadows_and_directional_borders() {
     assert!(flat.flattened);
     let (t, b) = flat.resolve(&ColorScheme::light());
     assert_eq!(t, b);
-    assert_eq!(t, ColorScheme::light().color(ColorRole::ControlStrokeDefault));
+    assert_eq!(
+        t,
+        ColorScheme::light().color(ColorRole::ControlStrokeDefault)
+    );
 
     // Dark ControlElevationBorder flattens to ControlStrokeDefault (not ControlStrokeSecondary).
     let flat_dark = ctrl_dark.flattened();
     assert!(flat_dark.flattened);
     let (dt, db) = flat_dark.resolve(&ColorScheme::dark());
     assert_eq!(dt, db);
-    assert_eq!(dt, ColorScheme::dark().color(ColorRole::ControlStrokeDefault));
+    assert_eq!(
+        dt,
+        ColorScheme::dark().color(ColorRole::ControlStrokeDefault)
+    );
 
     let focused_text = ElevationBorderRole::TextControlFocused.spec(ThemeMode::Light);
     assert_eq!(focused_text.bottom, ColorRole::AccentFillDefault);

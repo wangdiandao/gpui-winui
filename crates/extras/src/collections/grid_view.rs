@@ -450,8 +450,8 @@ fn render_grid_row(
         div().w_full().flex_shrink_0().gap(ctx.gap),
         ctx.theme.layout.direction,
     )
-        .children(tiles)
-        .into_any_element()
+    .children(tiles)
+    .into_any_element()
 }
 
 /// WinUI 3 `GridView` rendering a responsive tile grid with selection modes,

@@ -1563,8 +1563,10 @@ impl Render for NavSquishRegressionHarness {
             .icon(IconName::Document)
             .expanded(true);
         for i in 1..=14 {
-            design_guidance = design_guidance
-                .child(NavigationViewItem::new(format!("child-{i}"), format!("Topic {i}")));
+            design_guidance = design_guidance.child(NavigationViewItem::new(
+                format!("child-{i}"),
+                format!("Topic {i}"),
+            ));
         }
 
         div().w(px(900.0)).h(px(360.0)).child(
@@ -1609,8 +1611,12 @@ fn navigation_view_expanded_children_never_squish_below_36px(cx: &mut TestAppCon
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
 
-        for key in ["home", "design", "child-1", "child-2", "child-10", "child-14", "settings"] {
-            let bounds = window.find(nested_id("squish-nav", "nav-item", key)).bounds();
+        for key in [
+            "home", "design", "child-1", "child-2", "child-10", "child-14", "settings",
+        ] {
+            let bounds = window
+                .find(nested_id("squish-nav", "nav-item", key))
+                .bounds();
             let h = f32::from(bounds.size.height);
             assert!(
                 h >= 36.0,

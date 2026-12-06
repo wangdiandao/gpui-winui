@@ -495,7 +495,10 @@ fn render_data_grid_row(
 
     if ctx.selection_mode != ListSelectionMode::None {
         row = row.child(selection_indicator_pill(
-            selected, disabled, px(16.0), &ctx.theme,
+            selected,
+            disabled,
+            px(16.0),
+            &ctx.theme,
         ));
     }
     if ctx.selection_mode == ListSelectionMode::Multiple {
