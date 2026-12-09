@@ -538,6 +538,10 @@ impl RenderOnce for ComboBox {
             .or_else(|| self.placeholder.clone())
             .unwrap_or_else(|| SharedString::from(strings.open_options.as_ref().to_owned()));
 
+        let trigger_px = (metrics.padding_horizontal - 1.0).max(4.0);
+        let trigger_pt = (metrics.padding_vertical - 1.0).max(2.0);
+        let trigger_pb = metrics.padding_vertical;
+
         let mut trigger = div()
             .id(self.id.clone())
             .test_support()
@@ -552,8 +556,10 @@ impl RenderOnce for ComboBox {
             .gap(px(metrics.item_spacing))
             .w(self.width)
             .min_h(px(metrics.control_height))
-            .px(px(metrics.padding_horizontal))
-            .py(px(metrics.padding_vertical))
+            .pl(px(trigger_px))
+            .pr(px(trigger_px))
+            .pt(px(trigger_pt))
+            .pb(px(trigger_pb))
             .rounded(radius)
             .bg(trigger_bg)
             .text_color(colors.foreground)
@@ -633,6 +639,8 @@ impl RenderOnce for ComboBox {
                 resolve_color_role(
                     if self.disabled {
                         ColorRole::TextFillDisabled
+                    } else if pressed {
+                        ColorRole::TextFillTertiary
                     } else {
                         ColorRole::TextFillSecondary
                     },
@@ -869,6 +877,14 @@ impl RenderOnce for ComboBox {
                     option_press_t,
                 );
 
+                let option_fg = if item.disabled {
+                    disabled_fg
+                } else if option_pressed {
+                    resolve_color_role(ColorRole::TextFillSecondary, &theme)
+                } else {
+                    text_fg
+                };
+
                 // Expose `aria_selected(is_selected)` alongside `AccessibleAction::Click` so
                 // Windows UIA exposes `SelectionItemPattern` (`states: ["selected"]` on the active
                 // option and `Select()` -> `AccessibleAction::Click` to commit selection).
@@ -883,11 +899,13 @@ impl RenderOnce for ComboBox {
                     .items_center()
                     .gap(px(8.0))
                     .min_h(row_h)
-                    .px(px(10.0))
-                    .py(px(4.0))
+                    .pl(px(4.0))
+                    .pr(px(11.0))
+                    .pt(px(5.0))
+                    .pb(px(6.0))
                     .rounded(option_radius)
                     .bg(option_bg)
-                    .text_color(if item.disabled { disabled_fg } else { text_fg })
+                    .text_color(option_fg)
                     .cursor(gpui::CursorStyle::Arrow);
 
                 if is_rtl {

@@ -159,6 +159,10 @@ fn gallery_shell_boots_navigates_updates_back_stack_and_filters_search(cx: &mut 
             window.try_find("gallery-titlebar-badge").is_none(),
             "GPUI pill badge should be removed from TitleBar"
         );
+        assert!(
+            window.try_find("gallery-titlebar-theme-toggle").is_none(),
+            "Quick theme toggle should be removed from TitleBar (lives in ItemPage PageHeader)"
+        );
         let titlebar_pane_toggle: ElementId =
             (ElementId::from("gallery-titlebar"), "pane-toggle").into();
         assert!(
@@ -196,9 +200,23 @@ fn gallery_shell_boots_navigates_updates_back_stack_and_filters_search(cx: &mut 
             assert_eq!(shell.read(cx).active_route(), route);
             assert!(shell.read(cx).can_go_back());
             assert!(
-                window.try_find("gallery-breadcrumb").is_some(),
-                "BreadcrumbBar should render on non-Home route {route:?}"
+                window.try_find("gallery-breadcrumb").is_none(),
+                "Shell-injected BreadcrumbBar should not render on {route:?}"
             );
+            match route {
+                GalleryRoute::Category(GalleryCategory::BasicInput) => {
+                    assert!(window.try_find("gallery-section-page").is_some());
+                    assert!(window.try_find("section-tile-button").is_some());
+                }
+                GalleryRoute::Control("button") => {
+                    assert!(window.try_find("gallery-item-page-header").is_some());
+                    assert!(window.try_find("page-header-docs").is_some());
+                    assert!(window.try_find("page-header-source").is_some());
+                    assert!(window.try_find("page-header-theme-toggle").is_some());
+                    assert!(window.try_find("page-header-copy-link").is_some());
+                }
+                _ => {}
+            }
         }
         assert_eq!(shell.read(cx).history().len(), routes.len());
 
@@ -272,6 +290,7 @@ impl Render for ControlExampleHarness {
         let entity_check = cx.entity().clone();
         div().size_full().p(px(24.0)).child(
             ControlExample::new("sample-button", "A simple Button with options")
+                .theme_toggle(true)
                 .description("Verifies preview, Options panel, ThemeScope toggle, Source Expander, Copy, and related chips.")
                 .doc_url("https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons")
                 .source_code("Button::new(\"ok\").accent().label(\"Save\")")
@@ -419,14 +438,12 @@ async fn control_example_renders_options_theme_scope_toggle_and_source_expander(
             Some("toggle-button")
         );
 
-        // Verify doc link and accessibility metadata expose the example title.
+        // Verify doc link is NOT repeated on ControlExample cards (belongs in PageHeader).
         let doc_link_id: ElementId = (ElementId::from("sample-button"), "doc-link").into();
-        let doc_label = window
-            .find(doc_link_id)
-            .label()
-            .expect("doc link should expose accessible label")
-            .to_owned();
-        assert!(doc_label.contains("A simple Button with options"));
+        assert!(
+            window.try_find(doc_link_id).is_none(),
+            "ControlExample cards should not repeat doc links"
+        );
     })
     .expect("run ControlExample post-expand assertions");
 }
@@ -478,21 +495,55 @@ fn gallery_shell_pointer_navigation_via_nav_view_breadcrumb_and_quick_theme(
         window.render_frame(cx);
         assert_eq!(shell.read(cx).active_route(), GalleryRoute::Settings);
 
-        // Click "Home" (index 0) inside BreadcrumbBar to navigate back to Home.
-        let bc_home_id: ElementId = (
-            ElementId::from("gallery-breadcrumb"),
-            SharedString::from("item-0"),
+        // Click "Collections" parent in NavigationView: opens SectionPage AND expands child controls.
+        let nav_collections_id: ElementId = (
+            ElementId::from((ElementId::from("gallery-nav-view"), "nav-item")),
+            SharedString::new_static("collections"),
         )
             .into();
-        window.click(bc_home_id, cx);
+        window.click(nav_collections_id, cx);
         window.render_frame(cx);
-        assert_eq!(shell.read(cx).active_route(), GalleryRoute::Home);
+        assert_eq!(
+            shell.read(cx).active_route(),
+            GalleryRoute::Category(GalleryCategory::Collections)
+        );
+        assert!(window.try_find("gallery-section-page").is_some());
+        assert!(window.try_find("section-tile-list-view").is_some());
 
-        // Click the quick theme toggle button in TitleBar: Light -> Dark.
+        // Click child "ListView" inside the expanded Collections NavigationView group.
+        let nav_list_view_id: ElementId = (
+            ElementId::from((ElementId::from("gallery-nav-view"), "nav-item")),
+            SharedString::new_static("list-view"),
+        )
+            .into();
+        assert!(
+            window.try_find(nav_list_view_id.clone()).is_some(),
+            "Expanding Collections should expose child ListView nav item"
+        );
+        window.click(nav_list_view_id, cx);
+        window.render_frame(cx);
+        assert_eq!(
+            shell.read(cx).active_route(),
+            GalleryRoute::Control("list-view")
+        );
+        assert!(window.try_find("ex-list-view").is_some());
+        assert!(window.try_find("ex-list-view-selection").is_some());
+        assert!(window.try_find("opt-list-selection-mode").is_some());
+
+        // Click the PageHeader theme toggle button on ListView ItemPage: Light -> Dark.
         assert_eq!(current_winui_theme(window, cx).mode(), ThemeMode::Light);
-        window.click("gallery-titlebar-theme-toggle", cx);
+        window.click("page-header-theme-toggle", cx);
         window.render_frame(cx);
         assert_eq!(current_winui_theme(window, cx).mode(), ThemeMode::Dark);
+
+        // Click PageHeader Copy link button to copy the deep link.
+        window.click("page-header-copy-link", cx);
+        window.render_frame(cx);
+        let copied_link = cx
+            .read_from_clipboard()
+            .and_then(|item| item.text())
+            .expect("clipboard should contain copied deep link");
+        assert_eq!(copied_link, "gpui-winui-gallery://control/list-view");
 
         // Verify content viewport keyboard scrolling (PageDown / PageUp / End / Home) works on a tall page.
         shell.update(cx, |s, cx| {

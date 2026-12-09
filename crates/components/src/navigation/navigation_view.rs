@@ -305,7 +305,7 @@ impl NavigationView {
             id: id.into(),
             pane_display_mode: NavigationViewPaneDisplayMode::Auto,
             is_pane_open: None,
-            open_pane_length: px(280.0),
+            open_pane_length: px(320.0),
             compact_pane_length: px(48.0),
             is_back_button_visible: false,
             is_back_enabled: false,
@@ -342,7 +342,7 @@ impl NavigationView {
         self
     }
 
-    /// Overrides the expanded left pane width (defaults to `280 epx`).
+    /// Overrides the expanded left pane width (defaults to `320 epx`).
     pub fn open_pane_length(mut self, width: impl Into<Pixels>) -> Self {
         self.open_pane_length = width.into();
         self
@@ -630,13 +630,23 @@ fn render_nav_item(
     let disabled = item.disabled;
 
     let accent = resolve_color_role(ColorRole::AccentFillDefault, theme);
-    let bg = if show_selected_on_parent {
+    let bg = if ctx.is_top {
+        resolve_color_role(ColorRole::SubtleFillTransparent, theme)
+    } else if show_selected_on_parent {
         resolve_color_role(ColorRole::SubtleFillSecondary, theme)
     } else {
         resolve_color_role(ColorRole::SubtleFillTransparent, theme)
     };
-    let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, theme);
-    let pressed_bg = resolve_color_role(ColorRole::SubtleFillTertiary, theme);
+    let hover_bg = if !ctx.is_top && show_selected_on_parent {
+        resolve_color_role(ColorRole::SubtleFillTertiary, theme)
+    } else {
+        resolve_color_role(ColorRole::SubtleFillSecondary, theme)
+    };
+    let pressed_bg = if !ctx.is_top && show_selected_on_parent {
+        resolve_color_role(ColorRole::SubtleFillSecondary, theme)
+    } else {
+        resolve_color_role(ColorRole::SubtleFillTertiary, theme)
+    };
     let fg = if disabled {
         resolve_color_role(ColorRole::TextFillDisabled, theme)
     } else {
@@ -693,7 +703,7 @@ fn render_nav_item(
     let indent = if ctx.is_top || ctx.is_compact_rail {
         px(0.0)
     } else {
-        px((depth as f32) * 20.0)
+        px((depth as f32) * 32.0)
     };
 
     let item_id: ElementId = (
@@ -741,6 +751,8 @@ fn render_nav_item(
         .aria_selected(show_selected_on_parent)
         .track_focus(&focus_handle)
         .h(row_height)
+        .min_h(row_height)
+        .flex_shrink_0()
         .rounded(control_radius)
         .bg(animated_bg)
         .text_color(fg)
@@ -880,7 +892,7 @@ fn render_nav_item(
             } else {
                 IconName::ChevronDown
             };
-            row = row.child(Icon::new(chevron).size(px(12.0)).color(secondary_fg));
+            row = row.child(Icon::new(chevron).size(px(10.0)).color(secondary_fg));
         }
     } else if let Some(badge) = item.badge.as_ref() {
         // In compact rail, pin a compact badge dot at top-end corner (RTL-aware).
@@ -953,9 +965,13 @@ fn render_nav_entries(
                     out.push(
                         div()
                             .w_full()
+                            .min_h(px(36.0))
+                            .flex_shrink_0()
                             .px(px(12.0))
                             .pt(px(10.0))
                             .pb(px(4.0))
+                            .flex()
+                            .items_center()
                             .child(
                                 text_style(div(), TypeRole::BodyStrong, window, cx)
                                     .text_color(secondary_fg)
@@ -971,6 +987,7 @@ fn render_nav_entries(
                         div()
                             .w(px(1.0))
                             .h(px(20.0))
+                            .flex_shrink_0()
                             .mx(px(4.0))
                             .bg(divider_color)
                             .into_any_element(),
@@ -980,6 +997,7 @@ fn render_nav_entries(
                         div()
                             .w_full()
                             .h(px(1.0))
+                            .flex_shrink_0()
                             .my(px(4.0))
                             .bg(divider_color)
                             .into_any_element(),
@@ -1298,14 +1316,19 @@ impl RenderOnce for NavigationView {
         };
 
         let pane_scroll = state.read(cx).pane_scroll.clone();
+        let content_has_start_chrome = !is_top && !is_minimal;
         let content_area = div()
             .flex_1()
             .min_w_0()
             .min_h_0()
             .bg(layer_bg)
             .border_t_1()
-            .when(!is_rtl, |this| this.border_l_1().rounded_tl(overlay_radius))
-            .when(is_rtl, |this| this.border_r_1().rounded_tr(overlay_radius))
+            .when(content_has_start_chrome && !is_rtl, |this| {
+                this.border_l_1().rounded_tl(overlay_radius)
+            })
+            .when(content_has_start_chrome && is_rtl, |this| {
+                this.border_r_1().rounded_tr(overlay_radius)
+            })
             .border_color(card_stroke)
             .flex()
             .flex_col()
@@ -1353,6 +1376,8 @@ impl RenderOnce for NavigationView {
             .test_support()
             .relative()
             .w_full()
+            .h_full()
+            .min_h_0()
             .text_color(fg)
             .child(width_observer);
 
@@ -1467,7 +1492,12 @@ impl RenderOnce for NavigationView {
                 }
             };
 
-            let mut pane_top = div().flex().items_center().gap(px(4.0)).px(px(4.0));
+            let mut pane_top = div()
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .gap(px(4.0))
+                .px(px(4.0));
             if is_rtl {
                 pane_top = pane_top.flex_row_reverse();
             } else {
@@ -1533,6 +1563,7 @@ impl RenderOnce for NavigationView {
                     .into_any_element();
                 div()
                     .w_full()
+                    .flex_shrink_0()
                     .flex()
                     .justify_center()
                     .py(px(2.0))
@@ -1548,6 +1579,7 @@ impl RenderOnce for NavigationView {
                             state.update(cx, |s, _| std::mem::take(&mut s.pending_search_focus));
                         div()
                             .w_full()
+                            .flex_shrink_0()
                             .px(px(4.0))
                             .py(px(4.0))
                             .child(NavSearchFocusScope::new(should_focus, search))
@@ -1594,17 +1626,24 @@ impl RenderOnce for NavigationView {
                 .child(
                     isolated_scroll((self.id.clone(), "pane-scroll"), &pane_scroll)
                         .flex_1()
+                        .min_h_0()
                         .w_full()
-                        .flex()
-                        .flex_col()
-                        .gap(px(2.0))
-                        .children(primary_elements),
+                        .overflow_y_scroll()
+                        .child(
+                            div()
+                                .w_full()
+                                .flex()
+                                .flex_col()
+                                .gap(px(2.0))
+                                .children(primary_elements),
+                        ),
                 )
                 .children(has_footer.then(|| {
                     div()
                         .w_full()
+                        .flex_shrink_0()
                         .pt(px(4.0))
-                        .pb(px(6.0))
+                        .pb(px(4.0))
                         .border_t_1()
                         .border_color(divider)
                         .flex()

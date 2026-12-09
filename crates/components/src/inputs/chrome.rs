@@ -32,17 +32,41 @@ pub(crate) fn nested_input_corner_radius(inset: f32) -> Pixels {
     }
 }
 
-/// Resolves logical `(horizontal, vertical)` padding inside an editable WinUI 3 input shell
-/// from `theme.layout.metrics()` (`TextControlThemePadding` for Standard vs Compact density).
-pub(crate) fn input_shell_padding(theme: &WinUiTheme, is_multiline: bool) -> (Pixels, Pixels) {
+/// Applies logical `TextControlThemePadding` (`10, 5, 6, 6` in Standard density, mirrored in RTL)
+/// to an editable WinUI 3 input shell.
+pub(crate) fn apply_input_shell_padding<E: Styled>(
+    element: E,
+    theme: &WinUiTheme,
+    is_multiline: bool,
+) -> E {
     let metrics = theme.layout.metrics();
-    let horizontal = px(metrics.input_padding_horizontal);
-    let vertical = if is_multiline {
-        px(metrics.padding_vertical)
-    } else {
-        px(metrics.input_padding_vertical)
+    let (start, top, end, bottom) = match theme.layout.density {
+        Density::Compact => (
+            px(metrics.input_padding_horizontal),
+            px(if is_multiline {
+                metrics.padding_vertical
+            } else {
+                metrics.input_padding_vertical
+            }),
+            px(metrics.input_padding_horizontal),
+            px(if is_multiline {
+                metrics.padding_vertical
+            } else {
+                metrics.input_padding_vertical
+            }),
+        ),
+        Density::Standard => (
+            px(10.0),
+            px(if is_multiline { 6.0 } else { 5.0 }),
+            px(6.0),
+            px(6.0),
+        ),
     };
-    (horizontal, vertical)
+    let (left, right) = match theme.layout.direction {
+        Direction::Ltr => (start, end),
+        Direction::Rtl => (end, start),
+    };
+    element.pl(left).pt(top).pr(right).pb(bottom)
 }
 
 /// Resolves minimum height for single-line or multi-line WinUI 3 inputs from `theme.layout`.
@@ -370,10 +394,10 @@ pub(crate) fn inline_icon_button(
         let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, theme);
         let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, theme);
         let rest_fg = resolve_color_role(ColorRole::TextFillSecondary, theme);
-        let hover_fg = resolve_color_role(ColorRole::TextFillPrimary, theme);
+        let press_fg = resolve_color_role(ColorRole::TextFillTertiary, theme);
         (
             lerp_hsla(lerp_hsla(rest_bg, hover_bg, hover_t), active_bg, press_t),
-            lerp_hsla(rest_fg, hover_fg, hover_t),
+            lerp_hsla(rest_fg, press_fg, press_t),
         )
     };
     let focus_visible = !disabled

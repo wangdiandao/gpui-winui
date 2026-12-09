@@ -22,7 +22,7 @@ full = [
     "navigation",
 ]
 display = []
-actions = ["display"]
+actions = ["display", "feedback"]
 selection = ["display"]
 inputs = ["display", "surfaces"]
 layout = []

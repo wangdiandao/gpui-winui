@@ -184,52 +184,58 @@ fn all_catalog_control_routes_render_interactive_control_examples(cx: &mut TestA
             );
         }
 
-        // Verify newly added ControlExample cards are mounted in their category stories.
+        // Verify SectionPage grids render control tiles and dedicated ItemPages render their examples.
         shell.update(cx, |s, cx| {
             s.navigate_to(GalleryRoute::Category(GalleryCategory::Layout), window, cx)
         });
         window.render_frame(cx);
-        assert!(window.try_find("ex-stack-panel").is_some());
-        assert!(window.try_find("ex-grid").is_some());
-        assert!(window.try_find("ex-twopane-splitter").is_some());
-        assert!(window.try_find("ex-vargrid-viewbox").is_some());
+        assert!(window.try_find("gallery-section-page").is_some());
+        assert!(window.try_find("section-tile-stack-panel").is_some());
+        assert!(window.try_find("section-tile-grid").is_some());
 
         shell.update(cx, |s, cx| {
-            s.navigate_to(GalleryRoute::Category(GalleryCategory::Media), window, cx)
+            s.navigate_to(GalleryRoute::Control("stack-panel"), window, cx)
+        });
+        window.render_frame(cx);
+        assert!(window.try_find("ex-stack-panel").is_some());
+
+        shell.update(cx, |s, cx| {
+            s.navigate_to(GalleryRoute::Control("grid"), window, cx)
+        });
+        window.render_frame(cx);
+        assert!(window.try_find("ex-grid").is_some());
+
+        shell.update(cx, |s, cx| {
+            s.navigate_to(
+                GalleryRoute::Control("media-transport-controls"),
+                window,
+                cx,
+            )
         });
         window.render_frame(cx);
         assert!(window.try_find("ex-media-transport").is_some());
-        assert!(window.try_find("ex-animated-icon").is_some());
-        assert!(window.try_find("ex-animated-visual-player").is_some());
 
         shell.update(cx, |s, cx| {
-            s.navigate_to(
-                GalleryRoute::Category(GalleryCategory::Scrolling),
-                window,
-                cx,
-            )
+            s.navigate_to(GalleryRoute::Control("scroll-view"), window, cx)
         });
         window.render_frame(cx);
         assert!(window.try_find("ex-scroll-view").is_some());
+
+        shell.update(cx, |s, cx| {
+            s.navigate_to(GalleryRoute::Control("annotated-scroll-bar"), window, cx)
+        });
+        window.render_frame(cx);
         assert!(window.try_find("ex-annotated-scrollbar").is_some());
 
         shell.update(cx, |s, cx| {
-            s.navigate_to(GalleryRoute::Category(GalleryCategory::Motion), window, cx)
+            s.navigate_to(GalleryRoute::Control("page-transitions"), window, cx)
         });
         window.render_frame(cx);
         assert!(window.try_find("ex-page-transitions").is_some());
-        assert!(window.try_find("ex-theme-transitions").is_some());
-        assert!(window.try_find("ex-connected-anim").is_some());
-        assert!(window.try_find("ex-spring-transition").is_some());
-        assert!(window.try_find("ex-element-sound").is_some());
 
-        // Verify interactive Options checkbox inside a migrated story updates live.
+        // Verify interactive Options checkbox inside a control's ItemPage updates live.
         shell.update(cx, |s, cx| {
-            s.navigate_to(
-                GalleryRoute::Category(GalleryCategory::BasicInput),
-                window,
-                cx,
-            )
+            s.navigate_to(GalleryRoute::Control("button"), window, cx)
         });
         window.render_frame(cx);
         assert!(window.try_find("ex-button").is_some());
@@ -302,11 +308,23 @@ fn controls_motion_nav_stays_separate_from_design_motion_and_renders_motion_stor
             GalleryRoute::Category(GalleryCategory::Motion),
             "clicking Controls > Motion must NOT redirect to Design guidance > Motion"
         );
+        assert!(window.try_find("gallery-section-page").is_some());
+        assert!(window.try_find("section-tile-page-transitions").is_some());
+        assert!(window.try_find("section-tile-theme-transitions").is_some());
+        assert!(
+            window
+                .try_find("section-tile-connected-animation")
+                .is_some()
+        );
+
+        // Clicking a tile on the Motion SectionPage opens that control's dedicated ItemPage.
+        window.click("section-tile-page-transitions", cx);
+        window.render_frame(cx);
+        assert_eq!(
+            shell.read(cx).active_route(),
+            GalleryRoute::Control("page-transitions")
+        );
         assert!(window.try_find("ex-page-transitions").is_some());
-        assert!(window.try_find("ex-theme-transitions").is_some());
-        assert!(window.try_find("ex-connected-anim").is_some());
-        assert!(window.try_find("ex-spring-transition").is_some());
-        assert!(window.try_find("ex-element-sound").is_some());
     })
     .expect("verify Controls > Motion route separation");
 }
@@ -347,14 +365,15 @@ fn control_detail_page_renders_selected_control_live_example_immediately(cx: &mu
                 .is_some()
         );
 
-        // Clicking "View all Basic input controls" navigates back to the category page.
+        // Clicking "View all Basic input controls" navigates back to the category SectionPage.
         window.click("control-detail-view-all-category", cx);
         window.render_frame(cx);
         assert_eq!(
             shell.read(cx).active_route(),
             GalleryRoute::Category(GalleryCategory::BasicInput)
         );
-        assert!(window.try_find("ex-button").is_some());
+        assert!(window.try_find("gallery-section-page").is_some());
+        assert!(window.try_find("section-tile-button").is_some());
 
         // TimePicker detail page renders ONLY `ex-time-picker` (not `ex-calendar-view`).
         shell.update(cx, |s, cx| {
@@ -391,14 +410,13 @@ fn windowing_and_settings_renders_all_live_examples_and_titlebar_tabview_adds_ta
                 ),
                 cx,
                 move |window, cx| {
-                    let entity =
-                        cx.new(|cx| GalleryShell::new(Some("windowing-settings"), window, cx));
+                    let entity = cx.new(|cx| GalleryShell::new(Some("title-bar"), window, cx));
                     *shell_init.borrow_mut() = Some(entity.clone());
                     entity
                 },
             )
         })
-        .expect("open GalleryShell on Windowing & Settings");
+        .expect("open GalleryShell on TitleBar ItemPage");
 
     let shell = shell_slot.borrow().clone().expect("GalleryShell entity");
 
@@ -406,22 +424,14 @@ fn windowing_and_settings_renders_all_live_examples_and_titlebar_tabview_adds_ta
         window.render_frame(cx);
         assert_eq!(
             shell.read(cx).active_route(),
-            GalleryRoute::Category(GalleryCategory::WindowingAndSettings)
+            GalleryRoute::Control("title-bar")
         );
 
-        // Windowing & Settings must render TitleBar, TitleBar + TabView, CaptionButtons,
-        // SettingsCard, SettingsExpander (with items_header/items_footer), and ThemeScope.
-        for example_id in [
-            "ex-title-bar",
-            "ex-titlebar-tabs",
-            "ex-caption-buttons",
-            "ex-settings-card",
-            "ex-settings-expander",
-            "ex-theme-scope",
-        ] {
+        // TitleBar ItemPage renders `ex-title-bar` and `ex-titlebar-tabs`.
+        for example_id in ["ex-title-bar", "ex-titlebar-tabs"] {
             assert!(
                 window.try_find(example_id).is_some(),
-                "Windowing & Settings should render `{example_id}`"
+                "TitleBar ItemPage should render `{example_id}`"
             );
         }
 

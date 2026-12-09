@@ -3,7 +3,7 @@
 //! Each `ControlExample` presents:
 //! - A title (`TypeRole::BodyStrong`) and optional description
 //! - An interactive preview surface with an optional per-card Light/Dark [`ThemeScope`] toggle
-//! - An optional right-side **Options** panel (`StackPanel`) separated by a vertical [`Divider`]
+//! - An optional right-side **Options** panel (`StackPanel`) separated by a 1px divider border
 //! - A collapsible **Source code** [`gpui_winui::Expander`] rendering Rust `gpui-winui` code in
 //!   [`mono_text_style`] with a **Copy** button backed by the GPUI clipboard
 //! - Optional WinUI 3 official documentation link and related-control navigation chips
@@ -17,10 +17,9 @@ use gpui::{
 };
 use gpui_base::{Collapsible, LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui::{
-    Button, ColorRole, ColorScheme, CornerRadiusRole, Direction, Divider, EasingCurve,
-    HyperlinkButton, Icon, IconName, MaterialSurface, MotionDuration, MotionSpec, StackPanel,
-    TextBlock, ThemeMode, ThemeScope, ToolTip, TypeRole, WinUiTheme, WrapPanel,
-    current_winui_theme,
+    Button, ColorRole, ColorScheme, CornerRadiusRole, Direction, EasingCurve, IconName,
+    MaterialSurface, MotionDuration, MotionSpec, StackPanel, TextBlock, ThemeMode, ThemeScope,
+    ToolTip, TypeRole, WinUiTheme, WrapPanel, current_winui_theme,
     foundation::{animate_with_status, mono_text_style},
     resolve_color_role,
 };
@@ -55,16 +54,17 @@ struct ControlExampleState {
     _copy_reset_task: Option<Task<()>>,
 }
 
-/// Authentic WinUI-Gallery interactive example card with preview surface, optional right-side
-/// Options panel, per-example Light/Dark [`ThemeScope`] toggle, collapsible Rust source code
-/// [`gpui_winui::Expander`] with clipboard Copy button, WinUI 3 doc link, and related control chips.
+/// Authentic WinUI-Gallery interactive example card with recessed `SolidBackgroundFillBase`
+/// preview stage, optional right-side Options panel (`CardBackgroundFillDefault`), optional
+/// opt-in Light/Dark [`ThemeScope`] toggle, collapsible Rust source code drawer with clipboard
+/// Copy button, and related control chips.
 #[derive(IntoElement)]
 pub struct ControlExample {
     id: ElementId,
     title: SharedString,
     description: Option<SharedString>,
     preview: Option<AnyElement>,
-    options_title: SharedString,
+    options_title: Option<SharedString>,
     options_width: Pixels,
     options: Vec<AnyElement>,
     source_code: Option<SharedString>,
@@ -85,12 +85,12 @@ impl ControlExample {
             title: title.into(),
             description: None,
             preview: None,
-            options_title: SharedString::new_static("Options"),
+            options_title: None,
             options_width: px(252.0),
             options: Vec::new(),
             source_code: None,
             source_initially_expanded: false,
-            show_theme_toggle: true,
+            show_theme_toggle: false,
             doc_url: None,
             doc_label: SharedString::new_static("WinUI 3 Docs"),
             related_controls: Vec::new(),
@@ -124,9 +124,10 @@ impl ControlExample {
         self
     }
 
-    /// Overrides the Options panel heading (defaults to `"Options"`).
+    /// Sets an explicit Options panel heading (omitted by default when option controls are self-labeled).
     pub fn options_title(mut self, title: impl Into<SharedString>) -> Self {
-        self.options_title = title.into();
+        let title: SharedString = title.into();
+        self.options_title = (!title.trim().is_empty()).then_some(title);
         self
     }
 
@@ -149,13 +150,16 @@ impl ControlExample {
         self
     }
 
-    /// Enables or hides the per-example Light/Dark [`ThemeScope`] toggle button (`true` by default).
+    /// Enables or hides the optional per-example Light/Dark [`ThemeScope`] toggle button (`false` by default).
     pub fn theme_toggle(mut self, show: bool) -> Self {
         self.show_theme_toggle = show;
         self
     }
 
-    /// Attaches an official WinUI 3 documentation link rendered in the example header.
+    /// Stores an official WinUI 3 documentation URL for metadata compatibility.
+    ///
+    /// Per `WinUI-Gallery`'s `ControlExample.xaml` and `PageHeader.xaml`, documentation links
+    /// belong in the control page's `PageHeader` toolbar rather than repeated on every card.
     pub fn doc_url(mut self, url: impl Into<SharedString>) -> Self {
         self.doc_url = Some(url.into());
         self
@@ -227,6 +231,7 @@ impl RenderOnce for ControlExample {
             .clone()
             .unwrap_or_else(|| SharedString::from(format!("gallery.example.{}", self.id)));
         let card_bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &current_theme);
+        let stage_bg = resolve_color_role(ColorRole::SolidBackgroundFillBase, &current_theme);
         let card_stroke = resolve_color_role(ColorRole::CardStrokeDefault, &current_theme);
         let divider_color = resolve_color_role(ColorRole::DividerStrokeDefault, &current_theme);
         let code_bg = resolve_color_role(ColorRole::LayerFillAlt, &current_theme);
@@ -236,35 +241,23 @@ impl RenderOnce for ControlExample {
         let source_hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &current_theme);
         let source_active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &current_theme);
         let fg = resolve_color_role(ColorRole::TextFillPrimary, &current_theme);
+        let secondary_fg = resolve_color_role(ColorRole::TextFillSecondary, &current_theme);
 
-        // Header row: title + optional description on start; doc link + ThemeScope toggle on end.
-        let mut title_col = div().flex_1().min_w_0().flex().flex_col().gap(px(2.0));
+        // Header row outside the card (`Margin="0,12"` in `ControlExample.xaml`):
+        // `BodyStrong` title (+ optional description). No repeated doc link or theme toggle.
+        let mut title_col = div().flex_1().min_w_0().flex().flex_col().gap(px(4.0));
         title_col = title_col.child(TextBlock::body_strong(self.title.clone()).wrap(true));
         if let Some(desc) = self.description {
-            title_col = title_col.child(TextBlock::caption(desc).wrap(true));
-        }
-
-        let mut header_actions = div()
-            .flex_row_dir(cx)
-            .items_center()
-            .gap(px(6.0))
-            .flex_shrink_0();
-
-        if let Some(doc_url) = self.doc_url {
-            header_actions = header_actions.child(
-                HyperlinkButton::new((self.id.clone(), "doc-link"), self.doc_label)
-                    .href(doc_url)
-                    .leading_icon(IconName::Book)
-                    .trailing_icon(IconName::OpenInNew)
-                    .accessibility_label(format!("Open {} documentation", self.title))
-                    .accessibility_id(format!("{a11y_prefix}.doc-link"))
-                    .open_with(|url, _, _, cx| {
-                        cx.open_url(url);
-                    }),
+            title_col = title_col.child(
+                TextBlock::caption(desc)
+                    .color(ColorRole::TextFillSecondary)
+                    .wrap(true),
             );
         }
 
-        if self.show_theme_toggle {
+        let _ = (&self.doc_url, &self.doc_label);
+
+        let header_actions = self.show_theme_toggle.then(|| {
             let state_for_theme = state.clone();
             let surrounding_mode = current_theme.mode();
             let (icon, label, next_override) = match effective_preview_mode {
@@ -295,7 +288,7 @@ impl RenderOnce for ControlExample {
             } else {
                 format!("Switch {} preview to {label}", self.title)
             };
-            header_actions = header_actions.child(
+            div().flex_shrink_0().child(
                 ToolTip::new(
                     (self.id.clone(), "theme-toggle-tooltip"),
                     Button::new((self.id.clone(), "theme-toggle"))
@@ -311,19 +304,20 @@ impl RenderOnce for ControlExample {
                         }),
                 )
                 .text(format!("Switch preview to {label}")),
-            );
-        }
+            )
+        });
 
         let header = div()
             .w_full()
+            .my(px(12.0))
             .flex_row_dir(cx)
-            .items_start()
+            .items_center()
             .justify_between()
             .gap(px(12.0))
             .child(title_col)
-            .child(header_actions);
+            .children(header_actions);
 
-        // Main preview canvas (wrapped in ThemeScope when toggled locally).
+        // Main preview canvas: recessed `SolidBackgroundFillBase` stage (`p(16px)`).
         let has_options = !self.options.is_empty();
         let has_source = self.source_code.is_some();
         let is_rtl = current_theme.layout.direction == Direction::Rtl;
@@ -336,7 +330,7 @@ impl RenderOnce for ControlExample {
             .test_support()
             .w_full()
             .min_h(px(72.0))
-            .p(px(20.0))
+            .p(px(16.0))
             .flex()
             .flex_col()
             .justify_center()
@@ -366,12 +360,12 @@ impl RenderOnce for ControlExample {
             .theme(scoped_theme)
             .into_any_element()
         } else {
-            apply_preview_corners(div().flex_1().min_w_0())
+            apply_preview_corners(div().flex_1().min_w_0().bg(stage_bg).text_color(fg))
                 .child(preview_inner)
                 .into_any_element()
         };
 
-        // Optional right-side Options panel separated by a vertical Divider.
+        // Optional right-side Options panel: `CardBackgroundFillDefault` + 1px `DividerStrokeDefault` start border + `p(16px)`.
         let mut stage_row = div()
             .w_full()
             .flex_row_dir(cx)
@@ -379,16 +373,21 @@ impl RenderOnce for ControlExample {
             .child(preview_pane);
 
         if has_options {
-            let options_bg =
-                resolve_color_role(ColorRole::CardBackgroundFillSecondary, &current_theme);
             let mut options_panel = div()
                 .id((self.id.clone(), "options-panel"))
                 .test_support()
                 .w(self.options_width)
+                .max_w(px(320.0))
                 .flex_shrink_0()
                 .overflow_hidden()
-                .bg(options_bg)
+                .bg(card_bg)
+                .border_color(divider_color)
                 .p(px(16.0));
+            options_panel = if is_rtl {
+                options_panel.border_r_1()
+            } else {
+                options_panel.border_l_1()
+            };
             options_panel = match (has_source, is_rtl) {
                 (false, false) => options_panel
                     .rounded_tr(inner_radius)
@@ -399,13 +398,12 @@ impl RenderOnce for ControlExample {
                 (true, false) => options_panel.rounded_tr(inner_radius),
                 (true, true) => options_panel.rounded_tl(inner_radius),
             };
-            let options_panel = options_panel.child(
-                StackPanel::vertical()
-                    .spacing(px(10.0))
-                    .child(TextBlock::body_strong(self.options_title))
-                    .children(self.options),
-            );
-            stage_row = stage_row.child(Divider::vertical()).child(options_panel);
+            let mut options_stack = StackPanel::vertical().spacing(px(12.0));
+            if let Some(title) = self.options_title {
+                options_stack = options_stack.child(TextBlock::body_strong(title));
+            }
+            let options_panel = options_panel.child(options_stack.children(self.options));
+            stage_row = stage_row.child(options_panel);
         }
 
         // Optional collapsible Rust source code drawer attached flush inside the unified card.
@@ -540,18 +538,7 @@ impl RenderOnce for ControlExample {
                         window.refresh();
                     }
                 })
-                .child(
-                    div()
-                        .flex_row_dir(cx)
-                        .items_center()
-                        .gap(px(10.0))
-                        .child(
-                            Icon::new(IconName::Code)
-                                .size(px(16.0))
-                                .color_spec(ColorRole::TextFillSecondary),
-                        )
-                        .child(TextBlock::body("Source code")),
-                )
+                .child(TextBlock::body("Source code"))
                 .child(
                     div()
                         .flex()
@@ -562,7 +549,7 @@ impl RenderOnce for ControlExample {
                             gpui::svg()
                                 .data(IconName::ChevronDown.svg_bytes(false))
                                 .size(px(12.0))
-                                .text_color(fg)
+                                .text_color(secondary_fg)
                                 .with_transformation(Transformation::rotate(radians(
                                     chevron_angle,
                                 ))),
@@ -673,9 +660,8 @@ impl RenderOnce for ControlExample {
             .w_full()
             .flex()
             .flex_col()
-            .gap(px(10.0))
             .child(header)
             .child(unified_card)
-            .children(related_section)
+            .children(related_section.map(|sec| div().pt(px(10.0)).child(sec)))
     }
 }

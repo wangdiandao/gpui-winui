@@ -224,7 +224,7 @@ impl RenderOnce for RatingControl {
         } else {
             let resting = resolve_color_role(
                 if is_placeholder {
-                    ColorRole::TextFillTertiary
+                    ColorRole::TextFillPrimary
                 } else {
                     ColorRole::AccentFillDefault
                 },

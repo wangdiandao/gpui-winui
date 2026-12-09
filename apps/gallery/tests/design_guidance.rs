@@ -41,7 +41,7 @@ fn gallery_window_options() -> WindowOptions {
 }
 
 #[test]
-fn color_groups_partition_all_96_color_roles_without_duplicates() {
+fn color_groups_partition_all_color_roles_without_duplicates() {
     let mut seen = HashSet::new();
     for group in COLOR_GROUPS {
         assert!(
@@ -178,9 +178,11 @@ fn design_icons_search_toggle_inspect_and_copy_work(cx: &mut TestAppContext) {
 
     let handle = cx
         .update(|cx| {
-            WinUiRoot::open_window(gallery_window_options(), cx, |window, cx| {
-                cx.new(|cx| GalleryShell::new(Some("design-icons"), window, cx))
-            })
+            WinUiRoot::open_window(
+                gallery_window_options_with_height(1200.0),
+                cx,
+                |window, cx| cx.new(|cx| GalleryShell::new(Some("design-icons"), window, cx)),
+            )
         })
         .expect("open Icons Design Guidance page");
 
@@ -362,9 +364,11 @@ fn design_icons_rtl_toggle_mirrors_font_icon_and_symbol_icon_previews(cx: &mut T
 
     let handle = cx
         .update(|cx| {
-            WinUiRoot::open_window(gallery_window_options(), cx, |window, cx| {
-                cx.new(|cx| GalleryShell::new(Some("design-icons"), window, cx))
-            })
+            WinUiRoot::open_window(
+                gallery_window_options_with_height(1200.0),
+                cx,
+                |window, cx| cx.new(|cx| GalleryShell::new(Some("design-icons"), window, cx)),
+            )
         })
         .expect("open Icons Design Guidance page");
 

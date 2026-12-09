@@ -23,7 +23,9 @@ use gpui_winui_foundation::{
 };
 use gpui_winui_icons::IconName;
 
-use crate::support::{PointerState, animated_control_colors, attach_pointer_tracking};
+use crate::support::{
+    PointerState, animated_control_colors, attach_pointer_tracking, paint_control_chrome,
+};
 
 use super::color_math::{Hsv, argb_to_hsv, format_hex, hsv_to_argb, parse_hex};
 
@@ -857,6 +859,7 @@ impl RenderOnce for ColorPicker {
         let bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &theme);
         let border_color = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
         let control_stroke = resolve_color_role(ColorRole::ControlStrokeDefault, &theme);
+        let thumb_outer_fill = resolve_color_role(ColorRole::ControlSolidFillDefault, &theme);
         let focus_visual = FocusVisual::from_theme(&theme);
 
         let spectrum_w = match spectrum_shape {
@@ -1244,17 +1247,21 @@ impl RenderOnce for ColorPicker {
                         window.paint_quad(quad(
                             Bounds::new(point(thumb_x - r, thumb_y - r), size(r * 2.0, r * 2.0)),
                             Corners::all(r),
-                            pure_hue_hsla,
-                            Edges::all(px(2.5)),
-                            gpui::white(),
-                            BorderStyle::Solid,
-                        ));
-                        window.paint_quad(quad(
-                            Bounds::new(point(thumb_x - r, thumb_y - r), size(r * 2.0, r * 2.0)),
-                            Corners::all(r),
-                            transparent_black(),
+                            thumb_outer_fill,
                             Edges::all(px(1.0)),
                             control_stroke,
+                            BorderStyle::Solid,
+                        ));
+                        let inner_r = px(5.0);
+                        window.paint_quad(quad(
+                            Bounds::new(
+                                point(thumb_x - inner_r, thumb_y - inner_r),
+                                size(inner_r * 2.0, inner_r * 2.0),
+                            ),
+                            Corners::all(inner_r),
+                            pure_hue_hsla,
+                            Edges::all(px(0.0)),
+                            transparent_black(),
                             BorderStyle::Solid,
                         ));
                         if hue_focus_visible {
@@ -1365,17 +1372,21 @@ impl RenderOnce for ColorPicker {
                         window.paint_quad(quad(
                             Bounds::new(point(thumb_x - r, thumb_y - r), size(r * 2.0, r * 2.0)),
                             Corners::all(r),
-                            cur_val_hsla,
-                            Edges::all(px(2.5)),
-                            gpui::white(),
-                            BorderStyle::Solid,
-                        ));
-                        window.paint_quad(quad(
-                            Bounds::new(point(thumb_x - r, thumb_y - r), size(r * 2.0, r * 2.0)),
-                            Corners::all(r),
-                            transparent_black(),
+                            thumb_outer_fill,
                             Edges::all(px(1.0)),
                             control_stroke,
+                            BorderStyle::Solid,
+                        ));
+                        let inner_r = px(5.0);
+                        window.paint_quad(quad(
+                            Bounds::new(
+                                point(thumb_x - inner_r, thumb_y - inner_r),
+                                size(inner_r * 2.0, inner_r * 2.0),
+                            ),
+                            Corners::all(inner_r),
+                            cur_val_hsla,
+                            Edges::all(px(0.0)),
+                            transparent_black(),
                             BorderStyle::Solid,
                         ));
                         if val_focus_visible {
@@ -1497,17 +1508,21 @@ impl RenderOnce for ColorPicker {
                     window.paint_quad(quad(
                         Bounds::new(point(thumb_x - r, thumb_y - r), size(r * 2.0, r * 2.0)),
                         Corners::all(r),
-                        argb_to_hsla(current_argb),
-                        Edges::all(px(2.5)),
-                        gpui::white(),
-                        BorderStyle::Solid,
-                    ));
-                    window.paint_quad(quad(
-                        Bounds::new(point(thumb_x - r, thumb_y - r), size(r * 2.0, r * 2.0)),
-                        Corners::all(r),
-                        transparent_black(),
+                        thumb_outer_fill,
                         Edges::all(px(1.0)),
                         control_stroke,
+                        BorderStyle::Solid,
+                    ));
+                    let inner_r = px(5.0);
+                    window.paint_quad(quad(
+                        Bounds::new(
+                            point(thumb_x - inner_r, thumb_y - inner_r),
+                            size(inner_r * 2.0, inner_r * 2.0),
+                        ),
+                        Corners::all(inner_r),
+                        argb_to_hsla(current_argb),
+                        Edges::all(px(0.0)),
+                        transparent_black(),
                         BorderStyle::Solid,
                     ));
                     if alpha_focus_visible {
@@ -1761,6 +1776,7 @@ impl RenderOnce for ColorPicker {
                     let mut btn = div()
                         .id(btn_id)
                         .test_support()
+                        .relative()
                         .role(Role::Tab)
                         .aria_label(SharedString::from(format!("{label_prefix} {text} Mode")))
                         .aria_selected(active)
@@ -1769,8 +1785,6 @@ impl RenderOnce for ColorPicker {
                         .rounded(px(4.0))
                         .bg(colors.background)
                         .text_color(colors.foreground)
-                        .border(colors.border.stroke_width)
-                        .border_color(colors.border.top)
                         .flex()
                         .items_center()
                         .justify_center();
@@ -1800,6 +1814,11 @@ impl RenderOnce for ColorPicker {
                             });
                     }
                     btn.child(text_style(div(), TypeRole::Body, window, cx).child(text))
+                        .child(paint_control_chrome(
+                            Some(colors.border),
+                            Corners::all(px(4.0)),
+                            None,
+                        ))
                         .a11y_disabled(disabled)
                 };
 

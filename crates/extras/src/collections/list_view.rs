@@ -7,7 +7,7 @@ use gpui::{
     AccessibleAction, AnyElement, App, Axis, Context, ElementId, FocusHandle, InteractiveElement,
     IntoElement, KeyDownEvent, ListSizingBehavior, ParentElement, Pixels, Render, RenderOnce, Role,
     SharedString, Size, StatefulInteractiveElement, Styled, Window, div,
-    prelude::FluentBuilder as _, px, size,
+    prelude::FluentBuilder as _, px, size, transparent_black,
 };
 use gpui_base::{Scrollbar, TestSupportExt as _, VirtualListScrollHandle, v_virtual_list};
 use gpui_winui_components::display::{Icon, TextBlock};
@@ -18,11 +18,11 @@ use gpui_winui_foundation::{
 use gpui_winui_icons::IconName;
 
 use crate::{
-    collections::helpers::control_radius,
+    collections::helpers::{control_radius, list_selection_checkbox, selection_indicator_overlay},
     support::{
-        PointerState, accent_selection_pill, animated_hsla, apply_a11y, attach_pointer_tracking,
-        focus_visual_overlay, is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier,
-        row_for_direction, selection_checkbox_indicator, subtle_selected_border,
+        PointerState, animated_hsla, apply_a11y, attach_pointer_tracking, focus_visual_overlay,
+        is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier, row_for_direction,
+        subtle_selected_border,
     },
 };
 
@@ -219,15 +219,23 @@ fn render_list_row(
     let focus_handle = ctx.focus_handles[ix].clone();
     let focus_visible = !disabled && is_keyboard_focused(&focus_handle, window);
 
-    let bg = if disabled {
-        resolve_color_role(ColorRole::SubtleFillDisabled, &ctx.theme)
-    } else if selected {
+    let bg = if selected {
         resolve_color_role(ColorRole::SubtleFillSecondary, &ctx.theme)
+    } else if disabled {
+        resolve_color_role(ColorRole::SubtleFillDisabled, &ctx.theme)
     } else {
         resolve_color_role(ColorRole::SubtleFillTransparent, &ctx.theme)
     };
-    let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &ctx.theme);
-    let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &ctx.theme);
+    let hover_bg = if selected {
+        resolve_color_role(ColorRole::SubtleFillTertiary, &ctx.theme)
+    } else {
+        resolve_color_role(ColorRole::SubtleFillSecondary, &ctx.theme)
+    };
+    let active_bg = if selected {
+        resolve_color_role(ColorRole::SubtleFillSecondary, &ctx.theme)
+    } else {
+        resolve_color_role(ColorRole::SubtleFillTertiary, &ctx.theme)
+    };
     let fg_role = if disabled {
         ColorRole::TextFillDisabled
     } else {
@@ -270,15 +278,16 @@ fn render_list_row(
     })
     .relative()
     .w_full()
+    .flex_shrink_0()
     .min_h(ctx.row_height)
-    .px(px(8.0))
+    .px(px(12.0))
     .py(px(6.0))
     .rounded(control_radius())
     .bg(animated_bg)
     .border_1()
     .border_color(border_color)
     .items_center()
-    .gap(px(10.0));
+    .gap(px(12.0));
 
     row = row_for_direction(row, direction);
 
@@ -362,14 +371,19 @@ fn render_list_row(
         });
     }
 
-    // Accent selection pill (Single / Multiple / Extended)
-    if ctx.selection_mode != ListSelectionMode::None {
-        row = row.child(accent_selection_pill(selected, px(16.0), &ctx.theme));
+    // Accent selection pill (3 × 16 epx flush at the logical start edge, matching ListViewItemPresenter)
+    if ctx.selection_mode != ListSelectionMode::None
+        && let Some(pill) =
+            selection_indicator_overlay(selected, disabled, px(16.0), direction, &ctx.theme)
+    {
+        row = row.child(pill);
     }
 
-    // Multi-select checkbox indicator
+    // Multi-select 20 × 20 WinUI 3 checkbox indicator
     if ctx.selection_mode == ListSelectionMode::Multiple {
-        row = row.child(selection_checkbox_indicator(selected, disabled, &ctx.theme));
+        row = row.child(list_selection_checkbox(
+            selected, hovered, pressed, disabled, &ctx.theme,
+        ));
     }
 
     if let Some(icon) = item.icon {
@@ -579,8 +593,7 @@ impl RenderOnce for ListView {
             on_item_click: self.on_item_click,
         });
 
-        let bg = resolve_color_role(ColorRole::CardBackgroundFillDefault, &theme);
-        let border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
+        let border = resolve_color_role(ColorRole::ControlStrokeDefault, &theme);
 
         let container = apply_a11y(
             div().id(self.id.clone()).test_support(),
@@ -591,10 +604,11 @@ impl RenderOnce for ListView {
         )
         .w_full()
         .rounded(control_radius())
-        .bg(bg)
+        .bg(transparent_black())
         .border_1()
         .border_color(border)
-        .p(px(4.0));
+        .px(px(4.0))
+        .py(px(2.0));
 
         if let Some(max_height) = self.max_height {
             let scroll_handle = self.scroll_handle.unwrap_or_else(|| {
@@ -637,7 +651,7 @@ impl RenderOnce for ListView {
             .track_scroll(&scroll_handle)
             .with_sizing_behavior(ListSizingBehavior::Infer)
             .size_full()
-            .gap(px(2.0));
+            .gap(px(4.0));
 
             let scrollbar = Scrollbar::vertical(&scroll_handle)
                 .id(ElementId::Name(format!("{}-scrollbar", self.id).into()));
@@ -657,7 +671,7 @@ impl RenderOnce for ListView {
             container
                 .flex()
                 .flex_col()
-                .gap(px(2.0))
+                .gap(px(4.0))
                 .children(rows)
                 .a11y_disabled(self.disabled)
         }

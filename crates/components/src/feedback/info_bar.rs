@@ -191,18 +191,18 @@ impl RenderOnce for InfoBar {
 
         let control_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
         let is_rtl = theme.layout.direction == Direction::Rtl;
-        let pad_y = px(if metrics.control_height <= 26.0 {
-            8.0
-        } else {
-            12.0
-        });
+        let is_compact = metrics.control_height <= 26.0;
+        let pad_y = px(if is_compact { 8.0 } else { 12.0 });
+        let min_h = px(if is_compact { 36.0 } else { 48.0 });
+        let close_btn_size = px(if is_compact { 28.0 } else { 36.0 });
         let mut bar = div()
             .id(self.id.clone())
             .test_support()
             .role(role)
             .aria_label(effective_label.clone())
             .w_full()
-            .px(px(14.0))
+            .min_h(min_h)
+            .px(px(16.0))
             .py(pad_y)
             .rounded(control_radius)
             .bg(bg)
@@ -298,7 +298,7 @@ impl RenderOnce for InfoBar {
                 .items_center()
                 .justify_center()
                 .flex_shrink_0()
-                .size(px(28.0))
+                .size(close_btn_size)
                 .rounded(control_radius)
                 .bg(close_bg)
                 .text_color(fg)

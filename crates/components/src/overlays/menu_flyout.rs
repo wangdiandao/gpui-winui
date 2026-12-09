@@ -11,7 +11,7 @@ use gpui_base::{
     TestSupportExt as _,
 };
 use gpui_winui_foundation::{
-    ColorRole, CornerRadiusRole, Direction, FocusVisual, MaterialSurface, MotionSpec,
+    ColorRole, CornerRadiusRole, Density, Direction, FocusVisual, MaterialSurface, MotionSpec,
     PopupThemeTransition, ThemeMode, ThemeScope, TooltipPlacement, TypeRole, WinUiTheme,
     a11y::A11yDisabledExt as _, animate, current_winui_strings, current_winui_theme,
     move_roving_focus, resolve_color_role, text_style, with_popup_transition,
@@ -613,7 +613,10 @@ fn render_menu_list(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
-    let item_height = px(theme.layout.metrics().menu_item_height);
+    let item_height = match theme.layout.density {
+        Density::Compact => px(28.0),
+        Density::Standard => px(32.0),
+    };
     let is_rtl = theme.layout.direction == Direction::Rtl;
     let divider_color = resolve_color_role(ColorRole::DividerStrokeDefault, theme);
     let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, theme);
@@ -763,7 +766,7 @@ fn render_menu_list(
                     .track_focus(&focus_handle)
                     .h(item_height)
                     .w_full()
-                    .px(px(10.0))
+                    .px(px(11.0))
                     .rounded(item_radius)
                     .bg(row_bg)
                     .flex()
@@ -960,7 +963,7 @@ fn render_menu_list(
                     .track_focus(&focus_handle)
                     .h(item_height)
                     .w_full()
-                    .px(px(10.0))
+                    .px(px(11.0))
                     .rounded(item_radius)
                     .bg(row_bg)
                     .flex()
@@ -1149,7 +1152,7 @@ fn render_menu_list(
                     .track_focus(&focus_handle)
                     .h(item_height)
                     .w_full()
-                    .px(px(10.0))
+                    .px(px(11.0))
                     .rounded(item_radius)
                     .bg(row_bg)
                     .flex()
@@ -1336,7 +1339,7 @@ fn render_menu_list(
                     .track_focus(&focus_handle)
                     .h(item_height)
                     .w_full()
-                    .px(px(10.0))
+                    .px(px(11.0))
                     .rounded(item_radius)
                     .bg(row_bg)
                     .flex()

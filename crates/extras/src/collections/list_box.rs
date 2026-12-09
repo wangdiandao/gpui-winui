@@ -19,13 +19,13 @@ use gpui_winui_foundation::{
 
 use crate::{
     collections::{
-        helpers::control_radius,
+        helpers::{control_radius, selection_indicator_overlay},
         list_view::{ListSelectionMode, compute_next_selection},
     },
     support::{
-        PointerState, accent_selection_pill, animated_hsla, apply_a11y, attach_pointer_tracking,
-        focus_visual_overlay, is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier,
-        row_for_direction, subtle_selected_border,
+        PointerState, animated_hsla, apply_a11y, attach_pointer_tracking, focus_visual_overlay,
+        is_activation_key, is_keyboard_focused, is_primary_shortcut_modifier, row_for_direction,
+        subtle_selected_border,
     },
 };
 
@@ -145,15 +145,23 @@ fn render_list_box_row(
     let focus_handle = ctx.focus_handles[ix].clone();
     let focus_visible = !disabled && is_keyboard_focused(&focus_handle, window);
 
-    let bg = if disabled {
-        resolve_color_role(ColorRole::SubtleFillDisabled, &ctx.theme)
-    } else if selected {
+    let bg = if selected {
         resolve_color_role(ColorRole::SubtleFillSecondary, &ctx.theme)
+    } else if disabled {
+        resolve_color_role(ColorRole::SubtleFillDisabled, &ctx.theme)
     } else {
         resolve_color_role(ColorRole::SubtleFillTransparent, &ctx.theme)
     };
-    let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &ctx.theme);
-    let active_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &ctx.theme);
+    let hover_bg = if selected {
+        resolve_color_role(ColorRole::SubtleFillTertiary, &ctx.theme)
+    } else {
+        resolve_color_role(ColorRole::SubtleFillSecondary, &ctx.theme)
+    };
+    let active_bg = if selected {
+        resolve_color_role(ColorRole::SubtleFillSecondary, &ctx.theme)
+    } else {
+        resolve_color_role(ColorRole::SubtleFillTertiary, &ctx.theme)
+    };
     let fg_role = if disabled {
         ColorRole::TextFillDisabled
     } else {
@@ -183,9 +191,10 @@ fn render_list_box_row(
     .aria_size_of_set(ctx.items.len())
     .relative()
     .w_full()
+    .flex_shrink_0()
     .min_h(ctx.row_height)
-    .px(px(8.0))
-    .py(px(4.0))
+    .px(px(12.0))
+    .py(px(6.0))
     .rounded(radius)
     .bg(animated_bg)
     .border_1()
@@ -270,14 +279,18 @@ fn render_list_box_row(
             });
     }
 
-    row = row
-        .child(accent_selection_pill(selected, px(14.0), &ctx.theme))
-        .child(
-            TextBlock::new(item.label.clone())
-                .type_role(TypeRole::Body)
-                .color(fg_role)
-                .truncate(true),
-        );
+    if let Some(pill) =
+        selection_indicator_overlay(selected, disabled, px(16.0), direction, &ctx.theme)
+    {
+        row = row.child(pill);
+    }
+
+    row = row.child(
+        TextBlock::new(item.label.clone())
+            .type_role(TypeRole::Body)
+            .color(fg_role)
+            .truncate(true),
+    );
 
     if let Some(overlay) = focus_visual_overlay(focus_visible, radius, &ctx.theme) {
         row = row.child(overlay);

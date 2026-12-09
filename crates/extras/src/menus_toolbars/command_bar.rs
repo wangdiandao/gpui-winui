@@ -1132,7 +1132,11 @@ impl RenderOnce for CommandBar {
             let (hovered, pressed) = PointerState::snapshot(&more_pointer, self.disabled, cx);
             let more_bg = animated_hsla(
                 &more_id,
-                if is_open { hover_bg } else { colors.background },
+                if is_open {
+                    active_bg
+                } else {
+                    colors.background
+                },
                 hover_bg,
                 active_bg,
                 colors.background,

@@ -769,8 +769,12 @@ impl ControlColors {
     }
 
     /// Accent WinUI control colors (`AccentFill*`, `TextOnAccentFill*`, `AccentControlElevationBorder`).
+    ///
+    /// Matches WinUI 3 `Button_themeresources.xaml`: resting and hovered states use
+    /// `AccentControlElevationBorderBrush` (bottom-heavy in both Light and Dark), while
+    /// pressed and disabled states resolve to `ControlFillColorTransparentBrush`.
     pub fn accent(theme: &WinUiTheme, hovered: bool, pressed: bool, disabled: bool) -> Self {
-        let (bg, fg, sec, flattened) = if disabled {
+        let (bg, fg, sec, transparent_border) = if disabled {
             (
                 ColorRole::AccentFillDisabled,
                 ColorRole::TextOnAccentFillDisabled,
@@ -799,11 +803,19 @@ impl ControlColors {
                 false,
             )
         };
+        let border = if transparent_border {
+            ElevationBorder::uniform(
+                resolve_color_role(ColorRole::ControlFillTransparent, theme),
+                px(1.0),
+            )
+        } else {
+            ElevationBorder::resolve(ElevationBorderRole::AccentControl, theme, false)
+        };
         Self {
             background: resolve_color_role(bg, theme),
             foreground: resolve_color_role(fg, theme),
             secondary_foreground: resolve_color_role(sec, theme),
-            border: ElevationBorder::resolve(ElevationBorderRole::AccentControl, theme, flattened),
+            border,
         }
     }
 

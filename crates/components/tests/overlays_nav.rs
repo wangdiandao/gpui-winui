@@ -1551,3 +1551,93 @@ fn tab_view_overflow_scroll_buttons_and_winui_strings(cx: &mut TestAppContext) {
     })
     .unwrap();
 }
+
+struct NavSquishRegressionHarness {
+    selected: SharedString,
+}
+
+impl Render for NavSquishRegressionHarness {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        let mut design_guidance = NavigationViewItem::new("design", "Design guidance")
+            .icon(IconName::Document)
+            .expanded(true);
+        for i in 1..=14 {
+            design_guidance = design_guidance.child(NavigationViewItem::new(
+                format!("child-{i}"),
+                format!("Topic {i}"),
+            ));
+        }
+
+        div().w(px(900.0)).h(px(360.0)).child(
+            NavigationView::new("squish-nav")
+                .pane_display_mode(NavigationViewPaneDisplayMode::Left)
+                .is_settings_visible(true)
+                .selected_key(self.selected.clone())
+                .item(NavigationViewItem::new("home", "Home").icon(IconName::Home))
+                .item_header("Guidance")
+                .item(design_guidance)
+                .item_separator()
+                .item(NavigationViewItem::new("controls", "All controls").icon(IconName::Folder))
+                .on_select(move |key, _, cx| {
+                    let key = key.clone();
+                    entity.update(cx, |this, cx| {
+                        this.selected = key;
+                        cx.notify();
+                    });
+                })
+                .content(div().child("Content")),
+        )
+    }
+}
+
+#[gpui::test]
+fn navigation_view_expanded_children_never_squish_below_36px(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        WinUiRoot::init(WinUiTheme::light(), cx);
+        set_reduce_motion_preference(ReduceMotionPreference::Reduce, cx);
+    });
+
+    let handle = cx
+        .update(|cx| {
+            WinUiRoot::open_window(WindowOptions::default(), cx, |_, cx| {
+                cx.new(|_| NavSquishRegressionHarness {
+                    selected: SharedString::from("home"),
+                })
+            })
+        })
+        .expect("open window");
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+
+        for key in [
+            "home", "design", "child-1", "child-2", "child-10", "child-14", "settings",
+        ] {
+            let bounds = window
+                .find(nested_id("squish-nav", "nav-item", key))
+                .bounds();
+            let h = f32::from(bounds.size.height);
+            assert!(
+                h >= 36.0,
+                "NavigationViewItem '{key}' was squished to {h}px (< 36px)"
+            );
+        }
+
+        // Verify default open pane width is 320px and Settings footer stays pinned at the bottom.
+        let pane_bounds = window.find(child_id("squish-nav", "pane")).bounds();
+        assert!(
+            (f32::from(pane_bounds.size.width) - 320.0).abs() <= 1.0,
+            "expected default open pane width 320px, got {}",
+            f32::from(pane_bounds.size.width)
+        );
+        let settings_bounds = window
+            .find(nested_id("squish-nav", "nav-item", "settings"))
+            .bounds();
+        assert!(
+            settings_bounds.bottom() <= pane_bounds.bottom() + px(1.0),
+            "footer Settings should remain pinned within pane bounds"
+        );
+    })
+    .unwrap();
+}

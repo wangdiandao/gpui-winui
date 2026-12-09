@@ -34,6 +34,7 @@ pub struct SettingsExpanderItem {
     icon: Option<IconName>,
     content: Option<AnyElement>,
     clickable: bool,
+    action_icon: IconName,
     disabled: bool,
     accessibility_label: Option<SharedString>,
     accessibility_id: Option<SharedString>,
@@ -50,6 +51,7 @@ impl SettingsExpanderItem {
             icon: None,
             content: None,
             clickable: false,
+            action_icon: IconName::ChevronRight,
             disabled: false,
             accessibility_label: None,
             accessibility_id: None,
@@ -97,6 +99,13 @@ impl SettingsExpanderItem {
     pub fn on_click(mut self, callback: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
         self.clickable = true;
         self.on_click = Some(Rc::new(callback));
+        self
+    }
+
+    /// Overrides the trailing action icon shown on clickable nested items (defaults to
+    /// [`IconName::ChevronRight`]).
+    pub fn action_icon(mut self, icon: IconName) -> Self {
+        self.action_icon = icon;
         self
     }
 }
@@ -250,7 +259,7 @@ impl RenderOnce for SettingsExpander {
         let dense = theme.layout.density == Density::Compact;
         let pad_x = px(if dense { 12.0 } else { 16.0 });
         let pad_y = px(if dense { 10.0 } else { 14.0 });
-        let header_min_h = px(if dense { 52.0 } else { 64.0 });
+        let header_min_h = px(if dense { 56.0 } else { 68.0 });
 
         let card_bg = if self.disabled {
             resolve_color_role(ColorRole::ControlFillDisabled, &theme)
@@ -437,7 +446,7 @@ impl RenderOnce for SettingsExpander {
         let chevron_box = div()
             .id(ElementId::Name(format!("{}-chevron", self.id).into()))
             .test_support()
-            .size(px(28.0))
+            .size(px(32.0))
             .flex_shrink_0()
             .rounded(radius)
             .flex()
@@ -640,7 +649,7 @@ impl RenderOnce for SettingsExpander {
                 }
                 if item.clickable {
                     trailing = trailing.child(
-                        Icon::new(IconName::ChevronRight)
+                        Icon::new(item.action_icon)
                             .size(px(14.0))
                             .color_spec(item_desc),
                     );

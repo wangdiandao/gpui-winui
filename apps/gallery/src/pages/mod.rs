@@ -12,16 +12,17 @@ pub mod settings;
 use std::rc::Rc;
 
 use gpui::{
-    AnyView, App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render,
-    SharedString, Styled, Window, div, px,
+    AnyView, App, AppContext as _, ClipboardItem, Context, Entity, InteractiveElement, IntoElement,
+    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
+    px,
 };
-use gpui_base::LogicalStyledExt as _;
+use gpui_base::{LogicalStyledExt as _, TestSupportExt as _};
 use gpui_winui::{
     AccentPalette, Argb, Button, Card, ColorRole, ColorScheme, CornerRadiusRole, Density,
-    Direction, HighContrastPalette, Icon, IconName, MaterialBackdrop, PageTransitionKind,
-    ReduceMotionPreference, SoundSettings, StackPanel, TextBlock, ThemeMode, WinUiTheme, WrapPanel,
-    current_winui_theme, set_reduce_motion_preference, set_winui_theme, system_accent_palette,
-    system_theme_mode, theme::AcrylicKind,
+    Direction, Divider, HighContrastPalette, Icon, IconName, MaterialBackdrop, PageTransitionKind,
+    ReduceMotionPreference, SoundSettings, StackPanel, TextBlock, TextTrimming, ThemeMode, ToolTip,
+    WinUiTheme, WrapPanel, current_winui_theme, resolve_color_role, set_reduce_motion_preference,
+    set_winui_theme, system_accent_palette, system_theme_mode, theme::AcrylicKind,
 };
 
 use crate::{
@@ -504,7 +505,7 @@ impl GalleryRoute {
             Self::Category(category) => SharedString::new_static(category.id()),
             Self::Control(id) => {
                 if let Some(item) = find_catalog_item(id) {
-                    SharedString::new_static(item.category.id())
+                    SharedString::new_static(item.id)
                 } else {
                     SharedString::new_static("all-controls")
                 }
@@ -756,25 +757,20 @@ pub fn build_design_guidance_page(
     design::build_design_guidance_page(topic, page_ctx, window, cx)
 }
 
-/// Builds a WinUI-Gallery category page listing every control in `category` and embedding the
-/// matching interactive story showcase.
+/// Builds a WinUI-Gallery `SectionPage` showing a clean grid of `300×96` control tiles
+/// for `category`. Clicking any tile opens that control's dedicated `ItemPage`.
 pub fn build_category_page(
     category: GalleryCategory,
     page_ctx: PageContext,
-    window: &mut Window,
+    _window: &mut Window,
     cx: &mut App,
 ) -> AnyView {
-    let embedded_story = Some(stories::build_category_story(category, window, cx));
-    cx.new(|_| CategoryShowcasePage {
-        category,
-        page_ctx,
-        embedded_story,
-    })
-    .into()
+    cx.new(|_| SectionPage { category, page_ctx }).into()
 }
 
-/// Builds a control detail page featuring the control's live interactive
-/// [`crate::ControlExample`] card(s) and related controls footer.
+/// Builds a dedicated single-control `ItemPage` featuring the official `PageHeader`
+/// (`Documentation`, `Source`, Theme toggle, Copy link), description, and live
+/// [`crate::ControlExample`] card(s) for `control_id`.
 pub fn build_control_page(
     control_id: &'static str,
     page_ctx: PageContext,
@@ -783,38 +779,35 @@ pub fn build_control_page(
 ) -> AnyView {
     let item = find_catalog_item(control_id);
     let embedded_story = item.map(|entry| stories::build_control_story(entry, window, cx));
-    cx.new(|_| ControlDetailPage {
+    cx.new(|_| ItemPage {
         item,
         page_ctx,
         embedded_story,
+        link_copied: false,
     })
     .into()
 }
 
 // ============================================================================
-// Built-in Page Views (cleanly replaceable by Wave 4B/4C dedicated page modules)
+// Official WinUI-Gallery SectionPage & ItemPage (matching SectionPage.xaml / ItemPage.xaml)
 // ============================================================================
 
-fn render_category_control_chip(
-    prefix: &str,
+fn render_section_control_tile(
     item: &'static CatalogItem,
     page_ctx: &PageContext,
+    icon_bg: gpui::Hsla,
     cx: &App,
 ) -> impl IntoElement {
     let ctx_nav = page_ctx.clone();
-    let badge = if item.is_new {
-        Some("New")
-    } else if item.is_updated {
-        Some("Updated")
-    } else {
-        None
-    };
-    let card_id = SharedString::from(format!("{prefix}-tile-{}", item.id));
-    let a11y_id = SharedString::from(format!("gallery.{prefix}.tile.{}", item.id));
+    let card_id = SharedString::from(format!("section-tile-{}", item.id));
+    let a11y_id = SharedString::from(format!("gallery.section.tile.{}", item.id));
 
     Card::interactive(card_id)
-        .corner_radius(CornerRadiusRole::Control)
-        .padding(px(8.0))
+        .w_full()
+        .min_w_0()
+        .min_h(px(96.0))
+        .corner_radius(CornerRadiusRole::Overlay)
+        .padding(px(16.0))
         .accessibility_label(format!("Open {}", item.title))
         .accessibility_id(a11y_id)
         .on_click(move |window, cx| {
@@ -822,66 +815,231 @@ fn render_category_control_chip(
         })
         .child(
             div()
+                .w_full()
+                .h_full()
                 .flex_row_dir(cx)
                 .items_center()
-                .gap(px(8.0))
-                .child(
-                    div().flex_shrink_0().child(
-                        Icon::new(item.icon)
-                            .size(px(16.0))
-                            .color_spec(ColorRole::AccentTextFillPrimary),
-                    ),
-                )
+                .gap(px(16.0))
                 .child(
                     div()
-                        .whitespace_nowrap()
-                        .child(TextBlock::body_strong(item.title)),
-                )
-                .children(badge.map(|tag| {
-                    div()
+                        .size(px(40.0))
                         .flex_shrink_0()
-                        .whitespace_nowrap()
-                        .child(TextBlock::caption(tag).color(ColorRole::AccentTextFillPrimary))
-                })),
+                        .rounded(px(6.0))
+                        .bg(icon_bg)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            Icon::new(item.icon)
+                                .size(px(20.0))
+                                .color_spec(ColorRole::AccentTextFillPrimary),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.0))
+                        .child(TextBlock::body_strong(item.title).truncate(true))
+                        .child(
+                            TextBlock::caption(item.subtitle)
+                                .color(ColorRole::TextFillSecondary)
+                                .wrap(true)
+                                .trimming(TextTrimming::WordEllipsis)
+                                .max_lines(3),
+                        ),
+                ),
         )
 }
 
-struct CategoryShowcasePage {
+struct SectionPage {
     category: GalleryCategory,
     page_ctx: PageContext,
-    embedded_story: Option<AnyView>,
 }
 
-impl Render for CategoryShowcasePage {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl Render for SectionPage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = (*current_winui_theme(window, cx)).clone();
+        let icon_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
+        let viewport_w = f32::from(window.viewport_size().width);
+        let grid_cols: u16 = if viewport_w < 720.0 {
+            1
+        } else if viewport_w < 1060.0 {
+            2
+        } else if viewport_w < 1440.0 {
+            3
+        } else {
+            4
+        };
+
         let items = items_in_category(self.category);
         let tiles = items
             .into_iter()
-            .map(|item| render_category_control_chip("category", item, &self.page_ctx, cx));
+            .map(|item| render_section_control_tile(item, &self.page_ctx, icon_bg, cx));
 
-        StackPanel::vertical()
-            .spacing(px(16.0))
+        div()
+            .id("gallery-section-page")
+            .test_support()
+            .accessibility_id(format!("gallery.section.{}", self.category.id()))
             .w_full()
+            .px(px(36.0))
+            .pt(px(24.0))
+            .flex()
+            .flex_col()
+            .gap(px(24.0))
+            .child(TextBlock::title(self.category.title()))
             .child(
-                WrapPanel::new()
-                    .horizontal_spacing(px(8.0))
-                    .vertical_spacing(px(8.0))
+                div()
+                    .w_full()
+                    .grid()
+                    .grid_cols(grid_cols)
+                    .gap(px(12.0))
                     .children(tiles),
             )
-            .children(self.embedded_story.clone())
     }
 }
 
-struct ControlDetailPage {
+struct ItemPage {
     item: Option<&'static CatalogItem>,
     page_ctx: PageContext,
     embedded_story: Option<AnyView>,
+    link_copied: bool,
 }
 
-impl Render for ControlDetailPage {
+impl ItemPage {
+    fn render_page_header(
+        &self,
+        item: &'static CatalogItem,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let current_mode = self.page_ctx.app_state.read(cx).mode;
+        let (theme_icon, theme_label) = match current_mode {
+            ThemeMode::Dark => (IconName::LightTheme, "Switch to Light theme"),
+            ThemeMode::Light | ThemeMode::HighContrast => {
+                (IconName::DarkTheme, "Switch to Dark theme")
+            }
+        };
+
+        let doc_url = item.doc_url;
+        let source_url = "https://github.com/microsoft/WinUI-Gallery";
+        let app_state_theme = self.page_ctx.app_state.clone();
+        let copy_link_text = format!("gpui-winui-gallery://control/{}", item.id);
+
+        let left_actions = div()
+            .flex_row_dir(cx)
+            .items_center()
+            .gap(px(4.0))
+            .child(
+                Button::new("page-header-docs")
+                    .leading_icon(IconName::Book)
+                    .label("Documentation")
+                    .accessibility_label(format!("Open {} documentation", item.title))
+                    .accessibility_id("gallery.page-header.docs")
+                    .on_click(move |_, _, cx| {
+                        cx.open_url(doc_url);
+                    }),
+            )
+            .child(
+                Button::new("page-header-source")
+                    .leading_icon(IconName::Code)
+                    .label("Source")
+                    .accessibility_label(format!("Open {} source code", item.title))
+                    .accessibility_id("gallery.page-header.source")
+                    .on_click(move |_, _, cx| {
+                        cx.open_url(source_url);
+                    }),
+            );
+
+        let right_actions = div()
+            .flex_row_dir(cx)
+            .items_center()
+            .gap(px(4.0))
+            .child(
+                ToolTip::new(
+                    "page-header-theme-tooltip",
+                    Button::new("page-header-theme-toggle")
+                        .leading_icon(theme_icon)
+                        .accessibility_label(theme_label)
+                        .accessibility_id("gallery.page-header.theme-toggle")
+                        .on_click(move |_, _, cx| {
+                            app_state_theme.update(cx, |state, cx| {
+                                let next_mode = match state.mode {
+                                    ThemeMode::Dark => ThemeMode::Light,
+                                    ThemeMode::Light | ThemeMode::HighContrast => ThemeMode::Dark,
+                                };
+                                state.set_mode(next_mode);
+                                state.apply(cx);
+                                cx.notify();
+                            });
+                        }),
+                )
+                .text(theme_label),
+            )
+            .child(div().h(px(20.0)).mx(px(4.0)).child(Divider::vertical()))
+            .child(
+                ToolTip::new(
+                    "page-header-copy-tooltip",
+                    Button::new("page-header-copy-link")
+                        .leading_icon(if self.link_copied {
+                            IconName::Checkmark
+                        } else {
+                            IconName::Link
+                        })
+                        .accessibility_label(if self.link_copied {
+                            "Link copied"
+                        } else {
+                            "Copy link"
+                        })
+                        .accessibility_id("gallery.page-header.copy-link")
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(
+                                copy_link_text.clone(),
+                            ));
+                            this.link_copied = true;
+                            cx.notify();
+                        })),
+                )
+                .text(if self.link_copied {
+                    "Copied link"
+                } else {
+                    "Copy link"
+                }),
+            );
+
+        div()
+            .id("gallery-item-page-header")
+            .test_support()
+            .accessibility_id("gallery.page-header")
+            .w_full()
+            .flex()
+            .flex_col()
+            .child(TextBlock::title(item.title))
+            .child(
+                div()
+                    .w_full()
+                    .my(px(12.0))
+                    .flex_row_dir(cx)
+                    .flex_wrap()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(8.0))
+                    .child(left_actions)
+                    .child(right_actions),
+            )
+    }
+}
+
+impl Render for ItemPage {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(item) = self.item else {
-            return TextBlock::body("Requested control was not found in the catalog.")
+            return div()
+                .px(px(36.0))
+                .pt(px(24.0))
+                .child(TextBlock::body(
+                    "Requested control was not found in the catalog.",
+                ))
                 .into_any_element();
         };
 
@@ -948,9 +1106,23 @@ impl Render for ControlDetailPage {
                 })),
         );
 
-        StackPanel::vertical()
-            .spacing(px(20.0))
+        div()
+            .id("gallery-item-page")
+            .test_support()
+            .accessibility_id(format!("gallery.item.{}", item.id))
             .w_full()
+            .px(px(36.0))
+            .pt(px(24.0))
+            .flex()
+            .flex_col()
+            .gap(px(16.0))
+            .child(self.render_page_header(item, cx))
+            .child(
+                div()
+                    .w_full()
+                    .max_w(px(1064.0))
+                    .child(TextBlock::body(item.subtitle).wrap(true)),
+            )
             .children(self.embedded_story.clone())
             .child(footer)
             .into_any_element()

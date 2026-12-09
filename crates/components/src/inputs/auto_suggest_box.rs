@@ -12,8 +12,8 @@ use gpui_base::{
     v_virtual_list,
 };
 use gpui_winui_foundation::{
-    ColorRole, CornerRadiusRole, Direction, MaterialSurface, PopupThemeTransition, ThemeScope,
-    TooltipPlacement, TypeRole, animate, current_winui_strings, current_winui_theme,
+    ColorRole, CornerRadiusRole, Density, Direction, MaterialSurface, PopupThemeTransition,
+    ThemeScope, TooltipPlacement, TypeRole, animate, current_winui_strings, current_winui_theme,
     resolve_color_role, text_style, with_popup_transition,
 };
 use gpui_winui_icons::IconName;
@@ -22,10 +22,10 @@ use crate::{
     chrome::{PointerState, faster_motion_spec, lerp_hsla},
     display::{Icon, TextBlock},
     inputs::chrome::{
-        animated_input_surface_fill, animated_text_control_border, apply_logical_row,
-        attach_hover_tracking, derived_child_a11y_id, derived_child_label, inline_icon_button,
-        input_corner_radius, input_min_height, input_min_width, input_shell_padding,
-        input_slot_gap, resolve_popup_anchor, text_control_border_overlay, wrap_field_chrome,
+        animated_input_surface_fill, animated_text_control_border, apply_input_shell_padding,
+        apply_logical_row, attach_hover_tracking, derived_child_a11y_id, derived_child_label,
+        inline_icon_button, input_corner_radius, input_min_height, input_min_width, input_slot_gap,
+        resolve_popup_anchor, text_control_border_overlay, wrap_field_chrome,
     },
     popup_scope::{
         PopupDismissCallback, clear_active_transient_popup, sync_active_transient_popup,
@@ -134,7 +134,7 @@ impl Default for SuggestPopupState {
             trigger_width: px(240.0),
             scroll_handle: VirtualListScrollHandle::new(),
             items: Rc::new(Vec::new()),
-            row_height: px(40.0),
+            row_height: px(36.0),
             max_list_height: None,
             parent_label: SharedString::default(),
             parent_a11y_id: None,
@@ -555,7 +555,6 @@ impl RenderOnce for AutoSuggestBox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = current_winui_theme(window, cx);
         let strings = current_winui_strings(window, cx);
-        let metrics = theme.layout.metrics();
         let disabled = self.disabled;
         let explicit_label = self
             .accessibility_label
@@ -616,7 +615,10 @@ impl RenderOnce for AutoSuggestBox {
             });
 
         let suggestions_rc = Rc::new(self.suggestions);
-        let row_height = px(metrics.list_item_height);
+        let row_height = match theme.layout.density {
+            Density::Compact => px(32.0),
+            Density::Standard => px(36.0),
+        };
         let update_text_on_select = self.update_text_on_select;
 
         // Build shared selection handler for click or Enter confirmation.
@@ -737,7 +739,6 @@ impl RenderOnce for AutoSuggestBox {
         let radius = input_corner_radius();
         let min_height = input_min_height(&theme, false);
         let min_width = input_min_width(&theme);
-        let (pad_x, pad_y) = input_shell_padding(&theme, false);
         let slot_gap = input_slot_gap(&theme);
 
         let show_clear = is_focused && !current_value.is_empty() && !disabled;
@@ -793,7 +794,7 @@ impl RenderOnce for AutoSuggestBox {
             inline_icon_button(
                 (self.id.clone(), "query"),
                 icon,
-                px(14.0),
+                px(12.0),
                 query_label,
                 query_a11y_id,
                 None,
@@ -845,23 +846,25 @@ impl RenderOnce for AutoSuggestBox {
             cx,
         );
 
-        let mut frame = apply_logical_row(
-            InputBase::new(self.id.clone())
-                .role(Role::ComboBox)
-                .focused(is_focused)
-                .disabled(disabled)
-                .aria_expanded(should_show_popup)
-                .aria_value(current_value)
-                .relative()
-                .w_full()
-                .min_w(min_width)
-                .min_h(min_height)
-                .px(pad_x)
-                .py(pad_y)
-                .rounded(radius)
-                .bg(surface_fill)
-                .text_color(text_color),
-            theme.layout.direction,
+        let mut frame = apply_input_shell_padding(
+            apply_logical_row(
+                InputBase::new(self.id.clone())
+                    .role(Role::ComboBox)
+                    .focused(is_focused)
+                    .disabled(disabled)
+                    .aria_expanded(should_show_popup)
+                    .aria_value(current_value)
+                    .relative()
+                    .w_full()
+                    .min_w(min_width)
+                    .min_h(min_height)
+                    .rounded(radius)
+                    .bg(surface_fill)
+                    .text_color(text_color),
+                theme.layout.direction,
+            ),
+            &theme,
+            false,
         )
         .items_center()
         .gap(slot_gap);
@@ -1070,7 +1073,7 @@ impl RenderOnce for AutoSuggestBox {
                 with_popup_transition(
                     transition_id,
                     PopupThemeTransition::from_placement(TooltipPlacement::Bottom),
-                    MaterialSurface::in_app_acrylic(
+                    MaterialSurface::flyout(
                         div()
                             .id(flyout_id)
                             .test_support()

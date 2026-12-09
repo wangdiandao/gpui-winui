@@ -420,8 +420,17 @@ pub struct ElevationBorderSpec {
 
 impl ElevationBorderSpec {
     /// Flattens this directional border into a uniform hairline stroke (used for pressed/disabled states).
+    ///
+    /// Preserves the perimeter stroke color (`ControlStrokeDefault` in Dark `Control`/`Circle`
+    /// where `top` is the brighter `ControlStrokeSecondary` highlight).
     pub const fn flattened(mut self) -> Self {
-        self.bottom = self.top;
+        if matches!(self.top, ColorRole::ControlStrokeSecondary)
+            && matches!(self.bottom, ColorRole::ControlStrokeDefault)
+        {
+            self.top = self.bottom;
+        } else {
+            self.bottom = self.top;
+        }
         self.bottom_stroke_width = self.stroke_width;
         self.flattened = true;
         self

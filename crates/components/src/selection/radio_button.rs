@@ -145,16 +145,16 @@ impl RenderOnce for RadioButton {
 
         let target_dot_size = if self.checked {
             if self.disabled {
-                8.0 * scale
+                12.0 * scale
             } else if pressed {
-                6.0 * scale
-            } else if hovered {
                 10.0 * scale
+            } else if hovered {
+                14.0 * scale
             } else {
-                8.0 * scale
+                12.0 * scale
             }
         } else if !self.disabled && pressed {
-            6.0 * scale
+            10.0 * scale
         } else {
             0.0
         };
@@ -197,7 +197,7 @@ impl RenderOnce for RadioButton {
                 (
                     resolve_color_role(ColorRole::AccentFillDisabled, &theme),
                     resolve_color_role(ColorRole::AccentFillDisabled, &theme),
-                    resolve_color_role(ColorRole::TextOnAccentFillDisabled, &theme),
+                    resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme),
                 )
             } else {
                 (
@@ -216,8 +216,11 @@ impl RenderOnce for RadioButton {
                 resolve_color_role(ColorRole::ControlAltFillQuarternary, &theme),
                 press_t,
             );
-            let unchecked_border =
-                resolve_color_role(ColorRole::ControlStrongStrokeDefault, &theme);
+            let unchecked_border = lerp_hsla(
+                resolve_color_role(ColorRole::ControlStrongStrokeDefault, &theme),
+                resolve_color_role(ColorRole::ControlStrongStrokeDisabled, &theme),
+                press_t,
+            );
             let checked_bg = lerp_hsla(
                 lerp_hsla(
                     resolve_color_role(ColorRole::AccentFillDefault, &theme),

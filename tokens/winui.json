@@ -72,6 +72,12 @@
         { "name": "winui.ref.dark.control-fill-tertiary", "kind": "argb", "value": "08ffffff", "upstream": "ControlFillColorTertiary (Dark)" },
         { "name": "winui.sys.color.control-fill-tertiary", "kind": "color-role", "value": { "light": "winui.ref.light.control-fill-tertiary", "dark": "winui.ref.dark.control-fill-tertiary", "high_contrast": "winui.ref.hc.highlight" }, "upstream": "ControlFillColorTertiaryBrush" },
 
+        { "name": "winui.ref.light.control-fill-quarternary", "kind": "argb", "value": "c2f3f3f3", "upstream": "ControlFillColorQuarternary (Light)" },
+        { "name": "winui.sys.color.control-fill-quarternary", "kind": "color-role", "value": { "light": "winui.ref.light.control-fill-quarternary", "dark": "winui.ref.dark.control-fill-default", "high_contrast": "winui.ref.hc.button-face" }, "upstream": "ControlFillColorQuarternaryBrush" },
+
+        { "name": "winui.ref.dark.control-solid-fill-default", "kind": "argb", "value": "ff454545", "upstream": "ControlSolidFillColorDefault (Dark)" },
+        { "name": "winui.sys.color.control-solid-fill-default", "kind": "color-role", "value": { "light": "winui.ref.white", "dark": "winui.ref.dark.control-solid-fill-default", "high_contrast": "winui.ref.hc.button-face" }, "upstream": "ControlSolidFillColorDefaultBrush" },
+
         { "name": "winui.ref.dark.control-fill-input-active", "kind": "argb", "value": "b31e1e1e", "upstream": "ControlFillColorInputActive (Dark)" },
         { "name": "winui.sys.color.control-fill-input-active", "kind": "color-role", "value": { "light": "winui.ref.white", "dark": "winui.ref.dark.control-fill-input-active", "high_contrast": "winui.ref.hc.window" }, "upstream": "ControlFillColorInputActiveBrush" },
 
@@ -184,6 +190,10 @@
         { "name": "winui.ref.dark.layer-on-acrylic-default", "kind": "argb", "value": "09ffffff", "upstream": "LayerOnAcrylicFillColorDefault (Dark)" },
         { "name": "winui.sys.color.layer-on-acrylic-fill-default", "kind": "color-role", "value": { "light": "winui.ref.light.layer-on-acrylic-default", "dark": "winui.ref.dark.layer-on-acrylic-default", "high_contrast": "winui.ref.hc.window" }, "upstream": "LayerOnAcrylicFillColorDefaultBrush" },
 
+        { "name": "winui.sys.color.layer-on-thin-acrylic-fill-default", "kind": "color-role", "value": { "light": "winui.ref.light.layer-on-acrylic-default", "dark": "winui.ref.dark.layer-on-acrylic-default", "high_contrast": "winui.ref.hc.window" }, "upstream": "LayerOnThinAcrylicFillColorDefaultBrush" },
+
+        { "name": "winui.sys.color.layer-on-accent-acrylic-fill-default", "kind": "color-role", "value": { "light": "winui.ref.light.layer-on-acrylic-default", "dark": "winui.ref.dark.layer-on-acrylic-default", "high_contrast": "winui.ref.hc.window" }, "upstream": "LayerOnAccentAcrylicFillColorDefaultBrush" },
+
         { "name": "winui.ref.light.layer-on-mica-base-alt-default", "kind": "argb", "value": "b3ffffff", "upstream": "LayerOnMicaBaseAltFillColorDefault (Light)" },
         { "name": "winui.ref.dark.layer-on-mica-base-alt-default", "kind": "argb", "value": "733a3a3a", "upstream": "LayerOnMicaBaseAltFillColorDefault (Dark)" },
         { "name": "winui.sys.color.layer-on-mica-base-alt-fill-default", "kind": "color-role", "value": { "light": "winui.ref.light.layer-on-mica-base-alt-default", "dark": "winui.ref.dark.layer-on-mica-base-alt-default", "high_contrast": "winui.ref.hc.window" }, "upstream": "LayerOnMicaBaseAltFillColorDefaultBrush" },
@@ -207,6 +217,16 @@
         { "name": "winui.ref.light.card-bg-secondary", "kind": "argb", "value": "80f6f6f6", "upstream": "CardBackgroundFillColorSecondary (Light)" },
         { "name": "winui.ref.dark.card-bg-secondary", "kind": "argb", "value": "08ffffff", "upstream": "CardBackgroundFillColorSecondary (Dark)" },
         { "name": "winui.sys.color.card-background-fill-secondary", "kind": "color-role", "value": { "light": "winui.ref.light.card-bg-secondary", "dark": "winui.ref.dark.card-bg-secondary", "high_contrast": "winui.ref.hc.window" }, "upstream": "CardBackgroundFillColorSecondaryBrush" },
+
+        { "name": "winui.ref.dark.card-bg-tertiary", "kind": "argb", "value": "12ffffff", "upstream": "CardBackgroundFillColorTertiary (Dark)" },
+        { "name": "winui.sys.color.card-background-fill-tertiary", "kind": "color-role", "value": { "light": "winui.ref.white", "dark": "winui.ref.dark.card-bg-tertiary", "high_contrast": "winui.ref.hc.window" }, "upstream": "CardBackgroundFillColorTertiaryBrush" },
+
+        { "name": "winui.ref.light.card-bg-on-thin-acrylic-default", "kind": "argb", "value": "e6f6f6f6", "upstream": "CardBackgroundFillColorOnThinAcrylicDefault (Light)" },
+        { "name": "winui.ref.dark.card-bg-on-thin-acrylic-default", "kind": "argb", "value": "a6000000", "upstream": "CardBackgroundFillColorOnThinAcrylicDefault (Dark)" },
+        { "name": "winui.sys.color.card-background-fill-on-thin-acrylic-default", "kind": "color-role", "value": { "light": "winui.ref.light.card-bg-on-thin-acrylic-default", "dark": "winui.ref.dark.card-bg-on-thin-acrylic-default", "high_contrast": "winui.ref.hc.window" }, "upstream": "CardBackgroundFillColorOnThinAcrylicDefaultBrush" },
+
+        { "name": "winui.ref.dark.card-bg-on-thin-acrylic-secondary", "kind": "argb", "value": "86000000", "upstream": "CardBackgroundFillColorOnThinAcrylicSecondary (Dark)" },
+        { "name": "winui.sys.color.card-background-fill-on-thin-acrylic-secondary", "kind": "color-role", "value": { "light": "winui.ref.light.solid-bg-tertiary", "dark": "winui.ref.dark.card-bg-on-thin-acrylic-secondary", "high_contrast": "winui.ref.hc.window" }, "upstream": "CardBackgroundFillColorOnThinAcrylicSecondaryBrush" },
 
         { "name": "winui.ref.light.acrylic-bg-base", "kind": "argb", "value": "e6f3f3f3", "upstream": "AcrylicBackgroundFillColorBase (Light TintColor #F3F3F3 @ 0.90 luminosity)" },
         { "name": "winui.ref.dark.acrylic-bg-base", "kind": "argb", "value": "f5202020", "upstream": "AcrylicBackgroundFillColorBase (Dark TintColor #202020 @ 0.96 luminosity)" },
@@ -242,7 +262,7 @@
         { "name": "winui.sys.color.control-stroke-on-accent-default", "kind": "color-role", "value": { "light": "winui.ref.control-stroke-on-accent-default", "dark": "winui.ref.control-stroke-on-accent-default", "high_contrast": "winui.ref.hc.highlight-text" }, "upstream": "ControlStrokeColorOnAccentDefaultBrush" },
 
         { "name": "winui.ref.light.control-stroke-on-accent-secondary", "kind": "argb", "value": "66000000", "upstream": "ControlStrokeColorOnAccentSecondary (Light)" },
-        { "name": "winui.ref.dark.control-stroke-on-accent-secondary", "kind": "argb", "value": "24000000", "upstream": "ControlStrokeColorOnAccentSecondary (Dark)" },
+        { "name": "winui.ref.dark.control-stroke-on-accent-secondary", "kind": "argb", "value": "23000000", "upstream": "ControlStrokeColorOnAccentSecondary (Dark)" },
         { "name": "winui.sys.color.control-stroke-on-accent-secondary", "kind": "color-role", "value": { "light": "winui.ref.light.control-stroke-on-accent-secondary", "dark": "winui.ref.dark.control-stroke-on-accent-secondary", "high_contrast": "winui.ref.hc.highlight-text" }, "upstream": "ControlStrokeColorOnAccentSecondaryBrush" },
 
         { "name": "winui.ref.control-stroke-on-accent-tertiary", "kind": "argb", "value": "37000000", "upstream": "ControlStrokeColorOnAccentTertiary (Light/Dark)" },
@@ -256,7 +276,7 @@
         { "name": "winui.sys.color.control-stroke-for-strong-fill-when-on-image", "kind": "color-role", "value": { "light": "winui.ref.light.control-stroke-for-strong-fill-when-on-image", "dark": "winui.ref.dark.control-stroke-for-strong-fill-when-on-image", "high_contrast": "winui.ref.hc.button-text" }, "upstream": "ControlStrokeColorForStrongFillWhenOnImageBrush" },
 
         { "name": "winui.ref.light.control-strong-stroke-default", "kind": "argb", "value": "72000000", "upstream": "ControlStrongStrokeColorDefault (Light)" },
-        { "name": "winui.ref.dark.control-strong-stroke-default", "kind": "argb", "value": "9affffff", "upstream": "ControlStrongStrokeColorDefault (Dark)" },
+        { "name": "winui.ref.dark.control-strong-stroke-default", "kind": "argb", "value": "8bffffff", "upstream": "ControlStrongStrokeColorDefault (Dark)" },
         { "name": "winui.sys.color.control-strong-stroke-default", "kind": "color-role", "value": { "light": "winui.ref.light.control-strong-stroke-default", "dark": "winui.ref.dark.control-strong-stroke-default", "high_contrast": "winui.ref.hc.button-text" }, "upstream": "ControlStrongStrokeColorDefaultBrush" },
 
         { "name": "winui.ref.light.control-strong-stroke-disabled", "kind": "argb", "value": "37000000", "upstream": "ControlStrongStrokeColorDisabled (Light)" },
@@ -268,6 +288,10 @@
 
         { "name": "winui.ref.dark.surface-stroke-flyout", "kind": "argb", "value": "33000000", "upstream": "SurfaceStrokeColorFlyout (Dark)" },
         { "name": "winui.sys.color.surface-stroke-flyout", "kind": "color-role", "value": { "light": "winui.ref.light.control-stroke-default", "dark": "winui.ref.dark.surface-stroke-flyout", "high_contrast": "winui.ref.hc.window-text" }, "upstream": "SurfaceStrokeColorFlyoutBrush" },
+
+        { "name": "winui.ref.light.surface-stroke-inverse", "kind": "argb", "value": "15ffffff", "upstream": "SurfaceStrokeColorInverse (Light)" },
+        { "name": "winui.ref.dark.surface-stroke-inverse", "kind": "argb", "value": "0f000000", "upstream": "SurfaceStrokeColorInverse (Dark)" },
+        { "name": "winui.sys.color.surface-stroke-inverse", "kind": "color-role", "value": { "light": "winui.ref.light.surface-stroke-inverse", "dark": "winui.ref.dark.surface-stroke-inverse", "high_contrast": "winui.ref.hc.window-text" }, "upstream": "SurfaceStrokeColorInverseBrush" },
 
         { "name": "winui.ref.dark.card-stroke-default", "kind": "argb", "value": "19000000", "upstream": "CardStrokeColorDefault (Dark)" },
         { "name": "winui.sys.color.card-stroke-default", "kind": "color-role", "value": { "light": "winui.ref.light.control-stroke-default", "dark": "winui.ref.dark.card-stroke-default", "high_contrast": "winui.ref.hc.window-text" }, "upstream": "CardStrokeColorDefaultBrush" },
@@ -308,7 +332,7 @@
         { "name": "winui.ref.dark.system-fill-critical-bg", "kind": "argb", "value": "ff442726", "upstream": "SystemFillColorCriticalBackground (Dark)" },
         { "name": "winui.sys.color.system-fill-critical-background", "kind": "color-role", "value": { "light": "winui.ref.light.system-fill-critical-bg", "dark": "winui.ref.dark.system-fill-critical-bg", "high_contrast": "winui.ref.hc.window" }, "upstream": "SystemFillColorCriticalBackgroundBrush" },
 
-        { "name": "winui.sys.color.system-fill-attention", "kind": "color-role", "value": { "light": "winui.ref.accent.dark1", "dark": "winui.ref.accent.light2", "high_contrast": "winui.ref.hc.hotlight" }, "upstream": "SystemFillColorAttentionBrush" },
+        { "name": "winui.sys.color.system-fill-attention", "kind": "color-role", "value": { "light": "winui.ref.accent.base", "dark": "winui.ref.accent.light2", "high_contrast": "winui.ref.hc.hotlight" }, "upstream": "SystemFillColorAttentionBrush" },
 
         { "name": "winui.ref.light.system-fill-attention-bg", "kind": "argb", "value": "80f6f6f6", "upstream": "SystemFillColorAttentionBackground (Light)" },
         { "name": "winui.ref.dark.system-fill-attention-bg", "kind": "argb", "value": "08ffffff", "upstream": "SystemFillColorAttentionBackground (Dark)" },

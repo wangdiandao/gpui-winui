@@ -15,9 +15,9 @@ use gpui_winui_icons::IconName;
 
 use crate::{
     chrome::{
-        PointerState, attach_pointer_tracking, control_corners, control_radius, faster_motion_spec,
-        interaction_state, is_keyboard_focus_visible, lerp_hsla, paint_control_chrome,
-        record_interaction, resolve_focus_handle,
+        PointerState, apply_button_padding, attach_pointer_tracking, control_corners,
+        control_radius, faster_motion_spec, interaction_state, is_keyboard_focus_visible,
+        lerp_hsla, paint_control_chrome, record_interaction, resolve_focus_handle,
     },
     display::Icon,
 };
@@ -219,23 +219,24 @@ impl RenderOnce for HyperlinkButton {
         let open_with = self.open_with;
         let on_click = self.on_click;
 
-        let mut link = gpui_base::Button::new(self.id)
-            .role(Role::Link)
-            .disabled(self.disabled)
-            .track_focus(&focus_handle)
-            .accessibility_label(a11y_label)
-            .relative()
-            .min_h(px(metrics.control_height))
-            .px(px(metrics.padding_horizontal))
-            .py(px(metrics.padding_vertical))
-            .rounded(control_radius())
-            .bg(bg)
-            .text_color(fg)
-            .cursor(if self.disabled {
-                gpui::CursorStyle::Arrow
-            } else {
-                gpui::CursorStyle::PointingHand
-            });
+        let mut link = apply_button_padding(
+            gpui_base::Button::new(self.id)
+                .role(Role::Link)
+                .disabled(self.disabled)
+                .track_focus(&focus_handle)
+                .accessibility_label(a11y_label)
+                .relative()
+                .min_h(px(metrics.control_height)),
+            metrics,
+        )
+        .rounded(control_radius())
+        .bg(bg)
+        .text_color(fg)
+        .cursor(if self.disabled {
+            gpui::CursorStyle::Arrow
+        } else {
+            gpui::CursorStyle::PointingHand
+        });
 
         if let Some(a11y_id) = self.accessibility_id {
             link = link.accessibility_id(a11y_id);

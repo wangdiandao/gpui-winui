@@ -88,17 +88,22 @@ fn directional_elevation_borders_match_winui_light_dark_and_high_contrast() {
         linear_gradient(180.0, d0, d1)
     );
 
-    // Pressed/flattened Dark control drops directional top-highlight and produces a solid brush.
+    // Pressed/flattened Dark control drops directional top-highlight and produces a solid ControlStrokeDefault brush.
     let pressed_dark = ElevationBorder::resolve(ElevationBorderRole::Control, &dark, true);
     assert!(pressed_dark.flattened);
     assert!(!pressed_dark.top_highlight);
     assert_eq!(pressed_dark.top, pressed_dark.bottom);
     assert_eq!(
+        hsla_to_argb(pressed_dark.top),
+        dark.color(ColorRole::ControlStrokeDefault)
+    );
+    assert_eq!(
         pressed_dark.vertical_gradient(px(32.0)).as_solid(),
         Some(pressed_dark.top)
     );
 
-    // AccentControlElevationBorderBrush emphasizes bottom edge in both Light and Dark.
+    // AccentControlElevationBorderBrush emphasizes bottom edge in both Light and Dark,
+    // and pressed/disabled AccentButton resolves to ControlFillTransparent.
     for (mode_name, theme) in [("light", &light), ("dark", &dark)] {
         let accent = ElevationBorder::resolve(ElevationBorderRole::AccentControl, theme, false);
         assert!(
@@ -116,6 +121,20 @@ fn directional_elevation_borders_match_winui_light_dark_and_high_contrast() {
         let (a0, a1) = accent.gradient_stops(px(32.0));
         assert_approx(a0.percentage, 1.0 - 3.0 / 32.0, "accent stop0");
         assert_approx(a1.percentage, 1.0 - 1.0 / 32.0, "accent stop1");
+
+        let pressed_accent = gpui_winui_foundation::ControlColors::accent(theme, true, true, false);
+        assert!(pressed_accent.border.flattened);
+        assert_eq!(
+            hsla_to_argb(pressed_accent.border.top),
+            theme.color(ColorRole::ControlFillTransparent)
+        );
+        let disabled_accent =
+            gpui_winui_foundation::ControlColors::accent(theme, false, false, true);
+        assert!(disabled_accent.border.flattened);
+        assert_eq!(
+            hsla_to_argb(disabled_accent.border.top),
+            theme.color(ColorRole::ControlFillTransparent)
+        );
     }
 
     // TextControlElevationBorderBrush uses a 2 epx bottom band at rest and 2 epx accent bottom when focused.

@@ -401,11 +401,10 @@ impl RenderOnce for TeachingTip {
 
         let is_compact = theme.layout.density == Density::Compact;
         let is_rtl = theme.layout.direction == Direction::Rtl;
-        let pad = px(if is_compact { 12.0 } else { 16.0 });
+        let pad = px(if is_compact { 10.0 } else { 12.0 });
         let overlay_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Overlay);
         let control_radius = MaterialSurface::corner_radius_pixels(CornerRadiusRole::Control);
         let fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
-        let secondary_fg = resolve_color_role(ColorRole::TextFillSecondary, &theme);
         let focus_visual = FocusVisual::from_theme(&theme);
 
         let on_action = self.on_action;
@@ -581,14 +580,14 @@ impl RenderOnce for TeachingTip {
                     .flex_col()
                     .gap(px(4.0))
                     .children(self.title.clone().map(|title| {
-                        text_style(div().min_w_0(), TypeRole::BodyStrong, window, cx)
+                        text_style(div().min_w_0(), TypeRole::Subtitle, window, cx)
                             .text_color(fg)
                             .child(title)
                     }))
                     .children(self.subtitle.map(|sub| {
                         text_style(div().min_w_0(), TypeRole::Body, window, cx)
                             .whitespace_normal()
-                            .text_color(secondary_fg)
+                            .text_color(fg)
                             .child(sub)
                     })),
             )
@@ -639,7 +638,7 @@ impl RenderOnce for TeachingTip {
         let mut card = MaterialSurface::desktop_acrylic(base_card, &theme, window)
             .text_color(fg)
             .rounded(overlay_radius)
-            .min_w(px(260.0))
+            .min_w(px(320.0).min(self.max_width))
             .max_w(self.max_width)
             .overflow_hidden()
             .border(border_w)
@@ -679,13 +678,13 @@ impl RenderOnce for TeachingTip {
                     .flex_col()
                     .items_center()
                     .child(card)
-                    .child(beak)
+                    .child(div().mt(px(-1.0)).child(beak))
                     .into_any_element(),
                 (TeachingTipPlacement::Bottom, _) => div()
                     .flex()
                     .flex_col()
                     .items_center()
-                    .child(beak)
+                    .child(div().mb(px(-1.0)).child(beak))
                     .child(card)
                     .into_any_element(),
                 (TeachingTipPlacement::Start, Direction::Ltr)
@@ -694,14 +693,14 @@ impl RenderOnce for TeachingTip {
                     .flex_row()
                     .items_center()
                     .child(card)
-                    .child(beak)
+                    .child(div().ml(px(-1.0)).child(beak))
                     .into_any_element(),
                 (TeachingTipPlacement::End, Direction::Ltr)
                 | (TeachingTipPlacement::Start, Direction::Rtl) => div()
                     .flex()
                     .flex_row()
                     .items_center()
-                    .child(beak)
+                    .child(div().mr(px(-1.0)).child(beak))
                     .child(card)
                     .into_any_element(),
             };

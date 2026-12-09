@@ -589,10 +589,11 @@ impl RenderOnce for MediaTransportControls {
             (seek, vol)
         };
 
-        let surface_bg =
-            resolve_color_role(ColorRole::AcrylicBackgroundFillDefaultFallback, &theme)
-                .opacity(0.92);
-        let surface_border = resolve_color_role(ColorRole::CardStrokeDefault, &theme);
+        // MediaTransportControls_themeresources.xaml:
+        // MediaTransportControlsPanelBackground = AcrylicInAppFillColorDefaultBrush,
+        // MediaTransportControlsBorderBrush = SurfaceStrokeColorFlyoutBrush.
+        let surface_bg = resolve_color_role(ColorRole::AcrylicInAppFillDefault, &theme);
+        let surface_border = resolve_color_role(ColorRole::SurfaceStrokeFlyout, &theme);
         let radius = px(CornerRadiusRole::Overlay.radius().unwrap_or(8.0));
         let control_radius = px(CornerRadiusRole::Control.radius().unwrap_or(4.0));
         let id_prefix = self

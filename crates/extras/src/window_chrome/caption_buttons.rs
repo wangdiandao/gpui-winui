@@ -236,29 +236,31 @@ fn render_caption_button(
         resolve_color_role(ColorRole::TextFillPrimary, &theme)
     };
 
-    let (hover_bg, active_bg, hover_fg): (Hsla, Hsla, Hsla) = if disabled {
-        (transparent_black(), transparent_black(), rest_fg)
+    let (hover_bg, active_bg, hover_fg, press_fg): (Hsla, Hsla, Hsla, Hsla) = if disabled {
+        (transparent_black(), transparent_black(), rest_fg, rest_fg)
     } else if is_close {
         if is_hc {
             let hc_bg = resolve_color_role(ColorRole::AccentFillDefault, &theme);
             let hc_fg = resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme);
-            (hc_bg, hc_bg, hc_fg)
+            (hc_bg, hc_bg, hc_fg, hc_fg)
         } else {
             (
                 rgb(WIN11_CLOSE_HOVER_RGB).into(),
                 rgb(WIN11_CLOSE_PRESS_RGB).into(),
                 gpui::white(),
+                gpui::white().opacity(0.7),
             )
         }
     } else if is_hc {
         let hc_bg = resolve_color_role(ColorRole::AccentFillDefault, &theme);
         let hc_fg = resolve_color_role(ColorRole::TextOnAccentFillPrimary, &theme);
-        (hc_bg, hc_bg, hc_fg)
+        (hc_bg, hc_bg, hc_fg, hc_fg)
     } else {
         (
             resolve_color_role(ColorRole::SubtleFillSecondary, &theme),
             resolve_color_role(ColorRole::SubtleFillTertiary, &theme),
             resolve_color_role(ColorRole::TextFillPrimary, &theme),
+            resolve_color_role(ColorRole::TextFillSecondary, &theme),
         )
     };
 
@@ -266,7 +268,7 @@ fn render_caption_button(
         &button_id,
         (transparent_black(), rest_fg),
         (hover_bg, hover_fg),
-        (active_bg, hover_fg),
+        (active_bg, press_fg),
         (transparent_black(), rest_fg),
         hovered,
         pressed,

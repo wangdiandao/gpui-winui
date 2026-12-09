@@ -160,10 +160,10 @@ impl RenderOnce for SelectorBar {
         let item_height = px(if is_compact { 30.0 } else { 36.0 });
 
         let accent = resolve_color_role(ColorRole::AccentFillDefault, &theme);
-        let hover_bg = resolve_color_role(ColorRole::SubtleFillSecondary, &theme);
-        let pressed_bg = resolve_color_role(ColorRole::SubtleFillTertiary, &theme);
+        let disabled_accent = resolve_color_role(ColorRole::AccentFillDisabled, &theme);
         let fg = resolve_color_role(ColorRole::TextFillPrimary, &theme);
         let secondary_fg = resolve_color_role(ColorRole::TextFillSecondary, &theme);
+        let tertiary_fg = resolve_color_role(ColorRole::TextFillTertiary, &theme);
         let disabled_fg = resolve_color_role(ColorRole::TextFillDisabled, &theme);
         let hc_border = (theme.mode() == ThemeMode::HighContrast)
             .then(|| resolve_color_role(ColorRole::ControlStrokeDefault, &theme));
@@ -179,6 +179,7 @@ impl RenderOnce for SelectorBar {
         let total = self.items.len();
         let mut tabs = Tabs::new(self.id.clone())
             .axis(Axis::Horizontal)
+            .py(px(4.0))
             .flex()
             .items_center()
             .gap(px(4.0));
@@ -193,6 +194,17 @@ impl RenderOnce for SelectorBar {
         if let Some(a11y_id) = self.accessibility_id {
             tabs = tabs.accessibility_id(a11y_id);
         }
+
+        let selected_disabled = self.selected_key.as_ref().is_some_and(|sel| {
+            self.items
+                .iter()
+                .any(|item| item.key == *sel && item.disabled)
+        });
+        let pill_fill = if selected_disabled {
+            disabled_accent
+        } else {
+            accent
+        };
 
         for (index, item) in self.items.into_iter().enumerate() {
             let key = item.key.clone();
@@ -242,21 +254,11 @@ impl RenderOnce for SelectorBar {
                 window,
                 cx,
             );
-            let tab_bg = if disabled {
-                transparent_black()
-            } else {
-                lerp_hsla(
-                    lerp_hsla(transparent_black(), hover_bg, hover_t),
-                    pressed_bg,
-                    press_t,
-                )
-            };
+            let tab_bg = transparent_black();
             let text_color = if disabled {
                 disabled_fg
-            } else if is_selected {
-                fg
             } else {
-                lerp_hsla(secondary_fg, fg, hover_t)
+                lerp_hsla(lerp_hsla(fg, secondary_fg, hover_t), tertiary_fg, press_t)
             };
 
             let mut tab = Tab::new(tab_id)
@@ -405,7 +407,7 @@ impl RenderOnce for SelectorBar {
                         window.paint_quad(quad(
                             clipped,
                             Corners::all(px(1.5)),
-                            accent,
+                            pill_fill,
                             Edges::all(px(0.0)),
                             transparent_black(),
                             BorderStyle::Solid,
