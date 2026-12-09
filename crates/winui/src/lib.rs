@@ -6,6 +6,10 @@
 
 #[cfg(feature = "basic-input")]
 pub use gpui_winui_controls::basic_input::*;
+#[cfg(feature = "navigation")]
+pub use gpui_winui_controls::navigation::*;
+#[cfg(feature = "windowing")]
+pub use gpui_winui_controls::windowing::*;
 pub use gpui_winui_controls::common;
 pub use gpui_winui_core::{
     RequestedTheme, SystemBackdrop, WinUiRoot, density, focus, init, paint, requested_theme,

@@ -10,3 +10,9 @@ pub mod common;
 
 #[cfg(feature = "basic-input")]
 pub mod basic_input;
+
+#[cfg(feature = "navigation")]
+pub mod navigation;
+
+#[cfg(feature = "windowing")]
+pub mod windowing;
