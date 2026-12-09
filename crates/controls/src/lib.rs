@@ -1,0 +1,12 @@
+//! WinUI 3 controls for GPUI, ported from microsoft-ui-xaml.
+//!
+//! Each control is a port of its upstream template and behavior; see
+//! `docs/component.md` for the porting contract. Cargo features follow the
+//! WinUI 3 Gallery groups.
+
+#![deny(missing_docs)]
+
+pub mod common;
+
+#[cfg(feature = "basic-input")]
+pub mod basic_input;

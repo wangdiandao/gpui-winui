@@ -9,7 +9,13 @@ readme.workspace = true
 description = "WinUI 3 controls for GPUI applications"
 publish.workspace = true
 
+[features]
+default = ["full"]
+full = ["basic-input"]
+basic-input = ["gpui-winui-controls/basic-input"]
+
 [dependencies]
+gpui-winui-controls.workspace = true
 gpui-winui-core.workspace = true
 gpui-winui-icons.workspace = true
 gpui-winui-theme.workspace = true

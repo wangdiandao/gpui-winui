@@ -1,0 +1,28 @@
+[package]
+name = "gpui-winui-controls"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+description = "WinUI 3 controls for GPUI, ported from microsoft-ui-xaml"
+publish.workspace = true
+
+[features]
+default = ["full"]
+full = ["basic-input"]
+basic-input = []
+test-support = ["gpui/test-support", "gpui-base/test-support", "gpui-winui-core/test-support"]
+
+[dependencies]
+gpui.workspace = true
+gpui-base.workspace = true
+gpui-winui-core.workspace = true
+gpui-winui-icons.workspace = true
+gpui-winui-theme.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+gpui-base = { workspace = true, features = ["test-support"] }
+gpui-winui-core = { workspace = true, features = ["test-support"] }
