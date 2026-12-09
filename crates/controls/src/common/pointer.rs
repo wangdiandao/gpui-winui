@@ -1,0 +1,104 @@
+//! Pointer state shared by interactive controls.
+//!
+//! XAML's `ButtonBase` and friends drive `CommonStates` from `IsPointerOver` and
+//! `IsPressed`. GPUI reports hover and mouse buttons as events, so each control
+//! keeps a small retained [`PointerState`] keyed by its element id.
+
+use gpui::{App, ElementId, Entity, MouseButton, StatefulInteractiveElement, Window};
+use gpui_winui_core::visual_state::CommonState;
+
+/// Whether the pointer is over a control and whether the left button is held on it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PointerState {
+    /// The pointer is over the control (`IsPointerOver`).
+    pub hovered: bool,
+    /// The left button went down on the control and has not been released (pointer capture).
+    pub captured: bool,
+}
+
+impl PointerState {
+    /// `IsPressed`: captured and still over the control, as in `ButtonBase`.
+    pub fn pressed(self) -> bool {
+        self.captured && self.hovered
+    }
+
+    /// The `CommonStates` state for these flags.
+    pub fn common_state(self, disabled: bool) -> CommonState {
+        CommonState::from_flags(disabled, self.pressed(), self.hovered)
+    }
+}
+
+/// The retained pointer state for the element `id`.
+pub fn pointer_state(
+    id: impl Into<ElementId>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<PointerState> {
+    window.use_keyed_state(id, cx, |_, _| PointerState::default())
+}
+
+/// Wires hover and left-button events of `element` into `state`.
+pub fn track_pointer<E: StatefulInteractiveElement>(element: E, state: &Entity<PointerState>) -> E {
+    let hover = state.clone();
+    let down = state.clone();
+    let up = state.clone();
+    let out = state.clone();
+    let set = |state: &Entity<PointerState>, cx: &mut App, f: &dyn Fn(&mut PointerState)| {
+        state.update(cx, |state, cx| {
+            let before = *state;
+            f(state);
+            if *state != before {
+                cx.notify();
+            }
+        });
+    };
+    element
+        .on_hover(move |hovered, _, cx| set(&hover, cx, &|s| s.hovered = *hovered))
+        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+            set(&down, cx, &|s| s.captured = true)
+        })
+        .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+            set(&up, cx, &|s| s.captured = false)
+        })
+        .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
+            set(&out, cx, &|s| s.captured = false)
+        })
+}
+
+/// Creates a focus handle retained across frames for the element `id`.
+pub fn retained_focus(
+    id: impl Into<ElementId>,
+    window: &mut Window,
+    cx: &mut App,
+) -> gpui::FocusHandle {
+    window
+        .use_keyed_state(id, cx, |_, cx| cx.focus_handle())
+        .read(cx)
+        .clone()
+}
+
+/// Whether `focus` shows a focus visual: focused by keyboard.
+pub fn keyboard_focused(focus: &gpui::FocusHandle, window: &Window) -> bool {
+    focus.is_focused(window) && window.last_input_was_keyboard()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pressed_requires_capture_and_hover() {
+        let captured_outside = PointerState {
+            hovered: false,
+            captured: true,
+        };
+        assert!(!captured_outside.pressed());
+        assert_eq!(captured_outside.common_state(false), CommonState::Normal);
+        let pressed = PointerState {
+            hovered: true,
+            captured: true,
+        };
+        assert_eq!(pressed.common_state(false), CommonState::Pressed);
+        assert_eq!(pressed.common_state(true), CommonState::Disabled);
+    }
+}

@@ -2643,6 +2643,18 @@ name = "gpui-winui"
 version = "0.1.0"
 dependencies = [
  "gpui-pre",
+ "gpui-winui-controls",
+ "gpui-winui-core",
+ "gpui-winui-icons",
+ "gpui-winui-theme",
+]
+
+[[package]]
+name = "gpui-winui-controls"
+version = "0.1.0"
+dependencies = [
+ "gpui-base",
+ "gpui-pre",
  "gpui-winui-core",
  "gpui-winui-icons",
  "gpui-winui-theme",

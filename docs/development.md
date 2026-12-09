@@ -21,6 +21,20 @@ English | [中文](development.zh.md)
 | `third_party/` | Vendored upstream files with their licenses. Never edited by hand. |
 | `xtask/` | Engineering tasks. |
 
+<a id="移植控件"></a>
+
+## Porting a control
+
+Controls live in `crates/controls/src/<feature>/`, one file per control, and follow the [porting contract](component.md#porting-contract). `basic_input/button.rs` is the reference port.
+
+1. **Read the upstream template.** Find the control's default style in the vendored XAML (`*_themeresources.xaml` or the control's own `.xaml`) and its behavior in microsoft-ui-xaml. Note the template parts, the visual state groups, and the resources each state sets.
+2. **Resolve the style.** `theme.control_style("<TargetType>", explicit)` returns the default style with an optional explicit style on top. Read setters through `common::style::StyleExt` (`thickness`, `corner_radius`, `brush`, `number`, `background_sizing`).
+3. **Map visual states to resource keys.** Write the keys each state uses as constants (for example `common::style::StateKeys` for `CommonStates`), copied from the template's storyboards and setters. Durations and key splines in the template are copied with a comment naming the template element.
+4. **Build behavior on `gpui-base`.** Use its primitives for activation, focus, text input, popups, and scrolling. Track hover and press with `common::pointer`, show the focus visual only for keyboard focus, and respect `cx.reduce_motion()`.
+5. **Draw with `gpui-winui-core`.** `common::presenter::Presenter` paints a `ContentPresenter`/`Border`; `paint`, `text`, `focus`, and `visual_state` cover the rest.
+6. **Test.** Add headless tests in `crates/controls/tests/` for keyboard, pointer, focus, state, and accessibility, and geometry checks derived from the resources.
+7. **Port the Gallery page** for the control and run the [parity check](#gallery-parity).
+
 <a id="本地检查"></a>
 
 ## Local checks
