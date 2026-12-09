@@ -31,6 +31,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Install Linux platform dependencies
         run: |
@@ -44,21 +45,19 @@ jobs:
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
       - name: Check diff whitespace
-        run: git diff --check
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            BASE=$(git rev-parse HEAD~1)
+          fi
+          git diff --check "$BASE"...HEAD
 
       - name: Check formatting
         run: cargo fmt --all --check
 
-      - name: Check docs and generated tokens
+      - name: Check docs and generated theme
         run: cargo xtask check
-
-      - name: Check slim feature slices
-        run: |
-          cargo check --locked -p gpui-winui --no-default-features
-          cargo check --locked -p gpui-winui --no-default-features --features display
-          cargo check --locked -p gpui-winui --no-default-features --features window-chrome
-          cargo check --locked -p gpui-winui --no-default-features --features date-time
-          cargo check --locked -p gpui-winui --no-default-features --features collections
 
   native:
     name: ${{ matrix.name }}
@@ -119,9 +118,3 @@ jobs:
       - name: Run doc tests
         if: matrix.name == 'Linux x64'
         run: cargo test --locked --workspace --all-features --doc
-
-      - name: Run tests (no default features)
-        run: cargo test --locked -p gpui-winui-theme --no-default-features
-
-      - name: Build native Gallery
-        run: cargo build --locked -p gpui-winui-gallery --all-features

@@ -1,5 +1,5 @@
 mod docs;
-mod tokens;
+mod xaml;
 
 use std::{
     env, io,
@@ -13,7 +13,8 @@ const USAGE: &str = "Usage:
   cargo xtask check
   cargo xtask docs --check
   cargo xtask docs --write <english-markdown>...
-  cargo xtask tokens [--check]";
+  cargo xtask xaml-import [--check]
+  cargo xtask vendor-xaml <microsoft-ui-xaml-checkout>";
 
 fn main() -> ExitCode {
     match run() {
@@ -38,8 +39,9 @@ fn run() -> Result {
         ["check"] => check()?,
         ["docs", "--check"] => docs::check()?,
         ["docs", "--write", paths @ ..] if !paths.is_empty() => docs::write_records(paths)?,
-        ["tokens"] => tokens::run(false)?,
-        ["tokens", "--check"] => tokens::run(true)?,
+        ["xaml-import"] => xaml::run(false)?,
+        ["xaml-import", "--check"] => xaml::run(true)?,
+        ["vendor-xaml", upstream] => xaml::vendor(Path::new(upstream))?,
         _ => return Err(USAGE.into()),
     }
     Ok(())
@@ -90,12 +92,17 @@ fn find_workspace_root_ancestors(start: &Path) -> Option<PathBuf> {
 }
 
 fn is_workspace_root(path: &Path) -> bool {
-    path.join("Cargo.toml").is_file() && path.join("tokens").join("winui.json").is_file()
+    path.join("Cargo.toml").is_file()
+        && path
+            .join("third_party")
+            .join("microsoft-ui-xaml")
+            .join("LICENSE")
+            .is_file()
 }
 
 fn check() -> Result {
     docs::check()?;
-    tokens::run(true)
+    xaml::run(true)
 }
 
 fn output(program: &str, args: &[&str]) -> Result<String> {
@@ -180,9 +187,10 @@ mod tests {
     }
 
     fn write_workspace_markers(root: &Path) {
-        fs::create_dir_all(root.join("tokens")).unwrap();
+        let vendor = root.join("third_party").join("microsoft-ui-xaml");
+        fs::create_dir_all(&vendor).unwrap();
         fs::write(root.join("Cargo.toml"), "[workspace]\n").unwrap();
-        fs::write(root.join("tokens").join("winui.json"), "{}\n").unwrap();
+        fs::write(vendor.join("LICENSE"), "MIT\n").unwrap();
     }
 
     fn run_git(dir: &Path, args: &[&str]) {
@@ -225,7 +233,10 @@ mod tests {
         fs::create_dir_all(&main_repo).unwrap();
         run_git(&main_repo, &["init", "-q"]);
         write_workspace_markers(&main_repo);
-        run_git(&main_repo, &["add", "Cargo.toml", "tokens/winui.json"]);
+        run_git(
+            &main_repo,
+            &["add", "Cargo.toml", "third_party/microsoft-ui-xaml/LICENSE"],
+        );
         run_git(
             &main_repo,
             &[
