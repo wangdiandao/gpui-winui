@@ -308,6 +308,28 @@ impl Theme {
     pub fn style(&self, key: StyleKey) -> Option<&Style> {
         self.styles[usize::from(key.0)].as_ref()
     }
+
+    /// The effective style of a control of `target_type`, as XAML applies it: the
+    /// default style (the implicit style for the type) with an optional explicit
+    /// style's setters on top. An explicit `Style` does not replace the default
+    /// style; properties it does not set keep their default-style values.
+    pub fn control_style(&self, target_type: &str, explicit: Option<StyleKey>) -> Style {
+        let default = StyleKey::implicit(target_type).and_then(|key| self.style(key));
+        let mut style = default.cloned().unwrap_or(Style {
+            target_type: "",
+            setters: Vec::new(),
+        });
+        if let Some(explicit) = explicit.and_then(|key| self.style(key)) {
+            style.target_type = explicit.target_type;
+            for (property, value) in explicit.setters() {
+                match style.setters.iter_mut().find(|(name, _)| *name == property) {
+                    Some(slot) => slot.1 = value.clone(),
+                    None => style.setters.push((property, value.clone())),
+                }
+            }
+        }
+        style
+    }
 }
 
 fn mismatch<T>(key: ResourceKey, expected: &str, found: &ResourceValue, fallback: T) -> T {

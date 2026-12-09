@@ -1120,7 +1120,7 @@ fn raw_value(value: &Value, key_id: &impl Fn(&str) -> usize) -> String {
     }
 }
 
-fn rustfmt(source: &str) -> Result<String> {
+pub(crate) fn rustfmt(source: &str) -> Result<String> {
     let mut child = Command::new("rustfmt")
         .args(["--edition", "2024", "--emit", "stdout", "--quiet"])
         .stdin(Stdio::piped())

@@ -4,6 +4,11 @@
 
 #![deny(missing_docs)]
 
+pub use gpui_winui_core::{
+    RequestedTheme, SystemBackdrop, WinUiRoot, density, focus, init, paint, requested_theme,
+    set_density, set_requested_theme, text, theme as active_theme, visual_state,
+};
+pub use gpui_winui_icons as icons;
 pub use gpui_winui_theme as theme;
 
 #[doc = include_str!("../../../README.md")]

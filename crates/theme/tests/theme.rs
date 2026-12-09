@@ -173,6 +173,25 @@ fn styles_flatten_based_on_chains() {
 }
 
 #[test]
+fn explicit_styles_layer_over_the_default_style() {
+    // AccentButtonStyle sets no Padding; XAML takes it from the default Button style.
+    let theme = Theme::new(ThemeVariant::Light);
+    let accent = theme.control_style("Button", Some(styles::ACCENT_BUTTON_STYLE));
+    assert_eq!(
+        accent.get("Padding").and_then(|v| v.thickness()),
+        Some(Thickness::new(11.0, 5.0, 11.0, 6.0))
+    );
+    let background = accent
+        .get("Background")
+        .and_then(|v| v.brush())
+        .map(|b| b.representative_color());
+    assert_eq!(
+        background,
+        Some(theme.color(keys::ACCENT_BUTTON_BACKGROUND))
+    );
+}
+
+#[test]
 fn keys_round_trip_by_name() {
     assert_eq!(keys::TEXT_FILL_COLOR_PRIMARY.name(), "TextFillColorPrimary");
     assert_eq!(

@@ -1,4 +1,5 @@
 mod docs;
+mod gallery;
 mod xaml;
 
 use std::{
@@ -14,7 +15,9 @@ const USAGE: &str = "Usage:
   cargo xtask docs --check
   cargo xtask docs --write <english-markdown>...
   cargo xtask xaml-import [--check]
-  cargo xtask vendor-xaml <microsoft-ui-xaml-checkout>";
+  cargo xtask vendor-xaml <microsoft-ui-xaml-checkout>
+  cargo xtask icons [--check]
+  cargo xtask vendor-gallery <WinUI-Gallery-checkout>";
 
 fn main() -> ExitCode {
     match run() {
@@ -42,6 +45,9 @@ fn run() -> Result {
         ["xaml-import"] => xaml::run(false)?,
         ["xaml-import", "--check"] => xaml::run(true)?,
         ["vendor-xaml", upstream] => xaml::vendor(Path::new(upstream))?,
+        ["icons"] => gallery::icons(false)?,
+        ["icons", "--check"] => gallery::icons(true)?,
+        ["vendor-gallery", upstream] => gallery::vendor(Path::new(upstream))?,
         _ => return Err(USAGE.into()),
     }
     Ok(())
@@ -102,7 +108,8 @@ fn is_workspace_root(path: &Path) -> bool {
 
 fn check() -> Result {
     docs::check()?;
-    xaml::run(true)
+    xaml::run(true)?;
+    gallery::icons(true)
 }
 
 fn output(program: &str, args: &[&str]) -> Result<String> {

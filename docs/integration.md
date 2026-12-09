@@ -20,4 +20,23 @@ The default `full` feature enables every control group. Applications that need f
 
 ## Application setup
 
-Window setup (`gpui_winui::init` and the window root) arrives with the core rendering milestone. This page will document it together with that change.
+Call `gpui_winui::init` once, then open windows with `WinUiRoot::open_window`:
+
+```rust
+use gpui::{AppContext, WindowOptions};
+use gpui_winui::{SystemBackdrop, WinUiRoot};
+
+# struct MyView;
+# impl gpui::Render for MyView {
+#     fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement { gpui::div() }
+# }
+fn open(cx: &mut gpui::App) {
+    gpui_winui::init(cx);
+    WinUiRoot::open_window(WindowOptions::default(), SystemBackdrop::Mica, cx, |_, cx| cx.new(|_| MyView))
+        .detach();
+}
+```
+
+- `init` initializes `gpui-base` and installs the theme. The theme follows the system light or dark setting, the accent colors, and Windows contrast themes; `set_requested_theme` and `set_density` override the variant and density.
+- `open_window` wraps the view in `gpui-base`'s root, which hosts popups and dialogs. The window uses the requested system backdrop when the platform supports it (Mica needs Windows 11 22H2 or later) and the `SolidBackgroundFillColorBase` brush otherwise.
+- The root sets the default text style: Segoe UI Variable at the Body size in `TextFillColorPrimaryBrush`.

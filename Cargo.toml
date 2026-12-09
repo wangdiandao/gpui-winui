@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/theme", "crates/winui", "xtask"]
+members = ["crates/core", "crates/icons", "crates/theme", "crates/winui", "xtask"]
 default-members = ["crates/theme", "xtask"]
 resolver = "3"
 
@@ -13,7 +13,28 @@ readme = "README.md"
 publish = false
 
 [workspace.dependencies]
+gpui = { package = "gpui-pre", version = "=0.3.16" }
+gpui-base = "=0.13.0"
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", features = [
+    "font-kit",
+    "x11",
+    "wayland",
+    "runtime_shaders",
+] }
+gpui-winui-core = { version = "=0.1.0", path = "crates/core" }
+gpui-winui-icons = { version = "=0.1.0", path = "crates/icons" }
 gpui-winui-theme = { version = "=0.1.0", path = "crates/theme" }
+windows = "0.62.2"
 
 [profile.dev]
 debug = 0
+
+# Optimize rendering and layout dependencies while keeping workspace code in the normal dev profile.
+[profile.dev.package]
+gpui-base = { opt-level = 3 }
+gpui-pre = { opt-level = 3 }
+gpui-pre-platform = { opt-level = 3 }
+gpui-pre-sum-tree = { opt-level = 3 }
+gpui-pre-wgpu = { opt-level = 3 }
+gpui-pre-windows = { opt-level = 3 }
+taffy = { opt-level = 3 }
