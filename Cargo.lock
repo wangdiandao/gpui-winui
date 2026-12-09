@@ -2673,6 +2673,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-winui-gallery"
+version = "0.1.0"
+dependencies = [
+ "gpui-base",
+ "gpui-pre",
+ "gpui-pre-platform",
+ "gpui-winui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "gpui-winui-icons"
 version = "0.1.0"
 
@@ -7351,6 +7363,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 name = "xtask"
 version = "0.0.0"
 dependencies = [
+ "image",
  "markdown",
  "roxmltree",
  "serde",

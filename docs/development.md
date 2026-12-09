@@ -65,6 +65,6 @@ cargo test --locked --workspace --all-features
 
 ## Gallery parity
 
-The installed WinUI 3 Gallery 3.0.4 from the Microsoft Store is the visual baseline. `cargo xtask parity <item-id>`, added together with the Gallery shell, opens the same page in both galleries at the same window size and theme, captures both windows with `agent-desktop`, and writes a side-by-side image and a difference image to a temporary directory. Results are reported in the pull request; images are not committed.
+The installed WinUI 3 Gallery 3.0.4 from the Microsoft Store is the visual baseline. `cargo xtask parity <item-id>` (Windows, with `agent-desktop` installed) opens the same page in both galleries at the same window size and theme, captures both windows with `agent-desktop`, and writes a side-by-side image and a difference image to a temporary directory. Results are reported in the pull request; images are not committed.
 
 A page passes when structure, wording, layout, and states match. Differences that come only from GPUI's text rasterization are acceptable and are noted in the pull request.
