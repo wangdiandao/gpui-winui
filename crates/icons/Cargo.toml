@@ -1,0 +1,12 @@
+[package]
+name = "gpui-winui-icons"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+description = "Segoe Fluent Icons glyphs for GPUI WinUI, generated from WinUI-Gallery"
+publish.workspace = true
+
+[dependencies]

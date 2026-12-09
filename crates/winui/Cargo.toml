@@ -10,4 +10,9 @@ description = "WinUI 3 controls for GPUI applications"
 publish.workspace = true
 
 [dependencies]
+gpui-winui-core.workspace = true
+gpui-winui-icons.workspace = true
 gpui-winui-theme.workspace = true
+
+[dev-dependencies]
+gpui.workspace = true
