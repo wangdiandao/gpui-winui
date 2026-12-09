@@ -1,0 +1,17 @@
+[package]
+name = "gpui-winui-gallery"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "WinUI 3 Gallery, ported to GPUI WinUI"
+
+[dependencies]
+gpui.workspace = true
+gpui-base.workspace = true
+gpui_platform.workspace = true
+gpui-winui = { workspace = true, features = ["full"] }
+serde.workspace = true
+serde_json.workspace = true

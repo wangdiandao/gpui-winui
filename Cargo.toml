@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/controls", "crates/core", "crates/icons", "crates/theme", "crates/winui", "xtask"]
+members = ["apps/gallery", "crates/controls", "crates/core", "crates/icons", "crates/theme", "crates/winui", "xtask"]
 default-members = ["crates/theme", "xtask"]
 resolver = "3"
 
@@ -21,10 +21,13 @@ gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", features =
     "wayland",
     "runtime_shaders",
 ] }
+gpui-winui = { version = "=0.1.0", path = "crates/winui", default-features = false }
 gpui-winui-controls = { version = "=0.1.0", path = "crates/controls", default-features = false }
 gpui-winui-core = { version = "=0.1.0", path = "crates/core" }
 gpui-winui-icons = { version = "=0.1.0", path = "crates/icons" }
 gpui-winui-theme = { version = "=0.1.0", path = "crates/theme" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
 windows = "0.62.2"
 
 [profile.dev]

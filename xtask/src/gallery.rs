@@ -14,8 +14,25 @@ const GALLERY_ROOT: &str = "third_party/WinUI-Gallery";
 const ICONS_OUTPUT: &str = "crates/icons/src/generated.rs";
 const ICONS_DATA: &str = "WinUIGallery/Samples/Iconography/IconsData.json";
 
-/// Files and directories copied from a WinUI-Gallery checkout, relative to its root.
-const VENDORED: &[&str] = &["LICENSE", ICONS_DATA];
+/// Files and directories copied from a WinUI-Gallery checkout, relative to its root,
+/// with the file extensions to keep from directories (empty keeps everything).
+const VENDORED: &[(&str, &[&str])] = &[
+    ("LICENSE", &[]),
+    (ICONS_DATA, &[]),
+    ("WinUIGallery/SampleSupport/Data/ControlInfoData.json", &[]),
+    ("WinUIGallery/Samples", &["txt"]),
+    ("WinUIGallery/Assets/ControlImages", &[]),
+    ("WinUIGallery/Assets/Design", &[]),
+    ("WinUIGallery/Assets/HomeHeaderTiles", &[]),
+    ("WinUIGallery/Assets/GalleryHeaderImage.png", &[]),
+    ("WinUIGallery/Assets/NoResults.dark.png", &[]),
+    ("WinUIGallery/Assets/NoResults.light.png", &[]),
+    ("WinUIGallery/Assets/Tiles/GalleryIcon.ico", &[]),
+    (
+        "WinUIGallery/Assets/SampleMedia",
+        &["png", "jpg", "jpeg", "gif", "svg", "txt"],
+    ),
+];
 
 /// `cargo xtask vendor-gallery <WinUI-Gallery checkout>`: replaces
 /// `third_party/WinUI-Gallery` with the files listed in [`VENDORED`].
@@ -26,8 +43,8 @@ pub(crate) fn vendor(upstream: &Path) -> Result {
         fs::remove_dir_all(target)?;
     }
     let mut count = 0;
-    for entry in VENDORED {
-        count += copy(&upstream.join(entry), &target.join(entry))?;
+    for (entry, extensions) in VENDORED {
+        count += copy(&upstream.join(entry), &target.join(entry), extensions)?;
     }
     if let Some(readme) = readme {
         fs::write(target.join("README.md"), readme)?;
@@ -36,12 +53,21 @@ pub(crate) fn vendor(upstream: &Path) -> Result {
     Ok(())
 }
 
-fn copy(from: &Path, to: &Path) -> Result<usize> {
+fn copy(from: &Path, to: &Path, extensions: &[&str]) -> Result<usize> {
     if from.is_dir() {
         let mut count = 0;
         for entry in fs::read_dir(from)? {
             let entry = entry?;
-            count += copy(&entry.path(), &to.join(entry.file_name()))?;
+            let path = entry.path();
+            let keep = path.is_dir()
+                || extensions.is_empty()
+                || path
+                    .extension()
+                    .and_then(|ext| ext.to_str())
+                    .is_some_and(|ext| extensions.iter().any(|e| e.eq_ignore_ascii_case(ext)));
+            if keep {
+                count += copy(&path, &to.join(entry.file_name()), extensions)?;
+            }
         }
         return Ok(count);
     }

@@ -118,3 +118,6 @@ jobs:
       - name: Run doc tests
         if: matrix.name == 'Linux x64'
         run: cargo test --locked --workspace --all-features --doc
+
+      - name: Build native Gallery
+        run: cargo build --locked -p gpui-winui-gallery

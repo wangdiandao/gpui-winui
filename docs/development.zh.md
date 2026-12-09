@@ -65,6 +65,6 @@ cargo test --locked --workspace --all-features
 
 ## Gallery 对照
 
-从 Microsoft Store 安装的 WinUI 3 Gallery 3.0.4 是视觉基准。`cargo xtask parity <item-id>`（随 Gallery 外壳一同加入）以相同窗口尺寸与主题在两个 Gallery 中打开同一页面，用 `agent-desktop` 截取两个窗口，并将并排对比图与差异图写入临时目录。结果写在拉取请求中，图片不提交。
+从 Microsoft Store 安装的 WinUI 3 Gallery 3.0.4 是视觉基准。`cargo xtask parity <item-id>`（Windows，需安装 `agent-desktop`）以相同窗口尺寸与主题在两个 Gallery 中打开同一页面，用 `agent-desktop` 截取两个窗口，并将并排对比图与差异图写入临时目录。结果写在拉取请求中，图片不提交。
 
 结构、文案、布局与状态一致时页面即通过。仅由 GPUI 文本光栅化造成的差异可以接受，并在拉取请求中注明。

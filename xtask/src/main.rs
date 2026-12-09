@@ -1,5 +1,6 @@
 mod docs;
 mod gallery;
+mod parity;
 mod xaml;
 
 use std::{
@@ -17,7 +18,8 @@ const USAGE: &str = "Usage:
   cargo xtask xaml-import [--check]
   cargo xtask vendor-xaml <microsoft-ui-xaml-checkout>
   cargo xtask icons [--check]
-  cargo xtask vendor-gallery <WinUI-Gallery-checkout>";
+  cargo xtask vendor-gallery <WinUI-Gallery-checkout>
+  cargo xtask parity <item-id> [--size WxH] [--keep]";
 
 fn main() -> ExitCode {
     match run() {
@@ -48,6 +50,7 @@ fn run() -> Result {
         ["icons"] => gallery::icons(false)?,
         ["icons", "--check"] => gallery::icons(true)?,
         ["vendor-gallery", upstream] => gallery::vendor(Path::new(upstream))?,
+        ["parity", rest @ ..] => parity::run(rest)?,
         _ => return Err(USAGE.into()),
     }
     Ok(())
