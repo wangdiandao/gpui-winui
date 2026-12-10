@@ -37,3 +37,6 @@ pub mod navigation;
 
 #[cfg(feature = "windowing")]
 pub mod windowing;
+
+#[cfg(feature = "menus-toolbars")]
+pub mod menus_toolbars;
