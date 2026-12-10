@@ -1,12 +1,9 @@
 //! Port of WinUI-Gallery `Pages/ItemPage.xaml`: the page header, the description,
 //! and the sample page in a vertical scroll viewer.
 
-use gpui::{
-    AnyView, App, Context, InteractiveElement, IntoElement, ParentElement, Render, ScrollHandle,
-    StatefulInteractiveElement, Styled, Window, div, px,
-};
+use gpui::{AnyView, App, Context, IntoElement, ParentElement, Render, Styled, Window, div, px};
 use gpui_winui::{
-    active_theme,
+    ScrollViewHandle, ScrollViewer, active_theme,
     paint::hsla,
     text::{TextSpec, TypeRamp},
     theme::keys,
@@ -17,7 +14,7 @@ use crate::{catalog::Item, samples};
 pub struct ItemPage {
     item: &'static Item,
     content: Option<AnyView>,
-    scroll: ScrollHandle,
+    scroll: ScrollViewHandle,
 }
 
 impl ItemPage {
@@ -26,7 +23,7 @@ impl ItemPage {
         Self {
             item,
             content,
-            scroll: ScrollHandle::new(),
+            scroll: ScrollViewHandle::new(),
         }
     }
 }
@@ -62,12 +59,10 @@ impl Render for ItemPage {
             .text_color(hsla(theme.color(keys::TEXT_FILL_COLOR_PRIMARY_BRUSH)))
             .child(header)
             .child(
-                div()
-                    .id("svPanel")
+                ScrollViewer::new("svPanel")
+                    .track_scroll(&self.scroll)
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
                     .child(
                         div()
                             .px(px(36.0))
