@@ -4,7 +4,7 @@
 //! `PagerControl_themeresources.xaml` (microsoft-ui-xaml `winui3/release/2.5.4-experimental`)
 //! and `PagerControl.cpp`. The template is a three-column grid: first/previous buttons,
 //! the page selector, and next/last buttons. The selector is either the `BoxPanels`
-//! (prefix text, a `NumberBox`, suffix text, and the page count) or the number panel
+//! (prefix text, a `NumberBox` or `ComboBox`, suffix text, and the page count) or the number panel
 //! (`ButtonPanel` mode: page buttons with ellipses and an accent underline under the
 //! selected page).
 //!
@@ -32,6 +32,7 @@ use crate::{
         presenter::Presenter,
         style::{StateKeys, StyleExt},
     },
+    basic_input::ComboBox,
     text::NumberBox,
 };
 
@@ -53,6 +54,8 @@ pub enum PagerControlDisplayMode {
     Auto,
     /// A `NumberBox` to type the page.
     NumberBox,
+    /// A `ComboBox` listing the pages.
+    ComboBox,
     /// Numbered page buttons.
     ButtonPanel,
 }
@@ -360,6 +363,32 @@ impl RenderOnce for PanelButton {
     }
 }
 
+/// `c_AutoDisplayModeNumberOfPagesThreshold` (`PagerControl.cpp`).
+const AUTO_DISPLAY_MODE_NUMBER_OF_PAGES_THRESHOLD: usize = 10;
+/// `c_infiniteModeComboBoxItemsIncrement` (`PagerControl.cpp`).
+const INFINITE_MODE_COMBO_BOX_ITEMS_INCREMENT: usize = 100;
+
+/// `UpdateDisplayModeAutoState`: the `ComboBox` below the threshold, the `NumberBox`
+/// otherwise and when the page count is unknown.
+fn auto_display_mode(pages: Option<usize>) -> PagerControlDisplayMode {
+    match pages {
+        Some(n) if n < AUTO_DISPLAY_MODE_NUMBER_OF_PAGES_THRESHOLD => {
+            PagerControlDisplayMode::ComboBox
+        }
+        _ => PagerControlDisplayMode::NumberBox,
+    }
+}
+
+/// `UpdateTemplateSettingElementLists`: the `ComboBox` entries `1..=NumberOfPages`; an
+/// unbounded pager lists pages in increments of 100 that always include the selection.
+fn combo_box_pages(pages: Option<usize>, selected: usize) -> Vec<SharedString> {
+    let count = pages.unwrap_or_else(|| {
+        (selected / INFINITE_MODE_COMBO_BOX_ITEMS_INCREMENT + 1)
+            * INFINITE_MODE_COMBO_BOX_ITEMS_INCREMENT
+    });
+    (1..=count).map(|page| page.to_string().into()).collect()
+}
+
 impl RenderOnce for PagerControl {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = theme(cx).clone();
@@ -369,10 +398,9 @@ impl RenderOnce for PagerControl {
             Some(n) => self.selected.min(n - 1),
         };
         let mode = match self.display_mode {
-            // UpdateDisplayModeAutoState picks the ComboBox below
-            // `c_AutoDisplayModeNumberOfPagesThreshold` (10) pages; until the ComboBox part is ported the
-            // NumberBox serves every page count.
-            PagerControlDisplayMode::Auto => PagerControlDisplayMode::NumberBox,
+            // UpdateDisplayModeAutoState: the ComboBox below
+            // `c_AutoDisplayModeNumberOfPagesThreshold` (10) pages, otherwise the NumberBox.
+            PagerControlDisplayMode::Auto => auto_display_mode(pages),
             mode => mode,
         };
         let on_change = self.on_change.clone();
@@ -533,7 +561,21 @@ impl RenderOnce for PagerControl {
                     .flex_row()
                     .items_center()
                     .child(text(self.prefix.clone()).mx(px(TEXT_GAP)))
-                    .child(
+                    .child(if mode == PagerControlDisplayMode::ComboBox {
+                        // ComboBoxDisplay: ItemsSource is TemplateSettings.Pages
+                        // (FillComboBoxCollectionToSize), and ComboBoxSelectionChanged sets
+                        // SelectedPageIndex to the selected index.
+                        ComboBox::new((self.id.clone(), "ComboBoxDisplay"))
+                            .accessibility_label(label)
+                            .items(combo_box_pages(pages, selected))
+                            .selected_index(Some(selected))
+                            .on_selection_change(move |index, window, cx| {
+                                if let (Some(index), Some(on_change)) = (index, &on_change) {
+                                    on_change(index, window, cx);
+                                }
+                            })
+                            .into_any_element()
+                    } else {
                         NumberBox::new((self.id.clone(), "NumberBoxDisplay"))
                             .accessibility_label(label)
                             .value((selected + 1) as f64)
@@ -549,8 +591,9 @@ impl RenderOnce for PagerControl {
                                 {
                                     on_change(value as usize - 1, window, cx);
                                 }
-                            }),
-                    )
+                            })
+                            .into_any_element()
+                    })
                     .children(pages.map(|n| {
                         div()
                             .flex()
@@ -579,6 +622,15 @@ impl RenderOnce for PagerControl {
 #[cfg(test)]
 mod tests {
     use super::{PanelItem::*, *};
+
+    #[test]
+    fn auto_mode_uses_the_combo_box_below_ten_pages() {
+        assert_eq!(auto_display_mode(Some(9)), PagerControlDisplayMode::ComboBox);
+        assert_eq!(auto_display_mode(Some(10)), PagerControlDisplayMode::NumberBox);
+        assert_eq!(auto_display_mode(None), PagerControlDisplayMode::NumberBox);
+        assert_eq!(combo_box_pages(Some(3), 0), ["1", "2", "3"]);
+        assert_eq!(combo_box_pages(None, 150).len(), 200);
+    }
 
     #[test]
     fn number_panel_follows_the_selection() {
