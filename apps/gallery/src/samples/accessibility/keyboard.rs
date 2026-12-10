@@ -10,7 +10,8 @@ use gpui::{
 };
 use gpui_winui::{
     Border, Button, Grid, GridItem, GridLength, HorizontalAlignment, HyperlinkButton, ListView,
-    Shape, StackPanel, TextBlock, ToolTip, ToolTipExt, VerticalAlignment, active_theme,
+    MenuBar, MenuBarItem, MenuFlyoutItem, Shape, StackPanel, TextBlock, ToolTip, ToolTipExt,
+    VerticalAlignment, active_theme,
     text::TypeRamp,
     theme::{Brush, Color, CornerRadius, Thickness, keys},
 };
@@ -321,9 +322,21 @@ impl Render for KeyboardPage {
                 .column_span(4),
             );
 
-        let access_keys = StackPanel::new().child(caption(
-            "Press and release Alt to display Key Tips; use Alt+letter to move focus to items",
-        ));
+        let menu = |title: &'static str, items: &[&'static str]| {
+            items.iter().fold(MenuBarItem::new(title), |menu, text| {
+                menu.item(MenuFlyoutItem::new(*text))
+            })
+        };
+        let access_keys = StackPanel::new()
+            .child(
+                MenuBar::new("AccessKeysMenuBar")
+                    .item(menu("File", &["New", "Open...", "Save", "Exit"]))
+                    .item(menu("Edit", &["Undo", "Cut", "Copy", "Paste"]))
+                    .item(menu("Help", &["About"])),
+            )
+            .child(caption(
+                "Press and release Alt to display Key Tips; use Alt+letter to move focus to items",
+            ));
 
         StackPanel::new()
             .spacing(12.0)
