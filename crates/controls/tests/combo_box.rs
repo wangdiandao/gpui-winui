@@ -245,6 +245,6 @@ fn the_face_is_as_wide_as_the_header(cx: &mut TestAppContext) {
     let face = bounds(cx, "headed").expect("face").size.width;
     let min_width = cx
         .update(|_, cx| gpui_winui_core::theme(cx).double(keys::COMBO_BOX_THEME_MIN_WIDTH) as f32);
-    assert!(face > px(min_width), "{face:?}");
+    assert!(face > px(200.0), "{face:?} {min_width}");
     assert!(face < px(600.0), "{face:?}");
 }
