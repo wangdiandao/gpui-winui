@@ -5,8 +5,9 @@ use gpui::{
     Render, SharedString, Styled, Window, div, px,
 };
 use gpui_winui::{
-    NavigationView, NavigationViewItem, NavigationViewMenuItem, NavigationViewPaneDisplayMode,
-    NavigationViewSelectionChanged,
+    CheckBox, HyperlinkButton, NavigationView, NavigationViewBackButtonVisible, NavigationViewItem,
+    NavigationViewMenuItem, NavigationViewPaneDisplayMode, NavigationViewSelectionChanged,
+    RadioButton, RadioButtons, TextBox, ToggleState,
 };
 
 use crate::{control_example::ControlExample, sample_definition, sample_pages, symbols};
@@ -34,6 +35,70 @@ struct NavigationViewPage {
     /// `nvSample5`, `nvSample6`, `nvSample2`, `nvSample7`, `nvSample4`,
     /// `nvSample9`, `nvSample8`, and `nvSample`.
     samples: [Sample; 8],
+    /// nvSample9's "Pane position:" (`SelectedIndex="0"`: Left mode).
+    footer_top: bool,
+    /// nvSample8's "PanePosition:" radio buttons: Left, Top, or LeftCompact.
+    hierarchy_mode: usize,
+    /// nvSample's options.
+    api: ApiOptions,
+}
+
+/// The options of the API example, at their XAML values.
+struct ApiOptions {
+    settings_visible: bool,
+    back_visible: bool,
+    back_enabled: bool,
+    auto_suggest_box: bool,
+    always_show_header: bool,
+    pane_title: SharedString,
+    pane_custom_content: bool,
+    pane_footer: bool,
+    top: bool,
+    selection_follows_focus: bool,
+    suppress_item2: bool,
+}
+
+impl Default for ApiOptions {
+    fn default() -> Self {
+        Self {
+            settings_visible: true,
+            back_visible: true,
+            back_enabled: false,
+            auto_suggest_box: true,
+            always_show_header: true,
+            pane_title: "Pane Title".into(),
+            pane_custom_content: false,
+            pane_footer: false,
+            top: false,
+            selection_follows_focus: false,
+            suppress_item2: false,
+        }
+    }
+}
+
+/// An options check box that stores its state with `set`.
+fn check(
+    page: &Entity<NavigationViewPage>,
+    id: &'static str,
+    content: &'static str,
+    checked: bool,
+    set: fn(&mut ApiOptions, bool),
+) -> CheckBox {
+    let page = page.clone();
+    CheckBox::new(id)
+        .content(content)
+        .checked(checked)
+        .on_change(move |state: ToggleState, _, cx| {
+            page.update(cx, |page, cx| {
+                set(&mut page.api, state.is_checked());
+                cx.notify();
+            })
+        })
+}
+
+/// A `TextBlock Margin="0,12,0,0"` label in the options.
+fn option_label(text: &'static str) -> impl IntoElement {
+    div().mt(px(12.0)).child(text)
 }
 
 /// A menu item whose key is its content and whose `Tag` names a sample page.
@@ -111,6 +176,9 @@ impl NavigationViewPage {
                 Sample::new("Home", Some("Sample Page 1")),
                 Sample::new("", Some("Header")),
             ],
+            footer_top: false,
+            hierarchy_mode: 0,
+            api: ApiOptions::default(),
         }
     }
 }
@@ -169,6 +237,138 @@ fn on_selection(
             sample.selected = key;
             cx.notify();
         });
+    }
+}
+
+impl NavigationViewPage {
+    /// The API example's options pane.
+    fn api_options(&self, entity: &Entity<Self>) -> impl IntoElement {
+        let o = &self.api;
+        let header_page = entity.clone();
+        let title_page = entity.clone();
+        let left_page = entity.clone();
+        let top_page = entity.clone();
+        div()
+            .flex()
+            .flex_col()
+            .items_start()
+            .child(check(
+                entity,
+                "settingsCheck",
+                "Settings item visible",
+                o.settings_visible,
+                |o, v| o.settings_visible = v,
+            ))
+            .child(check(
+                entity,
+                "visibleCheck",
+                "Back button visible",
+                o.back_visible,
+                |o, v| o.back_visible = v,
+            ))
+            .child(check(
+                entity,
+                "enableCheck",
+                "Back button enabled",
+                o.back_enabled,
+                |o, v| o.back_enabled = v,
+            ))
+            .child(check(
+                entity,
+                "autoSuggestCheck",
+                "AutoSuggestBox visible",
+                o.auto_suggest_box,
+                |o, v| o.auto_suggest_box = v,
+            ))
+            .child(option_label("Header:"))
+            .child(
+                TextBox::new("headerText")
+                    .accessibility_label("Header property")
+                    .text(self.samples[7].header.clone().unwrap_or_default())
+                    .on_text_changed(move |text, _, cx| {
+                        let text = text.clone();
+                        header_page.update(cx, |page, cx| {
+                            page.samples[7].header = Some(text);
+                            cx.notify();
+                        })
+                    }),
+            )
+            .child(check(
+                entity,
+                "headerCheck",
+                "Always show header",
+                o.always_show_header,
+                |o, v| o.always_show_header = v,
+            ))
+            .child(option_label("PaneTitle:"))
+            .child(
+                TextBox::new("paneText")
+                    .accessibility_label("PaneTitle property")
+                    .text(o.pane_title.clone())
+                    .on_text_changed(move |text, _, cx| {
+                        let text = text.clone();
+                        title_page.update(cx, |page, cx| {
+                            page.api.pane_title = text;
+                            cx.notify();
+                        })
+                    }),
+            )
+            .child(check(
+                entity,
+                "panemc_Check",
+                "PaneCustomContent visible",
+                o.pane_custom_content,
+                |o, v| o.pane_custom_content = v,
+            ))
+            .child(check(
+                entity,
+                "paneFooterCheck",
+                "PaneFooter visible",
+                o.pane_footer,
+                |o, v| o.pane_footer = v,
+            ))
+            .child(option_label("PanePosition:"))
+            .child(
+                RadioButton::new("nvSampleLeft")
+                    .content("Left")
+                    .checked(!o.top)
+                    .on_change(move |checked, _, cx| {
+                        if checked {
+                            left_page.update(cx, |page, cx| {
+                                page.api.top = false;
+                                cx.notify();
+                            })
+                        }
+                    }),
+            )
+            .child(
+                RadioButton::new("nvSampleTop")
+                    .mb(px(12.0))
+                    .content("Top")
+                    .checked(o.top)
+                    .on_change(move |checked, _, cx| {
+                        if checked {
+                            top_page.update(cx, |page, cx| {
+                                page.api.top = true;
+                                cx.notify();
+                            })
+                        }
+                    }),
+            )
+            .child(check(
+                entity,
+                "sffCheck",
+                "Keyboard SelectionFollowsFocus",
+                o.selection_follows_focus,
+                |o, v| o.selection_follows_focus = v,
+            ))
+            .child(check(
+                entity,
+                "suppressselectionCheck_Checked",
+                "Selection of Menu Item2 suppressed",
+                o.suppress_item2,
+                |o, v| o.suppress_item2 = v,
+            ))
     }
 }
 
@@ -306,7 +506,13 @@ impl Render for NavigationViewPage {
         let sample9 = NavigationView::new("nvSample9")
             .header(s[5].header.clone().unwrap_or_default())
             .settings_visible(false)
-            .pane_display_mode(NavigationViewPaneDisplayMode::Left)
+            // panePositionLeft_Checked / panePositionTop_Checked.
+            .pane_display_mode(if self.footer_top {
+                NavigationViewPaneDisplayMode::Top
+            } else {
+                NavigationViewPaneDisplayMode::Left
+            })
+            .pane_open(!self.footer_top)
             .menu_items([
                 item("Browse", Some(symbols::Library)),
                 item("Track an Order", Some(symbols::Map)),
@@ -329,7 +535,12 @@ impl Render for NavigationViewPage {
 
         // nvSample8: hierarchy.
         let sample8 = NavigationView::new("nvSample8")
-            .pane_display_mode(NavigationViewPaneDisplayMode::Left)
+            .pane_display_mode(match self.hierarchy_mode {
+                1 => NavigationViewPaneDisplayMode::Top,
+                2 => NavigationViewPaneDisplayMode::LeftCompact,
+                _ => NavigationViewPaneDisplayMode::Left,
+            })
+            .pane_open(self.hierarchy_mode == 0)
             .menu_items([
                 item("Home", Some(symbols::Home)).tooltip("Home"),
                 item("Account", Some(symbols::Contact))
@@ -366,23 +577,67 @@ impl Render for NavigationViewPage {
             None => sample8,
         };
 
-        // nvSample: API actions, with the options' initial values.
-        let api = NavigationView::new("nvSample")
+        // nvSample: API actions driven by the options.
+        let o = &self.api;
+        let mut api = NavigationView::new("nvSample")
             .expanded_mode_threshold_width(500.0)
+            // Header and PaneTitle are bound TwoWay to headerText and paneText.
             .header(s[7].header.clone().unwrap_or_default())
-            .pane_display_mode(NavigationViewPaneDisplayMode::Left)
-            .pane_title("Pane Title")
-            .auto_suggest_box(
-                gpui_winui::AutoSuggestBox::new("nvSampleSearch")
-                    .accessibility_label("Search")
-                    .query_icon(symbols::Find),
-            )
+            .always_show_header(o.always_show_header)
+            .settings_visible(o.settings_visible)
+            .back_button_visible(if o.back_visible {
+                NavigationViewBackButtonVisible::Visible
+            } else {
+                NavigationViewBackButtonVisible::Collapsed
+            })
+            .back_enabled(o.back_enabled)
+            .selection_follows_focus(o.selection_follows_focus)
+            .pane_display_mode(if o.top {
+                NavigationViewPaneDisplayMode::Top
+            } else {
+                NavigationViewPaneDisplayMode::Left
+            })
+            .pane_open(!o.top)
+            .pane_title(o.pane_title.clone())
             .menu_items([
                 NavigationViewMenuItem::from(item("Menu Item1", Some(symbols::Play))),
                 NavigationViewMenuItem::header("Actions"),
-                item("Menu Item2", Some(symbols::Save)).into(),
+                // suppressselectionCheck_Checked_Click: SelectsOnInvoked.
+                item("Menu Item2", Some(symbols::Save))
+                    .selects_on_invoked(!o.suppress_item2)
+                    .into(),
                 item("Menu Item3", Some(symbols::Refresh)).into(),
-            ])
+            ]);
+        if o.auto_suggest_box {
+            api = api.auto_suggest_box(
+                gpui_winui::AutoSuggestBox::new("nvSampleSearch")
+                    .accessibility_label("Search")
+                    .query_icon(symbols::Find),
+            );
+        }
+        if o.pane_custom_content {
+            // PaneHyperlink: Margin="12,0".
+            api = api.pane_custom_content(
+                div()
+                    .mx(px(12.0))
+                    .child(HyperlinkButton::new("PaneHyperlink").content("More info")),
+            );
+        }
+        if o.pane_footer {
+            // FooterStackPanel: icon-only NavigationViewItems, vertical in Left mode and
+            // horizontal in Top mode.
+            api = api.footer_menu_items([
+                NavigationViewItem::icon_only("download")
+                    .icon(symbols::Download)
+                    .accessibility_label("download")
+                    .selects_on_invoked(false),
+                NavigationViewItem::icon_only("favorite")
+                    .icon(symbols::Favorite)
+                    .accessibility_label("favorite")
+                    .selects_on_invoked(false),
+            ]);
+        }
+        let api = api
             .selected((!s[7].selected.is_empty()).then(|| s[7].selected.clone()))
             .on_selection_changed(on_selection(&entity, 7, &API_ITEMS, true))
             .content(frame(
@@ -467,7 +722,20 @@ impl Render for NavigationViewPage {
                         .w_full()
                         .child(description("You can add clickable menu items to the footer of your NavigationView that participate in the same selection model as items in the main menu. In Top PaneDisplayMode, these items will appear aligned to the right of the NavigationView. In Left PaneDisplayMode, these items will appear aligned to the bottom of the NavigationView. "))
                         .child(host(sample9, 460.0)),
-                ),
+                )
+                .options({
+                    let page = entity.clone();
+                    RadioButtons::new("nvSample9Position")
+                        .header("Pane position:")
+                        .items(["Left mode", "Top mode"])
+                        .selected_index(Some(usize::from(self.footer_top)))
+                        .on_change(move |index, _, cx| {
+                            page.update(cx, |page, cx| {
+                                page.footer_top = index == 1;
+                                cx.notify();
+                            })
+                        })
+                }),
             )
             .child(
                 ControlExample::new(
@@ -492,14 +760,42 @@ impl Render for NavigationViewPage {
                                 .child("Switch between the three pane display modes on the right."),
                         )
                         .child(host(sample8, 460.0)),
-                ),
+                )
+                .options({
+                    let mut options = div().flex().flex_col().child(option_label("PanePosition:"));
+                    for (index, (id, content)) in [
+                        ("nvSample8Left", "Left mode"),
+                        ("nvSample8Top", "Top mode"),
+                        ("nvSample8LeftCompact", "LeftCompact mode"),
+                    ]
+                    .into_iter()
+                    .enumerate()
+                    {
+                        let page = entity.clone();
+                        options = options.child(
+                            RadioButton::new(id)
+                                .content(content)
+                                .checked(self.hierarchy_mode == index)
+                                .on_change(move |checked, _, cx| {
+                                    if checked {
+                                        page.update(cx, |page, cx| {
+                                            page.hierarchy_mode = index;
+                                            cx.notify();
+                                        })
+                                    }
+                                }),
+                        );
+                    }
+                    options
+                }),
             )
             .child(
                 ControlExample::new(
                     "navigation-view-8",
                     sample_definition!("NavigationView/NavigationViewApiAction.txt"),
                 )
-                .example(div().w_full().mt(px(12.0)).child(host(api, 540.0))),
+                .example(div().w_full().mt(px(12.0)).child(host(api, 540.0)))
+                .options(self.api_options(&entity)),
             )
     }
 }
