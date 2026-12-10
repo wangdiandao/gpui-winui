@@ -12,8 +12,8 @@
 //! Lottie `AnimatedAcceptVisualSource` is not played.
 
 use gpui::{
-    App, Div, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, StyleRefinement,
-    Styled, Window, div, px,
+    App, Div, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
+    StatefulInteractiveElement, StyleRefinement, Styled, Window, div, px,
 };
 use gpui_base::{CheckboxState, StyledExt as _};
 use gpui_winui_core::{
@@ -68,6 +68,7 @@ pub struct CheckBox {
     three_state: bool,
     disabled: bool,
     accessibility_label: Option<SharedString>,
+    accessibility_description: Option<SharedString>,
     on_change: Option<ChangeHandler>,
     style: StyleRefinement,
 }
@@ -82,6 +83,7 @@ impl CheckBox {
             three_state: false,
             disabled: false,
             accessibility_label: None,
+            accessibility_description: None,
             on_change: None,
             style: StyleRefinement::default(),
         }
@@ -115,6 +117,13 @@ impl CheckBox {
     /// Sets the accessible name (`AutomationProperties.Name`).
     pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
         self.accessibility_label = Some(label.into());
+        self
+    }
+
+    /// Sets the accessible description (`AutomationProperties.FullDescription` or
+    /// `HelpText`).
+    pub fn accessibility_description(mut self, description: impl Into<SharedString>) -> Self {
+        self.accessibility_description = Some(description.into());
         self
     }
 
@@ -201,6 +210,9 @@ impl RenderOnce for CheckBox {
             .disabled(self.disabled);
         if let Some(label) = self.accessibility_label {
             root = root.accessibility_label(label);
+        }
+        if let Some(description) = self.accessibility_description {
+            root = root.aria_description(description);
         }
         if let Some(on_change) = self.on_change {
             root = root.on_change(move |_, _, window, cx| on_change(next, window, cx));

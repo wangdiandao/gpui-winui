@@ -120,6 +120,7 @@ pub struct Button {
     padding: Option<Thickness>,
     corner_radius: Option<CornerRadius>,
     accessibility_label: Option<SharedString>,
+    accessibility_description: Option<SharedString>,
     on_click: Option<ClickHandler>,
     stretch: bool,
     focus: Option<gpui::FocusHandle>,
@@ -140,6 +141,7 @@ impl Button {
             padding: None,
             corner_radius: None,
             accessibility_label: None,
+            accessibility_description: None,
             on_click: None,
             stretch: false,
             focus: None,
@@ -199,6 +201,13 @@ impl Button {
     /// Sets `HorizontalAlignment="Stretch"`: the button fills its container.
     pub fn stretch(mut self, stretch: bool) -> Self {
         self.stretch = stretch;
+        self
+    }
+
+    /// Sets the accessible description (`AutomationProperties.FullDescription` or
+    /// `HelpText`).
+    pub fn accessibility_description(mut self, description: impl Into<SharedString>) -> Self {
+        self.accessibility_description = Some(description.into());
         self
     }
 
@@ -270,6 +279,9 @@ impl RenderOnce for Button {
         }
         if let Some(label) = self.accessibility_label {
             button = button.accessibility_label(label);
+        }
+        if let Some(description) = self.accessibility_description {
+            button = button.aria_description(description);
         }
         if let Some(on_click) = self.on_click {
             button = button.on_click(move |event, window, cx| on_click(event, window, cx));

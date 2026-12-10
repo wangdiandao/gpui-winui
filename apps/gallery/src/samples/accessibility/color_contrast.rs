@@ -6,8 +6,8 @@ use gpui::{
     Styled, Window, div, px,
 };
 use gpui_winui::{
-    Border, FontIcon, Grid, GridItem, GridLength, HorizontalAlignment, Shape, SplitButton,
-    StackPanel, TextBlock, TextBox, TextWrapping, VerticalAlignment, active_theme,
+    Border, ColorPicker, Flyout, FontIcon, Grid, GridItem, GridLength, HorizontalAlignment, Shape,
+    SplitButton, StackPanel, TextBlock, TextBox, TextWrapping, VerticalAlignment, active_theme,
     paint::BackgroundSizing,
     text::{TextSpec, TypeRamp},
     theme::{Brush, Color, CornerRadius, Thickness, keys},
@@ -149,6 +149,29 @@ fn inline_color_picker(
                             .h(px(30.0))
                             .fill(Brush::Solid(picker.color))
                             .into_any_element(),
+                    )
+                    // `PickerFlyout_Opened` copies the preview color into the picker.
+                    .flyout(
+                        Flyout::new(SharedString::from(format!("{id}Flyout"))).content({
+                            let page = page.clone();
+                            let color = picker.color;
+                            move |_, _, _| {
+                                ColorPicker::new(SharedString::from(format!("{id}Picker")))
+                                    .color(color)
+                                    .more_button_visible(false)
+                                    .hex_input_visible(false)
+                                    .color_channel_text_input_visible(false)
+                                    .on_change(move |color, _, cx| {
+                                        // `Picker_ColorChanged`.
+                                        page.update(cx, |page, cx| {
+                                            let picker = select(page, text_picker);
+                                            picker.color = color;
+                                            picker.hex = hex(color);
+                                            cx.notify();
+                                        });
+                                    })
+                            }
+                        }),
                     ),
             )
             .row(1)

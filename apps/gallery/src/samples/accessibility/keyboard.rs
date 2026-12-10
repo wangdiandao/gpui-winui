@@ -9,8 +9,8 @@ use gpui::{
     ParentElement, Render, Role, Styled, Subscription, Window, div, px,
 };
 use gpui_winui::{
-    Border, Button, Grid, GridItem, GridLength, HorizontalAlignment, ListView, Shape, StackPanel,
-    TextBlock, VerticalAlignment, active_theme,
+    Border, Button, Grid, GridItem, GridLength, HorizontalAlignment, HyperlinkButton, ListView,
+    Shape, StackPanel, TextBlock, ToolTip, ToolTipExt, VerticalAlignment, active_theme,
     text::TypeRamp,
     theme::{Brush, Color, CornerRadius, Thickness, keys},
 };
@@ -30,6 +30,25 @@ const BLUE: Color = Color::from_argb(0xFF00_00FF);
 const CHARTREUSE: Color = Color::from_argb(0xFF7F_FF00);
 
 const COLORS: [&str; 4] = ["Red", "Blue", "Green", "Yellow"];
+/// The "See also" `HyperlinkButton`s.
+const REFERENCES: [(&str, &str); 4] = [
+    (
+        "Keyboard interactions: Navigation",
+        "https://learn.microsoft.com/windows/apps/design/input/keyboard-interactions#navigation",
+    ),
+    (
+        "Keyboard interactions: Home and End keys",
+        "https://learn.microsoft.com/windows/apps/design/input/keyboard-interactions#home-and-end-keys",
+    ),
+    (
+        "Keyboard interactions: Page up and Page down keys",
+        "https://learn.microsoft.com/windows/apps/design/input/keyboard-interactions#page-up-and-page-down-keys",
+    ),
+    (
+        "Keyboard interactions: Control group",
+        "https://learn.microsoft.com/windows/apps/design/input/keyboard-interactions#control-group",
+    ),
+];
 const POTATOES: [&str; 3] = ["Boil 'em", "Mash 'em", "Stick 'em in a stew"];
 
 struct KeyboardPage {
@@ -101,8 +120,8 @@ impl Render for KeyboardPage {
         let cell = |element: gpui::AnyElement, row: usize, column: usize| {
             GridItem::new(element).row(row).column(column)
         };
-        let left_button = |button: Button, row, column| {
-            cell(button.into_any_element(), row, column)
+        let left_button = |button: gpui::AnyElement, row, column| {
+            cell(button, row, column)
                 .horizontal_alignment(HorizontalAlignment::Left)
                 .vertical_alignment(VerticalAlignment::Center)
         };
@@ -134,7 +153,10 @@ impl Render for KeyboardPage {
                     1,
                 ))
                 .item(left_button(
-                    Button::new("ThirdStop").content("Third stop").tab_index(3),
+                    Button::new("ThirdStop")
+                        .content("Third stop")
+                        .tab_index(3)
+                        .into_any_element(),
                     1,
                     2,
                 ))
@@ -265,10 +287,29 @@ impl Render for KeyboardPage {
                 )
                 .column_span(3),
             )
-            .item(left_button(fill_button("MakeRed", "Red", RED), 1, 0))
-            .item(left_button(fill_button("MakeBlue", "Blue", BLUE), 1, 1))
+            // WinUI shows each accelerator in an automatic tooltip; the Chartreuse
+            // button's custom tooltip replaces it and names the hotkey itself.
             .item(left_button(
-                fill_button("MakeChartreuse", "Chartreuse", CHARTREUSE),
+                fill_button("MakeRed", "Red", RED)
+                    .tool_tip("MakeRedToolTip", ToolTip::new("Ctrl+R"))
+                    .into_any_element(),
+                1,
+                0,
+            ))
+            .item(left_button(
+                fill_button("MakeBlue", "Blue", BLUE)
+                    .tool_tip("MakeBlueToolTip", ToolTip::new("Ctrl+B"))
+                    .into_any_element(),
+                1,
+                1,
+            ))
+            .item(left_button(
+                fill_button("MakeChartreuse", "Chartreuse", CHARTREUSE)
+                    .tool_tip(
+                        "MakeChartreuseToolTip",
+                        ToolTip::new("A greenish-yellow (Ctrl+G)"),
+                    )
+                    .into_any_element(),
                 1,
                 2,
             ))
@@ -397,6 +438,17 @@ impl Render for KeyboardPage {
                 ],
             ))
             .child(div().mt(px(8.0)).child(TextBlock::new("See also:")))
+            .child(
+                region("ArrowKeysReferences", Role::List, "Arrow keys references")
+                    .flex()
+                    .flex_col()
+                    .items_start()
+                    .children(REFERENCES.iter().enumerate().map(|(index, (text, uri))| {
+                        HyperlinkButton::new(("ArrowKeysReference", index))
+                            .content(*text)
+                            .navigate_uri(*uri)
+                    })),
+            )
             .child(heading(
                 "AutomaticArrowKeysHeading",
                 "Automatically supporting arrow keys",

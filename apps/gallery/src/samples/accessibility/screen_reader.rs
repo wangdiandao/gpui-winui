@@ -11,8 +11,9 @@ use gpui::{
     Window, div, px,
 };
 use gpui_winui::{
-    AutoSuggestBox, Border, Button, Grid, GridItem, GridLength, Image, Inline, ListView,
-    ListViewBase, RichTextBlock, StackPanel, TextBlock, TextBox, TextWrapping, active_theme,
+    AutoSuggestBox, Border, Button, CheckBox, Grid, GridItem, GridLength, Image, Inline, ListView,
+    ListViewBase, RichTextBlock, StackPanel, TextBlock, TextBox, TextWrapping, ToggleState,
+    ToolTip, ToolTipExt, active_theme,
     text::TypeRamp,
     theme::{Thickness, keys},
 };
@@ -23,6 +24,7 @@ use crate::{catalog::GALLERY_ROOT, control_example::ControlExample, sample_defin
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| ScreenReaderPage {
         selection: HashMap::new(),
+        clear_cache: false,
     })
     .into()
 }
@@ -42,6 +44,7 @@ const SHARED_ALBUMS: [&str; 3] = [
 
 struct ScreenReaderPage {
     selection: HashMap<&'static str, Vec<usize>>,
+    clear_cache: bool,
 }
 
 impl ScreenReaderPage {
@@ -211,19 +214,42 @@ impl Render for ScreenReaderPage {
                 ]],
             ));
 
+        const CLEAR_CACHE_DESCRIPTION: &str = "Deletes all cached items when closing the browser. This includes cookies, images, and browsing history.";
         let description = StackPanel::new()
             .spacing(8.0)
+            // Use FullDescription to connect visible descriptions to their controls.
             .child(
-                StackPanel::new().spacing(8.0).child(
-                    TextBlock::new(
-                        "Deletes all cached items when closing the browser. This includes cookies, images, and browsing history.",
-                    )
-                    .foreground(theme.color(keys::TEXT_FILL_COLOR_SECONDARY_BRUSH)),
-                ),
+                StackPanel::new()
+                    .spacing(8.0)
+                    .child(div().flex().child({
+                        let page = entity.clone();
+                        CheckBox::new("ClearCacheCheckBox")
+                            .content("Clear cache on exit")
+                            .accessibility_description(CLEAR_CACHE_DESCRIPTION)
+                            .checked(self.clear_cache)
+                            .on_change(move |state, _, cx| {
+                                page.update(cx, |page, cx| {
+                                    page.clear_cache = state == ToggleState::Checked;
+                                    cx.notify();
+                                });
+                            })
+                    }))
+                    // AccessibilityView="Raw": read through the CheckBox's description.
+                    .child(
+                        TextBlock::new(CLEAR_CACHE_DESCRIPTION)
+                            .foreground(theme.color(keys::TEXT_FILL_COLOR_SECONDARY_BRUSH)),
+                    ),
             )
+            // Use HelpText and/or tooltips to explain nuances of controls.
             .child(
                 div().flex().child(
-                    Button::new("CancelSubscriptions").content("Cancel RSS subscriptions"),
+                    Button::new("CancelSubscriptions")
+                        .content("Cancel RSS subscriptions")
+                        .accessibility_description("Launch the cancellation wizard")
+                        .tool_tip(
+                            "CancelSubscriptionsToolTip",
+                            ToolTip::new("Launch the cancellation wizard"),
+                        ),
                 ),
             );
 
