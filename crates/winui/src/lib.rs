@@ -7,6 +7,8 @@
 #[cfg(feature = "basic-input")]
 pub use gpui_winui_controls::basic_input::*;
 pub use gpui_winui_controls::common;
+#[cfg(feature = "scrolling")]
+pub use gpui_winui_controls::scrolling::*;
 #[cfg(feature = "text")]
 pub use gpui_winui_controls::text::*;
 pub use gpui_winui_core::{

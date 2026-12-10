@@ -11,9 +11,10 @@ publish.workspace = true
 
 [features]
 default = ["full"]
-full = ["basic-input", "text"]
+full = ["basic-input", "text", "scrolling"]
 basic-input = []
 text = []
+scrolling = ["text"]
 test-support = ["gpui/test-support", "gpui-base/test-support", "gpui-winui-core/test-support"]
 
 [dependencies]
