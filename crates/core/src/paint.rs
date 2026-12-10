@@ -271,6 +271,54 @@ pub fn inset(
     (inner, radius)
 }
 
+/// Strokes an elliptical arc of a circle, as a XAML `Ellipse` with a dash or a
+/// trimmed composition ellipse does: `start` and `sweep` are in degrees,
+/// clockwise from 12 o'clock. Round caps when `round_caps`.
+#[allow(clippy::too_many_arguments)]
+pub fn paint_arc(
+    center: Point<Pixels>,
+    radius: Pixels,
+    start: f32,
+    sweep: f32,
+    width: Pixels,
+    color: Color,
+    round_caps: bool,
+    window: &mut Window,
+) {
+    if sweep.abs() <= f32::EPSILON || color.a == 0 {
+        return;
+    }
+    let sweep = sweep.clamp(-360.0, 360.0);
+    // Enough segments for the chord error to stay below a tenth of a pixel.
+    let segments = ((sweep.abs() / 360.0) * (f32::from(radius) * 2.0).max(16.0))
+        .ceil()
+        .max(2.0) as usize;
+    let at = |degrees: f32| {
+        let radians = (degrees - 90.0).to_radians();
+        point(
+            center.x + radius * radians.cos(),
+            center.y + radius * radians.sin(),
+        )
+    };
+    let mut builder =
+        gpui::PathBuilder::stroke(width).with_style(gpui::PathStyle::Stroke(gpui::StrokeOptions {
+            line_width: f32::from(width),
+            line_cap: if round_caps {
+                gpui::LineCap::Round
+            } else {
+                gpui::LineCap::Butt
+            },
+            ..Default::default()
+        }));
+    builder.move_to(at(start));
+    for step in 1..=segments {
+        builder.line_to(at(start + sweep * step as f32 / segments as f32));
+    }
+    if let Ok(path) = builder.build() {
+        window.paint_path(path, hsla(color));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use gpui_winui_theme::{Theme, ThemeVariant, keys};

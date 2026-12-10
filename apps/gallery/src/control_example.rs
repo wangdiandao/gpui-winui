@@ -7,7 +7,7 @@
 
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 use gpui_winui::{
     active_theme,
@@ -28,6 +28,7 @@ pub struct ControlExample {
     output: Option<AnyElement>,
     options: Option<AnyElement>,
     source: Option<SharedString>,
+    stretch: bool,
 }
 
 impl ControlExample {
@@ -40,6 +41,7 @@ impl ControlExample {
             output: None,
             options: None,
             source: None,
+            stretch: false,
         }
     }
 
@@ -61,11 +63,23 @@ impl ControlExample {
         self
     }
 
+    /// `HorizontalContentAlignment="Stretch"`: the example fills the width.
+    pub fn stretch(mut self) -> Self {
+        self.stretch = true;
+        self
+    }
+
     /// The Rust source shown under "Source code".
     pub fn source(mut self, source: impl Into<SharedString>) -> Self {
         self.source = Some(source.into());
         self
     }
+}
+
+/// A horizontal `StackPanel` as the example: it fills the example's height, so
+/// children with `VerticalAlignment="Center"` (most controls) center in it.
+pub fn horizontal_stack() -> gpui::Div {
+    div().flex_1().flex().flex_row().items_center()
 }
 
 fn chrome_layer(chrome: Chrome) -> impl IntoElement {
@@ -123,7 +137,7 @@ impl RenderOnce for ControlExample {
                 // HorizontalContentAlignment defaults to Left: content keeps its own width.
                 .flex()
                 .flex_col()
-                .items_start()
+                .when(!self.stretch, |el| el.items_start())
                 .child(chrome_layer(Chrome {
                     background: display.clone(),
                     background_sizing: BackgroundSizing::InnerBorderEdge,

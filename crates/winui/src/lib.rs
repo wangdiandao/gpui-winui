@@ -19,6 +19,8 @@ pub use gpui_winui_controls::media::*;
 pub use gpui_winui_controls::navigation::*;
 #[cfg(feature = "scrolling")]
 pub use gpui_winui_controls::scrolling::*;
+#[cfg(feature = "status-info")]
+pub use gpui_winui_controls::status_info::*;
 #[cfg(feature = "styles")]
 pub use gpui_winui_controls::styles::*;
 #[cfg(feature = "text")]

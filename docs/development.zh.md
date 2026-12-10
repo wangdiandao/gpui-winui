@@ -31,7 +31,7 @@
 2. **解析样式。**`theme.control_style("<TargetType>", explicit)` 返回默认样式，并在其上叠加可选的显式样式。通过 `common::style::StyleExt`（`thickness`、`corner_radius`、`brush`、`number`、`background_sizing`）读取 Setter。
 3. **将视觉状态映射到资源键。**把每个状态使用的键写成常量（例如 `CommonStates` 使用 `common::style::StateKeys`），从模板的故事板与 Setter 中照抄。模板中的时长与关键样条照抄，并以注释注明模板元素。
 4. **基于 `gpui-base` 构建行为。**激活、焦点、文本输入、弹出层与滚动使用其原语。用 `common::pointer` 跟踪悬停与按下，焦点视觉只在键盘焦点时显示，并遵循 `cx.reduce_motion()`。
-5. **用 `gpui-winui-core` 绘制。**`common::presenter::Presenter` 绘制 `ContentPresenter`/`Border`；其余由 `paint`、`text`、`focus` 与 `visual_state` 覆盖。
+5. **用 `gpui-winui-core` 绘制。**`common::presenter::Presenter` 绘制 `ContentPresenter`/`Border`，`common::presenter::chrome_layer` 在任意元素后绘制 `Border`；`common::button_base::ButtonChrome` 解析按钮家族共用的 `ButtonBase` 呈现器；其余由 `paint`、`text`、`focus` 与 `visual_state`（含用于 `SplineDoubleKeyFrame` 动画的 `transition_value`）覆盖。
 6. **测试。**在 `crates/controls/tests/` 中为键盘、指针、焦点、状态与无障碍添加无头测试，并添加由资源推导的几何检查。
 7. **移植该控件的 Gallery 页面**并运行[对照检查](#gallery-对照)。
 

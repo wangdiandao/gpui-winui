@@ -46,7 +46,7 @@ impl StyleExt for Style {
 }
 
 /// The resources a template's `CommonStates` storyboards set for one property.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StateKeys {
     /// `Normal` (the style setter's value).
     pub normal: ResourceKey,
@@ -59,6 +59,25 @@ pub struct StateKeys {
 }
 
 impl StateKeys {
+    /// The keys `<prefix>`, `<prefix>PointerOver`, `<prefix>Pressed`, and
+    /// `<prefix>Disabled`, the naming every WinUI template uses for state resources.
+    ///
+    /// # Panics
+    ///
+    /// When one of the keys does not exist.
+    pub fn named(prefix: &str) -> Self {
+        let key = |suffix: &str| {
+            let name = format!("{prefix}{suffix}");
+            ResourceKey::from_name(&name).unwrap_or_else(|| panic!("no resource {name}"))
+        };
+        Self {
+            normal: key(""),
+            pointer_over: key("PointerOver"),
+            pressed: key("Pressed"),
+            disabled: key("Disabled"),
+        }
+    }
+
     /// The key for `state`.
     pub fn get(&self, state: CommonState) -> ResourceKey {
         match state {
@@ -101,6 +120,38 @@ pub fn parse_time_span(text: &str) -> Option<std::time::Duration> {
     };
     let total = hours * 3600.0 + minutes * 60.0 + seconds;
     (total >= 0.0).then(|| std::time::Duration::from_secs_f64(total))
+}
+
+/// Looks up a resource key by name.
+///
+/// # Panics
+///
+/// When the key does not exist.
+pub fn key(name: &str) -> ResourceKey {
+    ResourceKey::from_name(name).unwrap_or_else(|| panic!("no resource {name}"))
+}
+
+/// The `x:String` resource `key`, such as a glyph.
+pub fn string(theme: &Theme, key: ResourceKey) -> &'static str {
+    match theme.resolve(key) {
+        gpui_winui_theme::ResourceValue::String(text) => text,
+        _ => "",
+    }
+}
+
+/// `brush` drawn with an element `Opacity` of `opacity`.
+pub fn faded(brush: Brush, opacity: f32) -> Brush {
+    match brush {
+        Brush::Solid(color) => Brush::Solid(color.with_opacity(opacity)),
+        Brush::LinearGradient(mut gradient) => {
+            gradient.opacity *= opacity.clamp(0.0, 1.0);
+            Brush::LinearGradient(gradient)
+        }
+        Brush::Acrylic(mut acrylic) => {
+            acrylic.fallback = acrylic.fallback.with_opacity(opacity);
+            Brush::Acrylic(acrylic)
+        }
+    }
 }
 
 #[cfg(test)]
