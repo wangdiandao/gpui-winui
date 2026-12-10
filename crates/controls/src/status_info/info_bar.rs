@@ -11,7 +11,7 @@
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, ElementId, Entity, InteractiveElement, IntoElement,
     ParentElement, Pixels, RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement,
-    Styled, Window, canvas, div, px,
+    Styled, Window, canvas, div, prelude::FluentBuilder as _, px,
 };
 use gpui_base::StyledExt as _;
 use gpui_winui_core::{
@@ -19,6 +19,7 @@ use gpui_winui_core::{
     text::TextSpec,
     theme,
 };
+use gpui_winui_icons::Glyph;
 use gpui_winui_theme::{Color, ResourceKey, Theme, Thickness, keys, styles};
 
 use crate::{
@@ -177,6 +178,9 @@ pub struct InfoBar {
     closable: bool,
     icon_visible: bool,
     action: Option<InfoBarAction>,
+    icon: Option<Glyph>,
+    foreground: Option<Color>,
+    content: Option<AnyElement>,
     on_close: Option<Handler>,
     style: StyleRefinement,
 }
@@ -193,6 +197,9 @@ impl InfoBar {
             closable: true,
             icon_visible: true,
             action: None,
+            icon: None,
+            foreground: None,
+            content: None,
             on_close: None,
             style: StyleRefinement::default(),
         }
@@ -237,6 +244,25 @@ impl InfoBar {
     /// Sets `ActionButton`.
     pub fn action(mut self, action: InfoBarAction) -> Self {
         self.action = Some(action);
+        self
+    }
+
+    /// Sets `IconSource` to a font icon, shown instead of the severity icon
+    /// (`UserIconVisible`) in the bar's foreground.
+    pub fn icon(mut self, glyph: Glyph) -> Self {
+        self.icon = Some(glyph);
+        self
+    }
+
+    /// Sets `Foreground`, inherited by the user icon and the content.
+    pub fn foreground(mut self, color: Color) -> Self {
+        self.foreground = Some(color);
+        self
+    }
+
+    /// Sets `Content`, shown below the title and message (`ContentArea`).
+    pub fn content(mut self, content: impl IntoElement) -> Self {
+        self.content = Some(content.into_any_element());
         self
     }
 
@@ -418,7 +444,6 @@ impl RenderOnce for InfoBar {
         let mut panel = div()
             .flex()
             .min_w_0()
-            .flex_1()
             .ml(px(panel_margin.left))
             .mr(px(panel_margin.right))
             .pl(px(padding.left))
@@ -484,13 +509,25 @@ impl RenderOnce for InfoBar {
                     .text_color(hsla(color))
                     .child(text)
             };
-            margin_div(margin)
+            let icon_box = margin_div(margin)
                 .relative()
                 .flex_none()
                 .size(px(size))
                 .font(symbol.font())
                 .text_size(symbol.size)
-                .line_height(px(size))
+                .line_height(px(size));
+            // `UserIconVisible`: the `IconSource` element replaces the severity glyphs.
+            if let Some(user_icon) = self.icon {
+                let mut glyph = div()
+                    .absolute()
+                    .inset_0()
+                    .child(user_icon.char().to_string());
+                if let Some(foreground) = self.foreground {
+                    glyph = glyph.text_color(hsla(foreground));
+                }
+                return icon_box.child(glyph);
+            }
+            icon_box
                 .child(glyph_div(
                     string(&theme, keys::INFO_BAR_ICON_BACKGROUND_GLYPH),
                     theme.color(icon_background),
@@ -529,6 +566,9 @@ impl RenderOnce for InfoBar {
             .font(primary.font())
             .text_size(primary.size)
             .line_height(line_height)
+            .when_some(self.foreground, |bar, foreground| {
+                bar.text_color(hsla(foreground))
+            })
             .child(chrome_layer_with_focus(
                 Chrome {
                     background: theme.brush(background_key),
@@ -543,7 +583,16 @@ impl RenderOnce for InfoBar {
                 &theme,
             ))
             .children(icon)
-            .child(panel)
+            // Column 1: the panel, and `ContentArea` in the second row.
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .child(panel)
+                    .children(self.content),
+            )
             .children(close)
             .max_w_full()
             .refine_style(&self.style);

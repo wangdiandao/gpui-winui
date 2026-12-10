@@ -11,7 +11,7 @@ use gpui::{
     StyleRefinement, Styled, Window,
 };
 use gpui_base::StyledExt as _;
-use gpui_winui_theme::{Thickness, keys, styles};
+use gpui_winui_theme::{CornerRadius, Thickness, keys, styles};
 
 use crate::common::{
     button_base::{ButtonChrome, ButtonKeys},
@@ -118,6 +118,7 @@ pub struct Button {
     style: ButtonStyle,
     disabled: bool,
     padding: Option<Thickness>,
+    corner_radius: Option<CornerRadius>,
     accessibility_label: Option<SharedString>,
     on_click: Option<ClickHandler>,
     stretch: bool,
@@ -134,6 +135,7 @@ impl Button {
             style: ButtonStyle::Standard,
             disabled: false,
             padding: None,
+            corner_radius: None,
             accessibility_label: None,
             on_click: None,
             stretch: false,
@@ -176,6 +178,12 @@ impl Button {
         self
     }
 
+    /// Sets `CornerRadius`, replacing the style's.
+    pub fn corner_radius(mut self, radius: CornerRadius) -> Self {
+        self.corner_radius = Some(radius);
+        self
+    }
+
     /// Sets the accessible name (`AutomationProperties.Name`).
     pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
         self.accessibility_label = Some(label.into());
@@ -214,7 +222,7 @@ impl Styled for Button {
 
 impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let chrome = ButtonChrome::resolve_with_focus(
+        let mut chrome = ButtonChrome::resolve_with_focus(
             &self.id,
             &self.style.keys(),
             self.disabled,
@@ -223,6 +231,9 @@ impl RenderOnce for Button {
             window,
             cx,
         );
+        if let Some(radius) = self.corner_radius {
+            chrome.presenter.chrome.corner_radius = radius;
+        }
         let theme = gpui_winui_core::theme(cx).clone();
 
         let mut button = gpui_base::Button::new(self.id.clone())

@@ -242,7 +242,9 @@ impl NavigationViewItem {
         self
     }
 
-    /// Sets the initial `IsExpanded`.
+    /// Sets `IsExpanded`. The value is applied when it changes from the value
+    /// passed in the previous frame, as setting the property does; the user can
+    /// still expand and collapse the item in between.
     pub fn expanded(mut self, expanded: bool) -> Self {
         self.expanded = expanded;
         self
@@ -621,7 +623,7 @@ struct NavState {
     pane_open: Option<bool>,
     display_mode: Option<NavigationViewDisplayMode>,
     expanded: HashSet<SharedString>,
-    seen: HashSet<SharedString>,
+    declared: HashMap<SharedString, bool>,
     flyout: Option<SharedString>,
     indicator: Option<SharedString>,
     animation: Option<IndicatorAnimation>,
@@ -636,7 +638,7 @@ impl NavState {
             pane_open: None,
             display_mode: None,
             expanded: HashSet::new(),
-            seen: HashSet::new(),
+            declared: HashMap::new(),
             flyout: None,
             indicator: None,
             animation: None,
@@ -1876,8 +1878,13 @@ impl RenderOnce for NavigationView {
         collect_initial_expanded(&self.footer_menu_items, &mut initial);
         let previous_mode = state.update(cx, |state, _| {
             for (key, expanded) in initial {
-                if state.seen.insert(key.clone()) && expanded {
-                    state.expanded.insert(key);
+                let previous = state.declared.insert(key.clone(), expanded);
+                if previous != Some(expanded) {
+                    if expanded {
+                        state.expanded.insert(key);
+                    } else if previous.is_some() {
+                        state.expanded.remove(&key);
+                    }
                 }
             }
             let previous = state.display_mode;

@@ -28,6 +28,8 @@ const VENDORED: &[(&str, &[&str])] = &[
     ("WinUIGallery/Assets/NoResults.dark.png", &[]),
     ("WinUIGallery/Assets/NoResults.light.png", &[]),
     ("WinUIGallery/Assets/Tiles/GalleryIcon.ico", &[]),
+    ("WinUIGallery/Assets/Tiles/BadgeLogo.scale-100.png", &[]),
+    ("WinUIGallery/Assets/Tiles/BadgeLogo.scale-200.png", &[]),
     (
         "WinUIGallery/Assets/SampleMedia",
         &["png", "jpg", "jpeg", "gif", "svg", "txt"],
