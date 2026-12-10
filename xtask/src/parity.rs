@@ -66,8 +66,14 @@ pub(crate) fn run(args: &[&str]) -> Result {
         .stderr(Stdio::null())
         .status();
     thread::sleep(Duration::from_millis(500));
+    // `Home` opens the start page: launch the app instead of deep-linking an item.
+    let target = if item == "Home" {
+        "shell:AppsFolder\\Microsoft.WinUI3ControlsGallery_8wekyb3d8bbwe!App".to_owned()
+    } else {
+        format!("winui3gallery://item/{item}")
+    };
     Command::new("explorer.exe")
-        .arg(format!("winui3gallery://item/{item}"))
+        .arg(target)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()?;

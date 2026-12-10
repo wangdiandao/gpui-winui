@@ -10,6 +10,7 @@ pub mod pages;
 pub mod resources;
 pub mod sample_pages;
 pub mod samples;
+pub mod settings;
 pub mod shell;
 pub mod symbols;
 pub mod ui;
@@ -60,6 +61,7 @@ pub fn run() {
     let args = args();
     gpui_platform::application().run(move |cx: &mut App| {
         gpui_winui::init(cx);
+        settings::init(cx);
         if let Some(theme) = args.theme {
             set_requested_theme(theme, cx);
         }
@@ -68,8 +70,10 @@ pub fn run() {
         WinUiRoot::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
+                // `ExtendsContentIntoTitleBar = true`: the TitleBar control draws the caption.
                 titlebar: Some(TitlebarOptions {
                     title: Some("WinUI Gallery".into()),
+                    appears_transparent: true,
                     ..Default::default()
                 }),
                 ..Default::default()

@@ -1,122 +1,542 @@
-//! The window content. Until `NavigationView` is ported, items are listed in a
-//! plain pane; the `NavigationView` of `MainWindow.xaml` replaces it.
+//! Port of WinUI-Gallery `MainWindow.xaml`: the `TitleBar` with the controls search
+//! box, the `NavigationView` menu built from the catalog, and the root frame with its
+//! back stack.
+
+use std::rc::Rc;
 
 use gpui::{
-    App, AppContext, Context, ElementId, Entity, Global, InteractiveElement, IntoElement,
-    ParentElement, Render, StatefulInteractiveElement, Styled, WeakEntity, Window, div,
-    prelude::FluentBuilder as _, px,
+    AnyView, App, AppContext, Context, Entity, Global, IntoElement, ParentElement, Render,
+    SharedString, Styled, WeakEntity, Window, div, img, px,
 };
-use gpui_winui::{active_theme, paint::hsla, theme::keys};
+use gpui_winui::{
+    AutoSuggestBox, NavigationView, NavigationViewBackButtonVisible, NavigationViewDisplayMode,
+    NavigationViewItem, NavigationViewMenuItem, NavigationViewPaneDisplayMode, SETTINGS_ITEM_KEY,
+    TextChangeReason, TitleBar, TitleBarContentAlignment, icons::Glyph,
+};
 
-use crate::{catalog, item_page::ItemPage, samples};
+use crate::{
+    catalog::{self, GALLERY_ROOT, Group, Item},
+    item_page::ItemPage,
+    pages::{self, OpenItem},
+    samples, symbols,
+};
+
+/// Key of the `Home` menu item.
+const HOME_KEY: &str = "Home";
+/// Key of the `AllControlsItem` menu item.
+const ALL_CONTROLS_KEY: &str = "AllControls";
+/// "No results found", the only suggestion when nothing matches.
+const NO_RESULTS: &str = "No results found";
+
+/// A page of the root frame and its navigation parameter.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Route {
+    /// `HomePage`.
+    Home,
+    /// `AllControlsPage`.
+    AllControls,
+    /// `SectionPage` with a group identifier.
+    Section(&'static str),
+    /// `ItemPage` with an item identifier.
+    Item(&'static str),
+    /// `SearchResultsPage` with the query text.
+    Search(SharedString),
+    /// `SettingsPage`.
+    Settings,
+}
+
+impl Route {
+    /// The menu item `EnsureNavigationSelection` selects for the page, if any.
+    fn selection(&self) -> Option<SharedString> {
+        match self {
+            Route::Home => Some(HOME_KEY.into()),
+            Route::AllControls => Some(ALL_CONTROLS_KEY.into()),
+            Route::Section(id) | Route::Item(id) => Some(SharedString::new_static(id)),
+            Route::Search(_) => None,
+            Route::Settings => Some(SETTINGS_ITEM_KEY.into()),
+        }
+    }
+}
+
+/// The content of the root frame.
+enum Page {
+    View(AnyView),
+    AllControls,
+    Section(&'static Group),
+}
 
 pub struct Shell {
-    selected: Option<&'static str>,
-    page: Option<Entity<ItemPage>>,
+    /// The frame's back stack; the last entry is the current page.
+    history: Vec<Route>,
+    page: Page,
+    /// The last selected menu item (search results keep the previous selection).
+    selected: Option<SharedString>,
+    /// `NavigationView.IsPaneOpen`, kept for the title bar's pane toggle button.
+    pane_open: bool,
+    search_text: SharedString,
+    suggestions: Vec<&'static Item>,
+    /// Menu items expanded by `EnsureNavigationSelection`.
+    expanded: Vec<SharedString>,
 }
 
 struct ActiveShell(WeakEntity<Shell>);
 
 impl Global for ActiveShell {}
 
-/// Navigates the window's shell to an item page, as `App.MainWindow.Navigate`
+/// Navigates the window's root frame to an item page, as `App.MainWindow.Navigate`
 /// does in WinUI-Gallery.
 pub fn navigate(unique_id: &str, window: &mut Window, cx: &mut App) {
+    if let Some(item) = catalog::item(unique_id) {
+        navigate_to(Route::Item(item.unique_id.as_str()), window, cx);
+    }
+}
+
+/// Navigates the window's root frame to a page.
+pub fn navigate_to(route: Route, window: &mut Window, cx: &mut App) {
     let Some(shell) = cx
         .try_global::<ActiveShell>()
         .and_then(|active| active.0.upgrade())
     else {
         return;
     };
-    let unique_id = unique_id.to_owned();
     // Defer: the caller is usually rendering or handling an event of the current page.
     window.defer(cx, move |window, cx| {
         shell.update(cx, |shell, cx| {
-            shell.navigate(&unique_id, window, cx);
+            shell.push(route, window, cx);
             cx.notify();
         });
     });
 }
 
+/// Opens an item page from a tile.
+pub fn open_item() -> OpenItem {
+    Rc::new(|item, window, cx| navigate(&item.unique_id, window, cx))
+}
+
+/// `DesignItem` and `AccessibilityItem`: key, automation identifier, title, icon,
+/// and the child items (key, content, icon) of `MainWindow.xaml`.
+#[allow(clippy::type_complexity)]
+const SPECIAL_SECTIONS: [(&str, &str, &str, char, &[(&str, &str, Option<char>)]); 2] = [
+    (
+        "Design",
+        "DesignItem",
+        "Design",
+        '\u{EB3C}',
+        &[
+            ("Color", "Color", Some('\u{E790}')),
+            ("Geometry", "Geometry", Some('\u{E743}')),
+            ("Iconography", "Iconography", Some('\u{ED58}')),
+            ("Spacing", "Spacing", Some('\u{E8B3}')),
+            ("Typography", "Typography", Some('\u{E8D2}')),
+        ],
+    ),
+    (
+        "Accessibility",
+        "AccessibilityItem",
+        "Accessibility",
+        '\u{E776}',
+        &[
+            ("AccessibilityScreenReader", "Screen reader support", None),
+            ("AccessibilityKeyboard", "Keyboard support", None),
+            ("AccessibilityColorContrast", "Color contrast", None),
+        ],
+    ),
+];
+
+/// The menu item that contains `key`.
+fn parent_key(key: &str) -> Option<&'static str> {
+    if let Some((parent, ..)) = SPECIAL_SECTIONS
+        .iter()
+        .find(|(_, _, _, _, children)| children.iter().any(|(id, _, _)| *id == key))
+    {
+        return Some(parent);
+    }
+    catalog::groups()
+        .iter()
+        .filter(|group| !group.is_special_section)
+        .find(|group| group.items.iter().any(|item| item.unique_id == key))
+        .map(|group| group.unique_id.as_str())
+}
+
+/// Items of a group that have a ported page.
+fn ported(group: &'static Group) -> impl Iterator<Item = &'static Item> {
+    group
+        .items
+        .iter()
+        .filter(|item| samples::page(&item.unique_id).is_some())
+}
+
+/// Parses an `IconGlyph` string such as `""`.
+fn glyph(text: &str) -> Option<Glyph> {
+    text.chars().next().map(Glyph::new)
+}
+
+/// `OnControlsSearchBoxTextChanged`: items whose title or a tag contains every
+/// space-separated token, those starting with the query first, then by title.
+pub fn search(query: &str) -> Vec<&'static Item> {
+    let query_lower = query.to_lowercase();
+    let tokens: Vec<String> = query_lower.split(' ').map(str::to_owned).collect();
+    let mut items: Vec<&'static Item> = catalog::groups()
+        .iter()
+        .flat_map(ported)
+        .filter(|item| {
+            let title = item.title.to_lowercase();
+            tokens.iter().all(|token| {
+                title.contains(token.as_str())
+                    || item
+                        .tags
+                        .iter()
+                        .any(|tag| tag.to_lowercase().contains(token.as_str()))
+            })
+        })
+        .collect();
+    items.sort_by(|a, b| {
+        let a_starts = a.title.to_lowercase().starts_with(&query_lower);
+        let b_starts = b.title.to_lowercase().starts_with(&query_lower);
+        b_starts.cmp(&a_starts).then_with(|| a.title.cmp(&b.title))
+    });
+    items
+}
+
 impl Shell {
     pub fn new(item: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let active = ActiveShell(cx.entity().downgrade());
-        cx.set_global(active);
+        let weak = cx.entity().downgrade();
+        cx.set_global(ActiveShell(weak));
+        let route = item
+            .as_deref()
+            .and_then(catalog::item)
+            .map_or(Route::Home, |item| Route::Item(item.unique_id.as_str()));
         let mut shell = Self {
+            history: Vec::new(),
+            page: Page::AllControls,
             selected: None,
-            page: None,
+            // The pane is open in Expanded mode, the mode of the default window size.
+            pane_open: f32::from(window.viewport_size().width) >= 1008.0,
+            search_text: SharedString::default(),
+            suggestions: Vec::new(),
+            expanded: Vec::new(),
         };
-        let first = samples::pages().next().map(|(id, _)| id.to_owned());
-        if let Some(id) = item.or(first) {
-            shell.navigate(&id, window, cx);
-        }
+        shell.push(route, window, cx);
         shell
     }
 
-    pub fn navigate(&mut self, unique_id: &str, window: &mut Window, cx: &mut App) {
-        let Some(item) = catalog::item(unique_id) else {
+    /// `Frame.Navigate`.
+    fn push(&mut self, route: Route, window: &mut Window, cx: &mut App) {
+        if self.history.last() == Some(&route) {
+            return;
+        }
+        self.history.push(route.clone());
+        self.show(route, window, cx);
+    }
+
+    /// `Frame.GoBack`.
+    fn go_back(&mut self, window: &mut Window, cx: &mut App) {
+        if self.history.len() > 1 {
+            self.history.pop();
+            if let Some(route) = self.history.last().cloned() {
+                self.show(route, window, cx);
+            }
+        }
+    }
+
+    fn show(&mut self, route: Route, window: &mut Window, cx: &mut App) {
+        if let Some(selected) = route.selection() {
+            // `EnsureNavigationSelection`: expand the menu item that contains the selection.
+            if let Some(parent) = parent_key(&selected)
+                && !self.expanded.iter().any(|key| key.as_ref() == parent)
+            {
+                self.expanded.push(SharedString::new_static(parent));
+            }
+            self.selected = Some(selected);
+        }
+        self.page = match &route {
+            Route::Home => Page::View(cx.new(|cx| pages::home::HomePage::new(window, cx)).into()),
+            Route::AllControls => Page::AllControls,
+            Route::Section(id) => match catalog::groups().iter().find(|g| g.unique_id == *id) {
+                Some(group) => Page::Section(group),
+                None => Page::AllControls,
+            },
+            Route::Item(id) => match catalog::item(id) {
+                Some(item) => {
+                    pages::home::visit(item, cx);
+                    Page::View(cx.new(|cx| ItemPage::new(item, window, cx)).into())
+                }
+                None => Page::AllControls,
+            },
+            Route::Search(query) => Page::View(
+                cx.new(|cx| pages::search::SearchResultsPage::new(query.clone(), window, cx))
+                    .into(),
+            ),
+            Route::Settings => Page::View(
+                cx.new(|cx| pages::settings::SettingsPage::new(window, cx))
+                    .into(),
+            ),
+        };
+    }
+
+    /// `OnNavigationViewSelectionChanged`.
+    fn select(&mut self, key: &str, is_settings: bool, window: &mut Window, cx: &mut App) {
+        let route = if is_settings {
+            Route::Settings
+        } else if key == HOME_KEY {
+            Route::Home
+        } else if key == ALL_CONTROLS_KEY {
+            Route::AllControls
+        } else if let Some(group) = catalog::groups()
+            .iter()
+            .find(|group| !group.is_special_section && group.unique_id == key)
+        {
+            Route::Section(group.unique_id.as_str())
+        } else if let Some(item) = catalog::item(key) {
+            Route::Item(item.unique_id.as_str())
+        } else {
             return;
         };
-        self.selected = Some(item.unique_id.as_str());
-        self.page = Some(cx.new(|cx| ItemPage::new(item, window, cx)));
+        self.push(route, window, cx);
+    }
+
+    /// The `MenuItems` of `MainWindow.xaml` and `AddNavigationMenuItems`.
+    fn menu_items(&self) -> Vec<NavigationViewMenuItem> {
+        let is_expanded = |key: &str| {
+            self.expanded
+                .iter()
+                .any(|expanded| expanded.as_ref() == key)
+        };
+        let mut menu: Vec<NavigationViewMenuItem> = vec![
+            NavigationViewItem::new(HOME_KEY, "Home")
+                .icon(symbols::Home)
+                .into(),
+        ];
+
+        let special = SPECIAL_SECTIONS;
+        for (key, automation_id, title, icon, children) in special {
+            let children: Vec<NavigationViewMenuItem> = children
+                .iter()
+                .filter(|(id, _, _)| samples::page(id).is_some())
+                .map(|(id, content, icon)| {
+                    let item = NavigationViewItem::new(*id, *content);
+                    match icon {
+                        Some(icon) => item.icon(Glyph::new(*icon)).into(),
+                        None => item.into(),
+                    }
+                })
+                .collect();
+            if children.is_empty() {
+                continue;
+            }
+            let expanded = is_expanded(key);
+            menu.push(
+                NavigationViewItem::new(key, title)
+                    .icon(Glyph::new(icon))
+                    .selects_on_invoked(false)
+                    .accessibility_label(automation_id)
+                    .expanded(expanded)
+                    .children(children)
+                    .into(),
+            );
+        }
+
+        menu.push(NavigationViewMenuItem::header("Controls"));
+        menu.push(
+            NavigationViewItem::new(ALL_CONTROLS_KEY, "All")
+                .icon(Glyph::new('\u{E8A9}'))
+                .into(),
+        );
+
+        let mut groups: Vec<&'static Group> = catalog::groups()
+            .iter()
+            .filter(|group| !group.is_special_section)
+            .collect();
+        groups.sort_by(|a, b| a.title.cmp(&b.title));
+        for group in groups {
+            let children: Vec<NavigationViewMenuItem> = ported(group)
+                .map(|item| {
+                    NavigationViewItem::new(item.unique_id.clone(), item.title.clone()).into()
+                })
+                .collect();
+            if children.is_empty() {
+                continue;
+            }
+            let expanded = is_expanded(&group.unique_id);
+            let mut item = NavigationViewItem::new(group.unique_id.clone(), group.title.clone())
+                .expanded(expanded)
+                .children(children);
+            if let Some(icon) = group.icon_glyph.as_deref().and_then(glyph) {
+                item = item.icon(icon);
+            }
+            menu.push(item.into());
+        }
+        menu
+    }
+
+    fn search_box(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        let changed = entity.clone();
+        let submitted = entity.clone();
+        let suggestions: Vec<SharedString> = if self.search_text.is_empty() {
+            Vec::new()
+        } else if self.suggestions.is_empty() {
+            vec![NO_RESULTS.into()]
+        } else {
+            self.suggestions
+                .iter()
+                .map(|item| SharedString::from(item.title.clone()))
+                .collect()
+        };
+        // controlsSearchBox: MinWidth="320" MaxWidth="580" VerticalAlignment="Center".
+        div().w_full().min_w(px(320.0)).child(
+            AutoSuggestBox::new("controlsSearchBox")
+                .text(self.search_text.clone())
+                .max_width(580.0)
+                .placeholder("Search controls and samples...")
+                .query_icon(symbols::Find)
+                .accessibility_label("Search controls and samples")
+                .suggestions(suggestions)
+                .on_text_changed(move |text, reason, _, cx| {
+                    let text = text.clone();
+                    changed.update(cx, |shell, cx| {
+                        shell.search_text = text.clone();
+                        if reason == TextChangeReason::UserInput {
+                            shell.suggestions = search(&text);
+                        }
+                        cx.notify();
+                    });
+                })
+                .on_query_submitted(move |event, window, cx| {
+                    let chosen = event
+                        .chosen_suggestion
+                        .and_then(|index| submitted.read(cx).suggestions.get(index).copied());
+                    let route = match chosen {
+                        Some(item) => Route::Item(item.unique_id.as_str()),
+                        None if !event.query_text.is_empty()
+                            && event.query_text.as_ref() != NO_RESULTS =>
+                        {
+                            Route::Search(event.query_text.clone())
+                        }
+                        None => return,
+                    };
+                    submitted.update(cx, |shell, cx| {
+                        shell.push(route, window, cx);
+                        cx.notify();
+                    });
+                }),
+        )
     }
 }
 
 impl Render for Shell {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = active_theme(cx).clone();
-        let secondary = hsla(theme.color(keys::TEXT_FILL_COLOR_SECONDARY_BRUSH));
-        let selected_bg = hsla(theme.color(keys::SUBTLE_FILL_COLOR_SECONDARY_BRUSH));
-        let mut pane = div()
-            .id("pane")
-            .w(px(320.0))
-            .flex_none()
-            .flex()
-            .flex_col()
-            .p(px(8.0))
-            .overflow_y_scroll();
-        for group in catalog::groups() {
-            let items: Vec<_> = group
-                .items
-                .iter()
-                .filter(|item| samples::page(&item.unique_id).is_some())
-                .collect();
-            if items.is_empty() {
-                continue;
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        let back = entity.clone();
+        let toggle = entity.clone();
+        let select = entity.clone();
+        let pane = entity.clone();
+        let mode = entity.clone();
+        let content = match &self.page {
+            Page::View(view) => view.clone().into_any_element(),
+            Page::AllControls => pages::all_controls(open_item(), window, cx).into_any_element(),
+            Page::Section(group) => {
+                pages::section(group, open_item(), window, cx).into_any_element()
             }
-            pane = pane.child(
-                div()
-                    .px(px(12.0))
-                    .pt(px(12.0))
-                    .pb(px(4.0))
-                    .text_color(secondary)
-                    .child(group.title.clone()),
-            );
-            for item in items {
-                let id = item.unique_id.clone();
-                let selected = self.selected == Some(item.unique_id.as_str());
-                pane = pane.child(
-                    div()
-                        .id(ElementId::Name(format!("nav-{id}").into()))
-                        .h(px(36.0))
-                        .px(px(12.0))
-                        .flex()
-                        .items_center()
-                        .rounded(px(4.0))
-                        .when(selected, |el| el.bg(selected_bg))
-                        .child(item.title.clone())
-                        .on_click(cx.listener(move |shell, _, window, cx| {
-                            shell.navigate(&id, window, cx);
-                            cx.notify();
-                        })),
-                );
-            }
-        }
+        };
+        // `NavigationOrientationHelper`: Left uses Auto, Top uses Top.
+        let top = crate::settings::get(cx).navigation_top;
+        let title_bar = TitleBar::new("titleBar")
+            .window_title_bar(true)
+            .title("WinUI Gallery")
+            .icon(
+                img(std::path::Path::new(GALLERY_ROOT).join("Assets/Tiles/GalleryIcon.ico"))
+                    .size_full(),
+            )
+            .content_alignment(TitleBarContentAlignment::Stretch)
+            .content(self.search_box(cx))
+            // `IsBackButtonVisible="{x:Bind rootFrame.CanGoBack}"`.
+            .back_button_visible(self.history.len() > 1)
+            // `OnPaneDisplayModeChanged`: no pane toggle in Top mode.
+            .pane_toggle_button_visible(!top)
+            .on_back_requested(move |window, cx| {
+                back.update(cx, |shell, cx| {
+                    shell.go_back(window, cx);
+                    cx.notify();
+                })
+            })
+            .on_pane_toggle_requested(move |_, cx| {
+                toggle.update(cx, |shell, cx| {
+                    shell.pane_open = !shell.pane_open;
+                    cx.notify();
+                })
+            });
+        let navigation = NavigationView::new("NavigationViewControl")
+            .pane_display_mode(if top {
+                NavigationViewPaneDisplayMode::Top
+            } else {
+                NavigationViewPaneDisplayMode::Auto
+            })
+            .back_button_visible(NavigationViewBackButtonVisible::Collapsed)
+            .pane_toggle_button_visible(false)
+            .pane_open(self.pane_open)
+            .menu_items(self.menu_items())
+            .selected(self.selected.clone())
+            .on_selection_changed(move |event, window, cx| {
+                let key = event.selected_key.clone();
+                let is_settings = event.is_settings_selected;
+                select.update(cx, |shell, cx| {
+                    shell.select(&key, is_settings, window, cx);
+                    cx.notify();
+                })
+            })
+            .on_pane_open_change(move |open, _, cx| {
+                pane.update(cx, |shell, cx| {
+                    shell.pane_open = open;
+                    cx.notify();
+                })
+            })
+            .on_display_mode_changed(move |display_mode, _, cx| {
+                mode.update(cx, |shell, cx| {
+                    shell.pane_open = display_mode == NavigationViewDisplayMode::Expanded;
+                    cx.notify();
+                })
+            })
+            .content(content);
         div()
             .size_full()
             .flex()
-            .flex_row()
-            .child(pane)
-            .child(div().flex_1().min_w_0().children(self.page.clone()))
+            .flex_col()
+            .child(title_bar)
+            // NavigationView.Margin="0,-2,0,0" in a restored window (`AdjustNavigationViewMargin`).
+            .child(div().flex_1().min_h_0().mt(px(-2.0)).child(navigation))
+    }
+}
+
+/// Keeps the active shell entity alive in tests and examples.
+pub fn active(cx: &App) -> Option<Entity<Shell>> {
+    cx.try_global::<ActiveShell>()
+        .and_then(|active| active.0.upgrade())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn search_needs_every_token_and_puts_prefix_matches_first() {
+        let results = search("button");
+        assert!(!results.is_empty());
+        assert!(results[0].title.to_lowercase().starts_with("button"));
+        let split = search("split button");
+        assert!(split.iter().all(|item| {
+            let title = item.title.to_lowercase();
+            let tags: Vec<String> = item.tags.iter().map(|t| t.to_lowercase()).collect();
+            ["split", "button"]
+                .iter()
+                .all(|token| title.contains(token) || tags.iter().any(|t| t.contains(token)))
+        }));
+    }
+
+    #[test]
+    fn items_expand_their_group() {
+        assert_eq!(parent_key("Button"), Some("BasicInput"));
+        assert_eq!(parent_key("Color"), Some("Design"));
+        assert_eq!(parent_key("Home"), None);
     }
 }
