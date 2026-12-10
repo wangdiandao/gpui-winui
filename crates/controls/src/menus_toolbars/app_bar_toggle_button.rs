@@ -13,6 +13,7 @@ use std::rc::Rc;
 use gpui::{App, ElementId, FocusHandle, IntoElement, RenderOnce, SharedString, Window};
 
 use super::app_bar::{AppBarIcon, ItemSpec, Presentation, render_item};
+use super::app_bar_button::Action;
 use crate::common::accelerator::{self, KeyboardAccelerator};
 
 type ChangeHandler = Rc<dyn Fn(Option<bool>, &mut Window, &mut App)>;
@@ -43,7 +44,7 @@ pub struct AppBarToggleButton {
     compact: bool,
     focus: Option<FocusHandle>,
     pub(crate) presentation: Option<Presentation>,
-    pub(crate) on_invoked: Option<Rc<dyn Fn(&mut Window, &mut App)>>,
+    pub(crate) on_invoked: Option<Action>,
     pub(crate) register_accelerators: bool,
 }
 
@@ -148,7 +149,7 @@ impl AppBarToggleButton {
         self.icon.is_some()
     }
 
-    pub(crate) fn action(&self) -> Rc<dyn Fn(&mut Window, &mut App)> {
+    pub(crate) fn action(&self) -> Action {
         let on_change = self.on_change.clone();
         let invoked = self.on_invoked.clone();
         let next = next_toggle_state(self.checked, self.three_state);

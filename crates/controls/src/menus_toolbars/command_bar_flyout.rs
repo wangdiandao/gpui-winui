@@ -114,6 +114,8 @@ impl CommandBarFlyoutHandle {
     }
 }
 
+type OpenChange = Rc<dyn Fn(bool, &mut Window, &mut App)>;
+type CommandHandler = Rc<dyn Fn(TextCommand, &mut Window, &mut App)>;
 type TargetBuilder = Box<dyn FnOnce(&CommandBarFlyoutHandle, &mut Window, &mut App) -> AnyElement>;
 
 /// A WinUI `CommandBarFlyout`.
@@ -125,7 +127,7 @@ pub struct CommandBarFlyout {
     placement: FlyoutPlacementMode,
     always_expanded: bool,
     target: Option<TargetBuilder>,
-    on_open_change: Option<Rc<dyn Fn(bool, &mut Window, &mut App)>>,
+    on_open_change: Option<OpenChange>,
 }
 
 impl CommandBarFlyout {
@@ -659,7 +661,7 @@ pub struct TextCommandBarFlyout {
     id: ElementId,
     available: Vec<TextCommand>,
     checked: Vec<TextCommand>,
-    on_command: Option<Rc<dyn Fn(TextCommand, &mut Window, &mut App)>>,
+    on_command: Option<CommandHandler>,
 }
 
 impl TextCommandBarFlyout {

@@ -77,22 +77,22 @@ pub enum CommandBarOverflowButtonVisibility {
 /// A command of a `CommandBar` (`ICommandBarElement`).
 pub enum CommandBarElement {
     /// `AppBarButton`.
-    Button(AppBarButton),
+    Button(Box<AppBarButton>),
     /// `AppBarToggleButton`.
-    Toggle(AppBarToggleButton),
+    Toggle(Box<AppBarToggleButton>),
     /// `AppBarSeparator`.
     Separator(AppBarSeparator),
 }
 
 impl From<AppBarButton> for CommandBarElement {
     fn from(button: AppBarButton) -> Self {
-        Self::Button(button)
+        Self::Button(Box::new(button))
     }
 }
 
 impl From<AppBarToggleButton> for CommandBarElement {
     fn from(button: AppBarToggleButton) -> Self {
-        Self::Toggle(button)
+        Self::Toggle(Box::new(button))
     }
 }
 
@@ -144,7 +144,8 @@ impl CommandBarElement {
         on_invoked: Option<Action>,
     ) -> AnyElement {
         match self {
-            Self::Button(mut button) => {
+            Self::Button(button) => {
+                let mut button = *button;
                 button.presentation = Some(presentation);
                 button.on_invoked = on_invoked;
                 button.register_accelerators = false;
@@ -153,7 +154,8 @@ impl CommandBarElement {
                 }
                 button.into_any_element()
             }
-            Self::Toggle(mut button) => {
+            Self::Toggle(button) => {
+                let mut button = *button;
                 button.presentation = Some(presentation);
                 button.on_invoked = on_invoked;
                 button.register_accelerators = false;
@@ -745,7 +747,8 @@ impl RenderOnce for CommandBar {
                 cx,
             ));
         } else {
-            *fixed.borrow_mut() = ((*fixed.borrow()).0, px(0.0));
+            let content = fixed.borrow().0;
+            *fixed.borrow_mut() = (content, px(0.0));
             // `AppBarMoreButtonColumnMinWidth`.
             row = row.child(div().flex_none().w(px(
                 theme.double(keys::APP_BAR_MORE_BUTTON_COLUMN_MIN_WIDTH) as f32,

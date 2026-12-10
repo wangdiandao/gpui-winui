@@ -303,11 +303,7 @@ fn menu_bar_opens_switches_and_accelerates(cx: &mut TestAppContext) {
     click(cx, "MenuBarItem0");
     let new = bounds(cx, "item-0-0").expect("File menu opens");
     let file = bounds(cx, "MenuBarItem0").expect("item");
-    assert_eq!(
-        new.top() >= file.bottom(),
-        true,
-        "menu opens under its item"
-    );
+    assert!(new.top() >= file.bottom(), "menu opens under its item");
     // Pointing at another item switches menus.
     let edit = bounds(cx, "MenuBarItem1").expect("item");
     cx.simulate_mouse_move(edit.center(), None, Modifiers::none());

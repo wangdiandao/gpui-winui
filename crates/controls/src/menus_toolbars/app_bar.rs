@@ -142,6 +142,8 @@ impl Presentation {
     }
 }
 
+pub(crate) type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
 /// Everything an item needs to render.
 pub(crate) struct ItemSpec {
     pub id: ElementId,
@@ -156,7 +158,7 @@ pub(crate) struct ItemSpec {
     pub focus: Option<FocusHandle>,
     pub tab_stop: bool,
     pub accessibility_label: Option<SharedString>,
-    pub on_click: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
+    pub on_click: Option<ClickHandler>,
     pub presentation: Presentation,
 }
 
@@ -598,7 +600,7 @@ pub(crate) fn render_item(spec: ItemSpec, window: &mut Window, cx: &mut App) -> 
         .child(paint)
         .text_color(hsla(content_color));
 
-    let element = match presentation {
+    match presentation {
         Presentation::FullSize | Presentation::Compact | Presentation::LabelCollapsed => {
             let viewbox = theme.thickness(keys::APP_BAR_BUTTON_CONTENT_VIEWBOX_COLLAPSED_MARGIN);
             let min_height = if presentation == Presentation::LabelCollapsed {
@@ -817,8 +819,7 @@ pub(crate) fn render_item(spec: ItemSpec, window: &mut Window, cx: &mut App) -> 
             }
             row.into_any_element()
         }
-    };
-    element
+    }
 }
 
 /// Reads a glyph resource (`AppBarButtonFlyoutGlyph`), an `x:String`.

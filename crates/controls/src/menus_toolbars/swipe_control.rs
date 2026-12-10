@@ -381,13 +381,14 @@ fn release(state: &gpui::Entity<SwipeState>, window: &mut Window, cx: &mut App) 
 }
 
 /// The `SwipeItemStyle` visual of one item.
+#[allow(clippy::too_many_arguments)]
 fn item_visual(
     id: ElementId,
     item: &SwipeItem,
     background: Brush,
     foreground: Color,
     width: Option<f32>,
-    on_press: Option<Rc<dyn Fn(&mut Window, &mut App)>>,
+    on_press: Option<Invoked>,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
@@ -550,10 +551,9 @@ impl RenderOnce for SwipeControl {
                     for (index, item) in ordered {
                         let invoke_state = state.clone();
                         let invoke_item = item.clone();
-                        let on_press: Rc<dyn Fn(&mut Window, &mut App)> =
-                            Rc::new(move |window, cx| {
-                                invoke(&invoke_item, SwipeMode::Reveal, &invoke_state, window, cx)
-                            });
+                        let on_press: Invoked = Rc::new(move |window, cx| {
+                            invoke(&invoke_item, SwipeMode::Reveal, &invoke_state, window, cx)
+                        });
                         stack = stack.child(
                             div().flex_none().h_full().child(item_visual(
                                 (

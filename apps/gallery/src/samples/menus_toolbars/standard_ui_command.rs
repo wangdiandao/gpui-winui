@@ -1,15 +1,15 @@
 //! Port of WinUI-Gallery `Samples/StandardUICommand/StandardUICommandPage.xaml`.
 
-use std::rc::Rc;
+use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    AnyView, App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
-    Render, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    AnyView, App, AppContext, Context, Entity, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 use gpui_winui::{
-    AppBarButton, ContentAlignment, ListView, MenuBar, MenuBarItem, MenuFlyout, MenuFlyoutItem,
-    SelectionMode, StandardUICommand, StandardUICommandKind, SwipeControl, SwipeItem, SwipeItems,
-    SwipeMode, XamlUICommand,
+    AppBarButton, ContentAlignment, FlyoutHandle, ListView, MenuBar, MenuBarItem, MenuFlyout,
+    MenuFlyoutItem, SelectionMode, StandardUICommand, StandardUICommandKind, SwipeControl,
+    SwipeItem, SwipeItems, SwipeMode, XamlUICommand,
     text::TextSpec,
     theme::{Brush, Color, Thickness},
 };
@@ -119,12 +119,9 @@ impl Render for StandardUICommandPage {
                         .relative()
                         .flex()
                         .items_center()
-                        .justify_between()
                         .size_full()
                         .child(
                             div()
-                                .flex_none()
-                                .whitespace_nowrap()
                                 .m(px(10.0))
                                 .font(large.font())
                                 .text_size(large.size)
@@ -132,35 +129,57 @@ impl Render for StandardUICommandPage {
                                 .child(text.clone()),
                         )
                         .children(show_hover_button.then(|| {
-                            AppBarButton::new(("HoverButton", index))
-                                .command(&template_command)
-                                .command_parameter(parameter.clone())
-                                .tab_stop(false)
+                            div()
+                                .absolute()
+                                .right_0()
+                                .top_0()
+                                .bottom_0()
+                                .flex()
+                                .items_center()
+                                .child(
+                                    AppBarButton::new(("HoverButton", index))
+                                        .command(&template_command)
+                                        .command_parameter(parameter.clone())
+                                        .tab_stop(false),
+                                )
                         })),
                 );
-            // `ListViewSwipeContainer_PointerEntered`/`PointerExited`.
-            let hover = div()
-                .id(("HoverContainer", index))
-                .w_full()
-                .h(px(ITEM_HEIGHT))
-                .on_hover(move |hovered_now, _, cx| {
-                    hovered.update(cx, |state, cx| {
-                        *state = *hovered_now;
-                        cx.notify();
-                    })
-                })
-                .child(swipe);
             // `ContainerContentChanging`: a context flyout with the command that
             // selects the item when it opens.
+            let menu_handle: Rc<RefCell<Option<FlyoutHandle>>> = Rc::default();
+            let slot = menu_handle.clone();
             let open_entity = template_entity.clone();
-            MenuFlyout::new(("ItemContextFlyout", index))
+            let menu = MenuFlyout::new(("ItemContextFlyout", index))
                 .item(template_command.menu_flyout_item())
                 .on_open_change(move |open, _, cx| {
                     if open {
                         select(&open_entity, Some(index), cx);
                     }
                 })
-                .context_target(hover)
+                .target(move |handle, _, _| {
+                    *slot.borrow_mut() = Some(handle.clone());
+                    div()
+                });
+            // `ListViewSwipeContainer_PointerEntered`/`PointerExited`.
+            div()
+                .id(("HoverContainer", index))
+                .relative()
+                .w_full()
+                .h(px(ITEM_HEIGHT))
+                .child(div().absolute().top_0().left_0().child(menu))
+                .on_mouse_up(MouseButton::Right, move |event, window, cx| {
+                    if let Some(handle) = menu_handle.borrow().clone() {
+                        handle.show_at(event.position, window, cx);
+                    }
+                    cx.stop_propagation();
+                })
+                .on_hover(move |hovered_now, _, cx| {
+                    hovered.update(cx, |state, cx| {
+                        *state = *hovered_now;
+                        cx.notify();
+                    })
+                })
+                .child(swipe)
                 .into_any_element()
         })
         .selection_mode(SelectionMode::Single)
