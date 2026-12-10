@@ -9,6 +9,7 @@
 pub mod focus;
 pub mod paint;
 mod root;
+pub mod shadow;
 mod system;
 pub mod text;
 mod theme;

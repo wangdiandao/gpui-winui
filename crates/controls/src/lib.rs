@@ -11,6 +11,9 @@ pub mod common;
 #[cfg(feature = "basic-input")]
 pub mod basic_input;
 
+#[cfg(feature = "dialogs-flyouts")]
+pub mod dialogs_flyouts;
+
 #[cfg(feature = "scrolling")]
 pub mod scrolling;
 #[cfg(feature = "text")]
