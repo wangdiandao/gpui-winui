@@ -1,21 +1,25 @@
 //! Port of WinUI-Gallery `Samples/ProgressRing/ProgressRingPage.xaml`.
 //!
-//! The background options use `ComboBox` and the determinate value uses
-//! `NumberBox`; both wait for their ports.
+//! The background options use `ComboBox`, which waits for its port.
 
 use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px,
 };
-use gpui_winui::{ProgressRing, ToggleSwitch};
+use gpui_winui::{NumberBox, ProgressRing, SpinButtonPlacement, ToggleSwitch};
 
 use crate::{control_example::ControlExample, sample_definition};
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| ProgressRingPage { active: true }).into()
+    cx.new(|_| ProgressRingPage {
+        active: true,
+        value: 0.0,
+    })
+    .into()
 }
 
 struct ProgressRingPage {
     active: bool,
+    value: f64,
 }
 
 impl Render for ProgressRingPage {
@@ -59,15 +63,33 @@ impl Render for ProgressRingPage {
                     sample_definition!("ProgressRing/DeterminateProgressRing.txt"),
                 )
                 .example(
-                    crate::control_example::horizontal_stack().child(
-                        div().flex().flex_row().child(
+                    crate::control_example::horizontal_stack()
+                        .child(
                             ProgressRing::new("ProgressRing2")
                                 .accessibility_label("Progress image")
                                 .indeterminate(false)
+                                .value(self.value)
                                 .size(px(60.0))
                                 .mr(px(60.0)),
-                        ),
-                    ),
+                        )
+                        .child({
+                            let entity = cx.entity();
+                            div().min_w(px(120.0)).child(
+                                NumberBox::new("ProgressValue")
+                                    .accessibility_label("Progress amount")
+                                    .header("Progress")
+                                    .minimum(0.0)
+                                    .maximum(100.0)
+                                    .spin_button_placement(SpinButtonPlacement::Inline)
+                                    .value(self.value)
+                                    .on_value_changed(move |value, _, cx| {
+                                        entity.update(cx, |page, cx| {
+                                            page.value = if value.is_nan() { 0.0 } else { value };
+                                            cx.notify();
+                                        })
+                                    }),
+                            )
+                        }),
                 ),
             )
     }

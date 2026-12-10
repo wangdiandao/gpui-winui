@@ -1,22 +1,24 @@
 //! Port of WinUI-Gallery `Samples/ProgressBar/ProgressBarPage.xaml`.
-//!
-//! The determinate example drives the bar with a `NumberBox`, which waits for its
-//! port; the bar shows its initial value.
 
 use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px,
 };
-use gpui_winui::{ProgressBar, RadioButtons};
+use gpui_winui::{NumberBox, ProgressBar, RadioButtons, SpinButtonPlacement};
 
 use crate::{control_example::ControlExample, sample_definition};
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| ProgressBarPage { state: 0 }).into()
+    cx.new(|_| ProgressBarPage {
+        state: 0,
+        value: 0.0,
+    })
+    .into()
 }
 
 struct ProgressBarPage {
     /// RunningRB, PausedRB, ErrorRB.
     state: usize,
+    value: f64,
 }
 
 impl Render for ProgressBarPage {
@@ -63,11 +65,28 @@ impl Render for ProgressBarPage {
                         .child(
                             ProgressBar::new("ProgressBar2")
                                 .accessibility_label("Determinate progress example")
+                                .value(self.value)
                                 .w(px(130.0)),
                         )
                         // Control2Output: Width="60", centered.
                         .child(div().w(px(60.0)).flex().justify_center())
-                        .child(div().mr(px(10.0)).child("Progress")),
+                        .child(div().mr(px(10.0)).child("Progress"))
+                        .child({
+                            let entity = cx.entity();
+                            NumberBox::new("ProgressValue")
+                                .accessibility_label("NumberBox controlling ProgressBar2 value")
+                                .minimum(0.0)
+                                .maximum(100.0)
+                                .spin_button_placement(SpinButtonPlacement::Inline)
+                                .value(self.value)
+                                .on_value_changed(move |value, _, cx| {
+                                    // ProgressValue_ValueChanged: NaN resets to 0.
+                                    entity.update(cx, |page, cx| {
+                                        page.value = if value.is_nan() { 0.0 } else { value };
+                                        cx.notify();
+                                    })
+                                })
+                        }),
                 ),
             )
     }
