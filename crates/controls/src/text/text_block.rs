@@ -261,6 +261,9 @@ impl TextBlock {
     text_properties!();
 }
 
+/// A `Hyperlink.Click` handler, given the index of the clicked hyperlink.
+pub(crate) type LinkClickHandler = std::rc::Rc<dyn Fn(usize, &mut Window, &mut App)>;
+
 /// Renders flattened inlines: selectable, with clickable hyperlinks, or plain.
 pub(crate) fn render_flat(
     flat: FlatText,
@@ -270,6 +273,7 @@ pub(crate) fn render_flat(
         Option<gpui_base::TextSelectionHandle>,
     )>,
     link_id: impl FnOnce() -> ElementId,
+    on_link_click: Option<LinkClickHandler>,
 ) -> gpui::AnyElement {
     if let Some((id, color, handle)) = selection {
         let mut text = match handle {
@@ -290,7 +294,15 @@ pub(crate) fn render_flat(
     }
     let (ranges, uris): (Vec<_>, Vec<_>) = flat.links.into_iter().unzip();
     InteractiveText::new(link_id(), styled)
-        .on_click(ranges, move |index, _, cx| cx.open_url(&uris[index]))
+        .on_click(ranges, move |index, window, cx| {
+            // `Hyperlink.Click`, then `NavigateUri` if the link has one.
+            if let Some(handler) = &on_link_click {
+                handler(index, window, cx);
+            }
+            if !uris[index].is_empty() {
+                cx.open_url(&uris[index]);
+            }
+        })
         .into_any_element()
 }
 
@@ -314,6 +326,7 @@ impl RenderOnce for TextBlock {
             self.selection
                 .map(|id| (id, self.selection_highlight, None)),
             move || link_id,
+            None,
         );
         self.props.apply(div(), &theme, window).child(content)
     }

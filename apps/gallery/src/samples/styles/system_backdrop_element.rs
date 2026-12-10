@@ -5,7 +5,7 @@ use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px,
 };
 use gpui_winui::{
-    Button, ComboBox, SystemBackdrop, SystemBackdropElement, TextBlock, TextWrapping,
+    Button, ComboBox, Slider, SystemBackdrop, SystemBackdropElement, TextBlock, TextWrapping,
     theme::CornerRadius,
 };
 
@@ -35,6 +35,7 @@ struct SystemBackdropElementPage {
 impl Render for SystemBackdropElementPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = cx.entity();
+        let radius_page = page.clone();
         // Grid Width="300" Height="200": the presenter is as wide as the grid, so
         // HorizontalAlignment="Center" has no room to move it.
         let example = div().child(
@@ -54,18 +55,35 @@ impl Render for SystemBackdropElementPage {
                 )
                 .child(Button::new("click-me").content("Click Me")),
         );
-        let options = div().flex().flex_col().gap(px(12.0)).child(
-            ComboBox::new("BackdropTypeComboBox")
-                .header("Backdrop Type")
-                .items(BACKDROPS.map(|(name, _)| name))
-                .selected_index(Some(self.backdrop))
-                .on_selection_change(move |index, _, cx| {
-                    page.update(cx, |page, cx| {
-                        page.backdrop = index.unwrap_or(0);
-                        cx.notify();
-                    })
-                }),
-        );
+        let options = div()
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(
+                ComboBox::new("BackdropTypeComboBox")
+                    .header("Backdrop Type")
+                    .items(BACKDROPS.map(|(name, _)| name))
+                    .selected_index(Some(self.backdrop))
+                    .on_selection_change(move |index, _, cx| {
+                        page.update(cx, |page, cx| {
+                            page.backdrop = index.unwrap_or(0);
+                            cx.notify();
+                        })
+                    }),
+            )
+            .child(
+                Slider::new("CornerRadiusSlider")
+                    .header("Corner radius")
+                    .range(0.0, 50.0)
+                    .step_frequency(1.0)
+                    .value(f64::from(self.corner_radius))
+                    .on_change(move |value, _, cx| {
+                        radius_page.update(cx, |page, cx| {
+                            page.corner_radius = value as f32;
+                            cx.notify();
+                        })
+                    }),
+            );
         div()
             .flex()
             .flex_col()

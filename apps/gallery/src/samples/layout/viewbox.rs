@@ -1,6 +1,4 @@
-//! Port of WinUI-Gallery `Samples/Viewbox/ViewboxPage.xaml`. The `Viewbox` uses
-//! the Options' initial values: `Width`/`Height` 200, `Stretch="Uniform"`,
-//! `StretchDirection="Both"`.
+//! Port of WinUI-Gallery `Samples/Viewbox/ViewboxPage.xaml`.
 
 use std::path::Path;
 
@@ -9,7 +7,7 @@ use gpui::{
     Window, div, px,
 };
 use gpui_winui::{
-    Image, Stretch, StretchDirection, Viewbox, ViewboxScale, active_theme,
+    Image, RadioButtons, Slider, Stretch, StretchDirection, Viewbox, ViewboxScale, active_theme,
     paint::hsla,
     text::{TextSpec, TypeRamp},
 };
@@ -32,6 +30,21 @@ struct ViewboxPage {
     stretch: Stretch,
     direction: StretchDirection,
 }
+
+/// The `Stretch` radio buttons (`Tag` parsed as the enum).
+const STRETCHES: [(&str, Stretch); 4] = [
+    ("None", Stretch::None),
+    ("Fill", Stretch::Fill),
+    ("Uniform", Stretch::Uniform),
+    ("UniformToFill", Stretch::UniformToFill),
+];
+
+/// The `StretchDirection` radio buttons.
+const DIRECTIONS: [(&str, StretchDirection); 3] = [
+    ("UpOnly", StretchDirection::UpOnly),
+    ("DownOnly", StretchDirection::DownOnly),
+    ("Both", StretchDirection::Both),
+];
 
 /// `Slices.png` is 90 × 90 pixels.
 const IMAGE_SIZE: f32 = 90.0;
@@ -86,7 +99,57 @@ fn content(scale: ViewboxScale, window: &mut Window, cx: &mut App) -> AnyElement
 }
 
 impl Render for ViewboxPage {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let page = cx.entity();
+        let size_page = page.clone();
+        let stretch_page = page.clone();
+        let stretch_index = STRETCHES
+            .iter()
+            .position(|(_, stretch)| *stretch == self.stretch);
+        let direction_index = DIRECTIONS
+            .iter()
+            .position(|(_, direction)| *direction == self.direction);
+        // StackPanel Width="200".
+        let options = div()
+            .w(px(200.0))
+            .flex()
+            .flex_col()
+            .child(
+                Slider::new("SizeSlider")
+                    .header("Width/Height")
+                    .range(20.0, 300.0)
+                    .value(f64::from(self.size))
+                    .on_change(move |value, _, cx| {
+                        size_page.update(cx, |page, cx| {
+                            page.size = value as f32;
+                            cx.notify();
+                        })
+                    }),
+            )
+            .child(
+                RadioButtons::new("Stretch")
+                    .header("Stretch")
+                    .items(STRETCHES.map(|(name, _)| name))
+                    .selected_index(stretch_index)
+                    .on_change(move |index, _, cx| {
+                        stretch_page.update(cx, |page, cx| {
+                            page.stretch = STRETCHES[index].1;
+                            cx.notify();
+                        })
+                    }),
+            )
+            .child(
+                RadioButtons::new("StretchDirection")
+                    .header("StretchDirection")
+                    .items(DIRECTIONS.map(|(name, _)| name))
+                    .selected_index(direction_index)
+                    .on_change(move |index, _, cx| {
+                        page.update(cx, |page, cx| {
+                            page.direction = DIRECTIONS[index].1;
+                            cx.notify();
+                        })
+                    }),
+            );
         div().flex().flex_col().child(
             ControlExample::new(
                 "Example1",
@@ -97,6 +160,7 @@ impl Render for ViewboxPage {
                     .stretch(self.stretch)
                     .stretch_direction(self.direction),
             )
+            .options(options)
             .source(include_str!("viewbox.rs")),
         )
     }

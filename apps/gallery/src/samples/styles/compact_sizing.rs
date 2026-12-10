@@ -8,7 +8,8 @@ use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px,
 };
 use gpui_winui::{
-    Inline, Paragraph, PasswordBox, RichTextBlock, Run, TextBox, ThemeScope, theme::Density,
+    Inline, Paragraph, PasswordBox, RadioButtons, RichTextBlock, Run, TextBox, ThemeScope,
+    theme::Density,
 };
 
 use crate::{control_example::ControlExample, sample_definition};
@@ -56,7 +57,19 @@ fn sizing_page(compact: bool) -> impl IntoElement {
 }
 
 impl Render for CompactSizingPage {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let page = cx.entity();
+        let options = RadioButtons::new("ControlSize")
+            .header("Fluent Standard and Compact Sizing")
+            .items(["Standard", "Compact"])
+            .selected_index(Some(usize::from(self.compact)))
+            .on_change(move |index, _, cx| {
+                page.update(cx, |page, cx| {
+                    // Standard_Checked / Compact_Checked navigate the frame.
+                    page.compact = index == 1;
+                    cx.notify();
+                })
+            });
         let mut inlines = vec![
             Run::new("Controls that support compact styling:")
                 .font_weight(gpui::FontWeight::SEMIBOLD.0)
@@ -85,6 +98,7 @@ impl Render for CompactSizingPage {
                     sample_definition!("CompactSizing/CompactSizingControls.txt"),
                 )
                 .example(ThemeScope::new(sizing_page(self.compact)).density(density))
+                .options(options)
                 .source(include_str!("compact_sizing.rs")),
             )
     }

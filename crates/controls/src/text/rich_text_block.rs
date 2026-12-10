@@ -20,7 +20,7 @@ use gpui_winui_theme::{Color, Thickness};
 
 use super::{
     inline::{FlatText, Inline},
-    text_block::{TextProperties, TextWrapping, render_flat, text_properties},
+    text_block::{LinkClickHandler, TextProperties, TextWrapping, render_flat, text_properties},
 };
 
 /// A `Paragraph`: inlines and a `Margin`.
@@ -65,6 +65,7 @@ pub struct RichTextBlock {
     props: TextProperties,
     selection: Option<ElementId>,
     selection_highlight: Option<Color>,
+    on_hyperlink_click: Option<LinkClickHandler>,
 }
 
 impl RichTextBlock {
@@ -81,7 +82,19 @@ impl RichTextBlock {
                 ..TextProperties::default()
             },
             selection_highlight: None,
+            on_hyperlink_click: None,
         }
+    }
+
+    /// `Hyperlink.Click`, with the index of the clicked hyperlink in the block
+    /// (in document order). Hyperlinks are clickable while text selection is
+    /// disabled. A hyperlink with an empty `NavigateUri` only raises `Click`.
+    pub fn on_hyperlink_click(
+        mut self,
+        handler: impl Fn(usize, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_hyperlink_click = Some(std::rc::Rc::new(handler));
+        self
     }
 
     /// Adds a paragraph.
@@ -173,8 +186,17 @@ impl RenderOnce for RichTextBlock {
         });
         let mut block = self.props.apply(div(), &theme, window).flex().flex_col();
         let mut start = 0;
+        let mut first_link = 0;
         for (index, paragraph) in self.paragraphs.iter().enumerate() {
             let mut flat = FlatText::new(&paragraph.inlines, &theme);
+            let links = flat.links.len();
+            let on_link_click = self.on_hyperlink_click.clone().map(|handler| {
+                let offset = first_link;
+                std::rc::Rc::new(move |link: usize, window: &mut Window, cx: &mut App| {
+                    handler(offset + link, window, cx)
+                }) as LinkClickHandler
+            });
+            first_link += links;
             let count = flat.text.chars().count();
             apply_highlighters(&mut flat, start, &self.highlighters);
             start += count;
@@ -200,7 +222,7 @@ impl RenderOnce for RichTextBlock {
                 }
                 text.into_any_element()
             } else {
-                render_flat(flat, None, move || id)
+                render_flat(flat, None, move || id, on_link_click)
             };
             block = block.child(
                 div()

@@ -228,3 +228,35 @@ fn auto_suggest_box_navigates_and_submits(cx: &mut TestAppContext) {
         })
     );
 }
+
+#[gpui::test]
+fn rich_text_block_raises_hyperlink_click(cx: &mut TestAppContext) {
+    use gpui_winui_controls::text::{Inline, Paragraph, RichTextBlock};
+
+    let clicked = Rc::new(RefCell::new(Vec::new()));
+    let log = clicked.clone();
+    let cx = open(cx, move |_, _| {
+        let log = log.clone();
+        div()
+            .debug_selector(|| "links".into())
+            .child(
+                RichTextBlock::new("links")
+                    .text_selection_enabled(false)
+                    .paragraph(Paragraph::new([Inline::hyperlink("first", "")]))
+                    .paragraph(Paragraph::new([Inline::hyperlink("second", "")]))
+                    .on_hyperlink_click(move |index, _, _| log.borrow_mut().push(index)),
+            )
+            .into_any_element()
+    });
+    let bounds = cx.debug_bounds("links").expect("links are rendered");
+    // Two one-line paragraphs: click near the start of each line.
+    let line = bounds.size.height / 2.0;
+    for row in [0.0, 1.0] {
+        let point = gpui::point(
+            bounds.origin.x + px(4.0),
+            bounds.origin.y + line * row + line / 2.0,
+        );
+        cx.simulate_click(point, Modifiers::none());
+    }
+    assert_eq!(*clicked.borrow(), vec![0, 1]);
+}

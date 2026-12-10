@@ -5,7 +5,7 @@ use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, canvas,
     div, px,
 };
-use gpui_winui::{Border, active_theme, shadow::paint_theme_shadow, theme::keys};
+use gpui_winui::{Border, Slider, active_theme, shadow::paint_theme_shadow, theme::keys};
 
 use crate::{control_example::ControlExample, sample_definition};
 
@@ -23,6 +23,22 @@ struct ThemeShadowPage {
 
 impl Render for ThemeShadowPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let page = cx.entity();
+        let slider = Slider::new("TranslationSliderInApp")
+            .w(px(200.0))
+            .header("Z-translation")
+            .accessibility_label("shadow intensity")
+            .range(0.0, 64.0)
+            .small_change(1.0)
+            .step_frequency(1.0)
+            .value(f64::from(self.translation_z))
+            .on_change(move |value, _, cx| {
+                page.update(cx, |page, cx| {
+                    // ShadowRect.Translation = new Vector3(0, 0, value).
+                    page.translation_z = value as f32;
+                    cx.notify();
+                })
+            });
         let theme = active_theme(cx).clone();
         let radius = theme.corner_radius(keys::OVERLAY_CORNER_RADIUS);
         let variant = theme.variant();
@@ -56,6 +72,7 @@ impl Render for ThemeShadowPage {
             )
             // Example3Grid: Padding="36".
             .example(div().p(px(36.0)).child(shadow_rect))
+            .options(slider)
             .source(include_str!("theme_shadow.rs")),
         )
     }

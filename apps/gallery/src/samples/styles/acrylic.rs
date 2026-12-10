@@ -7,7 +7,7 @@ use gpui::{
     Window, div, px,
 };
 use gpui_winui::{
-    Border, ComboBox, Inline, Paragraph, RichTextBlock, Run, Shape, active_theme,
+    Border, ComboBox, Inline, Paragraph, RichTextBlock, Shape, Slider, active_theme,
     theme::{Brush, Color, keys},
 };
 
@@ -18,6 +18,10 @@ pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| AcrylicPage {
         tint: 0,
         fallback: 0,
+        // OpacitySliderInApp.Value = OpacitySliderLumin.Value = 0.8; LuminositySlider.Value = 0.8.
+        tint_opacity: 0.8,
+        luminosity_tint_opacity: 0.8,
+        tint_luminosity_opacity: 0.8,
     })
     .into()
 }
@@ -30,6 +34,34 @@ const FALLBACK_COLORS: [&str; 2] = ["Green", "Yellow"];
 struct AcrylicPage {
     tint: usize,
     fallback: usize,
+    // Tint values: the acrylic surfaces draw their fallback colors, so only the
+    // sliders show them.
+    tint_opacity: f64,
+    luminosity_tint_opacity: f64,
+    tint_luminosity_opacity: f64,
+}
+
+/// An Options slider: `Width="200"`, 0 to 1 in steps of 0.001.
+fn opacity_slider(
+    id: &'static str,
+    label: &'static str,
+    value: f64,
+    page: gpui::Entity<AcrylicPage>,
+    set: fn(&mut AcrylicPage, f64),
+) -> Slider {
+    Slider::new(id)
+        .w(px(200.0))
+        .accessibility_label(label)
+        .range(0.0, 1.0)
+        .small_change(0.001)
+        .step_frequency(0.001)
+        .value(value)
+        .on_change(move |value, _, cx| {
+            page.update(cx, |page, cx| {
+                set(page, value);
+                cx.notify();
+            })
+        })
 }
 
 /// The `ColorTemplate` text: `Color.ToString()`, `#AARRGGBB`.
@@ -109,7 +141,6 @@ fn label(text: &'static str) -> gpui::Div {
 impl Render for AcrylicPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = active_theme(cx).clone();
-        let hyperlink = theme.color(keys::HYPERLINK_FOREGROUND);
         let entity = cx.entity();
 
         // CustomAcrylicInAppBrush: FallbackColor="Green" TintColor="Black" TintOpacity="0.8".
@@ -128,7 +159,7 @@ impl Render for AcrylicPage {
                     cx.notify();
                 })
             });
-        let page = entity;
+        let page = entity.clone();
         let fallback = ComboBox::new("FallbackColorSelectorInApp")
             .accessibility_label("fallback color")
             .items(FALLBACK_COLORS.map(color_text))
@@ -143,6 +174,13 @@ impl Render for AcrylicPage {
             .flex()
             .flex_col()
             .child(label("Tint Opacity :").mb(px(12.0)))
+            .child(opacity_slider(
+                "OpacitySliderInApp",
+                "tint opacity",
+                self.tint_opacity,
+                entity.clone(),
+                |page, value| page.tint_opacity = value,
+            ))
             .child(label("Tint Color :").my(px(12.0)))
             .child(tint)
             .child(label("Fallback Color :").my(px(12.0)))
@@ -151,7 +189,21 @@ impl Render for AcrylicPage {
             .flex()
             .flex_col()
             .child(label("Tint Opacity :").mb(px(12.0)))
-            .child(label("Tint Luminosity Opacity :").mb(px(12.0)));
+            .child(opacity_slider(
+                "OpacitySliderLumin",
+                "tint opacity",
+                self.luminosity_tint_opacity,
+                entity.clone(),
+                |page, value| page.luminosity_tint_opacity = value,
+            ))
+            .child(label("Tint Luminosity Opacity :").mb(px(12.0)))
+            .child(opacity_slider(
+                "LuminositySlider",
+                "tint luminosity",
+                self.tint_luminosity_opacity,
+                entity,
+                |page, value| page.tint_luminosity_opacity = value,
+            ));
 
         div()
             .flex()
@@ -168,12 +220,15 @@ impl Render for AcrylicPage {
                             "https://learn.microsoft.com/windows/apps/design/style/acrylic#usability-and-adaptability",
                         ),
                         Inline::text(". Acrylic Brush uses in-app acrylic. See "),
-                        Run::new("SystemBackdrops (Mica/Acrylic)")
-                            .foreground(hyperlink)
-                            .underline()
-                            .into(),
+                        Inline::hyperlink("SystemBackdrops (Mica/Acrylic)", ""),
                         Inline::text(" for background acrylic."),
-                    ])),
+                    ]))
+                    // SystemBackdropLink_Click: the second hyperlink.
+                    .on_hyperlink_click(|index, window, cx| {
+                        if index == 1 {
+                            crate::shell::navigate("SystemBackdrops", window, cx);
+                        }
+                    }),
             )
             .child(
                 ControlExample::new(
