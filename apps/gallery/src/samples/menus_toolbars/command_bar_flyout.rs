@@ -53,18 +53,21 @@ impl Render for CommandBarFlyoutPage {
                 AppBarButton::new("Share")
                     .icon(glyphs::SHARE)
                     .label("Share")
+                    .tool_tip("Share")
                     .on_click(clicked(&entity, "Share")),
             )
             .primary(
                 AppBarButton::new("Save")
                     .icon(glyphs::SAVE)
                     .label("Save")
+                    .tool_tip("Save")
                     .on_click(clicked(&entity, "Save")),
             )
             .primary(
                 AppBarButton::new("Delete")
                     .icon(glyphs::DELETE)
                     .label("Delete")
+                    .tool_tip("Delete")
                     .on_click(clicked(&entity, "Delete")),
             )
             .secondary(

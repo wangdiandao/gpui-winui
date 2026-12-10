@@ -3,7 +3,7 @@
 use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div,
 };
-use gpui_winui::{Inline, Paragraph, RichTextBlock, Run, TextHighlighter, theme::Color};
+use gpui_winui::{ComboBox, Inline, Paragraph, RichTextBlock, Run, TextHighlighter, theme::Color};
 
 use crate::{control_example::ControlExample, sample_definition};
 
@@ -19,13 +19,23 @@ pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
 const GREEN: Color = Color::from_argb(0xFF00_8000);
 /// `Colors.Yellow`.
 const YELLOW: Color = Color::from_argb(0xFFFF_FF00);
+/// `HighlightColorCombobox_SelectionChanged`: `Colors.Yellow`, `Red`, and `Blue`.
+const HIGHLIGHTS: [(&str, Color); 3] = [
+    ("Yellow", YELLOW),
+    ("Red", Color::from_argb(0xFFFF_0000)),
+    ("Blue", Color::from_argb(0xFF00_00FF)),
+];
 
 struct RichTextBlockPage {
     highlight: Color,
 }
 
 impl Render for RichTextBlockPage {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        let selected = HIGHLIGHTS
+            .iter()
+            .position(|(_, color)| *color == self.highlight);
         div()
             .flex()
             .flex_col()
@@ -79,6 +89,20 @@ impl Render for RichTextBlockPage {
                         .highlighter(TextHighlighter {
                             background: self.highlight,
                             ranges: std::iter::once(28..39).collect(),
+                        }),
+                )
+                .options(
+                    ComboBox::new("HighlightColorCombobox")
+                        .header("Text highlighting color")
+                        .items(HIGHLIGHTS.map(|(name, _)| name))
+                        .selected_index(selected)
+                        .on_selection_change(move |index, _, cx| {
+                            if let Some(index) = index {
+                                entity.update(cx, |page, cx| {
+                                    page.highlight = HIGHLIGHTS[index].1;
+                                    cx.notify();
+                                })
+                            }
                         }),
                 ),
             )

@@ -13,7 +13,7 @@ use std::rc::Rc;
 use gpui::{App, ElementId, IntoElement, RenderOnce, SharedString, Window};
 use gpui_base::input::{InputAccessibility, TextareaMode, TextareaState};
 use gpui_winui_core::theme;
-use gpui_winui_theme::{keys, styles};
+use gpui_winui_theme::{Color, keys, styles};
 
 use super::field::{
     EditorHandlers, EditorHost, Field, FieldFont, FieldStyle, TextHandler, content_width,
@@ -34,6 +34,7 @@ pub struct RichEditBox {
     min_width: Option<f32>,
     height: Option<f32>,
     font_size: Option<f32>,
+    foreground: Option<Color>,
     accessibility_label: Option<SharedString>,
     on_text_changed: Option<TextHandler>,
 }
@@ -52,9 +53,17 @@ impl RichEditBox {
             min_width: None,
             height: None,
             font_size: None,
+            foreground: None,
             accessibility_label: None,
             on_text_changed: None,
         }
+    }
+
+    /// Sets the document's character `ForegroundColor` (the whole text: the box edits
+    /// plain text).
+    pub fn foreground(mut self, color: Color) -> Self {
+        self.foreground = Some(color);
+        self
     }
 
     /// Sets the document text. When set, the box shows it on every render.
@@ -170,7 +179,7 @@ impl RenderOnce for RichEditBox {
             disabled: self.disabled,
             focused,
             pointer: pointer_state((self.id.clone(), "pointer"), window, cx),
-            foreground: None,
+            foreground: self.foreground,
             selection_highlight: None,
             width: self.width,
             min_width: self.min_width,

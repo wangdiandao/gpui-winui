@@ -346,3 +346,184 @@ fn tree_view_expands_with_keys_and_selects(cx: &mut TestAppContext) {
     redraw(cx);
     assert!(find(cx, "a1").is_none());
 }
+
+struct GroupedGrid {
+    scroll: gpui_winui_controls::collections::ListViewScrollHandle,
+}
+
+impl Render for GroupedGrid {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        // Three groups of ten 100 x 100 items, three per row in a 300 px wide grid.
+        div().size_full().child(
+            GridView::new("grid", 30, |ix, _, _| {
+                div()
+                    .w(px(100.0))
+                    // Item 5 is taller than the others.
+                    .h(px(if ix == 5 { 150.0 } else { 100.0 }))
+                    .child(format!("Item {ix}"))
+                    .into_any_element()
+            })
+            .selection_mode(SelectionMode::None)
+            .group_header(|ix, _, _| {
+                (ix % 10 == 0).then(|| div().child(format!("Group {}", ix / 10)).into_any_element())
+            })
+            .track_scroll(&self.scroll)
+            .w(px(340.0))
+            .h(px(300.0)),
+        )
+    }
+}
+
+#[gpui::test]
+fn grid_view_groups_start_new_rows_and_scroll_into_view(cx: &mut TestAppContext) {
+    cx.update(gpui_winui_core::init);
+    let scroll = gpui_winui_controls::collections::ListViewScrollHandle::new();
+    let view_scroll = scroll.clone();
+    let (_root, cx) = cx.add_window_view(move |window, cx| {
+        let view = cx.new(|_| GroupedGrid {
+            scroll: view_scroll,
+        });
+        Root::new(view, window, cx)
+    });
+    let redraw = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.run_until_parked();
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    };
+    redraw(cx);
+    let bounds = |cx: &mut VisualTestContext, ix: usize| {
+        cx.update(|window, _| {
+            let id: ElementId = (ElementId::from("grid"), format!("item-{ix}")).into();
+            gpui_base::test_support::find(window, &[], &id)
+                .expect("item is rendered")
+                .bounds()
+        })
+    };
+    // ItemsWrapGrid arranges every item at the first item's size.
+    assert_eq!(bounds(cx, 5).size, bounds(cx, 0).size);
+    // Item 9 ends the first group alone on its row; item 10 starts the next group
+    // below its GridViewHeaderItem, back in the first column.
+    let last_of_first = bounds(cx, 9);
+    let first_of_second = bounds(cx, 10);
+    assert_eq!(first_of_second.left(), bounds(cx, 0).left());
+    assert!(first_of_second.top() > last_of_first.bottom());
+
+    // ScrollIntoView(Leading) on a group's first item brings its header to the top.
+    let top = bounds(cx, 0).top();
+    scroll.scroll_into_view(
+        20,
+        gpui_winui_controls::collections::ScrollIntoViewAlignment::Leading,
+    );
+    redraw(cx);
+    // Item 0 also sits one group header below the top of the viewport.
+    assert_eq!(bounds(cx, 20).top(), top);
+}
+
+struct RightToLeftGrid {
+    selected: Rc<RefCell<Vec<usize>>>,
+}
+
+impl Render for RightToLeftGrid {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let store = self.selected.clone();
+        div().size_full().child(
+            GridView::new("rtl", 4, |ix, _, _| {
+                div()
+                    .w(px(60.0))
+                    .h(px(40.0))
+                    .child(format!("Item {ix}"))
+                    .into_any_element()
+            })
+            .right_to_left(true)
+            .selected(self.selected.borrow().clone())
+            .on_selection_changed(move |event, _, _| *store.borrow_mut() = event.selected.clone())
+            .w(px(400.0))
+            .h(px(200.0)),
+        )
+    }
+}
+
+#[gpui::test]
+fn grid_view_right_to_left_mirrors_layout_and_arrows(cx: &mut TestAppContext) {
+    cx.update(gpui_winui_core::init);
+    let selected = Rc::new(RefCell::new(Vec::new()));
+    let view_selected = selected.clone();
+    let (_root, cx) = cx.add_window_view(move |window, cx| {
+        let view = cx.new(|_| RightToLeftGrid {
+            selected: view_selected,
+        });
+        Root::new(view, window, cx)
+    });
+    cx.update(|window, cx| {
+        window.activate_window();
+        window.draw(cx).clear(cx);
+    });
+    cx.run_until_parked();
+    let item = |cx: &mut VisualTestContext, ix: usize| {
+        cx.update(|window, _| {
+            let id: ElementId = (ElementId::from("rtl"), format!("item-{ix}")).into();
+            gpui_base::test_support::find(window, &[], &id).expect("item is rendered")
+        })
+    };
+    // FlowDirection="RightToLeft": the first item is on the right.
+    let first = item(cx, 0).bounds();
+    let second = item(cx, 1).bounds();
+    assert!(second.right() <= first.left());
+    cx.simulate_click(first.center(), Modifiers::none());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let keystroke =
+        cx.update(|_, cx| gpui::Keystroke::parse_with_os("left", cx.platform_info().os).unwrap());
+    cx.simulate_event(gpui::KeyDownEvent {
+        keystroke: keystroke.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    cx.simulate_event(gpui::KeyUpEvent { keystroke });
+    cx.run_until_parked();
+    // Left moves forward through the items.
+    assert_eq!(*selected.borrow(), vec![1]);
+}
+
+struct LongList;
+
+impl Render for LongList {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(
+            ListView::new("long", 50, |ix, _, _| {
+                div()
+                    .h(px(40.0))
+                    .child(format!("Item {ix}"))
+                    .into_any_element()
+            })
+            .w(px(300.0))
+            .h(px(200.0)),
+        )
+    }
+}
+
+#[gpui::test]
+fn list_view_scroll_viewer_shows_a_vertical_scroll_bar(cx: &mut TestAppContext) {
+    cx.update(gpui_winui_core::init);
+    let (_root, cx) = cx.add_window_view(|window, cx| {
+        let view = cx.new(|_| LongList);
+        Root::new(view, window, cx)
+    });
+    for _ in 0..2 {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.run_until_parked();
+    }
+    let bar: ElementId = (
+        ElementId::from((ElementId::from("long"), "ScrollViewer")),
+        "VerticalScrollBar",
+    )
+        .into();
+    let (bar, list) = cx.update(|window, _| {
+        (
+            gpui_base::test_support::find(window, &[], &bar).expect("the scroll bar is shown"),
+            gpui_base::test_support::find(window, &[], &ElementId::from("long")).expect("list"),
+        )
+    });
+    // At the right edge of the list, inside it.
+    assert!(bar.bounds().right() <= list.bounds().right());
+    assert!(bar.bounds().left() > list.bounds().center().x);
+}

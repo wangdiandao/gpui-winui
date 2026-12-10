@@ -42,7 +42,6 @@ use super::{
 };
 use crate::common::{
     accelerator,
-    motion::key_time,
     overlay::{
         FlyoutHandle, FlyoutHost, FlyoutPlacementMode, FlyoutShowMode, HostPresenter, OverlayMotion,
     },
@@ -356,7 +355,10 @@ impl RenderOnce for CommandBarFlyout {
         };
         // `OpeningOpacityStoryboard`/`ClosingOpacityStoryboard`: a linear fade
         // over `ControlFasterAnimationDuration`.
-        let fade = key_time(&theme, keys::CONTROL_FASTER_ANIMATION_DURATION);
+        let fade = gpui_winui_core::visual_state::duration(
+            &theme,
+            keys::CONTROL_FASTER_ANIMATION_DURATION,
+        );
         // `DoubleAnimation` without an easing function: linear.
         let motion = OverlayMotion::Fade {
             open: fade,

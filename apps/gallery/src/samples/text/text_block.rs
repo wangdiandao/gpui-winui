@@ -3,7 +3,7 @@
 use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div,
 };
-use gpui_winui::{Inline, Run, TextBlock, TextWrapping, theme::Color};
+use gpui_winui::{Inline, Run, TextBlock, TextWrapping, ToggleSwitch, theme::Color};
 
 use crate::{control_example::ControlExample, sample_definition};
 
@@ -25,7 +25,7 @@ struct TextBlockPage {
 }
 
 impl Render for TextBlockPage {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .flex()
             .flex_col()
@@ -95,7 +95,19 @@ impl Render for TextBlockPage {
                     )
                     .selectable("SelectableTextBlock", self.selection_enabled)
                     .selection_highlight_color(DARK_ORANGE),
-                ),
+                )
+                .options({
+                    let entity = cx.entity();
+                    ToggleSwitch::new("SelectionEnabledSwitch")
+                        .header("IsTextSelectionEnabled")
+                        .is_on(self.selection_enabled)
+                        .on_change(move |on, _, cx| {
+                            entity.update(cx, |page, cx| {
+                                page.selection_enabled = on;
+                                cx.notify();
+                            })
+                        })
+                }),
             )
     }
 }

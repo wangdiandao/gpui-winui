@@ -181,12 +181,48 @@ pub enum NavigationViewBackButtonVisible {
     Auto,
 }
 
+/// `NavigationViewItem.InfoBadge`: the `InfoBadge` shown by the item's
+/// `InfoBadgePresenter`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NavigationViewItemInfoBadge {
+    /// `InfoBadge.Value` (`None` is `-1`: a dot).
+    pub value: Option<u32>,
+    /// The badge style.
+    pub severity: crate::status_info::InfoBadgeSeverity,
+    /// `Opacity`.
+    pub opacity: f32,
+}
+
+impl NavigationViewItemInfoBadge {
+    /// A default-style badge showing `value`.
+    pub fn new(value: Option<u32>) -> Self {
+        Self {
+            value,
+            severity: Default::default(),
+            opacity: 1.0,
+        }
+    }
+
+    /// Sets `Opacity`.
+    pub fn opacity(mut self, opacity: f32) -> Self {
+        self.opacity = opacity;
+        self
+    }
+
+    /// Sets the badge style.
+    pub fn severity(mut self, severity: crate::status_info::InfoBadgeSeverity) -> Self {
+        self.severity = severity;
+        self
+    }
+}
+
 /// A `NavigationViewItem`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NavigationViewItem {
     key: SharedString,
     content: Option<SharedString>,
     icon: Option<Glyph>,
+    info_badge: Option<NavigationViewItemInfoBadge>,
     selects_on_invoked: bool,
     disabled: bool,
     expanded: bool,
@@ -210,6 +246,7 @@ impl NavigationViewItem {
             key: key.into(),
             content: None,
             icon: None,
+            info_badge: None,
             selects_on_invoked: true,
             disabled: false,
             expanded: false,
@@ -227,6 +264,12 @@ impl NavigationViewItem {
     /// Sets `Icon` to a symbol glyph.
     pub fn icon(mut self, glyph: Glyph) -> Self {
         self.icon = Some(glyph);
+        self
+    }
+
+    /// Sets `InfoBadge`.
+    pub fn info_badge(mut self, badge: NavigationViewItemInfoBadge) -> Self {
+        self.info_badge = Some(badge);
         self
     }
 
@@ -1454,6 +1497,13 @@ fn render_item(
         _ => keys::NAVIGATION_VIEW_ITEM_FOREGROUND,
     }));
 
+    // `InfoBadgePresenter`.
+    let badge = item.info_badge.map(|badge| {
+        crate::status_info::InfoBadge::new((item_id.clone(), "InfoBadge"))
+            .severity(badge.severity)
+            .value(badge.value)
+            .opacity(badge.opacity)
+    });
     let mut row = div().relative().flex().flex_row().items_center();
     if top {
         row = row.h_full();
@@ -1491,6 +1541,17 @@ fn render_item(
                 margin,
             ));
         }
+        if let Some(badge) = badge {
+            // Grid.Column="3" Margin="-16,0,2,13", centered.
+            row = row.child(
+                div()
+                    .flex_none()
+                    .ml(px(-16.0))
+                    .mr(px(2.0))
+                    .mb(px(13.0))
+                    .child(badge),
+            );
+        }
     } else {
         // `ContentGrid`: indentation on the left, 14 px on the right.
         row = row
@@ -1522,6 +1583,10 @@ fn render_item(
                 content = content.child(text);
             }
             row = row.child(content);
+            if let Some(badge) = badge {
+                // Grid.Column="2", VerticalAlignment="Center".
+                row = row.child(div().flex_none().child(badge));
+            }
             if has_children {
                 let frame_for_chevron = frame.clone();
                 let key = item.key.clone();
@@ -1554,6 +1619,10 @@ fn render_item(
                     m.item_chevron_margin,
                 ));
             }
+        } else if let Some(badge) = badge {
+            // ClosedCompactAndTopLevelItem: the badge spans the ContentGrid at its
+            // top-right corner, Margin="0,2,2,0".
+            row = row.child(div().absolute().top(px(2.0)).right(px(2.0)).child(badge));
         }
     }
 

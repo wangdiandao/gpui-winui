@@ -4,7 +4,9 @@ use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, SharedString, Styled,
     Window, div, px,
 };
-use gpui_winui::{Button, ContentDialog, ContentDialogButton, ContentDialogResult};
+use gpui_winui::{
+    Button, CheckBox, ContentDialog, ContentDialogButton, ContentDialogResult, ToggleState,
+};
 
 use crate::{control_example::ControlExample, sample_definition};
 
@@ -17,16 +19,32 @@ struct ContentDialogPage {
     open: Option<u8>,
     dialog_result: SharedString,
     dialog_result_no_default: SharedString,
+    /// The dialog's "Upload your content to the cloud." check box.
+    upload: bool,
 }
 
 /// `ContentDialogContent.xaml`.
-fn dialog_content() -> impl IntoElement {
-    // pending: the `CheckBox` "Upload your content to the cloud." (basic-input family).
-    div().flex().flex_col().child(
-        div()
-            .whitespace_normal()
-            .child("Lorem ipsum dolor sit amet, adipisicing elit."),
-    )
+fn dialog_content(page: &gpui::Entity<ContentDialogPage>, upload: bool) -> impl IntoElement {
+    let page = page.clone();
+    div()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .whitespace_normal()
+                .child("Lorem ipsum dolor sit amet, adipisicing elit."),
+        )
+        .child(
+            CheckBox::new("UploadCheckBox")
+                .content("Upload your content to the cloud.")
+                .checked(upload)
+                .on_change(move |state: ToggleState, _, cx| {
+                    page.update(cx, |page, cx| {
+                        page.upload = state.is_checked();
+                        cx.notify();
+                    })
+                }),
+        )
 }
 
 /// `OutputTextBlockStyle`: `BodyTextBlockStyle` with `Margin="8,8,0,0"`.
@@ -88,7 +106,7 @@ impl Render for ContentDialogPage {
             } else {
                 ContentDialogButton::Primary
             })
-            .content(dialog_content())
+            .content(dialog_content(&entity, self.upload))
             .on_result(on_result);
 
         div()

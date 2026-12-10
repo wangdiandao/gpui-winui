@@ -12,7 +12,7 @@ use gpui::{
     App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, StyleRefinement,
     Styled, Window, div, px,
 };
-use gpui_base::StyledExt as _;
+use gpui_base::{StyledExt as _, TestSupportExt};
 use gpui_winui_core::{
     icons::Glyph,
     paint::{BackgroundSizing, Chrome, hsla},
@@ -231,6 +231,7 @@ impl RenderOnce for InfoBadge {
 
         div()
             .id(self.id.clone())
+            .test_support()
             .relative()
             .flex_none()
             .flex()

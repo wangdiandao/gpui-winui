@@ -385,3 +385,53 @@ fn swipe_reveals_and_executes(cx: &mut TestAppContext) {
     drag(cx, -150.0);
     assert_eq!(take(&log), ["Archive"]);
 }
+
+struct ToolTipView {
+    command: gpui_winui_controls::menus_toolbars::XamlUICommand,
+}
+
+impl Render for ToolTipView {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .p(px(100.0))
+            .flex()
+            .flex_row()
+            .gap(px(40.0))
+            .child(AppBarButton::new("tipped").label("Share").tool_tip("Share"))
+            .child(AppBarButton::new("described").command(&self.command))
+    }
+}
+
+#[gpui::test]
+fn app_bar_button_tool_tips_and_command_descriptions(cx: &mut TestAppContext) {
+    cx.update(gpui_winui_core::init);
+    let (_root, cx) = cx.add_window_view(|window, cx| {
+        let view = cx.new(|_| ToolTipView {
+            command: gpui_winui_controls::menus_toolbars::XamlUICommand::new()
+                .with_label("Custom")
+                .with_description("This is a custom command"),
+        });
+        Root::new(view, window, cx)
+    });
+    redraw(cx);
+    let tooltip = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            gpui_base::test_support::find(window, &[], &"tooltip".into()).is_some()
+        })
+    };
+    for (id, text) in [
+        ("tipped", "Share"),
+        // BindToDescriptionPropertiesIfUnset: the command's description.
+        ("described", "This is a custom command"),
+    ] {
+        let center = bounds(cx, id).expect("button").center();
+        cx.simulate_mouse_move(point(px(1.0), px(1.0)), None, Modifiers::none());
+        redraw(cx);
+        assert!(!tooltip(cx));
+        cx.simulate_mouse_move(center, None, Modifiers::none());
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(2));
+        redraw(cx);
+        assert!(tooltip(cx), "{text}");
+    }
+}

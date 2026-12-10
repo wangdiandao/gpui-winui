@@ -17,8 +17,8 @@ use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
     ParentElement, Refineable as _, RenderOnce, StyleRefinement, Styled, Window, div, px,
 };
-use gpui_winui_core::{paint::Chrome, theme};
-use gpui_winui_theme::{Brush, ResourceValue, keys};
+use gpui_winui_core::{paint::Chrome, theme, visual_state::duration};
+use gpui_winui_theme::{Brush, keys};
 
 use crate::common::{presenter::chrome_layer, style::StyleExt};
 
@@ -196,17 +196,6 @@ struct PaneAnimation {
     slide: bool,
 }
 
-fn parse_duration(value: &ResourceValue) -> Option<Duration> {
-    let ResourceValue::String(text) = value else {
-        return None;
-    };
-    let mut seconds = 0.0f64;
-    for part in text.split(':') {
-        seconds = seconds * 60.0 + part.parse::<f64>().ok()?;
-    }
-    Some(Duration::from_secs_f64(seconds))
-}
-
 fn ease(spline: (f32, f32, f32, f32), t: f32) -> f32 {
     gpui_base::motion::Easing::CubicBezier {
         x1: spline.0,
@@ -231,12 +220,8 @@ impl RenderOnce for SplitView {
             .unwrap_or_else(|| theme.double(keys::SPLIT_VIEW_COMPACT_PANE_THEME_LENGTH) as f32);
         let goal = target(self.mode, self.open, open_length, compact);
 
-        let open_duration =
-            parse_duration(theme.resolve(keys::SPLIT_VIEW_PANE_ANIMATION_OPEN_DURATION))
-                .unwrap_or_default();
-        let close_duration =
-            parse_duration(theme.resolve(keys::SPLIT_VIEW_PANE_ANIMATION_CLOSE_DURATION))
-                .unwrap_or_default();
+        let open_duration = duration(&theme, keys::SPLIT_VIEW_PANE_ANIMATION_OPEN_DURATION);
+        let close_duration = duration(&theme, keys::SPLIT_VIEW_PANE_ANIMATION_CLOSE_DURATION);
         let now = Instant::now();
         let reduce_motion = cx.reduce_motion();
         let animation =
@@ -430,14 +415,6 @@ mod tests {
                 pane: 0.0,
                 content: 0.0
             }
-        );
-    }
-
-    #[test]
-    fn durations_parse_time_spans() {
-        assert_eq!(
-            parse_duration(&ResourceValue::String("00:00:00.2")),
-            Some(Duration::from_millis(200))
         );
     }
 }

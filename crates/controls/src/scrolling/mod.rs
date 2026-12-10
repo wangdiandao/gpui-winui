@@ -17,6 +17,8 @@ pub use pager_control::{PagerControl, PagerControlButtonVisibility, PagerControl
 pub use pips_pager::{PipsPager, PipsPagerButtonVisibility, PipsPagerWrapMode};
 pub use scroll_bar::{ScrollBar, ScrollBarInput, ScrollingIndicatorMode};
 pub use scroll_view::{ContentOrientation, ScrollView};
+#[cfg(feature = "collections")]
+pub(crate) use scroll_viewer::vertical_scroll_bar_overlay;
 pub use scroll_viewer::{
     SCROLL_VIEWER_LINE_DELTA, ScrollBarVisibility, ScrollMode, ScrollViewer, ZoomMode,
 };

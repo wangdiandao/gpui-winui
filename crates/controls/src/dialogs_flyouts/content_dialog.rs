@@ -30,10 +30,7 @@ use gpui_winui_theme::{Brush, ResourceValue, Thickness, keys, styles};
 
 use crate::{
     basic_input::{Button, ButtonStyle},
-    common::{
-        motion::{key_time, progress},
-        style::StyleExt,
-    },
+    common::{motion::progress, style::StyleExt},
 };
 
 /// Deferred draw priority of dialogs (`10 + layer`), below popups.
@@ -221,7 +218,10 @@ impl RenderOnce for ContentDialog {
             buttons: [cx.focus_handle(), cx.focus_handle(), cx.focus_handle()],
         });
         // `ControlFasterAnimationDuration`: the `LayoutRoot` opacity key frames.
-        let fade = key_time(&theme, keys::CONTROL_FASTER_ANIMATION_DURATION);
+        let fade = gpui_winui_core::visual_state::duration(
+            &theme,
+            keys::CONTROL_FASTER_ANIMATION_DURATION,
+        );
         let now = Instant::now();
 
         let commands: Vec<(Command, SharedString, bool)> = [

@@ -135,6 +135,48 @@ struct TabViewPage {
     tab_view4: Tabs,
     color_icons: Tabs,
     accent: Tabs,
+    /// The TabWidthBehavior `ComboBox` (`SelectedIndex="0"`).
+    width_mode: usize,
+    /// The CloseButtonOverlayMode `ComboBox` (`SelectedIndex="1"`).
+    overlay_mode: usize,
+}
+
+/// `TabWidthBehaviorComboBox_SelectionChanged`.
+const WIDTH_MODES: [(&str, TabViewWidthMode); 3] = [
+    ("SizeToContent", TabViewWidthMode::SizeToContent),
+    ("Equal", TabViewWidthMode::Equal),
+    ("Compact", TabViewWidthMode::Compact),
+];
+/// `TabCloseButtonOverlayModeComboBox_SelectionChanged` ("OnHover" is `OnPointerOver`).
+const OVERLAY_MODES: [(&str, TabViewCloseButtonOverlayMode); 3] = [
+    ("Auto", TabViewCloseButtonOverlayMode::Auto),
+    ("Always", TabViewCloseButtonOverlayMode::Always),
+    ("OnHover", TabViewCloseButtonOverlayMode::OnPointerOver),
+];
+
+/// A `Width="150"` options `ComboBox` that stores its selection with `set`.
+fn option_combo(
+    page: &gpui::Entity<TabViewPage>,
+    id: &'static str,
+    header: &'static str,
+    items: [&'static str; 3],
+    selected: usize,
+    set: fn(&mut TabViewPage, usize),
+) -> gpui_winui::ComboBox {
+    let page = page.clone();
+    gpui_winui::ComboBox::new(id)
+        .width(150.0)
+        .header(header)
+        .items(items)
+        .selected_index(Some(selected))
+        .on_selection_change(move |index, _, cx| {
+            if let Some(index) = index {
+                page.update(cx, |page, cx| {
+                    set(page, index);
+                    cx.notify();
+                })
+            }
+        })
 }
 
 impl TabViewPage {
@@ -169,6 +211,8 @@ impl TabViewPage {
             custom: Tabs::documents(),
             tab_view3: widths(),
             tab_view4,
+            width_mode: 0,
+            overlay_mode: 1,
             color_icons: Tabs::new(vec![
                 bitmap(0, "CMD Prompt", "Assets/SampleMedia/cmd.png"),
                 bitmap(1, "PowerShell", "Assets/SampleMedia/powershell.png"),
@@ -406,7 +450,7 @@ impl Render for TabViewPage {
             window,
             cx,
         )
-        .width_mode(TabViewWidthMode::SizeToContent);
+        .width_mode(WIDTH_MODES[self.width_mode].1);
         let tab_view4 = tab_view(
             "TabView4",
             &self.tab_view4,
@@ -416,8 +460,7 @@ impl Render for TabViewPage {
             window,
             cx,
         )
-        // The options ComboBox starts at "Always" (`SelectedIndex="1"`).
-        .close_button_overlay_mode(TabViewCloseButtonOverlayMode::Always);
+        .close_button_overlay_mode(OVERLAY_MODES[self.overlay_mode].1);
         let color_icons = tab_view(
             "TabViewColorIcons",
             &self.color_icons,
@@ -522,14 +565,30 @@ impl Render for TabViewPage {
                     "tabview-6",
                     sample_definition!("TabView/TabViewTabWidthsEitherBe.txt"),
                 )
-                .example(stretched(tab_view3)),
+                .example(stretched(tab_view3))
+                .options(option_combo(
+                    &page,
+                    "TabWidthBehaviorComboBox",
+                    "TabWidthBehavior",
+                    WIDTH_MODES.map(|(name, _)| name),
+                    self.width_mode,
+                    |page, index| page.width_mode = index,
+                )),
             )
             .child(
                 ControlExample::new(
                     "tabview-7",
                     sample_definition!("TabView/TabViewCloseButtonBePersistent.txt"),
                 )
-                .example(stretched(tab_view4)),
+                .example(stretched(tab_view4))
+                .options(option_combo(
+                    &page,
+                    "TabCloseButtonOverlayModeComboBox",
+                    "TabViewItem CloseButtonOverlayMode",
+                    OVERLAY_MODES.map(|(name, _)| name),
+                    self.overlay_mode,
+                    |page, index| page.overlay_mode = index,
+                )),
             )
             .child(
                 ControlExample::new(

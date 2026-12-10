@@ -150,7 +150,7 @@ impl KeySpline {
 pub fn parse_time_span(text: &str) -> Option<Duration> {
     let mut seconds = 0.0f64;
     for part in text.trim().split(':') {
-        seconds = seconds * 60.0 + part.parse::<f64>().ok()?;
+        seconds = seconds * 60.0 + part.trim().parse::<f64>().ok()?;
     }
     (seconds >= 0.0).then(|| Duration::from_secs_f64(seconds))
 }

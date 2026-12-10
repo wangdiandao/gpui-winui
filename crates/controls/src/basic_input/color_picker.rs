@@ -7,8 +7,8 @@
 //! (hue on x and saturation on y in a box, or hue by angle and saturation by radius
 //! in a ring) beside the `ColorPreviewRectangle`, then the value slider, the alpha
 //! slider, the optional "More" toggle, and the text entry grid (red, green, blue,
-//! opacity, and hex). The color model combo box is omitted until `ComboBox` is
-//! ported; the RGB representation is shown.
+//! opacity, and hex), whose `ColorRepresentationComboBox` switches the channel boxes
+//! between RGB and HSV.
 
 use std::{cell::RefCell, rc::Rc};
 
@@ -16,7 +16,7 @@ use gpui::{
     App, AppContext as _, Bounds, DispatchPhase, ElementId, Entity, Focusable as _,
     InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     ParentElement, PathBuilder, Pixels, Point, RenderOnce, Styled, Subscription, Window, canvas,
-    div, linear_color_stop, linear_gradient, point, px, size,
+    div, linear_color_stop, linear_gradient, point, prelude::FluentBuilder as _, px, size,
 };
 use gpui_base::input::{Input, InputEvent, InputState};
 use gpui_winui_core::{
@@ -51,6 +51,8 @@ const ROOT_PADDING: f32 = 4.0;
 /// Text boxes: Width="120", `HexTextBox` Width="132", label column gap 8, row margin 12.
 const TEXT_BOX_WIDTH: f32 = 120.0;
 const HEX_BOX_WIDTH: f32 = 132.0;
+/// `ColorRepresentationComboBox Width="120"`.
+const COMBO_BOX_WIDTH: f32 = 120.0;
 const LABEL_GAP: f32 = 8.0;
 const ROW_GAP: f32 = 12.0;
 /// `MoreButton` MinHeight/MinWidth and `MoreGlyph` FontSize/Margin.
@@ -139,6 +141,9 @@ enum Channel {
     Red,
     Green,
     Blue,
+    Hue,
+    Saturation,
+    Value,
     Alpha,
     Hex,
 }
@@ -158,6 +163,8 @@ struct PickerState {
     _subscriptions: Vec<Subscription>,
     handler: Rc<RefCell<Option<ChangeHandler>>>,
     alpha_enabled: bool,
+    /// `ColorRepresentationComboBox`: `HSVComboBoxItem` is selected.
+    hsv_representation: bool,
 }
 
 fn hex(color: Color, alpha: bool) -> String {
@@ -171,11 +178,16 @@ fn hex(color: Color, alpha: bool) -> String {
     }
 }
 
-fn channel_text(channel: Channel, color: Color, alpha_enabled: bool) -> String {
+fn channel_text(channel: Channel, color: Color, hsv: Hsv, alpha_enabled: bool) -> String {
+    // UpdateColorControls: hue in degrees, saturation and value in percent.
+    let percent = |value: f32| (value * 100.0).round().to_string();
     match channel {
         Channel::Red => color.r.to_string(),
         Channel::Green => color.g.to_string(),
         Channel::Blue => color.b.to_string(),
+        Channel::Hue => (hsv.h.round() as u32 % 360).to_string(),
+        Channel::Saturation => percent(hsv.s),
+        Channel::Value => percent(hsv.v),
         Channel::Alpha => format!("{}%", (f32::from(color.a) / 255.0 * 100.0).round()),
         Channel::Hex => hex(color, alpha_enabled),
     }
@@ -199,6 +211,18 @@ fn parse_channel(channel: Channel, text: &str, color: Color) -> Option<Color> {
             b: byte()?,
             ..color
         },
+        // OnHueTextChanging / OnSaturationTextChanging / OnValueTextChanging: hue in
+        // 0..=359, saturation and value in 0..=100.
+        Channel::Hue | Channel::Saturation | Channel::Value => {
+            let value: f32 = text.parse::<u16>().ok()?.into();
+            let mut hsv = Hsv::from_rgb(color);
+            match channel {
+                Channel::Hue => hsv.h = value.min(359.0),
+                Channel::Saturation => hsv.s = value.min(100.0) / 100.0,
+                _ => hsv.v = value.min(100.0) / 100.0,
+            }
+            hsv.to_rgb(color.a)
+        }
         Channel::Alpha => {
             let percent: f32 = text.trim_end_matches('%').trim().parse().ok()?;
             Color {
@@ -528,6 +552,9 @@ impl RenderOnce for ColorPicker {
                 Channel::Red,
                 Channel::Green,
                 Channel::Blue,
+                Channel::Hue,
+                Channel::Saturation,
+                Channel::Value,
                 Channel::Alpha,
                 Channel::Hex,
             ] {
@@ -535,6 +562,7 @@ impl RenderOnce for ColorPicker {
                     InputState::new(window, cx).default_value(channel_text(
                         channel,
                         self.color,
+                        Hsv::from_rgb(self.color),
                         self.alpha_enabled,
                     ))
                 });
@@ -573,6 +601,7 @@ impl RenderOnce for ColorPicker {
                 _subscriptions: subscriptions,
                 handler,
                 alpha_enabled: self.alpha_enabled,
+                hsv_representation: false,
             }
         });
 
@@ -586,7 +615,7 @@ impl RenderOnce for ColorPicker {
                 ..self.color
             }
         };
-        let (inputs, refresh) = state.update(cx, |state, _| {
+        let (inputs, refresh, hsv_now) = state.update(cx, |state, _| {
             *state.handler.borrow_mut() = self.on_change.clone();
             let refresh = state.color != color || state.alpha_enabled != self.alpha_enabled;
             if state.hsv.to_rgb(color.a) != color {
@@ -602,14 +631,14 @@ impl RenderOnce for ColorPicker {
             state.alpha = color.a;
             state.color = color;
             state.alpha_enabled = self.alpha_enabled;
-            (state.inputs.clone(), refresh)
+            (state.inputs.clone(), refresh, state.hsv)
         });
         for (_, input) in &inputs {
             CURRENT.with(|current| current.borrow_mut().insert(input.entity_id(), color));
         }
         if refresh {
             for (channel, input) in &inputs {
-                let text = channel_text(*channel, color, self.alpha_enabled);
+                let text = channel_text(*channel, color, hsv_now, self.alpha_enabled);
                 input.update(cx, |input, cx| input.set_value(text, window, cx));
             }
         }
@@ -1021,31 +1050,62 @@ impl RenderOnce for ColorPicker {
         let text_entry = text_entry_visible.then(|| {
             let hex_input = input_of(Channel::Hex);
             let hex_focused = focused(&hex_input);
+            let hsv_representation = state.read(cx).hsv_representation;
             let mut channels = div().flex().flex_col();
             if self.color_channel_text_input_visible {
-                channels = channels
-                    .child(row(Channel::Red, "Red", ROW_GAP))
-                    .child(row(Channel::Green, "Green", ROW_GAP))
-                    .child(row(Channel::Blue, "Blue", ROW_GAP));
+                channels = if hsv_representation {
+                    channels
+                        .child(row(Channel::Hue, "Hue", ROW_GAP))
+                        .child(row(Channel::Saturation, "Saturation", ROW_GAP))
+                        .child(row(Channel::Value, "Value", ROW_GAP))
+                } else {
+                    channels
+                        .child(row(Channel::Red, "Red", ROW_GAP))
+                        .child(row(Channel::Green, "Green", ROW_GAP))
+                        .child(row(Channel::Blue, "Blue", ROW_GAP))
+                };
             }
+            // ColorRepresentationComboBox Width="120": RGB or HSV
+            // (ColorChannelTextInputCollapsed hides it with the channel boxes).
+            let representation = self.color_channel_text_input_visible.then(|| {
+                let state = state.clone();
+                super::ComboBox::new((id.clone(), "ColorRepresentationComboBox"))
+                    .width(COMBO_BOX_WIDTH)
+                    .items(["RGB", "HSV"])
+                    .selected_index(Some(usize::from(hsv_representation)))
+                    .on_selection_change(move |index, _, cx| {
+                        state.update(cx, |state, cx| {
+                            state.hsv_representation = index == Some(1);
+                            cx.notify();
+                        })
+                    })
+            });
             if self.alpha_enabled && self.alpha_text_input_visible {
                 channels = channels.child(row(Channel::Alpha, "Opacity", ROW_GAP));
             }
             // TextEntryGrid: row 0 holds the ColorRepresentationComboBox (column 0)
             // and the HexTextBox right-aligned in column 2; the channel inputs follow.
+            let has_representation = representation.is_some();
+            let hex = self
+                .hex_input_visible
+                .then(|| text_box(&hex_input, HEX_BOX_WIDTH, &theme, hex_focused, window));
             div()
                 .flex()
                 .flex_col()
                 .w_full()
-                .children(self.hex_input_visible.then(|| {
-                    div().flex().flex_row().justify_end().child(text_box(
-                        &hex_input,
-                        HEX_BOX_WIDTH,
-                        &theme,
-                        hex_focused,
-                        window,
-                    ))
-                }))
+                .when(has_representation || hex.is_some(), |grid| {
+                    grid.child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_start()
+                            // HexTextBox HorizontalAlignment="Right" in column 2, or
+                            // "Left" in column 0 when the channel inputs are collapsed.
+                            .when(has_representation, |row| row.justify_between())
+                            .children(representation)
+                            .children(hex),
+                    )
+                })
                 .child(channels)
         });
 
@@ -1155,5 +1215,26 @@ mod tests {
         );
         assert_eq!(parse_channel(Channel::Hex, "#12", white), None);
         assert_eq!(hex(white, false), "#FFFFFF");
+    }
+
+    #[test]
+    fn hsv_text_inputs() {
+        let white = Color::from_argb(0xFFFF_FFFF);
+        let hsv = Hsv::from_rgb(white);
+        // The template defaults: Hue "0", Saturation "0", Value "100".
+        assert_eq!(channel_text(Channel::Hue, white, hsv, false), "0");
+        assert_eq!(channel_text(Channel::Saturation, white, hsv, false), "0");
+        assert_eq!(channel_text(Channel::Value, white, hsv, false), "100");
+        let red = Color::from_argb(0xFFFF_0000);
+        assert_eq!(parse_channel(Channel::Saturation, "100", white), Some(red));
+        assert_eq!(
+            parse_channel(Channel::Hue, "120", red),
+            Some(Color::from_argb(0xFF00_FF00))
+        );
+        assert_eq!(
+            parse_channel(Channel::Value, "0", red),
+            Some(Color::from_argb(0xFF00_0000))
+        );
+        assert_eq!(parse_channel(Channel::Hue, "x", red), None);
     }
 }

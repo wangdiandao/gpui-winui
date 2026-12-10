@@ -24,17 +24,14 @@ use gpui::{
     ParentElement, Pixels, RenderOnce, ScrollDelta, ScrollEvent, StatefulInteractiveElement,
     StyleRefinement, Styled, Task, Window, canvas, div, point, prelude::FluentBuilder as _, px,
 };
-use gpui_winui_core::{focus::paint_focus_visual, theme};
+use gpui_winui_core::{focus::paint_focus_visual, theme, visual_state::duration};
 use gpui_winui_theme::{Brush, CornerRadius, ResourceKey, Theme, Thickness, keys};
 
 use super::{
     handle::ScrollViewHandle,
     scroll_bar::{ScrollBar, ScrollBarInput, ScrollingIndicatorMode},
 };
-use crate::common::{
-    pointer::{keyboard_focused, retained_focus},
-    style::duration,
-};
+use crate::common::pointer::{keyboard_focused, retained_focus};
 
 /// `ScrollViewerLineDelta` (`ScrollContentPresenter_Partial.cpp`): the arrow-key and
 /// scroll-bar arrow step of a `ScrollViewer`, in pixels.
@@ -150,6 +147,74 @@ fn show_indicators(
         }
         state.hide = Some(task);
     });
+}
+
+/// The vertical scroll bar of a `ScrollViewer` whose content scrolls itself (the
+/// virtualizing `ItemsStackPanel` of a `ListView`, or a `GridView`'s wrap grid): the bar at
+/// the right edge with `ScrollViewerScrollBarMargin`, shown as a mouse indicator while the
+/// pointer moves over `root` or uses the bar, and hidden after `ScrollBarContractDelay`
+/// (`ScrollBarVisibility="Auto"`: only when there is something to scroll).
+#[cfg(feature = "collections")]
+pub(crate) fn vertical_scroll_bar_overlay<E, H>(
+    root: E,
+    id: ElementId,
+    handle: &H,
+    window: &mut Window,
+    cx: &mut App,
+) -> E
+where
+    E: gpui::ParentElement + InteractiveElement + Styled,
+    H: gpui_base::ScrollbarHandle + Clone,
+{
+    let theme = theme(cx).clone();
+    let state =
+        window.use_keyed_state((id.clone(), "scroll-host"), cx, |_, _| HostState::default());
+    let delay = duration(&theme, keys::SCROLL_BAR_CONTRACT_DELAY);
+    let viewport = handle.viewport_bounds().size.height;
+    let scrollable = f32::from(handle.content_size().height - viewport);
+    let root = root.relative();
+    if scrollable <= 0.0 {
+        return root;
+    }
+    let indicator = if state.read(cx).showing {
+        ScrollingIndicatorMode::MouseIndicator
+    } else {
+        ScrollingIndicatorMode::None
+    };
+    let margin = theme.thickness(keys::SCROLL_VIEWER_SCROLL_BAR_MARGIN);
+    let column = theme.double(keys::SCROLL_BAR_SIZE) as f32 + margin.left + margin.right;
+    let input_state = state.clone();
+    let bar = ScrollBar::vertical((id, "VerticalScrollBar"), handle)
+        .indicator_mode(indicator)
+        .small_change(SCROLL_VIEWER_LINE_DELTA)
+        .on_input(move |input, window, cx| {
+            let released = input_state.update(cx, |host, _| {
+                let was = host.bars[0].scrolling_with_mouse;
+                host.bars[0] = input;
+                was && !input.scrolling_with_mouse
+            });
+            if released || !input.pointer_over {
+                show_indicators(&input_state, delay, window, cx);
+            }
+        });
+    let move_state = state.clone();
+    root.on_mouse_move(move |_, window, cx| show_indicators(&move_state, delay, window, cx))
+        .on_scroll(move |_, window, cx| show_indicators(&state, delay, window, cx))
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .right_0()
+                .bottom_0()
+                .w(px(column))
+                .pl(px(margin.left))
+                .pt(px(margin.top))
+                .pr(px(margin.right))
+                .pb(px(margin.bottom))
+                .flex()
+                .justify_end()
+                .child(bar),
+        )
 }
 
 /// The shared engine of `ScrollViewer` and `ScrollView`.

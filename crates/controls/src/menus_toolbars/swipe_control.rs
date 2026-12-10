@@ -33,7 +33,7 @@ use gpui_winui_core::{
 use gpui_winui_theme::{Brush, Color, Thickness, keys};
 
 use super::{app_bar::AppBarIcon, ui_command::XamlUICommand};
-use crate::common::motion::{key_spline, key_time, progress};
+use crate::common::motion::{key_spline, progress};
 
 /// `s_swipeItemWidth`.
 const SWIPE_ITEM_WIDTH: f32 = 68.0;
@@ -503,7 +503,10 @@ impl RenderOnce for SwipeControl {
         let theme = theme(cx).clone();
         let state =
             window.use_keyed_state((self.id.clone(), "swipe"), cx, |_, _| SwipeState::default());
-        let duration = key_time(&theme, keys::CONTROL_NORMAL_ANIMATION_DURATION);
+        let duration = gpui_winui_core::visual_state::duration(
+            &theme,
+            keys::CONTROL_NORMAL_ANIMATION_DURATION,
+        );
         let easing = key_spline(&theme, keys::CONTROL_FAST_OUT_SLOW_IN_KEY_SPLINE);
         let now = Instant::now();
         let offset = state.read(cx).current(now, duration, easing);

@@ -31,7 +31,7 @@ use gpui_winui_icons::glyphs;
 use gpui_winui_theme::{Color, CornerRadius, ResourceKey, Theme, Thickness, keys, styles};
 
 use crate::common::{
-    motion::{key_spline_points, key_time},
+    motion::key_spline_points,
     overlay::{
         FlyoutHandle, FlyoutHost, FlyoutShowMode, HostPresenter, OverlayMotion, PresenterChrome,
     },
@@ -77,6 +77,7 @@ pub struct ComboBox {
     placeholder: Option<SharedString>,
     width: Option<f32>,
     min_width: Option<f32>,
+    stretch: bool,
     disabled: bool,
     editable: bool,
     accessibility_label: Option<SharedString>,
@@ -95,6 +96,7 @@ impl ComboBox {
             placeholder: None,
             width: None,
             min_width: None,
+            stretch: false,
             disabled: false,
             editable: false,
             accessibility_label: None,
@@ -124,6 +126,13 @@ impl ComboBox {
     /// `PlaceholderText`.
     pub fn placeholder(mut self, text: impl Into<SharedString>) -> Self {
         self.placeholder = Some(text.into());
+        self
+    }
+
+    /// `HorizontalAlignment="Stretch"`: the combo box fills its container's width
+    /// instead of sizing to its content.
+    pub fn stretch(mut self, stretch: bool) -> Self {
+        self.stretch = stretch;
         self
     }
 
@@ -900,7 +909,9 @@ impl RenderOnce for ComboBox {
                 .child(content);
             let face = match width {
                 Some(width) => face.w(px(width)),
-                None => face,
+                // The face fills the control (as wide as its header, or its container
+                // when stretched).
+                None => face.flex_1(),
             };
             if editable {
                 let handle = face_handle.clone();
@@ -1071,8 +1082,12 @@ impl RenderOnce for ComboBox {
                 .children(rows)
         };
 
-        let open_duration = key_time(&theme, keys::CONTROL_NORMAL_ANIMATION_DURATION);
-        let close_duration = key_time(&theme, keys::CONTROL_FAST_ANIMATION_DURATION);
+        let open_duration = gpui_winui_core::visual_state::duration(
+            &theme,
+            keys::CONTROL_NORMAL_ANIMATION_DURATION,
+        );
+        let close_duration =
+            gpui_winui_core::visual_state::duration(&theme, keys::CONTROL_FAST_ANIMATION_DURATION);
         let spline = key_spline_points(&theme, keys::CONTROL_FAST_OUT_SLOW_IN_KEY_SPLINE);
         let host_keys = open_keys.clone();
         let host = FlyoutHost::new((self.id.clone(), "drop-down"))
@@ -1109,14 +1124,22 @@ impl RenderOnce for ComboBox {
                 })))
                 .child(header)
         });
-        div()
+        // The template Grid spans the header and the face across one column, so the
+        // face is as wide as the wider of the two.
+        let control = div()
             .flex()
             .flex_col()
-            .items_start()
+            .items_stretch()
             .font(text_spec.font())
             .text_size(text_spec.size)
             .children(header)
-            .child(host)
+            .child(host);
+        if self.stretch {
+            control.w_full()
+        } else {
+            // HorizontalAlignment="Left": the control keeps its own width.
+            div().flex().flex_col().items_start().child(control)
+        }
     }
 }
 

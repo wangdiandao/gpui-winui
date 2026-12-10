@@ -187,3 +187,64 @@ fn editable_submits_text(cx: &mut TestAppContext) {
     key(cx, "enter");
     assert_eq!(&*submitted.borrow(), &[SharedString::from("9")]);
 }
+
+struct Stretched;
+
+impl Render for Stretched {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .w(px(300.0))
+            .flex()
+            .flex_col()
+            .child(ComboBox::new("stretched").stretch(true).items(["Auto"]))
+            .child(ComboBox::new("natural").items(["Auto"]))
+    }
+}
+
+#[gpui::test]
+fn stretch_fills_the_container_width(cx: &mut TestAppContext) {
+    cx.update(gpui_winui_core::init);
+    let (_root, cx) = cx.add_window_view(|window, cx| {
+        let view = cx.new(|_| Stretched);
+        Root::new(view, window, cx)
+    });
+    redraw(cx);
+    // HorizontalAlignment="Stretch" fills the 300 px column; the default (Left) keeps
+    // ComboBoxThemeMinWidth.
+    assert_eq!(bounds(cx, "stretched").expect("face").size.width, px(300.0));
+    let min_width = cx
+        .update(|_, cx| gpui_winui_core::theme(cx).double(keys::COMBO_BOX_THEME_MIN_WIDTH) as f32);
+    assert_eq!(
+        bounds(cx, "natural").expect("face").size.width,
+        px(min_width)
+    );
+}
+
+struct WithHeader;
+
+impl Render for WithHeader {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(600.0)).flex().flex_col().child(
+            ComboBox::new("headed")
+                .header("A header much wider than the selected item")
+                .items(["A"])
+                .selected_index(Some(0)),
+        )
+    }
+}
+
+#[gpui::test]
+fn the_face_is_as_wide_as_the_header(cx: &mut TestAppContext) {
+    cx.update(gpui_winui_core::init);
+    let (_root, cx) = cx.add_window_view(|window, cx| {
+        let view = cx.new(|_| WithHeader);
+        Root::new(view, window, cx)
+    });
+    redraw(cx);
+    // HeaderContentPresenter and the face Border share the template's column.
+    let face = bounds(cx, "headed").expect("face").size.width;
+    let min_width = cx
+        .update(|_, cx| gpui_winui_core::theme(cx).double(keys::COMBO_BOX_THEME_MIN_WIDTH) as f32);
+    assert!(face > px(200.0), "{face:?} {min_width}");
+    assert!(face < px(600.0), "{face:?}");
+}

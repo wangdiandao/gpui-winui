@@ -434,7 +434,7 @@ pub const ENTRANCE_OFFSET: f32 = 40.0;
 /// The PVL fade that accompanies theme transitions: `ControlFasterAnimationDuration`,
 /// the opacity duration `common::overlay` uses for popups.
 pub fn pvl_fade_duration(cx: &App) -> Duration {
-    gpui_winui::common::motion::key_time(active_theme(cx), keys::CONTROL_FASTER_ANIMATION_DURATION)
+    gpui_winui::visual_state::duration(active_theme(cx), keys::CONTROL_FASTER_ANIMATION_DURATION)
 }
 
 /// An entrance: a slide from an offset and a fade in, optionally delayed.

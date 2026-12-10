@@ -31,16 +31,17 @@ use gpui::{
     MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, RenderOnce,
     StatefulInteractiveElement, Styled, Task, Window, canvas, div, point, px, size,
 };
-use gpui_base::{ScrollbarHandle, motion::Easing};
+use gpui_base::{ScrollbarHandle, TestSupportExt, motion::Easing};
 use gpui_winui_core::{
     icons::glyphs,
     paint::{Chrome, hsla},
     text::TextSpec,
     theme,
+    visual_state::duration,
 };
 use gpui_winui_theme::{Brush, Color, CornerRadius, Theme, Thickness, keys};
 
-use crate::common::style::{StyleExt, duration};
+use crate::common::style::StyleExt;
 
 /// `RepeatButton.Delay` default (250 ms) before a held arrow or track starts repeating.
 const REPEAT_DELAY: Duration = Duration::from_millis(250);
@@ -877,8 +878,11 @@ impl RenderOnce for ScrollBar {
         let hover_shared = shared.clone();
         let move_shared = shared.clone();
         let down_shared = shared.clone();
+        // ScrollBarAutomationPeer: the ScrollBar control type.
         let mut root = div()
             .id(self.id.clone())
+            .role(gpui::Role::ScrollBar)
+            .test_support()
             .relative()
             .flex_none()
             .opacity(root_opacity)

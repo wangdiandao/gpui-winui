@@ -166,6 +166,8 @@ fn pips_select_pages_and_edges_disable_buttons(cx: &mut TestAppContext) {
 
 struct Pager {
     selected: Rc<Cell<usize>>,
+    mode: PagerControlDisplayMode,
+    pages: usize,
 }
 
 impl Render for Pager {
@@ -173,8 +175,8 @@ impl Render for Pager {
         let selected = self.selected.clone();
         div().child(
             PagerControl::new("pager")
-                .display_mode(PagerControlDisplayMode::ButtonPanel)
-                .number_of_pages(Some(20))
+                .display_mode(self.mode)
+                .number_of_pages(Some(self.pages))
                 .selected_page_index(self.selected.get())
                 .on_selected_index_changed(move |index, _, _| selected.set(index)),
         )
@@ -187,6 +189,8 @@ fn pager_button_panel_and_navigation(cx: &mut TestAppContext) {
     let view_selected = selected.clone();
     let cx = open(cx, move || Pager {
         selected: view_selected,
+        mode: PagerControlDisplayMode::ButtonPanel,
+        pages: 20,
     });
     // 1 … 4 5 6 … 20 around the fifth page.
     let page = find(cx, ElementId::from((ElementId::from("pager"), "page-6")));
@@ -205,4 +209,33 @@ fn pager_button_panel_and_navigation(cx: &mut TestAppContext) {
     );
     cx.simulate_click(first.bounds().center(), Modifiers::none());
     assert_eq!(selected.get(), 0);
+}
+
+#[gpui::test]
+fn pager_auto_mode_selects_pages_with_a_combo_box(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_base::set_reduce_motion_preference(gpui_base::ReduceMotionPreference::Reduce, cx)
+    });
+    let selected = Rc::new(Cell::new(1));
+    let view_selected = selected.clone();
+    // UpdateDisplayModeAutoState: fewer than 10 pages shows ComboBoxDisplay.
+    let cx = open(cx, move || Pager {
+        selected: view_selected,
+        mode: PagerControlDisplayMode::Auto,
+        pages: 5,
+    });
+    let combo = find(
+        cx,
+        ElementId::from((ElementId::from("pager"), "ComboBoxDisplay")),
+    );
+    assert_eq!(combo.role(), Some(gpui::Role::ComboBox));
+    cx.simulate_click(combo.bounds().center(), Modifiers::none());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // FillComboBoxCollectionToSize: one entry per page.
+    let fourth = find(cx, ElementId::from("combo-item-3"));
+    assert_eq!(fourth.label(), Some("4"));
+    cx.simulate_click(fourth.bounds().center(), Modifiers::none());
+    assert_eq!(selected.get(), 3);
 }

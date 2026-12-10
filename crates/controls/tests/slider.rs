@@ -102,3 +102,48 @@ fn rating_click_sets_and_clears(cx: &mut TestAppContext) {
     click(cx, point(px(x), px(y)));
     assert_eq!(view.read_with(cx, |v, _| v.rating), None);
 }
+
+struct Reversed {
+    value: f64,
+}
+
+impl Render for Reversed {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        div().relative().size_full().child(
+            div().absolute().left_0().top_0().child(
+                Slider::new("reversed")
+                    .w(px(200.0))
+                    .direction_reversed(true)
+                    .step_frequency(10.0)
+                    .small_change(10.0)
+                    .value(self.value)
+                    .on_change(move |value, _, cx| {
+                        entity.update(cx, |view, cx| {
+                            view.value = value;
+                            cx.notify();
+                        })
+                    }),
+            ),
+        )
+    }
+}
+
+#[gpui::test]
+fn direction_reversed_puts_the_minimum_at_the_far_end(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, || Reversed { value: 50.0 });
+    let (thumb, height) = cx.update(|_, cx| {
+        let theme = gpui_winui_core::theme(cx);
+        (
+            theme.double(keys::SLIDER_HORIZONTAL_THUMB_WIDTH) as f32,
+            theme.double(keys::SLIDER_HORIZONTAL_HEIGHT) as f32,
+        )
+    });
+    // A quarter of the way from the left is three quarters of the range.
+    let x = thumb / 2.0 + (200.0 - thumb) * 0.25;
+    click(cx, point(px(x), px(height / 2.0)));
+    assert_eq!(view.read_with(cx, |v, _| v.value), 80.0);
+    // Right steps toward the minimum.
+    press(cx, "right");
+    assert_eq!(view.read_with(cx, |v, _| v.value), 70.0);
+}

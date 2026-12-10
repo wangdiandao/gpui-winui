@@ -1,7 +1,6 @@
 //! Port of WinUI-Gallery `Samples/AnnotatedScrollBar/AnnotatedScrollBarPage.xaml`.
 //!
-//! Pending: the Options pane's maximum-height `Slider` needs the `Slider` port; the
-//! `ItemsRepeater` with a `UniformGridLayout` is laid out as a wrapping row of tiles.
+//! The `ItemsRepeater` with a `UniformGridLayout` is laid out as a wrapping row of tiles.
 
 use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, SharedString, Styled,
@@ -9,6 +8,7 @@ use gpui::{
 };
 use gpui_winui::{
     AnnotatedScrollBar, AnnotatedScrollBarLabel, ScrollBarVisibility, ScrollView, ScrollViewHandle,
+    Slider,
 };
 
 use crate::{control_example::ControlExample, sample_definition};
@@ -20,6 +20,8 @@ const FUCHSIA_COUNT: usize = 70;
 const GOLD_COUNT: usize = 90;
 const ITEM_WIDTH: f32 = 120.0;
 const ITEM_HEIGHT: f32 = 90.0;
+/// `MaxHeight="500"` of the scroll bar, also the slider's `Maximum` and `Value`.
+const MAX_HEIGHT: f64 = 500.0;
 
 /// The `Microsoft.UI.Colors` the page fills its collection with, and `LightGray`.
 const AZURE: u32 = 0xF0FFFF;
@@ -40,12 +42,14 @@ const GROUPS: [(&str, usize, u32); 5] = [
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| AnnotatedScrollBarPage {
         scroll: ScrollViewHandle::new(),
+        max_height: MAX_HEIGHT,
     })
     .into()
 }
 
 struct AnnotatedScrollBarPage {
     scroll: ScrollViewHandle,
+    max_height: f64,
 }
 
 /// `GetItemsPerRow`: the repeater is the viewport minus its `Margin="2"`.
@@ -86,7 +90,8 @@ fn offset_label(offset: f32, per_row: usize) -> SharedString {
 }
 
 impl Render for AnnotatedScrollBarPage {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
         let per_row = items_per_row(&self.scroll);
         // PopulateLabelCollection.
         let mut start = 0;
@@ -143,7 +148,7 @@ impl Render for AnnotatedScrollBarPage {
                         div()
                             .ml(px(4.0))
                             .mr(px(48.0))
-                            .max_h(px(500.0))
+                            .max_h(px(self.max_height as f32))
                             .h(px(500.0))
                             .child(
                                 AnnotatedScrollBar::new("annotatedScrollBar", &self.scroll)
@@ -152,6 +157,31 @@ impl Render for AnnotatedScrollBarPage {
                                         Some(offset_label(offset, per_row))
                                     }),
                             ),
+                    ),
+            )
+            .options(
+                div()
+                    .min_w(px(200.0))
+                    .flex()
+                    .flex_col()
+                    // TextWrapping defaults to NoWrap.
+                    .child(div().whitespace_nowrap().child(
+                        "Changing the AnnotatedScrollBar height refreshes its Labels layout.",
+                    ))
+                    .child(
+                        Slider::new("AnnotatedScrollBarMaxHeightSlider")
+                            .mt(px(10.0))
+                            .header("AnnotatedScrollBar maximum height:")
+                            .range(100.0, MAX_HEIGHT)
+                            .value(self.max_height)
+                            .on_change(move |value, _, cx| {
+                                // AnnotatedScrollBarMaxHeightSlider_ValueChanged:
+                                // annotatedScrollBar.MaxHeight = slider.Value.
+                                entity.update(cx, |page, cx| {
+                                    page.max_height = value;
+                                    cx.notify();
+                                })
+                            }),
                     ),
             )
             .source(include_str!("annotated_scroll_bar.rs")),

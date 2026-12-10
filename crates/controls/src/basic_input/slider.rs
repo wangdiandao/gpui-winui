@@ -141,6 +141,7 @@ pub struct Slider {
     large_change: f64,
     tick_placement: TickPlacement,
     vertical: bool,
+    reversed: bool,
     header: Option<Content>,
     disabled: bool,
     thumb_tool_tip: bool,
@@ -166,6 +167,7 @@ impl Slider {
             large_change: DEFAULT_LARGE_CHANGE,
             tick_placement: TickPlacement::None,
             vertical: false,
+            reversed: false,
             header: None,
             disabled: false,
             thumb_tool_tip: true,
@@ -227,6 +229,13 @@ impl Slider {
     /// Sets `Orientation="Vertical"`.
     pub fn vertical(mut self, vertical: bool) -> Self {
         self.vertical = vertical;
+        self
+    }
+
+    /// Sets `IsDirectionReversed`: the minimum is at the top (vertical) or the right
+    /// (horizontal), and the arrow keys step the other way.
+    pub fn direction_reversed(mut self, reversed: bool) -> Self {
+        self.reversed = reversed;
         self
     }
 
@@ -365,7 +374,10 @@ impl RenderOnce for Slider {
 
         let range = self.range;
         let value = self.value;
-        let fraction = range.fraction(value);
+        let reversed = self.reversed;
+        // The thumb position along the track, 0 at the bottom (vertical) or left.
+        let along = move |fraction: f32| if reversed { 1.0 - fraction } else { fraction };
+        let fraction = along(range.fraction(value));
         let vertical = self.vertical;
         let tick_placement = self.tick_placement;
         let focus_visual = keyboard_focused(&focus, window).then(|| {
@@ -407,15 +419,25 @@ impl RenderOnce for Slider {
                             origin: point(x, bounds.origin.y),
                             size: size(thickness, bounds.size.height),
                         },
-                        Bounds {
-                            origin: point(x, center_y + px(thumb_h / 2.0)),
-                            size: size(
-                                thickness,
-                                (bounds.origin.y + bounds.size.height
-                                    - center_y
-                                    - px(thumb_h / 2.0))
-                                .max(px(0.0)),
-                            ),
+                        if reversed {
+                            Bounds {
+                                origin: point(x, bounds.origin.y),
+                                size: size(
+                                    thickness,
+                                    (center_y - bounds.origin.y - px(thumb_h / 2.0)).max(px(0.0)),
+                                ),
+                            }
+                        } else {
+                            Bounds {
+                                origin: point(x, center_y + px(thumb_h / 2.0)),
+                                size: size(
+                                    thickness,
+                                    (bounds.origin.y + bounds.size.height
+                                        - center_y
+                                        - px(thumb_h / 2.0))
+                                    .max(px(0.0)),
+                                ),
+                            }
                         },
                         point(x + thickness / 2.0, center_y),
                     )
@@ -427,12 +449,23 @@ impl RenderOnce for Slider {
                             origin: point(bounds.origin.x, y),
                             size: size(bounds.size.width, thickness),
                         },
-                        Bounds {
-                            origin: point(bounds.origin.x, y),
-                            size: size(
-                                (center_x - bounds.origin.x - px(thumb_w / 2.0)).max(px(0.0)),
-                                thickness,
-                            ),
+                        if reversed {
+                            let start = center_x + px(thumb_w / 2.0);
+                            Bounds {
+                                origin: point(start, y),
+                                size: size(
+                                    (bounds.origin.x + bounds.size.width - start).max(px(0.0)),
+                                    thickness,
+                                ),
+                            }
+                        } else {
+                            Bounds {
+                                origin: point(bounds.origin.x, y),
+                                size: size(
+                                    (center_x - bounds.origin.x - px(thumb_w / 2.0)).max(px(0.0)),
+                                    thickness,
+                                ),
+                            }
                         },
                         point(center_x, y + thickness / 2.0),
                     )
@@ -446,7 +479,7 @@ impl RenderOnce for Slider {
                     let mut marks = Vec::with_capacity(count + 1);
                     for index in 0..=count {
                         let value = range.minimum + index as f64 * range.tick_frequency;
-                        marks.push(range.fraction(value));
+                        marks.push(along(range.fraction(value)));
                     }
                     let mut bars: Vec<(f32, f32, Brush)> = Vec::new();
                     let before = pre - TICK_GAP - tick_length;
@@ -539,7 +572,7 @@ impl RenderOnce for Slider {
                     if phase == DispatchPhase::Bubble
                         && event.pressed_button == Some(MouseButton::Left)
                     {
-                        let next = range.at(fraction_at(track, event.position, vertical));
+                        let next = range.at(along(fraction_at(track, event.position, vertical)));
                         if next != value {
                             moved(next, window, cx);
                         }
@@ -681,7 +714,7 @@ impl RenderOnce for Slider {
                         state.track
                     });
                     if let (Some(track), Some(on_change)) = (track, down_change.as_ref()) {
-                        let next = range.at(fraction_at(track, event.position, vertical));
+                        let next = range.at(along(fraction_at(track, event.position, vertical)));
                         if next != value {
                             on_change(next, window, cx);
                         }
@@ -718,10 +751,12 @@ impl RenderOnce for Slider {
                 let Some(on_change) = key_change.as_ref() else {
                     return;
                 };
-                // Slider::OnKeyDown: arrows step SmallChange, Page keys LargeChange.
+                // Slider::OnKeyDown: arrows step SmallChange (the other way when
+                // IsDirectionReversed), Page keys LargeChange.
+                let step = if reversed { -small } else { small };
                 let next = match event.keystroke.key.as_str() {
-                    "left" | "down" => value - small,
-                    "right" | "up" => value + small,
+                    "left" | "down" => value - step,
+                    "right" | "up" => value + step,
                     "pagedown" => value - large,
                     "pageup" => value + large,
                     "home" => range.minimum,

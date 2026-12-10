@@ -9,8 +9,8 @@ use gpui::{
 };
 use gpui_winui::{
     AutoSuggestBox, Button, ButtonStyle, NavigationView, NavigationViewItem,
-    NavigationViewPaneDisplayMode, SystemBackdrop, TitleBar, TitleBarContentAlignment, WinUiRoot,
-    active_theme,
+    NavigationViewPaneDisplayMode, SystemBackdrop, TextBox, TitleBar, TitleBarContentAlignment,
+    ToggleSwitch, WinUiRoot, active_theme,
     paint::{BackgroundSizing, Chrome, hsla},
     text::{TextSpec, TypeRamp},
     theme::{Thickness, keys},
@@ -22,10 +22,23 @@ use crate::{
 };
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| TitleBarPage).into()
+    cx.new(|_| TitleBarPage {
+        title: "WinUI Gallery".into(),
+        subtitle: "Preview".into(),
+        back_button: false,
+        pane_toggle: false,
+    })
+    .into()
 }
 
-struct TitleBarPage;
+/// `TitleBox`, `SubtitleBox`, `BackButtonToggle`, and `PaneToggle`, bound to the
+/// first example's `TitleBar`.
+struct TitleBarPage {
+    title: SharedString,
+    subtitle: SharedString,
+    back_button: bool,
+    pane_toggle: bool,
+}
 
 /// `<AutoSuggestBox MaxWidth="580" HorizontalAlignment="Stretch" PlaceholderText="Search..." QueryIcon="Find" />`.
 fn search_box(id: &'static str) -> impl IntoElement {
@@ -63,6 +76,67 @@ fn launcher(text: &'static str, on_click: fn(&mut App)) -> impl IntoElement {
                     .on_click(move |_, _, cx| on_click(cx)),
             ),
     )
+}
+
+impl TitleBarPage {
+    /// The first example's options: a `Width="240"` `StackPanel` with `Spacing="12"`.
+    fn options(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let title = cx.entity();
+        let subtitle = cx.entity();
+        let back = cx.entity();
+        let pane = cx.entity();
+        div()
+            .w(px(240.0))
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(
+                TextBox::new("TitleBox")
+                    .header("Title")
+                    .text(self.title.clone())
+                    .on_text_changed(move |text, _, cx| {
+                        let text = text.clone();
+                        title.update(cx, |page, cx| {
+                            page.title = text;
+                            cx.notify();
+                        })
+                    }),
+            )
+            .child(
+                TextBox::new("SubtitleBox")
+                    .header("Subtitle")
+                    .text(self.subtitle.clone())
+                    .on_text_changed(move |text, _, cx| {
+                        let text = text.clone();
+                        subtitle.update(cx, |page, cx| {
+                            page.subtitle = text;
+                            cx.notify();
+                        })
+                    }),
+            )
+            .child(
+                ToggleSwitch::new("BackButtonToggle")
+                    .header("IsBackButtonVisible")
+                    .is_on(self.back_button)
+                    .on_change(move |on, _, cx| {
+                        back.update(cx, |page, cx| {
+                            page.back_button = on;
+                            cx.notify();
+                        })
+                    }),
+            )
+            .child(
+                ToggleSwitch::new("PaneToggle")
+                    .header("IsPaneToggleButtonVisible")
+                    .is_on(self.pane_toggle)
+                    .on_change(move |on, _, cx| {
+                        pane.update(cx, |page, cx| {
+                            page.pane_toggle = on;
+                            cx.notify();
+                        })
+                    }),
+            )
+    }
 }
 
 impl Render for TitleBarPage {
@@ -110,14 +184,17 @@ impl Render for TitleBarPage {
                         )
                         .child(
                             TitleBar::new("TitleBarControl")
-                                .title("WinUI Gallery")
-                                .subtitle("Preview")
+                                .title(self.title.clone())
+                                .subtitle(self.subtitle.clone())
+                                .back_button_visible(self.back_button)
+                                .pane_toggle_button_visible(self.pane_toggle)
                                 .icon(gallery_icon())
                                 .content_alignment(TitleBarContentAlignment::Stretch)
                                 .content(search_box("TitleBarSearch"))
                                 .right_header(person("TitleBarPerson")),
                         ),
                 )
+                .options(self.options(cx))
                 .source(include_str!("title_bar.rs")),
             )
             .child(

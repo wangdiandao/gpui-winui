@@ -19,6 +19,7 @@ use super::{
 use crate::{
     common::accelerator::{self, KeyboardAccelerator},
     dialogs_flyouts::ButtonFlyout,
+    status_info::{ToolTip, ToolTipService},
 };
 
 pub(crate) type Action = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -35,6 +36,7 @@ pub struct AppBarButton {
     on_click: Option<Action>,
     flyout: Option<ButtonFlyout>,
     accessibility_label: Option<SharedString>,
+    tool_tip: Option<SharedString>,
     command: Option<XamlUICommand>,
     command_parameter: Option<Rc<dyn Any>>,
     compact: bool,
@@ -59,6 +61,7 @@ impl AppBarButton {
             on_click: None,
             flyout: None,
             accessibility_label: None,
+            tool_tip: None,
             command: None,
             command_parameter: None,
             compact: false,
@@ -69,6 +72,12 @@ impl AppBarButton {
             on_invoked: None,
             register_accelerators: true,
         }
+    }
+
+    /// `ToolTipService.ToolTip` with a text.
+    pub fn tool_tip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tool_tip = Some(text.into());
+        self
     }
 
     /// `Label`.
@@ -172,6 +181,11 @@ impl AppBarButton {
         if self.accelerators.is_empty() {
             self.accelerators = command.keyboard_accelerators().to_vec();
         }
+        // CommandingHelpers::BindToDescriptionPropertiesIfUnset: the description is the
+        // tooltip unless one is set.
+        if self.tool_tip.is_none() && !command.description().is_empty() {
+            self.tool_tip = Some(command.description().clone());
+        }
         if !command.can_execute() {
             self.disabled = true;
         }
@@ -250,21 +264,30 @@ impl RenderOnce for AppBarButton {
             on_click: None,
             presentation,
         };
-        match self.flyout {
-            Some(flyout) => flyout.attach(move |handle, window, cx| {
-                let handle = handle.clone();
-                let mut spec = spec;
-                spec.on_click = Some(Rc::new(move |_, window, cx| {
-                    handle.show(window, cx);
-                    action(window, cx);
-                }));
-                render_item(spec, window, cx)
-            }),
+        let tool_tip_id = ElementId::from((self.id.clone(), "ToolTip"));
+        let element = match self.flyout {
+            Some(flyout) => flyout
+                .attach(move |handle, window, cx| {
+                    let handle = handle.clone();
+                    let mut spec = spec;
+                    spec.on_click = Some(Rc::new(move |_, window, cx| {
+                        handle.show(window, cx);
+                        action(window, cx);
+                    }));
+                    render_item(spec, window, cx)
+                })
+                .into_any_element(),
             None => {
                 let mut spec = spec;
                 spec.on_click = Some(Rc::new(move |_, window, cx| action(window, cx)));
-                render_item(spec, window, cx)
+                render_item(spec, window, cx).into_any_element()
             }
+        };
+        match self.tool_tip {
+            Some(text) => {
+                ToolTipService::new(tool_tip_id, ToolTip::new(text), element).into_any_element()
+            }
+            None => element,
         }
     }
 }
