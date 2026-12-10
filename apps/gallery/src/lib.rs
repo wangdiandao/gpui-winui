@@ -7,8 +7,10 @@ pub mod catalog;
 pub mod control_example;
 pub mod item_page;
 pub mod resources;
+pub mod sample_pages;
 pub mod samples;
 pub mod shell;
+pub mod symbols;
 
 use gpui::{App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
 use gpui_winui::{RequestedTheme, SystemBackdrop, WinUiRoot, set_requested_theme};

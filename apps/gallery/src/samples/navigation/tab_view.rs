@@ -1,12 +1,10 @@
-//! Port of WinUI-Gallery `Samples/TabView/TabViewPage.xaml(.cs)`, with the sample
-//! pages it hosts (`SampleSupport/SamplePages/SamplePage1..3.xaml`) and the
+//! Port of WinUI-Gallery `Samples/TabView/TabViewPage.xaml(.cs)`, with the
 //! windowing sample (`TabViewWindowingSamplePage.xaml`).
 
 use gpui::{
-    AnyElement, AnyView, App, AppContext, Bounds, Context, ElementId, Entity, Hsla,
-    InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, SharedString,
-    StatefulInteractiveElement, Styled, TitlebarOptions, Window, WindowBounds, WindowOptions, div,
-    img, px, rgb, size,
+    AnyView, App, AppContext, Bounds, Context, ElementId, Entity, InteractiveElement, IntoElement,
+    KeyDownEvent, ParentElement, Render, SharedString, Styled, TitlebarOptions, Window,
+    WindowBounds, WindowOptions, div, img, px, size,
 };
 use gpui_winui::{
     Button, SystemBackdrop, TabView, TabViewCloseButtonOverlayMode, TabViewItem, TabViewWidthMode,
@@ -17,10 +15,12 @@ use gpui_winui::{
     theme::{Brush, ThemeVariant, keys, styles},
 };
 
-use crate::{catalog::GALLERY_ROOT, control_example::ControlExample, sample_definition};
+use crate::{
+    catalog::GALLERY_ROOT, control_example::ControlExample, sample_definition, sample_pages,
+};
 
 /// `Symbol.Document` (the `Symbol` enum value is the glyph's code point).
-const SYMBOL_DOCUMENT: Glyph = Glyph::new('\u{E160}');
+const SYMBOL_DOCUMENT: Glyph = Glyph::new('\u{E130}');
 /// `Symbol.Placeholder`.
 const SYMBOL_PLACEHOLDER: Glyph = Glyph::new('\u{E18A}');
 /// `Symbol.Home`.
@@ -212,7 +212,12 @@ fn tab_view(
                 ),
             };
             if let Some(n) = doc.page {
-                item = item.content(sample_page(n, ElementId::from((id, doc.key)), window, cx));
+                item = item.content(sample_pages::sample_page(
+                    n % 3 + 1,
+                    ElementId::from((id, doc.key)),
+                    window,
+                    cx,
+                ));
             }
             item
         })
@@ -562,136 +567,6 @@ impl Render for TabViewPage {
                 ),
             )
     }
-}
-
-/// XAML named colors used by the sample pages.
-fn named(color: u32) -> Hsla {
-    rgb(color).into()
-}
-/// `Colors.DarkGray`.
-const DARK_GRAY: u32 = 0xA9A9A9;
-/// `Colors.LightGray`.
-const LIGHT_GRAY: u32 = 0xD3D3D3;
-/// `Colors.Gray`.
-const GRAY: u32 = 0x808080;
-/// `TileHeight` in the sample pages' resources.
-const TILE_HEIGHT: f32 = 150.0;
-const LOREM: &str = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.";
-
-/// `SamplePage1`, `SamplePage2`, or `SamplePage3` (by `index % 3`) in its `ScrollViewer`.
-fn sample_page(index: usize, id: ElementId, window: &mut Window, cx: &mut App) -> AnyElement {
-    let theme = active_theme(cx).clone();
-    let accent = hsla(theme.color(keys::SYSTEM_ACCENT_COLOR));
-    let tile = |color: Hsla, margin: f32| {
-        div()
-            .flex_1()
-            .min_h(px(TILE_HEIGHT))
-            .m(px(margin))
-            .bg(color)
-    };
-    let content = match index % 3 {
-        0 => div()
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    // `SourceElement`: MinWidth="250", spans rows 1 and 2.
-                    .child(div().flex_none().min_w(px(250.0)).m(px(5.0)).bg(accent))
-                    .child(
-                        div()
-                            .flex_1()
-                            .flex()
-                            .flex_col()
-                            .child(
-                                div()
-                                    .flex()
-                                    .child(tile(named(DARK_GRAY), 6.0))
-                                    .child(tile(named(LIGHT_GRAY), 6.0)),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .child(tile(named(LIGHT_GRAY), 6.0))
-                                    .child(tile(named(DARK_GRAY), 6.0)),
-                            ),
-                    ),
-            )
-            .child(div().mx(px(6.0)).my(px(12.0)).child(LOREM)),
-        1 => {
-            let title = TextSpec::ramp(&theme, TypeRamp::Title);
-            div()
-                .flex()
-                .flex_row()
-                .items_start()
-                // `DestinationElement`: 150x200, Margin="12".
-                .child(
-                    div()
-                        .flex_none()
-                        .w(px(150.0))
-                        .h(px(200.0))
-                        .m(px(12.0))
-                        .bg(accent),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_h(px(200.0))
-                        .m(px(12.0))
-                        .child(
-                            div()
-                                .mb(px(12.0))
-                                .font(title.font())
-                                .text_size(title.size)
-                                .line_height(title.line_height(window))
-                                .child("Lorem ipsum dolor sit amet, consectetur adipiscing elit"),
-                        )
-                        .child(LOREM),
-                )
-        }
-        _ => div()
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    // Column 0 is `2*`, columns 1 and 2 are `*`.
-                    .child(tile(named(LIGHT_GRAY), 5.0).flex_grow(2.0))
-                    .child(
-                        div()
-                            .flex_1()
-                            .flex_grow(2.0)
-                            .flex()
-                            .flex_row()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .flex()
-                                    .flex_col()
-                                    .child(tile(named(DARK_GRAY), 5.0))
-                                    .child(tile(named(GRAY), 5.0)),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .flex()
-                                    .flex_col()
-                                    .child(tile(named(LIGHT_GRAY), 5.0))
-                                    .child(tile(named(DARK_GRAY), 5.0)),
-                            ),
-                    ),
-            )
-            .child(div().m(px(5.0)).child(LOREM)),
-    };
-    div()
-        .id(id)
-        .flex_1()
-        .min_h_0()
-        .overflow_y_scroll()
-        .child(content)
-        .into_any_element()
 }
 
 /// `TabViewWindowingButton_Click`: a new window hosting `TabViewWindowingSamplePage`
