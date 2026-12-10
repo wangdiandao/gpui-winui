@@ -45,14 +45,18 @@ fn high_contrast_or(theme: &Theme, key: ResourceKey) -> Brush {
 /// brush. Unknown names are transparent.
 pub fn named(name: &str) -> Brush {
     let argb = match name {
+        "Aqua" => 0xFF00_FFFF,
         "Black" => 0xFF00_0000,
         "Blue" => 0xFF00_00FF,
         "DarkGoldenRod" => 0xFFB8_860B,
+        "DarkGray" => 0xFFA9_A9A9,
         "Gold" => 0xFFFF_D700,
         "Gray" => 0xFF80_8080,
         "Green" => 0xFF00_8000,
         "LightGray" => 0xFFD3_D3D3,
+        "Magenta" => 0xFFFF_00FF,
         "Red" => 0xFFFF_0000,
+        "SkyBlue" => 0xFF87_CEEB,
         "SteelBlue" => 0xFF46_82B4,
         "White" => 0xFFFF_FFFF,
         "Yellow" => 0xFFFF_FF00,

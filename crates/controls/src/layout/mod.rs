@@ -9,6 +9,7 @@ mod relative_panel;
 mod split_view;
 mod stack_panel;
 mod variable_sized_wrap_grid;
+mod viewbox;
 mod wrap_panel;
 
 pub use alignment::{HorizontalAlignment, VerticalAlignment};
@@ -20,4 +21,5 @@ pub use relative_panel::{Relation, RelativeItem, RelativePanel, RelativePanelEle
 pub use split_view::{SplitView, SplitViewDisplayMode, SplitViewPanePlacement};
 pub use stack_panel::{Orientation, StackPanel};
 pub use variable_sized_wrap_grid::{VariableSizedWrapGrid, WrapGridItem};
+pub use viewbox::{Stretch, StretchDirection, Viewbox, ViewboxScale};
 pub use wrap_panel::{WrapPanel, WrapPanelItemsStretch};
