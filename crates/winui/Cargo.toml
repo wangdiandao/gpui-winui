@@ -11,8 +11,9 @@ publish.workspace = true
 
 [features]
 default = ["full"]
-full = ["basic-input"]
+full = ["basic-input", "text"]
 basic-input = ["gpui-winui-controls/basic-input"]
+text = ["gpui-winui-controls/text"]
 
 [dependencies]
 gpui-winui-controls.workspace = true
