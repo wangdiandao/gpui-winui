@@ -58,6 +58,14 @@ pub(crate) fn run(args: &[&str]) -> Result {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()?;
+    // Each deep link starts a new WinUI 3 Gallery instance; close old ones so the
+    // captured window shows this item.
+    let _ = Command::new("taskkill")
+        .args(["/IM", WINUI_APP, "/F"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    thread::sleep(Duration::from_millis(500));
     Command::new("explorer.exe")
         .arg(format!("winui3gallery://item/{item}"))
         .stdout(Stdio::null())
