@@ -5,7 +5,10 @@
 use gpui::{AnyView, App, Window};
 
 pub mod basic_input;
+pub mod collections;
 pub mod navigation;
+pub mod scrolling;
+pub mod text;
 pub mod windowing;
 
 /// Creates a sample page view.
@@ -15,6 +18,9 @@ pub type PageFn = fn(&mut Window, &mut App) -> AnyView;
 pub fn pages() -> impl Iterator<Item = (&'static str, PageFn)> {
     basic_input::PAGES
         .iter()
+        .chain(text::PAGES)
+        .chain(scrolling::PAGES)
+        .chain(collections::PAGES)
         .chain(navigation::PAGES)
         .chain(windowing::PAGES)
         .copied()

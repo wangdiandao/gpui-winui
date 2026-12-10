@@ -8,8 +8,9 @@ use gpui::{
     WindowBounds, WindowOptions, div, img, px, size,
 };
 use gpui_winui::{
-    Button, ButtonStyle, NavigationView, NavigationViewItem, NavigationViewPaneDisplayMode,
-    SystemBackdrop, TitleBar, TitleBarContentAlignment, WinUiRoot, active_theme,
+    AutoSuggestBox, Button, ButtonStyle, NavigationView, NavigationViewItem,
+    NavigationViewPaneDisplayMode, SystemBackdrop, TitleBar, TitleBarContentAlignment, WinUiRoot,
+    active_theme,
     paint::{BackgroundSizing, Chrome, hsla},
     text::{TextSpec, TypeRamp},
     theme::{Thickness, keys},
@@ -25,6 +26,16 @@ pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
 }
 
 struct TitleBarPage;
+
+/// `<AutoSuggestBox MaxWidth="580" HorizontalAlignment="Stretch" PlaceholderText="Search..." QueryIcon="Find" />`.
+fn search_box(id: &'static str) -> impl IntoElement {
+    div().w_full().child(
+        AutoSuggestBox::new(id)
+            .max_width(580.0)
+            .placeholder("Search...")
+            .query_icon(symbols::Find),
+    )
+}
 
 fn gallery_icon() -> impl IntoElement {
     img(std::path::Path::new(GALLERY_ROOT).join("Assets/Tiles/GalleryIcon.ico")).size_full()
@@ -97,7 +108,8 @@ impl Render for TitleBarPage {
                                 .title("WinUI Gallery")
                                 .subtitle("Preview")
                                 .icon(gallery_icon())
-                                .content_alignment(TitleBarContentAlignment::Stretch),
+                                .content_alignment(TitleBarContentAlignment::Stretch)
+                                .content(search_box("TitleBarSearch")),
                         ),
                 )
                 .source(include_str!("title_bar.rs")),
@@ -201,6 +213,7 @@ impl Render for TitleBarWindow {
                     .subtitle("TitleBar sample")
                     .icon(gallery_icon())
                     .content_alignment(TitleBarContentAlignment::Stretch)
+                    .content(search_box("titleBarSearch"))
                     // `IsBackButtonVisible="{x:Bind navFrame.CanGoBack}"`.
                     .back_button_visible(self.history.len() > 1)
                     .pane_toggle_button_visible(true)
@@ -329,7 +342,7 @@ impl Render for DragRegionsWindow {
                             .flex_row()
                             .items_center()
                             .gap(px(8.0))
-                            .child(div().flex_1())
+                            .child(div().flex_1().child(search_box("dragSearch")))
                             .child(right),
                     ),
             )

@@ -11,6 +11,13 @@ pub mod common;
 #[cfg(feature = "basic-input")]
 pub mod basic_input;
 
+#[cfg(feature = "scrolling")]
+pub mod scrolling;
+#[cfg(feature = "text")]
+pub mod text;
+
+#[cfg(feature = "collections")]
+pub mod collections;
 #[cfg(feature = "navigation")]
 pub mod navigation;
 

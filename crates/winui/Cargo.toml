@@ -11,8 +11,11 @@ publish.workspace = true
 
 [features]
 default = ["full"]
-full = ["basic-input", "navigation", "windowing"]
+full = ["basic-input", "text", "scrolling", "collections", "navigation", "windowing"]
 basic-input = ["gpui-winui-controls/basic-input"]
+text = ["gpui-winui-controls/text"]
+scrolling = ["text", "gpui-winui-controls/scrolling"]
+collections = ["gpui-winui-controls/collections"]
 navigation = ["gpui-winui-controls/navigation"]
 windowing = ["gpui-winui-controls/windowing"]
 

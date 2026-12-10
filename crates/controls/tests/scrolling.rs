@@ -1,0 +1,208 @@
+//! ScrollViewer, ScrollBar, PipsPager, and PagerControl behavior.
+
+use std::{cell::Cell, rc::Rc};
+
+use gpui::{
+    AppContext, Context, ElementId, IntoElement, Modifiers, Render, TestAppContext,
+    VisualTestContext, Window, div, point, prelude::*, px,
+};
+use gpui_base::Root;
+use gpui_winui_controls::scrolling::{
+    PagerControl, PagerControlDisplayMode, PipsPager, PipsPagerButtonVisibility, ScrollViewHandle,
+    ScrollViewer,
+};
+use gpui_winui_theme::keys;
+
+const VIEWPORT: f32 = 200.0;
+const CONTENT: f32 = 1000.0;
+
+struct Scroller {
+    handle: ScrollViewHandle,
+}
+
+impl Render for Scroller {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().child(
+            ScrollViewer::new("viewer")
+                .track_scroll(&self.handle)
+                .tab_stop(true)
+                .w(px(VIEWPORT))
+                .h(px(VIEWPORT))
+                .child(div().w_full().h(px(CONTENT))),
+        )
+    }
+}
+
+fn open<V: Render + 'static>(
+    cx: &mut TestAppContext,
+    view: impl FnOnce() -> V + 'static,
+) -> &mut VisualTestContext {
+    cx.update(gpui_winui_core::init);
+    let (_root, cx) = cx.add_window_view(move |window, cx| {
+        let view = cx.new(|_| view());
+        Root::new(view, window, cx)
+    });
+    cx.update(|window, cx| {
+        window.activate_window();
+        window.draw(cx).clear(cx);
+    });
+    cx.run_until_parked();
+    cx
+}
+
+fn key(cx: &mut VisualTestContext, key: &str) {
+    let keystroke =
+        cx.update(|_, cx| gpui::Keystroke::parse_with_os(key, cx.platform_info().os).unwrap());
+    cx.simulate_event(gpui::KeyDownEvent {
+        keystroke: keystroke.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    cx.simulate_event(gpui::KeyUpEvent { keystroke });
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn keyboard_scrolls_by_line_page_and_end(cx: &mut TestAppContext) {
+    let handle = ScrollViewHandle::new();
+    let view_handle = handle.clone();
+    let cx = open(cx, move || Scroller {
+        handle: view_handle,
+    });
+    assert_eq!(handle.scrollable_height(), CONTENT - VIEWPORT);
+    cx.simulate_keystrokes("tab");
+    key(cx, "down");
+    // ScrollViewerLineDelta.
+    assert_eq!(handle.vertical_offset(), 16.0);
+    key(cx, "pagedown");
+    assert_eq!(handle.vertical_offset(), 16.0 + VIEWPORT);
+    key(cx, "end");
+    assert_eq!(handle.vertical_offset(), CONTENT - VIEWPORT);
+    key(cx, "home");
+    assert_eq!(handle.vertical_offset(), 0.0);
+}
+
+#[gpui::test]
+fn scroll_bar_arrows_and_track_scroll(cx: &mut TestAppContext) {
+    let handle = ScrollViewHandle::new();
+    let view_handle = handle.clone();
+    let cx = open(cx, move || Scroller {
+        handle: view_handle,
+    });
+    let (bounds, size, margin) = cx.update(|_, cx| {
+        let theme = gpui_winui_core::theme(cx);
+        (
+            handle.scroll_handle().bounds(),
+            theme.double(keys::SCROLL_BAR_SIZE) as f32,
+            theme.thickness(keys::SCROLL_VIEWER_SCROLL_BAR_MARGIN),
+        )
+    });
+    // Moving the mouse over the viewer shows the indicators.
+    let center = bounds.center();
+    cx.simulate_mouse_move(center, None, Modifiers::none());
+    cx.run_until_parked();
+    // The increase arrow is the bottom ScrollBarSize square of the bar, inside the margin.
+    let bar_x = bounds.right() - px(margin.right + size / 2.0);
+    let increase = point(bar_x, bounds.bottom() - px(margin.bottom + size / 2.0));
+    cx.simulate_click(increase, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(handle.vertical_offset(), 16.0);
+    // Clicking the track below the thumb pages down by the viewport.
+    let below_thumb = point(bar_x, bounds.bottom() - px(margin.bottom + size * 2.0));
+    cx.simulate_click(below_thumb, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(handle.vertical_offset(), 16.0 + VIEWPORT);
+}
+
+struct Pips {
+    selected: Rc<Cell<usize>>,
+}
+
+impl Render for Pips {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let selected = self.selected.clone();
+        div().child(
+            PipsPager::new("pips")
+                .number_of_pages(Some(10))
+                .selected_page_index(self.selected.get())
+                .previous_button_visibility(PipsPagerButtonVisibility::Visible)
+                .next_button_visibility(PipsPagerButtonVisibility::Visible)
+                .on_selected_index_changed(move |index, _, _| selected.set(index)),
+        )
+    }
+}
+
+fn find(cx: &mut VisualTestContext, id: ElementId) -> gpui_base::test_support::ElementSnapshot {
+    cx.update(|window, _| {
+        gpui_base::test_support::find(window, &[], &id).unwrap_or_else(|| panic!("{id:?}"))
+    })
+}
+
+#[gpui::test]
+fn pips_select_pages_and_edges_disable_buttons(cx: &mut TestAppContext) {
+    let selected = Rc::new(Cell::new(0));
+    let view_selected = selected.clone();
+    let cx = open(cx, move || Pips {
+        selected: view_selected,
+    });
+    let pip = find(cx, ElementId::from((ElementId::from("pips"), "pip-3")));
+    let previous = find(
+        cx,
+        ElementId::from((ElementId::from("pips"), "PreviousPageButton")),
+    );
+    // PreviousPageButtonHidden + PreviousPageButtonDisabled at the first page.
+    assert_eq!(previous.disabled(), Some(true));
+    assert_eq!(pip.label(), Some("Page 4"));
+    cx.simulate_click(pip.bounds().center(), Modifiers::none());
+    assert_eq!(selected.get(), 3);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let next = find(
+        cx,
+        ElementId::from((ElementId::from("pips"), "NextPageButton")),
+    );
+    cx.simulate_click(next.bounds().center(), Modifiers::none());
+    assert_eq!(selected.get(), 4);
+}
+
+struct Pager {
+    selected: Rc<Cell<usize>>,
+}
+
+impl Render for Pager {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let selected = self.selected.clone();
+        div().child(
+            PagerControl::new("pager")
+                .display_mode(PagerControlDisplayMode::ButtonPanel)
+                .number_of_pages(Some(20))
+                .selected_page_index(self.selected.get())
+                .on_selected_index_changed(move |index, _, _| selected.set(index)),
+        )
+    }
+}
+
+#[gpui::test]
+fn pager_button_panel_and_navigation(cx: &mut TestAppContext) {
+    let selected = Rc::new(Cell::new(4));
+    let view_selected = selected.clone();
+    let cx = open(cx, move || Pager {
+        selected: view_selected,
+    });
+    // 1 … 4 5 6 … 20 around the fifth page.
+    let page = find(cx, ElementId::from((ElementId::from("pager"), "page-6")));
+    assert_eq!(page.label(), Some("Page 6"));
+    cx.simulate_click(page.bounds().center(), Modifiers::none());
+    assert_eq!(selected.get(), 5);
+    let last = find(
+        cx,
+        ElementId::from((ElementId::from("pager"), "LastPageButton")),
+    );
+    cx.simulate_click(last.bounds().center(), Modifiers::none());
+    assert_eq!(selected.get(), 19);
+    let first = find(
+        cx,
+        ElementId::from((ElementId::from("pager"), "FirstPageButton")),
+    );
+    cx.simulate_click(first.bounds().center(), Modifiers::none());
+    assert_eq!(selected.get(), 0);
+}

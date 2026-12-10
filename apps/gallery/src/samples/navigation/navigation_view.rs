@@ -372,6 +372,11 @@ impl Render for NavigationViewPage {
             .header(s[7].header.clone().unwrap_or_default())
             .pane_display_mode(NavigationViewPaneDisplayMode::Left)
             .pane_title("Pane Title")
+            .auto_suggest_box(
+                gpui_winui::AutoSuggestBox::new("nvSampleSearch")
+                    .accessibility_label("Search")
+                    .query_icon(symbols::Find),
+            )
             .menu_items([
                 NavigationViewMenuItem::from(item("Menu Item1", Some(symbols::Play))),
                 NavigationViewMenuItem::header("Actions"),
