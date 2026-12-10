@@ -5,6 +5,7 @@
 use gpui::{AnyView, App, Window};
 
 pub mod basic_input;
+pub mod collections;
 pub mod scrolling;
 pub mod text;
 
@@ -17,6 +18,7 @@ pub fn pages() -> impl Iterator<Item = (&'static str, PageFn)> {
         .iter()
         .chain(text::PAGES)
         .chain(scrolling::PAGES)
+        .chain(collections::PAGES)
         .copied()
 }
 
