@@ -12,6 +12,7 @@ pub mod layout;
 pub mod media;
 pub mod menus_toolbars;
 pub mod scrolling;
+pub mod status_info;
 pub mod styles;
 pub mod text;
 
@@ -31,6 +32,7 @@ pub fn pages() -> impl Iterator<Item = (&'static str, PageFn)> {
         .chain(collections::PAGES)
         .chain(dialogs_flyouts::PAGES)
         .chain(menus_toolbars::PAGES)
+        .chain(status_info::PAGES)
         .copied()
 }
 

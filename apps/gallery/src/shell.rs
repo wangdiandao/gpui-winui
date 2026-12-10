@@ -2,8 +2,9 @@
 //! plain pane; the `NavigationView` of `MainWindow.xaml` replaces it.
 
 use gpui::{
-    App, AppContext, Context, ElementId, Entity, InteractiveElement, IntoElement, ParentElement,
-    Render, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px,
+    App, AppContext, Context, ElementId, Entity, Global, InteractiveElement, IntoElement,
+    ParentElement, Render, StatefulInteractiveElement, Styled, WeakEntity, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 use gpui_winui::{active_theme, paint::hsla, theme::keys};
 
@@ -14,8 +15,33 @@ pub struct Shell {
     page: Option<Entity<ItemPage>>,
 }
 
+struct ActiveShell(WeakEntity<Shell>);
+
+impl Global for ActiveShell {}
+
+/// Navigates the window's shell to an item page, as `App.MainWindow.Navigate`
+/// does in WinUI-Gallery.
+pub fn navigate(unique_id: &str, window: &mut Window, cx: &mut App) {
+    let Some(shell) = cx
+        .try_global::<ActiveShell>()
+        .and_then(|active| active.0.upgrade())
+    else {
+        return;
+    };
+    let unique_id = unique_id.to_owned();
+    // Defer: the caller is usually rendering or handling an event of the current page.
+    window.defer(cx, move |window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.navigate(&unique_id, window, cx);
+            cx.notify();
+        });
+    });
+}
+
 impl Shell {
     pub fn new(item: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let active = ActiveShell(cx.entity().downgrade());
+        cx.set_global(active);
         let mut shell = Self {
             selected: None,
             page: None,
