@@ -1,7 +1,20 @@
 //! Building blocks shared by control ports.
 
+pub mod animated_visual;
+pub mod animated_visuals;
 pub mod motion;
 pub mod overlay;
 pub mod pointer;
 pub mod presenter;
+pub mod slide;
 pub mod style;
+
+/// `Orientation`, shared by panels and layouts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Orientation {
+    /// `Vertical`: top to bottom.
+    #[default]
+    Vertical,
+    /// `Horizontal`: left to right.
+    Horizontal,
+}

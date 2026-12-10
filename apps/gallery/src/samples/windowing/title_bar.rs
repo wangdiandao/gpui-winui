@@ -37,6 +37,11 @@ fn search_box(id: &'static str) -> impl IntoElement {
     )
 }
 
+/// `<PersonPicture Width="30" Height="30" Initials="JD" />`.
+fn person(id: &'static str) -> impl IntoElement {
+    gpui_winui::PersonPicture::new(id).size(30.0).initials("JD")
+}
+
 fn gallery_icon() -> impl IntoElement {
     img(std::path::Path::new(GALLERY_ROOT).join("Assets/Tiles/GalleryIcon.ico")).size_full()
 }
@@ -109,7 +114,8 @@ impl Render for TitleBarPage {
                                 .subtitle("Preview")
                                 .icon(gallery_icon())
                                 .content_alignment(TitleBarContentAlignment::Stretch)
-                                .content(search_box("TitleBarSearch")),
+                                .content(search_box("TitleBarSearch"))
+                                .right_header(person("TitleBarPerson")),
                         ),
                 )
                 .source(include_str!("title_bar.rs")),
@@ -214,6 +220,7 @@ impl Render for TitleBarWindow {
                     .icon(gallery_icon())
                     .content_alignment(TitleBarContentAlignment::Stretch)
                     .content(search_box("titleBarSearch"))
+                    .right_header(person("titleBarPerson"))
                     // `IsBackButtonVisible="{x:Bind navFrame.CanGoBack}"`.
                     .back_button_visible(self.history.len() > 1)
                     .pane_toggle_button_visible(true)

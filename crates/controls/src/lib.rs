@@ -14,6 +14,15 @@ pub mod basic_input;
 #[cfg(feature = "dialogs-flyouts")]
 pub mod dialogs_flyouts;
 
+#[cfg(feature = "layout")]
+pub mod layout;
+
+#[cfg(feature = "media")]
+pub mod media;
+
+#[cfg(feature = "styles")]
+pub mod styles;
+
 #[cfg(feature = "scrolling")]
 pub mod scrolling;
 #[cfg(feature = "text")]
