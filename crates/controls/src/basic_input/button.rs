@@ -125,6 +125,8 @@ pub struct Button {
     padding: Option<Thickness>,
     accessibility_label: Option<SharedString>,
     on_click: Option<ClickHandler>,
+    stretch: bool,
+    focus: Option<gpui::FocusHandle>,
 }
 
 impl Button {
@@ -138,6 +140,8 @@ impl Button {
             padding: None,
             accessibility_label: None,
             on_click: None,
+            stretch: false,
+            focus: None,
         }
     }
 
@@ -181,6 +185,18 @@ impl Button {
         self
     }
 
+    /// `HorizontalAlignment="Stretch"`: fill the parent's width instead of sizing to content.
+    pub fn stretch(mut self, stretch: bool) -> Self {
+        self.stretch = stretch;
+        self
+    }
+
+    /// Uses `focus` as the button's focus handle, so that a container can move focus to it.
+    pub fn track_focus(mut self, focus: &gpui::FocusHandle) -> Self {
+        self.focus = Some(focus.clone());
+        self
+    }
+
     /// Handles `Click`.
     pub fn on_click(
         mut self,
@@ -198,7 +214,10 @@ impl RenderOnce for Button {
         let style = theme.control_style("Button", Some(keys.style));
 
         let pointer = pointer_state((self.id.clone(), "pointer"), window, cx);
-        let focus = retained_focus((self.id.clone(), "focus"), window, cx);
+        let focus = match self.focus.clone() {
+            Some(focus) => focus,
+            None => retained_focus((self.id.clone(), "focus"), window, cx),
+        };
         let state = pointer.read(cx).common_state(self.disabled);
 
         let background = match keys.background.brush(&theme, state) {
@@ -242,10 +261,13 @@ impl RenderOnce for Button {
             button = button.on_click(move |event, window, cx| on_click(event, window, cx));
         }
         let button = track_pointer(button, &pointer);
-        presenter
-            .apply(button, &theme, window)
+        let button = presenter.apply(button, &theme, window);
+        let button = if self.stretch {
+            button.flex_1().w_full()
+        } else {
             // `HorizontalAlignment="Left"`: size to content.
-            .flex_none()
-            .children(self.content.map(Content::into_any))
+            button.flex_none()
+        };
+        button.children(self.content.map(Content::into_any))
     }
 }

@@ -65,6 +65,42 @@ pub fn track_pointer<E: StatefulInteractiveElement>(element: E, state: &Entity<P
         })
 }
 
+/// [`track_pointer`] that also reports hover changes to `on_hover`, for
+/// elements that need their own hover handling (GPUI allows one hover listener).
+pub fn track_pointer_with_hover<E: StatefulInteractiveElement>(
+    element: E,
+    state: &Entity<PointerState>,
+    on_hover: impl Fn(bool, &mut gpui::Window, &mut App) + 'static,
+) -> E {
+    let hover = state.clone();
+    let down = state.clone();
+    let up = state.clone();
+    let out = state.clone();
+    let set = |state: &Entity<PointerState>, cx: &mut App, f: &dyn Fn(&mut PointerState)| {
+        state.update(cx, |state, cx| {
+            let before = *state;
+            f(state);
+            if *state != before {
+                cx.notify();
+            }
+        });
+    };
+    element
+        .on_hover(move |hovered, window, cx| {
+            set(&hover, cx, &|s| s.hovered = *hovered);
+            on_hover(*hovered, window, cx);
+        })
+        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+            set(&down, cx, &|s| s.captured = true)
+        })
+        .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+            set(&up, cx, &|s| s.captured = false)
+        })
+        .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
+            set(&out, cx, &|s| s.captured = false)
+        })
+}
+
 /// Creates a focus handle retained across frames for the element `id`.
 pub fn retained_focus(
     id: impl Into<ElementId>,
