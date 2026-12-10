@@ -8,8 +8,8 @@ use gpui::{
 };
 use gpui_base::Root;
 use gpui_winui_controls::navigation::{
-    NavigationView, NavigationViewItem, NavigationViewMenuItem, NavigationViewPaneDisplayMode,
-    SETTINGS_ITEM_KEY,
+    NavigationView, NavigationViewItem, NavigationViewItemInfoBadge, NavigationViewMenuItem,
+    NavigationViewPaneDisplayMode, SETTINGS_ITEM_KEY,
 };
 
 struct View {
@@ -31,7 +31,10 @@ impl Render for View {
                 .selection_follows_focus(self.follows)
                 .back_enabled(true)
                 .menu_items([
-                    NavigationViewMenuItem::from(NavigationViewItem::new("home", "Home")),
+                    NavigationViewMenuItem::from(
+                        NavigationViewItem::new("home", "Home")
+                            .info_badge(NavigationViewItemInfoBadge::new(Some(5))),
+                    ),
                     NavigationViewMenuItem::header("Group"),
                     NavigationViewItem::new("account", "Account")
                         .children([
@@ -245,4 +248,26 @@ fn top_mode_shows_children_in_a_flyout(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let mail = find(cx, &flyout_mail).expect("flyout item");
     assert!(mail.bounds().origin.y >= account.bounds().origin.y + account.bounds().size.height);
+}
+
+#[gpui::test]
+fn item_info_badge_follows_the_pane_layout(cx: &mut TestAppContext) {
+    let badge_id = ElementId::from((item_id("home"), "InfoBadge"));
+    for mode in [
+        NavigationViewPaneDisplayMode::Left,
+        NavigationViewPaneDisplayMode::LeftCompact,
+        NavigationViewPaneDisplayMode::Top,
+    ] {
+        let mut test = TestAppContext::single();
+        let (_, cx) = open(&mut test, mode, false);
+        let item = find(cx, &item_id("home")).expect("home").bounds();
+        let badge = find(cx, &badge_id).expect("InfoBadgePresenter").bounds();
+        assert!(item.contains(&badge.center()), "{mode:?}");
+        // Right of the icon and content (Left, Top), or at the top-right corner of the
+        // compact item (ClosedCompactAndTopLevelItem).
+        assert!(badge.center().x > item.center().x, "{mode:?}");
+        if mode == NavigationViewPaneDisplayMode::LeftCompact {
+            assert!(badge.center().y < item.center().y);
+        }
+    }
 }

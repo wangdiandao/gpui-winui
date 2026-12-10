@@ -1,27 +1,53 @@
 //! Port of WinUI-Gallery `Samples/InfoBadge/InfoBadgePage.xaml`.
-//!
-//! The first example embeds the badge in a `NavigationView`, and the style option
-//! uses `ComboBox`; those wait for their ports.
 
 use gpui::{
-    AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px,
+    AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, SharedString, Styled,
+    Window, div, px,
 };
 use gpui_winui::{
-    Button, InfoBadge, InfoBadgeSeverity, NumberBox, SpinButtonPlacement, ToolTip, ToolTipExt,
-    active_theme,
+    Button, ComboBox, InfoBadge, InfoBadgeSeverity, NavigationView, NavigationViewItem,
+    NavigationViewItemInfoBadge, NavigationViewMenuItem, NavigationViewPaneDisplayMode, NumberBox,
+    SpinButtonPlacement, ToggleSwitch, ToolTip, ToolTipExt, active_theme,
     icons::{Glyph, glyphs},
     text::TextSpec,
     theme::Color,
 };
 
-use crate::{control_example::ControlExample, sample_definition};
+use crate::{control_example::ControlExample, sample_definition, symbols};
+
+/// `NavigationViewDisplayMode` items.
+const DISPLAY_MODES: [&str; 3] = ["LeftExpanded", "LeftCompact", "Top"];
+/// `InfoBadgeStyleComboBox` items.
+const STYLES: [(&str, InfoBadgeSeverity); 4] = [
+    ("Attention", InfoBadgeSeverity::Attention),
+    ("Informational", InfoBadgeSeverity::Informational),
+    ("Success", InfoBadgeSeverity::Success),
+    ("Critical", InfoBadgeSeverity::Critical),
+];
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| InfoBadgePage { value: 1 }).into()
+    cx.new(|_| InfoBadgePage {
+        value: 1,
+        // InfoBadgeOpacityProperty's PropertyMetadata default is 0.0.
+        badge_opacity: 0.0,
+        badge_switch: true,
+        display_mode: 0,
+        selected: None,
+        style: 0,
+    })
+    .into()
 }
 
 struct InfoBadgePage {
     value: i64,
+    badge_opacity: f32,
+    /// `ToggleInfoBadgeOpacity` (`IsOn="True"`).
+    badge_switch: bool,
+    /// `NavigationViewDisplayMode` (`SelectedValue="LeftExpanded"`).
+    display_mode: usize,
+    selected: Option<SharedString>,
+    /// `InfoBadgeStyleComboBox` (`SelectedValue="Attention"`).
+    style: usize,
 }
 
 impl Render for InfoBadgePage {
@@ -29,9 +55,94 @@ impl Render for InfoBadgePage {
         let theme = active_theme(cx).clone();
         // SymbolIcon renders at 20px.
         let symbol = TextSpec::symbol(&theme, 20.0);
+        let entity = cx.entity();
+        let severity = STYLES[self.style].1;
+
+        // nvSample1: NavigationViewDisplayMode_SelectionChanged sets PaneDisplayMode
+        // and IsPaneOpen.
+        let (mode, pane_open) = match self.display_mode {
+            1 => (NavigationViewPaneDisplayMode::LeftCompact, false),
+            2 => (NavigationViewPaneDisplayMode::Top, true),
+            _ => (NavigationViewPaneDisplayMode::Left, true),
+        };
+        let selection = entity.clone();
+        let navigation = NavigationView::new("nvSample1")
+            .pane_display_mode(mode)
+            .pane_open(pane_open)
+            .menu_items([
+                NavigationViewMenuItem::from(
+                    NavigationViewItem::new("Home", "Home").icon(symbols::Home),
+                ),
+                NavigationViewItem::new("Account", "Account")
+                    .icon(symbols::Contact)
+                    .into(),
+                NavigationViewItem::new("InboxPage", "Inbox")
+                    .icon(symbols::Mail)
+                    .accessibility_label("Inbox, 5 notifications")
+                    .info_badge(
+                        NavigationViewItemInfoBadge::new(Some(5)).opacity(self.badge_opacity),
+                    )
+                    .into(),
+            ])
+            .selected(self.selected.clone())
+            .on_selection_changed(move |event, _, cx| {
+                let key = event.selected_key.clone();
+                selection.update(cx, |page, cx| {
+                    page.selected = Some(key);
+                    cx.notify();
+                })
+            })
+            .content(div().size_full());
+        let toggle = entity.clone();
+        let display = entity.clone();
+        let style = entity.clone();
+
         div()
             .flex()
             .flex_col()
+            .child(
+                ControlExample::new(
+                    "infobadge-1",
+                    sample_definition!("InfoBadge/InfobadgeEmbeddedNavigationview.txt"),
+                )
+                .stretch()
+                .example(div().w_full().h(px(300.0)).child(navigation))
+                .options(
+                    div()
+                        .w(px(160.0))
+                        .flex()
+                        .flex_col()
+                        .child(
+                            ToggleSwitch::new("ToggleInfoBadgeOpacity")
+                                .header("InfoBadge Opacity")
+                                .is_on(self.badge_switch)
+                                .on_change(move |on, _, cx| {
+                                    // ToggleInfoBadgeOpacity_Toggled flips the opacity.
+                                    toggle.update(cx, |page, cx| {
+                                        page.badge_switch = on;
+                                        page.badge_opacity =
+                                            if page.badge_opacity == 0.0 { 1.0 } else { 0.0 };
+                                        cx.notify();
+                                    })
+                                }),
+                        )
+                        .child(
+                            ComboBox::new("NavigationViewDisplayMode")
+                                .header("Display Mode")
+                                .items(DISPLAY_MODES)
+                                .selected_index(Some(self.display_mode))
+                                .on_selection_change(move |index, _, cx| {
+                                    if let Some(index) = index {
+                                        display.update(cx, |page, cx| {
+                                            page.display_mode = index;
+                                            cx.notify();
+                                        })
+                                    }
+                                }),
+                        ),
+                )
+                .source(include_str!("info_badge.rs")),
+            )
             .child(
                 ControlExample::new(
                     "infobadge-2",
@@ -47,17 +158,33 @@ impl Render for InfoBadgePage {
                         .gap(px(20.0))
                         .child(
                             InfoBadge::new("infoBadge2")
-                                .severity(InfoBadgeSeverity::Attention)
+                                .severity(severity)
                                 .severity_icon(),
                         )
                         .child(
                             InfoBadge::new("infoBadge3")
-                                .severity(InfoBadgeSeverity::Attention)
+                                .severity(severity)
                                 .value(Some(10)),
                         )
-                        .child(InfoBadge::new("infoBadge4").severity(InfoBadgeSeverity::Attention)),
+                        .child(InfoBadge::new("infoBadge4").severity(severity)),
                 )
-                .source(include_str!("info_badge.rs")),
+                .options(
+                    div().w(px(160.0)).child(
+                        ComboBox::new("InfoBadgeStyleComboBox")
+                            .header("Styles")
+                            .items(STYLES.map(|(name, _)| name))
+                            .selected_index(Some(self.style))
+                            .on_selection_change(move |index, _, cx| {
+                                // InfoBadgeStyleComboBox_SelectionChanged swaps the three styles.
+                                if let Some(index) = index {
+                                    style.update(cx, |page, cx| {
+                                        page.style = index;
+                                        cx.notify();
+                                    })
+                                }
+                            }),
+                    ),
+                ),
             )
             .child(
                 ControlExample::new(
