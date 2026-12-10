@@ -10,3 +10,6 @@ pub mod common;
 
 #[cfg(feature = "basic-input")]
 pub mod basic_input;
+
+#[cfg(feature = "text")]
+pub mod text;

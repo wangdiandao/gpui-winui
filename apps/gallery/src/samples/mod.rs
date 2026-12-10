@@ -5,13 +5,14 @@
 use gpui::{AnyView, App, Window};
 
 pub mod basic_input;
+pub mod text;
 
 /// Creates a sample page view.
 pub type PageFn = fn(&mut Window, &mut App) -> AnyView;
 
 /// Every registered sample page, keyed by catalog `UniqueId`.
 pub fn pages() -> impl Iterator<Item = (&'static str, PageFn)> {
-    basic_input::PAGES.iter().copied()
+    basic_input::PAGES.iter().chain(text::PAGES).copied()
 }
 
 /// The sample page for a catalog item.
