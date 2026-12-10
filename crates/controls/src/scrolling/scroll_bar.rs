@@ -31,7 +31,7 @@ use gpui::{
     MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, RenderOnce,
     StatefulInteractiveElement, Styled, Task, Window, canvas, div, point, px, size,
 };
-use gpui_base::{ScrollbarHandle, motion::Easing};
+use gpui_base::{ScrollbarHandle, TestSupportExt, motion::Easing};
 use gpui_winui_core::{
     icons::glyphs,
     paint::{Chrome, hsla},
@@ -878,8 +878,11 @@ impl RenderOnce for ScrollBar {
         let hover_shared = shared.clone();
         let move_shared = shared.clone();
         let down_shared = shared.clone();
+        // ScrollBarAutomationPeer: the ScrollBar control type.
         let mut root = div()
             .id(self.id.clone())
+            .role(gpui::Role::ScrollBar)
+            .test_support()
             .relative()
             .flex_none()
             .opacity(root_opacity)

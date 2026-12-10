@@ -11,9 +11,10 @@ use gpui::{
     SharedString, Styled, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_winui::{
-    Button, ContentAlignment, ItemsAlignment, ListView, ListViewScrollHandle,
-    ScrollIntoViewAlignment, ScrollPosition, SelectionChangedEvent, SelectionMode, active_theme,
-    paint::hsla, text::TypeRamp, theme::keys,
+    Button, ComboBox, ContentAlignment, ItemsAlignment, ListView, ListViewScrollHandle, MenuFlyout,
+    MenuFlyoutItem, NumberBox, ScrollIntoViewAlignment, ScrollPosition, SelectionChangedEvent,
+    SelectionMode, SpinButtonPlacement, TextBox, ValidationMode, active_theme, paint::hsla,
+    text::TypeRamp, theme::keys,
 };
 
 use super::data::{Contact, DataObject, fill_image, paragraph, text};
@@ -41,6 +42,15 @@ struct ListViewPage {
     restore_scroll: ListViewScrollHandle,
     saved_position: Option<ScrollPosition>,
     scroll_into_view: ListViewScrollHandle,
+    /// The `SelectionMode` `ComboBox` of the selection example (`SelectedIndex="1"`).
+    selection_mode: usize,
+    /// `FilterByFirstName`, `FilterByLastName`, and `FilterByCompany`.
+    filters: [SharedString; 3],
+    /// `contacts4ContextMenu`: the context menu deletes from it.
+    context_contacts: Rc<Vec<Contact>>,
+    /// `ScrollIndexNumberBox` (`Value="10"`) and `ScrollAlignmentComboBox`.
+    scroll_index: f64,
+    scroll_alignment: usize,
 }
 
 impl ListViewPage {
@@ -56,6 +66,7 @@ impl ListViewPage {
             .enumerate()
             .map(|(i, c)| SharedString::from(format!("{}. {}", i + 1, c.name())))
             .collect();
+        let context_contacts = Rc::new(contacts.clone());
         let mut page = Self {
             contacts: Rc::new(contacts),
             drag_contacts: Rc::new(vec![
@@ -72,6 +83,11 @@ impl ListViewPage {
             restore_scroll: ListViewScrollHandle::new(),
             saved_position: None,
             scroll_into_view: ListViewScrollHandle::new(),
+            selection_mode: 1,
+            filters: Default::default(),
+            context_contacts,
+            scroll_index: 10.0,
+            scroll_alignment: 0,
         };
         page.add_message(true);
         page
@@ -229,8 +245,33 @@ impl Render for ListViewPage {
                 self.contact_list("Control2", &self.contacts, &entity, cx)
                     .w(px(400.0))
                     .h(px(400.0))
-                    .selection_mode(SelectionMode::Single),
+                    .selection_mode(
+                        [
+                            SelectionMode::None,
+                            SelectionMode::Single,
+                            SelectionMode::Multiple,
+                            SelectionMode::Extended,
+                        ][self.selection_mode],
+                    ),
             );
+        let selection_options = {
+            let entity = entity.clone();
+            div().mt(px(12.0)).child(
+                ComboBox::new("SelectionModeComboBox")
+                    .header("SelectionMode")
+                    .items(["None", "Single", "Multiple", "Extended"])
+                    .selected_index(Some(self.selection_mode))
+                    .on_selection_change(move |index, _, cx| {
+                        // SelectionModeComboBox_SelectionChanged.
+                        if let Some(index) = index {
+                            entity.update(cx, |page, cx| {
+                                page.selection_mode = index;
+                                cx.notify();
+                            })
+                        }
+                    }),
+            )
+        };
 
         // 3. Drag and drop (reordering is not available; the lists show the same data).
         let drag = div()
@@ -296,11 +337,39 @@ impl Render for ListViewPage {
             ))
             .child(groups);
 
-        // 5. Filtering (the filter boxes are pending the TextBox port).
+        // 5. Filtering: OnFilterChanged keeps the contacts whose first name, last name,
+        // and company contain the filters (case-insensitive).
+        let filters = self.filters.clone().map(|filter| filter.to_lowercase());
+        let matching: Rc<Vec<Contact>> = Rc::new(
+            self.contacts
+                .iter()
+                .filter(|contact| {
+                    contact.first_name.to_lowercase().contains(&filters[0])
+                        && contact.last_name.to_lowercase().contains(&filters[1])
+                        && contact.company.to_lowercase().contains(&filters[2])
+                })
+                .cloned()
+                .collect(),
+        );
         let filtered = self
-            .contact_list("FilteredListView", &self.contacts, &entity, cx)
+            .contact_list("FilteredListView", &matching, &entity, cx)
             .w(px(400.0))
             .h(px(400.0));
+        let filter_box = |id: &'static str, header: &'static str, slot: usize| {
+            let entity = entity.clone();
+            div().m(px(8.0)).child(
+                TextBox::new(id)
+                    .header(header)
+                    .width(184.0)
+                    .on_text_changed(move |text, _, cx| {
+                        let text = text.clone();
+                        entity.update(cx, |page, cx| {
+                            page.filters[slot] = text;
+                            cx.notify();
+                        })
+                    }),
+            )
+        };
 
         // 6. Messaging: inverted list growing from the bottom.
         let messages: Rc<Vec<(SharedString, SharedString, bool)>> = Rc::new(
@@ -409,7 +478,7 @@ impl Render for ListViewPage {
             .on_selection_changed(on_change)
         };
 
-        // 8. Context menus (the MenuFlyout is pending its port).
+        // 8. Context menus: each contact has a ContextFlyout with a "Delete" item.
         let context = div()
             .flex()
             .flex_col()
@@ -418,9 +487,24 @@ impl Render for ListViewPage {
             ))
             .child({
                 let (selected, on_change) = self.bind("ContextMenuList", &entity);
-                let data = self.contacts.clone();
+                let data = self.context_contacts.clone();
+                let delete_entity = entity.clone();
                 ListView::new("ContextMenuList", data.len(), move |ix, window, cx| {
-                    contact_template(&data[ix], window, cx)
+                    let contact = data[ix].clone();
+                    let entity = delete_entity.clone();
+                    MenuFlyout::new(SharedString::from(format!("ContactMenu-{}", contact.name())))
+                        .item(MenuFlyoutItem::new("Delete").on_click(move |_, cx| {
+                            // ContactDeleteMenuItem_Click: contacts4ContextMenu.Remove(contact).
+                            let name = contact.name();
+                            entity.update(cx, |page, cx| {
+                                let mut contacts = page.context_contacts.as_ref().clone();
+                                contacts.retain(|c| c.name() != name);
+                                page.context_contacts = Rc::new(contacts);
+                                cx.notify();
+                            })
+                        }))
+                        .context_target(contact_template(&data[ix], window, cx))
+                        .into_any_element()
                 })
                 .w(px(400.0))
                 .h(px(400.0))
@@ -468,18 +552,25 @@ impl Render for ListViewPage {
             }
         };
 
-        // 10. Scroll into view (Index and Alignment are pending NumberBox and ComboBox).
+        // 10. Scroll into view: ScrollIntoViewButton_Click.
         let scroll_into_view = {
             let handle = self.scroll_into_view.clone();
             let count = self.many.len();
+            let index = self.scroll_index;
+            let alignment = if self.scroll_alignment == 1 {
+                ScrollIntoViewAlignment::Leading
+            } else {
+                ScrollIntoViewAlignment::Default
+            };
             move |_: &gpui::ClickEvent, window: &mut Window, _: &mut App| {
-                let index = 10;
-                if index < count {
-                    handle.scroll_into_view(index, ScrollIntoViewAlignment::Default);
+                if index >= 0.0 && (index as usize) < count {
+                    handle.scroll_into_view(index as usize, alignment);
                     window.refresh();
                 }
             }
         };
+        let index_entity = entity.clone();
+        let alignment_entity = entity.clone();
 
         div()
             .flex()
@@ -505,7 +596,8 @@ impl Render for ListViewPage {
                     "listview-2",
                     sample_definition!("ListView/ListviewSelectionSupport.txt"),
                 )
-                .example(selection),
+                .example(selection)
+                .options(selection_options),
             )
             .child(
                 ControlExample::new(
@@ -528,12 +620,19 @@ impl Render for ListViewPage {
                 )
                 .example(filtered)
                 .options(
-                    div().w(px(200.0)).child(
-                        text(TypeRamp::BodyStrong, "Filter by...", window, cx)
-                            .mx(px(8.0))
-                            .mt(px(8.0))
-                            .mb(px(4.0)),
-                    ),
+                    div()
+                        .w(px(200.0))
+                        .flex()
+                        .flex_col()
+                        .child(
+                            text(TypeRamp::BodyStrong, "Filter by...", window, cx)
+                                .mx(px(8.0))
+                                .mt(px(8.0))
+                                .mb(px(4.0)),
+                        )
+                        .child(filter_box("FilterByFirstName", "First name", 0))
+                        .child(filter_box("FilterByLastName", "Last name", 1))
+                        .child(filter_box("FilterByCompany", "Company", 2)),
                 ),
             )
             .child(
@@ -602,11 +701,49 @@ impl Render for ListViewPage {
                 )
                 .example(string_list("ScrollIntoViewListView", &self.many, &self.scroll_into_view, self))
                 .options(
-                    div().flex().flex_col().gap(px(8.0)).child(
-                        Button::new("ScrollIntoView")
-                            .content("Scroll into view")
-                            .on_click(scroll_into_view),
-                    ),
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_start()
+                        .gap(px(8.0))
+                        .child(
+                            NumberBox::new("ScrollIndexNumberBox")
+                                .header("Index")
+                                .spin_button_placement(SpinButtonPlacement::Inline)
+                                .minimum(0.0)
+                                .maximum(999.0)
+                                .small_change(1.0)
+                                .large_change(10.0)
+                                .validation_mode(ValidationMode::InvalidInputOverwritten)
+                                .value(self.scroll_index)
+                                .on_value_changed(move |value, _, cx| {
+                                    if value.is_finite() {
+                                        index_entity.update(cx, |page, cx| {
+                                            page.scroll_index = value;
+                                            cx.notify();
+                                        })
+                                    }
+                                }),
+                        )
+                        .child(
+                            ComboBox::new("ScrollAlignmentComboBox")
+                                .header("Alignment")
+                                .items(["Default", "Leading"])
+                                .selected_index(Some(self.scroll_alignment))
+                                .on_selection_change(move |index, _, cx| {
+                                    if let Some(index) = index {
+                                        alignment_entity.update(cx, |page, cx| {
+                                            page.scroll_alignment = index;
+                                            cx.notify();
+                                        })
+                                    }
+                                }),
+                        )
+                        .child(
+                            Button::new("ScrollIntoView")
+                                .content("Scroll into view")
+                                .on_click(scroll_into_view),
+                        ),
                 ),
             )
     }

@@ -210,6 +210,7 @@ pub struct ListViewBase {
     item_margin: Option<Thickness>,
     item_label: Option<Rc<dyn Fn(usize) -> SharedString>>,
     max_columns: Option<usize>,
+    right_to_left: bool,
     items_alignment: ItemsAlignment,
     border: Option<(Color, f32)>,
     padding: Option<Thickness>,
@@ -249,6 +250,7 @@ impl ListViewBase {
             item_margin: None,
             item_label: None,
             max_columns: None,
+            right_to_left: false,
             items_alignment: ItemsAlignment::Top,
             border: None,
             padding: None,
@@ -319,6 +321,13 @@ impl ListViewBase {
         header: impl Fn(usize, &mut Window, &mut App) -> Option<AnyElement> + 'static,
     ) -> Self {
         self.group_header = Some(Rc::new(header));
+        self
+    }
+
+    /// `FlowDirection="RightToLeft"`: a `GridView` lays its items out from the right
+    /// edge, and Left and Right move the other way.
+    pub fn right_to_left(mut self, right_to_left: bool) -> Self {
+        self.right_to_left = right_to_left;
         self
     }
 
@@ -399,6 +408,7 @@ struct Shared {
     item_margin: Option<Thickness>,
     item_label: Option<Rc<dyn Fn(usize) -> SharedString>>,
     group_header: Option<GroupHeaderBuilder>,
+    right_to_left: bool,
     state: gpui::Entity<BaseState>,
     leading: usize,
 }
@@ -481,7 +491,13 @@ impl Shared {
         let current = self.state.read(cx).current.unwrap_or(0).min(self.count - 1);
         let last = self.count - 1;
         let page = self.page_size(current, cx);
-        let target = match (event.keystroke.key.as_str(), self.kind) {
+        // Left and Right follow the flow direction.
+        let key = match (event.keystroke.key.as_str(), self.right_to_left) {
+            ("left", true) => "right",
+            ("right", true) => "left",
+            (key, _) => key,
+        };
+        let target = match (key, self.kind) {
             ("up", ItemKind::List) | ("left", ItemKind::Grid) => Some(current.saturating_sub(1)),
             ("down", ItemKind::List) | ("right", ItemKind::Grid) => Some((current + 1).min(last)),
             ("up", ItemKind::Grid) => Some(self.nearest(current, 0, -1, cx)),
@@ -654,6 +670,7 @@ impl RenderOnce for ListViewBase {
             item_margin: self.item_margin,
             item_label: self.item_label.clone(),
             group_header: self.group_header.clone(),
+            right_to_left: self.right_to_left,
             state: state.clone(),
             leading,
         });
@@ -730,7 +747,7 @@ impl RenderOnce for ListViewBase {
                 let footer = self.footer.clone();
                 let count = self.count;
                 let items = shared.clone();
-                let mut list_element = list(list_state, move |ix, window, cx| {
+                let mut list_element = list(list_state.clone(), move |ix, window, cx| {
                     if ix < leading
                         && let Some(header) = &header
                     {
@@ -753,8 +770,16 @@ impl RenderOnce for ListViewBase {
                 .pb(px(padding.bottom));
                 if height_is_auto {
                     list_element = list_element.with_sizing_behavior(ListSizingBehavior::Infer);
+                    return root.child(list_element);
                 }
-                root.child(list_element)
+                // The template's ScrollViewer draws the vertical scroll bar.
+                crate::scrolling::vertical_scroll_bar_overlay(
+                    root.child(list_element),
+                    (self.id.clone(), "ScrollViewer").into(),
+                    &list_state,
+                    window,
+                    cx,
+                )
             }
             ItemKind::Grid => {
                 let scroll = state.read(cx).scroll.clone();
@@ -787,22 +812,29 @@ impl RenderOnce for ListViewBase {
                     groups.last_mut().expect("a group").2.push(item);
                 }
                 let max_columns = self.max_columns;
+                let right_to_left = self.right_to_left;
+                let row = move || {
+                    if right_to_left {
+                        div().flex().flex_row_reverse()
+                    } else {
+                        div().flex().flex_row()
+                    }
+                };
                 let wrap_grid = |mut items: Vec<AnyElement>| match max_columns {
                     // ItemsWrapGrid with MaximumRowsOrColumns: rows of at most N items.
                     Some(columns) => {
                         let mut rows = Vec::new();
                         while !items.is_empty() {
                             let rest = items.split_off(columns.min(items.len()));
-                            rows.push(
-                                div()
-                                    .flex()
-                                    .flex_row()
-                                    .children(std::mem::replace(&mut items, rest)),
-                            );
+                            rows.push(row().children(std::mem::replace(&mut items, rest)));
                         }
-                        div().flex().flex_col().children(rows)
+                        div()
+                            .flex()
+                            .flex_col()
+                            .when(right_to_left, |grid| grid.items_end())
+                            .children(rows)
                     }
-                    None => div().flex().flex_row().flex_wrap().children(items),
+                    None => row().flex_wrap().children(items),
                 };
                 let panel = div().flex().flex_col().children(
                     groups
@@ -818,7 +850,9 @@ impl RenderOnce for ListViewBase {
                                 .child(group_bounds.probe(first))
                         }),
                 );
-                root.child(
+                let scroll_id: ElementId = (self.id.clone(), "ScrollViewer").into();
+                let bar_scroll = scroll.clone();
+                let root = root.child(
                     div()
                         .id((self.id.clone(), "scroll"))
                         .flex_1()
@@ -832,6 +866,16 @@ impl RenderOnce for ListViewBase {
                         .children(self.header.map(|header| header(window, cx)))
                         .child(panel)
                         .children(self.footer.map(|footer| footer(window, cx))),
+                );
+                if height_is_auto {
+                    return root;
+                }
+                crate::scrolling::vertical_scroll_bar_overlay(
+                    root,
+                    scroll_id,
+                    &bar_scroll,
+                    window,
+                    cx,
                 )
             }
         }
