@@ -15,3 +15,6 @@ pub mod basic_input;
 pub mod scrolling;
 #[cfg(feature = "text")]
 pub mod text;
+
+#[cfg(feature = "collections")]
+pub mod collections;
