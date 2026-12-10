@@ -1,13 +1,14 @@
 //! Port of WinUI-Gallery `Samples/SplitButton/SplitButtonPage.xaml`.
-//!
-//! The color grid stands in for the sample's `GridView` (3 columns of 32 px
-//! swatches) until the collections family ports `GridView`.
 
 use gpui::{
-    AnyView, App, AppContext, Context, InteractiveElement, IntoElement, ParentElement, Render,
-    Rgba, SharedString, StatefulInteractiveElement, Styled, Window, div, px, rgb,
+    AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Rgba, SharedString,
+    Styled, Window, div, px, rgb,
 };
-use gpui_winui::{Button, Flyout, FlyoutPlacementMode, RichEditBox, SplitButton, theme::Thickness};
+use gpui_winui::{
+    Button, Flyout, FlyoutPlacementMode, GridView, Orientation, RichEditBox, SplitButton,
+    VariableSizedWrapGrid, WrapGridItem,
+    theme::{Color, Thickness},
+};
 
 use crate::{control_example::ControlExample, sample_definition};
 
@@ -76,36 +77,33 @@ impl Render for SplitButtonPage {
                                 Flyout::new("myColorButtonFlyout")
                                     .placement(FlyoutPlacementMode::Bottom)
                                     .content(move |handle, _, _| {
-                                        // GridView with ItemsWrapGrid MaximumRowsOrColumns="3"
-                                        // (8 colors, without Black).
-                                        div()
-                                            .w(px(3.0 * (SWATCH_SIZE + 4.0)))
-                                            .flex()
-                                            .flex_wrap()
-                                            .gap(px(4.0))
-                                            .children(COLORS[..8].iter().map(|(name, color)| {
-                                                let handle = handle.clone();
-                                                let entity = entity.clone();
-                                                let color = *color;
-                                                swatch(color)
-                                                    .id(SharedString::from(*name))
-                                                    .cursor_pointer()
-                                                    .on_click(move |_, window, cx| {
-                                                        entity.update(cx, |page, cx| {
-                                                            page.current = rgb(color);
-                                                            cx.notify();
-                                                        });
-                                                        handle.hide(window, cx);
-                                                    })
-                                            }))
+                                        // GridView IsItemClickEnabled="True" with ItemsWrapGrid
+                                        // MaximumRowsOrColumns="3" (8 colors, without Black).
+                                        let handle = handle.clone();
+                                        let entity = entity.clone();
+                                        GridView::new("ColorGridView", 8, |ix, _, _| {
+                                            swatch(COLORS[ix].1).into_any_element()
+                                        })
+                                        .item_label(|ix| SharedString::from(COLORS[ix].0))
+                                        .maximum_columns(3)
+                                        .item_click_enabled(true)
+                                        .on_item_click(move |ix, window, cx| {
+                                            // GridView_ItemClick.
+                                            entity.update(cx, |page, cx| {
+                                                page.current = rgb(COLORS[ix].1);
+                                                cx.notify();
+                                            });
+                                            handle.hide(window, cx);
+                                        })
                                     }),
                             ),
                     ),
                 )
-                // pending: applying the chosen color to the RichEditBox text.
                 .options(
+                    // Loaded: the text takes currentColor (Colors.Green).
                     RichEditBox::new("myRichEditBox")
                         .width(240.0)
+                        .foreground(Color::from_argb(0xFF00_8000))
                         .placeholder("Type something here")
                         .text(
                             "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Tempor commodo ullamcorper a lacus.",
@@ -127,29 +125,29 @@ impl Render for SplitButtonPage {
                             Flyout::new("myColorButtonRevealFlyout")
                                 .placement(FlyoutPlacementMode::Bottom)
                                 .content(|handle, _, _| {
-                                    // VariableSizedWrapGrid MaximumRowsOrColumns="3"; each
-                                    // Button has Padding="0" and Margin="6".
-                                    div()
-                                        .flex()
-                                        .flex_col()
-                                        .children(COLORS.chunks(3).map(|row| {
-                                            div().flex().children(row.iter().map(
-                                                |(name, color)| {
-                                                    let handle = handle.clone();
-                                                    div().m(px(6.0)).child(
-                                                        Button::new(SharedString::from(*name))
-                                                            .accessibility_label(*name)
-                                                            .padding(Thickness::uniform(0.0))
-                                                            .content(
-                                                                swatch(*color).into_any_element(),
-                                                            )
-                                                            .on_click(move |_, window, cx| {
-                                                                handle.hide(window, cx)
-                                                            }),
-                                                    )
-                                                },
-                                            ))
-                                        }))
+                                    // VariableSizedWrapGrid MaximumRowsOrColumns="3"
+                                    // Orientation="Horizontal"; each Button has Padding="0" and
+                                    // Margin="6", so a cell is the 32 px swatch plus 12.
+                                    let cell = SWATCH_SIZE + 12.0;
+                                    let mut grid = VariableSizedWrapGrid::new(cell, cell)
+                                        .orientation(Orientation::Horizontal)
+                                        .maximum_rows_or_columns(3);
+                                    for (name, color) in COLORS {
+                                        let handle = handle.clone();
+                                        grid = grid.item(WrapGridItem::new(
+                                            div().m(px(6.0)).child(
+                                                Button::new(SharedString::from(name))
+                                                    .accessibility_label(name)
+                                                    .padding(Thickness::uniform(0.0))
+                                                    .content(swatch(color).into_any_element())
+                                                    // RevealColorButton_Click.
+                                                    .on_click(move |_, window, cx| {
+                                                        handle.hide(window, cx)
+                                                    }),
+                                            ),
+                                        ));
+                                    }
+                                    grid
                                 }),
                         ),
                 ),
