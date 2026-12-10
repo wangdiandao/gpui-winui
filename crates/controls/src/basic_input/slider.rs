@@ -1,0 +1,770 @@
+//! `Slider`.
+//!
+//! Port of `DefaultSliderStyle` in `controls/dev/CommonStyles/Slider_themeresources.xaml`
+//! (microsoft-ui-xaml `winui3/release/2.5.4-experimental`). The horizontal template
+//! is a `SliderHorizontalHeight` grid with `SliderPreContentMargin` and
+//! `SliderPostContentMargin` rows around the track: `HorizontalTrackRect` spans the
+//! width, `HorizontalDecreaseRect` fills up to the thumb, `TopTickBar`/`BottomTickBar`
+//! sit 4px outside the track, and `HorizontalThumb` (`SliderThumbStyle`: an outer
+//! circle and a scaled inner ellipse) moves along it. The vertical template is the
+//! same turned upright. Pointer, keyboard, snapping, and the value tooltip follow
+//! `Slider::OnPointerPressed`, `OnKeyDown`, and `IsThumbToolTipEnabled`.
+
+use std::rc::Rc;
+
+use gpui::{
+    App, Bounds, DispatchPhase, ElementId, Entity, InteractiveElement, IntoElement, KeyDownEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point,
+    RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window,
+    anchored, canvas, deferred, div, point, px, size,
+};
+use gpui_base::StyledExt as _;
+use gpui_winui_core::{
+    focus::paint_focus_visual,
+    paint::{BackgroundSizing, Chrome, hsla},
+    text::TextSpec,
+    theme,
+    visual_state::{CommonState, KeySpline, duration, transition_value},
+};
+use gpui_winui_theme::{Brush, CornerRadius, Thickness, keys};
+
+use crate::common::{
+    pointer::{keyboard_focused, retained_focus},
+    presenter::{Content, chrome_layer},
+    style::{StateKeys, StyleExt},
+};
+
+/// `SliderThumbStyle`: the thumb `Border` has Margin="-2" and BorderThickness="1".
+const THUMB_OUTSET: f32 = 2.0;
+/// `SliderThumbStyle` BorderThickness="1".
+const THUMB_BORDER: f32 = 1.0;
+/// `TopTickBar`/`BottomTickBar` Margin: 4px away from the track.
+const TICK_GAP: f32 = 4.0;
+/// `TickBar` marks are one pixel wide.
+const TICK_WIDTH: f32 = 1.0;
+/// `RangeBase.LargeChange` default.
+const DEFAULT_LARGE_CHANGE: f64 = 10.0;
+
+/// The inner thumb ellipse scale per `CommonStates` state of `SliderThumbStyle`.
+fn inner_thumb_scale(state: CommonState) -> f32 {
+    match state {
+        CommonState::Normal => 0.86,
+        CommonState::PointerOver | CommonState::Disabled => 1.167,
+        CommonState::Pressed => 0.71,
+    }
+}
+
+/// `Slider.TickPlacement`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TickPlacement {
+    /// `None` (the default).
+    #[default]
+    None,
+    /// `TopLeft`.
+    TopLeft,
+    /// `BottomRight`.
+    BottomRight,
+    /// `Outside`: both sides.
+    Outside,
+    /// `Inline`: on the track.
+    Inline,
+}
+
+/// `Slider.SnapsTo`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SnapsTo {
+    /// `StepValues` (the default): multiples of `StepFrequency`.
+    #[default]
+    StepValues,
+    /// `Ticks`: multiples of `TickFrequency`.
+    Ticks,
+}
+
+/// The value rules of a slider.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Range {
+    minimum: f64,
+    maximum: f64,
+    step_frequency: f64,
+    tick_frequency: f64,
+    snaps_to: SnapsTo,
+}
+
+impl Range {
+    fn span(&self) -> f64 {
+        (self.maximum - self.minimum).max(0.0)
+    }
+
+    fn fraction(&self, value: f64) -> f32 {
+        if self.span() <= f64::EPSILON {
+            return 0.0;
+        }
+        ((value - self.minimum) / self.span()).clamp(0.0, 1.0) as f32
+    }
+
+    /// Snaps `value` as `Slider::SnapValue` does and clamps it to the range.
+    fn snap(&self, value: f64) -> f64 {
+        let step = match self.snaps_to {
+            SnapsTo::StepValues => self.step_frequency,
+            SnapsTo::Ticks => self.tick_frequency,
+        };
+        let snapped = if step > 0.0 {
+            self.minimum + ((value - self.minimum) / step).round() * step
+        } else {
+            value
+        };
+        snapped.clamp(self.minimum, self.maximum.max(self.minimum))
+    }
+
+    fn at(&self, fraction: f32) -> f64 {
+        self.snap(self.minimum + f64::from(fraction.clamp(0.0, 1.0)) * self.span())
+    }
+}
+
+#[derive(Default)]
+struct SliderState {
+    hovered: bool,
+    thumb_hovered: bool,
+    dragging: bool,
+    track: Option<Bounds<Pixels>>,
+}
+
+type ChangeHandler = Rc<dyn Fn(f64, &mut Window, &mut App) + 'static>;
+
+/// A WinUI `Slider`.
+#[derive(IntoElement)]
+pub struct Slider {
+    id: ElementId,
+    value: f64,
+    range: Range,
+    small_change: f64,
+    large_change: f64,
+    tick_placement: TickPlacement,
+    vertical: bool,
+    header: Option<Content>,
+    disabled: bool,
+    thumb_tool_tip: bool,
+    accessibility_label: Option<SharedString>,
+    on_change: Option<ChangeHandler>,
+    style: StyleRefinement,
+}
+
+impl Slider {
+    /// Creates a horizontal slider over 0..100.
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self {
+            id: id.into(),
+            value: 0.0,
+            range: Range {
+                minimum: 0.0,
+                maximum: 100.0,
+                step_frequency: 1.0,
+                tick_frequency: 0.0,
+                snaps_to: SnapsTo::StepValues,
+            },
+            small_change: 1.0,
+            large_change: DEFAULT_LARGE_CHANGE,
+            tick_placement: TickPlacement::None,
+            vertical: false,
+            header: None,
+            disabled: false,
+            thumb_tool_tip: true,
+            accessibility_label: None,
+            on_change: None,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    /// Sets `Value`.
+    pub fn value(mut self, value: f64) -> Self {
+        self.value = value;
+        self
+    }
+
+    /// Sets `Minimum` and `Maximum`.
+    pub fn range(mut self, minimum: f64, maximum: f64) -> Self {
+        self.range.minimum = minimum;
+        self.range.maximum = maximum;
+        self
+    }
+
+    /// Sets `StepFrequency`.
+    pub fn step_frequency(mut self, step: f64) -> Self {
+        self.range.step_frequency = step;
+        self
+    }
+
+    /// Sets `SmallChange` (arrow keys).
+    pub fn small_change(mut self, change: f64) -> Self {
+        self.small_change = change;
+        self
+    }
+
+    /// Sets `LargeChange` (Page Up/Down).
+    pub fn large_change(mut self, change: f64) -> Self {
+        self.large_change = change;
+        self
+    }
+
+    /// Sets `TickFrequency`.
+    pub fn tick_frequency(mut self, frequency: f64) -> Self {
+        self.range.tick_frequency = frequency;
+        self
+    }
+
+    /// Sets `TickPlacement`.
+    pub fn tick_placement(mut self, placement: TickPlacement) -> Self {
+        self.tick_placement = placement;
+        self
+    }
+
+    /// Sets `SnapsTo`.
+    pub fn snaps_to(mut self, snaps_to: SnapsTo) -> Self {
+        self.range.snaps_to = snaps_to;
+        self
+    }
+
+    /// Sets `Orientation="Vertical"`.
+    pub fn vertical(mut self, vertical: bool) -> Self {
+        self.vertical = vertical;
+        self
+    }
+
+    /// Sets `Header`.
+    pub fn header(mut self, header: impl Into<Content>) -> Self {
+        self.header = Some(header.into());
+        self
+    }
+
+    /// Sets `IsEnabled` to the opposite of `disabled`.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Sets `IsThumbToolTipEnabled`.
+    pub fn thumb_tool_tip(mut self, enabled: bool) -> Self {
+        self.thumb_tool_tip = enabled;
+        self
+    }
+
+    /// Sets the accessible name (`AutomationProperties.Name`).
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.accessibility_label = Some(label.into());
+        self
+    }
+
+    /// Handles `ValueChanged`: receives the requested value, already snapped.
+    pub fn on_change(mut self, handler: impl Fn(f64, &mut Window, &mut App) + 'static) -> Self {
+        self.on_change = Some(Rc::new(handler));
+        self
+    }
+}
+
+impl Styled for Slider {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+/// The fraction of the track under `position`.
+fn fraction_at(track: Bounds<Pixels>, position: Point<Pixels>, vertical: bool) -> f32 {
+    if vertical {
+        let height = f32::from(track.size.height);
+        if height <= 0.0 {
+            return 0.0;
+        }
+        1.0 - f32::from(position.y - track.origin.y) / height
+    } else {
+        let width = f32::from(track.size.width);
+        if width <= 0.0 {
+            return 0.0;
+        }
+        f32::from(position.x - track.origin.x) / width
+    }
+}
+
+fn fill(bounds: Bounds<Pixels>, brush: Brush, radius: f32, window: &mut Window) {
+    Chrome {
+        background: brush,
+        background_sizing: BackgroundSizing::OuterBorderEdge,
+        border_brush: Brush::Solid(Default::default()),
+        border_thickness: Thickness::default(),
+        corner_radius: CornerRadius::uniform(radius),
+    }
+    .paint(bounds, window);
+}
+
+impl RenderOnce for Slider {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = theme(cx).clone();
+        let style = theme.control_style("Slider", None);
+        let state: Entity<SliderState> =
+            window.use_keyed_state((self.id.clone(), "state"), cx, |_, _| {
+                SliderState::default()
+            });
+        let focus = retained_focus((self.id.clone(), "focus"), window, cx);
+        let (hovered, thumb_hovered, dragging) = {
+            let state = state.read(cx);
+            (state.hovered, state.thumb_hovered, state.dragging)
+        };
+        let common = CommonState::from_flags(self.disabled, dragging, hovered);
+        let thumb_state = CommonState::from_flags(self.disabled, dragging, thumb_hovered);
+        let named = |name: &str| StateKeys::named(name).brush(&theme, common);
+        let track_fill = named("SliderTrackFill");
+        let value_fill = named("SliderTrackValueFill");
+        let thumb_fill = named("SliderThumbBackground");
+        let tick_fill = theme.brush(if self.disabled {
+            keys::SLIDER_TICK_BAR_FILL_DISABLED
+        } else {
+            keys::SLIDER_TICK_BAR_FILL
+        });
+        let inline_tick_fill = theme.brush(keys::SLIDER_INLINE_TICK_BAR_FILL);
+        let outer_thumb = theme.brush(keys::SLIDER_OUTER_THUMB_BACKGROUND);
+        let thumb_border = theme.brush(keys::SLIDER_THUMB_BORDER_BRUSH);
+        let thumb_radius = theme
+            .corner_radius(keys::SLIDER_THUMB_CORNER_RADIUS)
+            .top_left;
+        let track_radius = style
+            .corner_radius("CornerRadius")
+            .unwrap_or_default()
+            .top_left;
+        let track_thickness = theme.double(keys::SLIDER_TRACK_THEME_HEIGHT) as f32;
+        let pre = theme.double(keys::SLIDER_PRE_CONTENT_MARGIN) as f32;
+        let tick_length = theme.double(keys::SLIDER_OUTSIDE_TICK_BAR_THEME_HEIGHT) as f32;
+        let (thumb_w, thumb_h) = if self.vertical {
+            (
+                theme.double(keys::SLIDER_VERTICAL_THUMB_WIDTH) as f32,
+                theme.double(keys::SLIDER_VERTICAL_THUMB_HEIGHT) as f32,
+            )
+        } else {
+            (
+                theme.double(keys::SLIDER_HORIZONTAL_THUMB_WIDTH) as f32,
+                theme.double(keys::SLIDER_HORIZONTAL_THUMB_HEIGHT) as f32,
+            )
+        };
+        let inner_size = theme.double(keys::SLIDER_INNER_THUMB_WIDTH) as f32;
+        let spline = KeySpline::resource(&theme, keys::CONTROL_FAST_OUT_SLOW_IN_KEY_SPLINE);
+        let scale_duration = duration(
+            &theme,
+            match thumb_state {
+                CommonState::Normal | CommonState::Disabled => {
+                    keys::CONTROL_FAST_ANIMATION_DURATION
+                }
+                _ => keys::CONTROL_NORMAL_ANIMATION_DURATION,
+            },
+        );
+        let inner_scale = transition_value(
+            (self.id.clone(), "inner-thumb"),
+            inner_thumb_scale(thumb_state),
+            scale_duration,
+            spline,
+            window,
+            cx,
+        );
+
+        let range = self.range;
+        let value = self.value;
+        let fraction = range.fraction(value);
+        let vertical = self.vertical;
+        let tick_placement = self.tick_placement;
+        let focus_visual = keyboard_focused(&focus, window).then(|| {
+            style
+                .thickness("FocusVisualMargin")
+                .unwrap_or(Thickness::uniform(-3.0))
+        });
+        let focus_radius = theme.corner_radius(keys::CONTROL_CORNER_RADIUS);
+        let disabled = self.disabled;
+        let on_change = self.on_change.clone();
+        let paint_state = state.clone();
+        let paint_theme = theme.clone();
+
+        let body = canvas(
+            |bounds, _, _| bounds,
+            move |bounds: Bounds<Pixels>, _, window, cx| {
+                // The thumb travels the track inset by half its length.
+                let track = if vertical {
+                    Bounds {
+                        origin: point(bounds.origin.x, bounds.origin.y + px(thumb_h / 2.0)),
+                        size: size(bounds.size.width, bounds.size.height - px(thumb_h)),
+                    }
+                } else {
+                    Bounds {
+                        origin: point(bounds.origin.x + px(thumb_w / 2.0), bounds.origin.y),
+                        size: size(bounds.size.width - px(thumb_w), bounds.size.height),
+                    }
+                };
+                paint_state.update(cx, |state, _| state.track = Some(track));
+                if let Some(margin) = focus_visual {
+                    paint_focus_visual(bounds, focus_radius, margin, &paint_theme, window);
+                }
+                let thickness = px(track_thickness);
+                let (track_rect, decrease_rect, thumb_center) = if vertical {
+                    let x = bounds.origin.x + px(pre);
+                    let center_y = track.origin.y + track.size.height * (1.0 - fraction);
+                    (
+                        Bounds {
+                            origin: point(x, bounds.origin.y),
+                            size: size(thickness, bounds.size.height),
+                        },
+                        Bounds {
+                            origin: point(x, center_y + px(thumb_h / 2.0)),
+                            size: size(
+                                thickness,
+                                (bounds.origin.y + bounds.size.height
+                                    - center_y
+                                    - px(thumb_h / 2.0))
+                                .max(px(0.0)),
+                            ),
+                        },
+                        point(x + thickness / 2.0, center_y),
+                    )
+                } else {
+                    let y = bounds.origin.y + px(pre);
+                    let center_x = track.origin.x + track.size.width * fraction;
+                    (
+                        Bounds {
+                            origin: point(bounds.origin.x, y),
+                            size: size(bounds.size.width, thickness),
+                        },
+                        Bounds {
+                            origin: point(bounds.origin.x, y),
+                            size: size(
+                                (center_x - bounds.origin.x - px(thumb_w / 2.0)).max(px(0.0)),
+                                thickness,
+                            ),
+                        },
+                        point(center_x, y + thickness / 2.0),
+                    )
+                };
+                fill(track_rect, track_fill.clone(), track_radius, window);
+                fill(decrease_rect, value_fill.clone(), track_radius, window);
+
+                // TickBars: one 1px mark per TickFrequency, centered on each value.
+                if range.tick_frequency > 0.0 && tick_placement != TickPlacement::None {
+                    let count = (range.span() / range.tick_frequency).floor() as usize;
+                    let mut marks = Vec::with_capacity(count + 1);
+                    for index in 0..=count {
+                        let value = range.minimum + index as f64 * range.tick_frequency;
+                        marks.push(range.fraction(value));
+                    }
+                    let mut bars: Vec<(f32, f32, Brush)> = Vec::new();
+                    let before = pre - TICK_GAP - tick_length;
+                    let after = pre + track_thickness + TICK_GAP;
+                    if matches!(
+                        tick_placement,
+                        TickPlacement::TopLeft | TickPlacement::Outside
+                    ) {
+                        bars.push((before, tick_length, tick_fill.clone()));
+                    }
+                    if matches!(
+                        tick_placement,
+                        TickPlacement::BottomRight | TickPlacement::Outside
+                    ) {
+                        bars.push((after, tick_length, tick_fill.clone()));
+                    }
+                    if tick_placement == TickPlacement::Inline {
+                        bars.push((pre, track_thickness, inline_tick_fill.clone()));
+                    }
+                    for (offset, length, brush) in bars {
+                        for &mark in &marks {
+                            let rect = if vertical {
+                                let y = track.origin.y + track.size.height * (1.0 - mark);
+                                Bounds {
+                                    origin: point(
+                                        bounds.origin.x + px(offset),
+                                        y - px(TICK_WIDTH / 2.0),
+                                    ),
+                                    size: size(px(length), px(TICK_WIDTH)),
+                                }
+                            } else {
+                                let x = track.origin.x + track.size.width * mark;
+                                Bounds {
+                                    origin: point(
+                                        x - px(TICK_WIDTH / 2.0),
+                                        bounds.origin.y + px(offset),
+                                    ),
+                                    size: size(px(TICK_WIDTH), px(length)),
+                                }
+                            };
+                            fill(rect, brush.clone(), 0.0, window);
+                        }
+                    }
+                }
+
+                // Thumb: the outer Border (Margin="-2") and the scaled SliderInnerThumb.
+                let outer = size(
+                    px(thumb_w + 2.0 * THUMB_OUTSET),
+                    px(thumb_h + 2.0 * THUMB_OUTSET),
+                );
+                Chrome {
+                    background: outer_thumb.clone(),
+                    background_sizing: BackgroundSizing::InnerBorderEdge,
+                    border_brush: thumb_border.clone(),
+                    border_thickness: Thickness::uniform(THUMB_BORDER),
+                    corner_radius: CornerRadius::uniform(thumb_radius),
+                }
+                .paint(
+                    Bounds {
+                        origin: point(
+                            thumb_center.x - outer.width / 2.0,
+                            thumb_center.y - outer.height / 2.0,
+                        ),
+                        size: outer,
+                    },
+                    window,
+                );
+                let inner = px(inner_size * inner_scale);
+                fill(
+                    Bounds {
+                        origin: point(thumb_center.x - inner / 2.0, thumb_center.y - inner / 2.0),
+                        size: size(inner, inner),
+                    },
+                    thumb_fill.clone(),
+                    f32::from(inner) / 2.0,
+                    window,
+                );
+
+                // Pointer capture while dragging: follow the pointer anywhere.
+                let (dragging, Some(on_change)) =
+                    (paint_state.read(cx).dragging, on_change.clone())
+                else {
+                    return;
+                };
+                if !dragging || disabled {
+                    return;
+                }
+                let moved = on_change.clone();
+                window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                    if phase == DispatchPhase::Bubble
+                        && event.pressed_button == Some(MouseButton::Left)
+                    {
+                        let next = range.at(fraction_at(track, event.position, vertical));
+                        if next != value {
+                            moved(next, window, cx);
+                        }
+                    }
+                });
+                let released = paint_state.clone();
+                window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Bubble {
+                        released.update(cx, |state, cx| {
+                            state.dragging = false;
+                            cx.notify();
+                        });
+                    }
+                });
+            },
+        )
+        .absolute()
+        .inset_0()
+        .size_full();
+
+        // Thumb tooltip while dragging (IsThumbToolTipEnabled), above or left of the thumb.
+        let tooltip = (dragging && self.thumb_tool_tip)
+            .then(|| state.read(cx).track)
+            .flatten()
+            .map(|track| {
+                let tool_tip_style = theme.control_style("ToolTip", None);
+                let text = TextSpec::control(&theme)
+                    .with_size(theme.double(keys::TOOL_TIP_CONTENT_THEME_FONT_SIZE) as f32);
+                let padding = tool_tip_style.thickness("Padding").unwrap_or_default();
+                let border = tool_tip_style
+                    .thickness("BorderThickness")
+                    .unwrap_or_default();
+                let (position, anchor) = if vertical {
+                    let y = track.origin.y + track.size.height * (1.0 - fraction);
+                    (
+                        point(track.origin.x - px(thumb_w), y),
+                        gpui::Anchor::TopRight,
+                    )
+                } else {
+                    let x = track.origin.x + track.size.width * fraction;
+                    (
+                        point(x, track.origin.y - px(thumb_h / 2.0)),
+                        gpui::Anchor::BottomCenter,
+                    )
+                };
+                deferred(
+                    anchored().position(position).anchor(anchor).child(
+                        div()
+                            .relative()
+                            .pl(px(padding.left + border.left))
+                            .pt(px(padding.top + border.top))
+                            .pr(px(padding.right + border.right))
+                            .pb(px(padding.bottom + border.bottom))
+                            .font(text.font())
+                            .text_size(text.size)
+                            .line_height(text.line_height(window))
+                            .text_color(hsla(theme.color(keys::TOOL_TIP_FOREGROUND_BRUSH)))
+                            .child(chrome_layer(
+                                Chrome {
+                                    background: theme.brush(keys::TOOL_TIP_BACKGROUND_BRUSH),
+                                    background_sizing: BackgroundSizing::InnerBorderEdge,
+                                    border_brush: theme.brush(keys::TOOL_TIP_BORDER_BRUSH),
+                                    border_thickness: border,
+                                    corner_radius: tool_tip_style
+                                        .corner_radius("CornerRadius")
+                                        .unwrap_or_default(),
+                                },
+                                None,
+                                &theme,
+                            ))
+                            .child(format!("{value}")),
+                    ),
+                )
+                .with_priority(200)
+            });
+
+        let length = if vertical {
+            theme.double(keys::SLIDER_VERTICAL_WIDTH)
+        } else {
+            theme.double(keys::SLIDER_HORIZONTAL_HEIGHT)
+        } as f32;
+        let hover = state.clone();
+        let thumb_hover = state.clone();
+        let down = state.clone();
+        let key_change = self.on_change.clone();
+        let down_change = self.on_change.clone();
+        let small = self.small_change;
+        let large = self.large_change;
+        let thumb_size = (thumb_w, thumb_h);
+        let mut container = div()
+            .id((self.id.clone(), "container"))
+            .relative()
+            .flex_1()
+            .on_hover(move |hovered, _, cx| {
+                hover.update(cx, |state, cx| {
+                    state.hovered = *hovered;
+                    cx.notify();
+                })
+            })
+            .on_mouse_move(move |event: &MouseMoveEvent, _, cx| {
+                thumb_hover.update(cx, |state, cx| {
+                    let over = state.track.is_some_and(|track| {
+                        let center = if vertical {
+                            point(
+                                track.center().x,
+                                track.origin.y + track.size.height * (1.0 - fraction),
+                            )
+                        } else {
+                            point(
+                                track.origin.x + track.size.width * fraction,
+                                track.center().y,
+                            )
+                        };
+                        (event.position.x - center.x).abs() <= px(thumb_size.0 / 2.0 + THUMB_OUTSET)
+                            && (event.position.y - center.y).abs()
+                                <= px(thumb_size.1 / 2.0 + THUMB_OUTSET)
+                    });
+                    if over != state.thumb_hovered {
+                        state.thumb_hovered = over;
+                        cx.notify();
+                    }
+                })
+            })
+            .child(body);
+        container = if vertical {
+            container.min_w(px(length)).w(px(length))
+        } else {
+            container.min_h(px(length)).h(px(length))
+        };
+        if !self.disabled {
+            let focus_on_down = focus.clone();
+            container = container.on_mouse_down(
+                MouseButton::Left,
+                move |event: &MouseDownEvent, window, cx| {
+                    focus_on_down.focus(window, cx);
+                    let track = down.update(cx, |state, cx| {
+                        state.dragging = true;
+                        cx.notify();
+                        state.track
+                    });
+                    if let (Some(track), Some(on_change)) = (track, down_change.as_ref()) {
+                        let next = range.at(fraction_at(track, event.position, vertical));
+                        if next != value {
+                            on_change(next, window, cx);
+                        }
+                    }
+                },
+            );
+        }
+
+        let header_margin = theme.thickness(keys::SLIDER_TOP_HEADER_MARGIN);
+        let header_color = theme.color(if self.disabled {
+            keys::SLIDER_HEADER_FOREGROUND_DISABLED
+        } else {
+            keys::SLIDER_HEADER_FOREGROUND
+        });
+        let text = TextSpec::control(&theme);
+        let mut root = div()
+            .id(self.id.clone())
+            .role(gpui::Role::Slider)
+            .aria_numeric_value(value)
+            .aria_min_numeric_value(range.minimum)
+            .aria_max_numeric_value(range.maximum)
+            .track_focus(&focus.tab_stop(!self.disabled))
+            .flex()
+            .flex_col()
+            .flex_none()
+            .font(text.font())
+            .text_size(text.size)
+            .line_height(text.line_height(window));
+        if let Some(label) = self.accessibility_label {
+            root = root.aria_label(label);
+        }
+        if !self.disabled {
+            root = root.on_key_down(move |event: &KeyDownEvent, window, cx| {
+                let Some(on_change) = key_change.as_ref() else {
+                    return;
+                };
+                // Slider::OnKeyDown: arrows step SmallChange, Page keys LargeChange.
+                let next = match event.keystroke.key.as_str() {
+                    "left" | "down" => value - small,
+                    "right" | "up" => value + small,
+                    "pagedown" => value - large,
+                    "pageup" => value + large,
+                    "home" => range.minimum,
+                    "end" => range.maximum,
+                    _ => return,
+                };
+                cx.stop_propagation();
+                let next = range.snap(next);
+                if next != value {
+                    on_change(next, window, cx);
+                }
+            });
+        }
+        root.children(self.header.map(|header| {
+            div()
+                .mt(px(header_margin.top))
+                .mb(px(header_margin.bottom))
+                .text_color(hsla(header_color))
+                .child(header.into_any())
+        }))
+        .child(container)
+        .children(tooltip)
+        .refine_style(&self.style)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snaps_to_steps_and_ticks() {
+        let mut range = Range {
+            minimum: 0.0,
+            maximum: 100.0,
+            step_frequency: 10.0,
+            tick_frequency: 20.0,
+            snaps_to: SnapsTo::StepValues,
+        };
+        assert_eq!(range.snap(14.0), 10.0);
+        assert_eq!(range.at(0.56), 60.0);
+        range.snaps_to = SnapsTo::Ticks;
+        assert_eq!(range.snap(14.0), 20.0);
+        assert_eq!(range.snap(140.0), 100.0);
+    }
+}

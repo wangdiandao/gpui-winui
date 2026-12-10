@@ -1,0 +1,250 @@
+//! `CheckBox`.
+//!
+//! Port of `DefaultCheckBoxStyle` in
+//! `controls/dev/CommonStyles/CheckBox_themeresources.xaml`
+//! (microsoft-ui-xaml `winui3/release/2.5.4-experimental`). The template is a
+//! `RootGrid` with two columns: a `CheckBoxSize` square (`NormalRectangle` plus the
+//! `CheckGlyph`), vertically centered, and the `ContentPresenter` placed by
+//! `Padding`. One `CombinedStates` group (`UncheckedNormal` … `IndeterminateDisabled`)
+//! sets every brush; the resources follow the pattern
+//! `CheckBox<Part><CheckState><PointerState>`. The glyph is the template's
+//! `FallbackIconSource` (`CheckBoxCheckedGlyph`/`CheckBoxIndeterminateGlyph`); the
+//! Lottie `AnimatedAcceptVisualSource` is not played.
+
+use gpui::{
+    App, Div, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, StyleRefinement,
+    Styled, Window, div, px,
+};
+use gpui_base::{CheckboxState, StyledExt as _};
+use gpui_winui_core::{
+    paint::{BackgroundSizing, Chrome, hsla},
+    text::TextSpec,
+    theme,
+    visual_state::CommonState,
+};
+use gpui_winui_theme::{Brush, CornerRadius, Theme, Thickness, keys};
+
+use crate::{
+    basic_input::ToggleState,
+    common::{
+        pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
+        presenter::{Content, chrome_layer},
+        style::{StateKeys, StyleExt, string},
+    },
+};
+
+type ChangeHandler = Box<dyn Fn(ToggleState, &mut Window, &mut App) + 'static>;
+
+/// The brushes of one `CombinedStates` state.
+struct StateBrushes {
+    foreground: Brush,
+    background: Brush,
+    border: Brush,
+    check_stroke: Brush,
+    check_fill: Brush,
+    glyph: Brush,
+}
+
+fn brushes(theme: &Theme, check: ToggleState, state: CommonState) -> StateBrushes {
+    let part = |part: &str| {
+        StateKeys::named(&format!("CheckBox{part}{}", check.name())).brush(theme, state)
+    };
+    StateBrushes {
+        foreground: part("Foreground"),
+        background: part("Background"),
+        border: part("BorderBrush"),
+        check_stroke: part("CheckBackgroundStroke"),
+        check_fill: part("CheckBackgroundFill"),
+        glyph: part("CheckGlyphForeground"),
+    }
+}
+
+/// A WinUI `CheckBox`, optionally three-state.
+#[derive(IntoElement)]
+pub struct CheckBox {
+    id: ElementId,
+    content: Option<Content>,
+    state: ToggleState,
+    three_state: bool,
+    disabled: bool,
+    accessibility_label: Option<SharedString>,
+    on_change: Option<ChangeHandler>,
+    style: StyleRefinement,
+}
+
+impl CheckBox {
+    /// Creates a check box.
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self {
+            id: id.into(),
+            content: None,
+            state: ToggleState::Unchecked,
+            three_state: false,
+            disabled: false,
+            accessibility_label: None,
+            on_change: None,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    /// Sets the content: a string or any element.
+    pub fn content(mut self, content: impl Into<Content>) -> Self {
+        self.content = Some(content.into());
+        self
+    }
+
+    /// Sets `IsChecked`: a `bool`, an `Option<bool>` (`None` is indeterminate), or a
+    /// [`ToggleState`].
+    pub fn checked(mut self, checked: impl Into<ToggleState>) -> Self {
+        self.state = checked.into();
+        self
+    }
+
+    /// Sets `IsThreeState`: clicking cycles through the indeterminate state.
+    pub fn three_state(mut self, three_state: bool) -> Self {
+        self.three_state = three_state;
+        self
+    }
+
+    /// Sets `IsEnabled` to the opposite of `disabled`.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Sets the accessible name (`AutomationProperties.Name`).
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.accessibility_label = Some(label.into());
+        self
+    }
+
+    /// Handles a click: receives the requested next `IsChecked` value.
+    pub fn on_change(
+        mut self,
+        handler: impl Fn(ToggleState, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_change = Some(Box::new(handler));
+        self
+    }
+}
+
+impl Styled for CheckBox {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl RenderOnce for CheckBox {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = theme(cx).clone();
+        let style = theme.control_style("CheckBox", None);
+        let pointer = pointer_state((self.id.clone(), "pointer"), window, cx);
+        let focus = retained_focus((self.id.clone(), "focus"), window, cx);
+        let common = pointer.read(cx).common_state(self.disabled);
+        let brushes = brushes(&theme, self.state, common);
+
+        let size = theme.double(keys::CHECK_BOX_SIZE) as f32;
+        let stroke = theme.double(keys::CHECK_BOX_BORDER_THICKNESS) as f32;
+        let radius = style.corner_radius("CornerRadius").unwrap_or_default();
+        let padding = style.thickness("Padding").unwrap_or_default();
+        let text = TextSpec::control(&theme);
+        let glyph_size = theme.double(keys::CHECK_BOX_GLYPH_SIZE) as f32;
+        let symbol = TextSpec::symbol(&theme, glyph_size);
+
+        // `NormalRectangle`: RadiusX/RadiusY bind to the top-left/bottom-right radius.
+        let rectangle = Chrome {
+            background: brushes.check_fill,
+            background_sizing: BackgroundSizing::InnerBorderEdge,
+            border_brush: brushes.check_stroke,
+            border_thickness: Thickness::uniform(stroke),
+            corner_radius: CornerRadius::uniform(radius.top_left),
+        };
+        let glyph = match self.state {
+            ToggleState::Unchecked => None,
+            ToggleState::Checked => Some(string(&theme, keys::CHECK_BOX_CHECKED_GLYPH)),
+            ToggleState::Indeterminate => Some(string(&theme, keys::CHECK_BOX_INDETERMINATE_GLYPH)),
+        };
+        // `CheckGlyph` Margin="0,1,0,-1"; the indeterminate states reset it to 0.
+        let glyph_offset = if self.state == ToggleState::Checked {
+            1.0
+        } else {
+            0.0
+        };
+        let check_box: Div = div()
+            .relative()
+            .flex_none()
+            .size(px(size))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(chrome_layer(rectangle, None, &theme))
+            .children(glyph.map(|glyph| {
+                div()
+                    .mt(px(glyph_offset))
+                    .mb(px(-glyph_offset))
+                    .font(symbol.font())
+                    .text_size(symbol.size)
+                    .line_height(px(glyph_size))
+                    .text_color(hsla(brushes.glyph.representative_color()))
+                    .child(glyph)
+            }));
+
+        let next = self.state.toggled(self.three_state);
+        let base_state = match self.state {
+            ToggleState::Unchecked => CheckboxState::Unchecked,
+            ToggleState::Checked => CheckboxState::Checked,
+            ToggleState::Indeterminate => CheckboxState::Indeterminate,
+        };
+        let mut root = gpui_base::Checkbox::new(self.id.clone())
+            .state(base_state)
+            .track_focus(&focus)
+            .disabled(self.disabled);
+        if let Some(label) = self.accessibility_label {
+            root = root.accessibility_label(label);
+        }
+        if let Some(on_change) = self.on_change {
+            root = root.on_change(move |_, _, window, cx| on_change(next, window, cx));
+        }
+        let root = track_pointer(root, &pointer);
+        let focus_visual = keyboard_focused(&focus, window).then(|| {
+            style
+                .thickness("FocusVisualMargin")
+                .unwrap_or(Thickness::uniform(-3.0))
+        });
+        root.relative()
+            .flex()
+            .flex_row()
+            .items_center()
+            .flex_none()
+            .min_w(px(style.number("MinWidth").unwrap_or_default() as f32))
+            .min_h(px(style.number("MinHeight").unwrap_or_default() as f32))
+            .font(text.font())
+            .text_size(text.size)
+            .line_height(text.line_height(window))
+            .text_color(hsla(brushes.foreground.representative_color()))
+            .child(chrome_layer(
+                Chrome {
+                    background: brushes.background,
+                    background_sizing: BackgroundSizing::InnerBorderEdge,
+                    border_brush: brushes.border,
+                    border_thickness: style.thickness("BorderThickness").unwrap_or_default(),
+                    corner_radius: radius,
+                },
+                focus_visual,
+                &theme,
+            ))
+            .child(check_box)
+            .child(
+                // `ContentPresenter`: Margin="{TemplateBinding Padding}", VerticalAlignment="Top".
+                div()
+                    .self_start()
+                    .min_w_0()
+                    .pl(px(padding.left))
+                    .pt(px(padding.top))
+                    .pr(px(padding.right))
+                    .pb(px(padding.bottom))
+                    .children(self.content.map(Content::into_any)),
+            )
+            .refine_style(&self.style)
+    }
+}

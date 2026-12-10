@@ -31,7 +31,7 @@ Controls live in `crates/controls/src/<feature>/`, one file per control, and fol
 2. **Resolve the style.** `theme.control_style("<TargetType>", explicit)` returns the default style with an optional explicit style on top. Read setters through `common::style::StyleExt` (`thickness`, `corner_radius`, `brush`, `number`, `background_sizing`).
 3. **Map visual states to resource keys.** Write the keys each state uses as constants (for example `common::style::StateKeys` for `CommonStates`), copied from the template's storyboards and setters. Durations and key splines in the template are copied with a comment naming the template element.
 4. **Build behavior on `gpui-base`.** Use its primitives for activation, focus, text input, popups, and scrolling. Track hover and press with `common::pointer`, show the focus visual only for keyboard focus, and respect `cx.reduce_motion()`.
-5. **Draw with `gpui-winui-core`.** `common::presenter::Presenter` paints a `ContentPresenter`/`Border`; `paint`, `text`, `focus`, and `visual_state` cover the rest.
+5. **Draw with `gpui-winui-core`.** `common::presenter::Presenter` paints a `ContentPresenter`/`Border` and `common::presenter::chrome_layer` paints a `Border` behind any element; `common::button_base::ButtonChrome` resolves the `ButtonBase` presenter shared by the button family; `paint`, `text`, `focus`, and `visual_state` (including `transition_value` for `SplineDoubleKeyFrame` animations) cover the rest.
 6. **Test.** Add headless tests in `crates/controls/tests/` for keyboard, pointer, focus, state, and accessibility, and geometry checks derived from the resources.
 7. **Port the Gallery page** for the control and run the [parity check](#gallery-parity).
 

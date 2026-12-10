@@ -2,6 +2,7 @@
 
 pub mod animated_visual;
 pub mod animated_visuals;
+pub mod button_base;
 pub mod motion;
 pub mod overlay;
 pub mod pointer;

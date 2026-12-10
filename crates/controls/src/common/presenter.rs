@@ -68,6 +68,30 @@ impl Presenter {
     }
 }
 
+/// A layer that paints `chrome` into its parent's bounds, plus the focus visual
+/// when `focus_visual` holds its `FocusVisualMargin`. Add it as the first child of a
+/// `relative()` element.
+pub fn chrome_layer(
+    chrome: Chrome,
+    focus_visual: Option<Thickness>,
+    theme: &Theme,
+) -> impl IntoElement + use<> {
+    let radius = chrome.corner_radius;
+    let focus = focus_visual.map(|margin| (margin, theme.clone()));
+    canvas(
+        |bounds, _, _| bounds,
+        move |bounds: Bounds<Pixels>, _, window, _| {
+            chrome.paint(bounds, window);
+            if let Some((margin, theme)) = &focus {
+                paint_focus_visual(bounds, radius, *margin, theme, window);
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+    .size_full()
+}
+
 /// Content of a content control: an element or a text label.
 pub enum Content {
     /// A string, rendered as a `TextBlock`.

@@ -25,6 +25,8 @@ pub mod styles;
 
 #[cfg(feature = "scrolling")]
 pub mod scrolling;
+#[cfg(feature = "status-info")]
+pub mod status_info;
 #[cfg(feature = "text")]
 pub mod text;
 

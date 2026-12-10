@@ -6,23 +6,19 @@
 //! `ContentPresenter` whose `Background`, `BorderBrush`, and `Foreground` follow
 //! `CommonStates`; the background changes through a `BrushTransition` of 0:0:0.083.
 
-use std::time::Duration;
-
 use gpui::{
-    App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
-    Window,
+    App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
+    StyleRefinement, Styled, Window,
 };
-use gpui_winui_core::{paint::Chrome, text::TextSpec, theme, visual_state::transition_color};
-use gpui_winui_theme::{Brush, StyleKey, Thickness, keys, styles};
+use gpui_base::StyledExt as _;
+use gpui_winui_theme::{Thickness, keys, styles};
 
 use crate::common::{
-    pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
-    presenter::{Content, Presenter},
-    style::{StateKeys, StyleExt},
+    button_base::{ButtonChrome, ButtonKeys},
+    pointer::track_pointer,
+    presenter::Content,
+    style::StateKeys,
 };
-
-/// The template's `BrushTransition` duration.
-const BACKGROUND_TRANSITION: Duration = Duration::from_millis(83);
 
 /// The built-in button styles.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -36,18 +32,13 @@ pub enum ButtonStyle {
     Subtle,
 }
 
-struct StyleKeys {
-    style: StyleKey,
-    background: StateKeys,
-    border: StateKeys,
-    foreground: StateKeys,
-}
-
 impl ButtonStyle {
-    fn keys(self) -> StyleKeys {
+    pub(crate) fn keys(self) -> ButtonKeys {
         match self {
-            Self::Standard => StyleKeys {
-                style: styles::DEFAULT_BUTTON_STYLE,
+            Self::Standard => ButtonKeys {
+                target_type: "Button",
+                style: Some(styles::DEFAULT_BUTTON_STYLE),
+                background_sizing: None,
                 background: StateKeys {
                     normal: keys::BUTTON_BACKGROUND,
                     pointer_over: keys::BUTTON_BACKGROUND_POINTER_OVER,
@@ -67,8 +58,10 @@ impl ButtonStyle {
                     disabled: keys::BUTTON_FOREGROUND_DISABLED,
                 },
             },
-            Self::Accent => StyleKeys {
-                style: styles::ACCENT_BUTTON_STYLE,
+            Self::Accent => ButtonKeys {
+                target_type: "Button",
+                style: Some(styles::ACCENT_BUTTON_STYLE),
+                background_sizing: None,
                 background: StateKeys {
                     normal: keys::ACCENT_BUTTON_BACKGROUND,
                     pointer_over: keys::ACCENT_BUTTON_BACKGROUND_POINTER_OVER,
@@ -88,8 +81,10 @@ impl ButtonStyle {
                     disabled: keys::ACCENT_BUTTON_FOREGROUND_DISABLED,
                 },
             },
-            Self::Subtle => StyleKeys {
-                style: styles::SUBTLE_BUTTON_STYLE,
+            Self::Subtle => ButtonKeys {
+                target_type: "Button",
+                style: Some(styles::SUBTLE_BUTTON_STYLE),
+                background_sizing: None,
                 background: StateKeys {
                     normal: keys::SUBTLE_BUTTON_BACKGROUND,
                     pointer_over: keys::SUBTLE_BUTTON_BACKGROUND_POINTER_OVER,
@@ -127,6 +122,7 @@ pub struct Button {
     on_click: Option<ClickHandler>,
     stretch: bool,
     focus: Option<gpui::FocusHandle>,
+    style_refinement: StyleRefinement,
 }
 
 impl Button {
@@ -142,6 +138,7 @@ impl Button {
             on_click: None,
             stretch: false,
             focus: None,
+            style_refinement: StyleRefinement::default(),
         }
     }
 
@@ -185,7 +182,7 @@ impl Button {
         self
     }
 
-    /// `HorizontalAlignment="Stretch"`: fill the parent's width instead of sizing to content.
+    /// Sets `HorizontalAlignment="Stretch"`: the button fills its container.
     pub fn stretch(mut self, stretch: bool) -> Self {
         self.stretch = stretch;
         self
@@ -207,52 +204,29 @@ impl Button {
     }
 }
 
+impl Styled for Button {
+    /// Layout overrides such as `Width`, `MaxWidth`, or `HorizontalAlignment="Stretch"`
+    /// (`w_full`), applied on top of the template.
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style_refinement
+    }
+}
+
 impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = theme(cx).clone();
-        let keys = self.style.keys();
-        let style = theme.control_style("Button", Some(keys.style));
-
-        let pointer = pointer_state((self.id.clone(), "pointer"), window, cx);
-        let focus = match self.focus.clone() {
-            Some(focus) => focus,
-            None => retained_focus((self.id.clone(), "focus"), window, cx),
-        };
-        let state = pointer.read(cx).common_state(self.disabled);
-
-        let background = match keys.background.brush(&theme, state) {
-            Brush::Solid(target) => Brush::Solid(transition_color(
-                (self.id.clone(), "background"),
-                target,
-                BACKGROUND_TRANSITION,
-                window,
-                cx,
-            )),
-            brush => brush,
-        };
-        let presenter = Presenter {
-            chrome: Chrome {
-                background,
-                background_sizing: style.background_sizing(),
-                border_brush: keys.border.brush(&theme, state),
-                border_thickness: style.thickness("BorderThickness").unwrap_or_default(),
-                corner_radius: style.corner_radius("CornerRadius").unwrap_or_default(),
-            },
-            padding: self
-                .padding
-                .or_else(|| style.thickness("Padding"))
-                .unwrap_or_default(),
-            foreground: keys.foreground.color(&theme, state),
-            text: TextSpec::control(&theme),
-            focus_visual: keyboard_focused(&focus, window).then(|| {
-                style
-                    .thickness("FocusVisualMargin")
-                    .unwrap_or(Thickness::uniform(-3.0))
-            }),
-        };
+        let chrome = ButtonChrome::resolve_with_focus(
+            &self.id,
+            &self.style.keys(),
+            self.disabled,
+            self.padding,
+            self.focus.clone(),
+            window,
+            cx,
+        );
+        let theme = gpui_winui_core::theme(cx).clone();
 
         let mut button = gpui_base::Button::new(self.id.clone())
-            .track_focus(&focus)
+            .track_focus(&chrome.focus)
             .disabled(self.disabled);
         if let Some(label) = self.accessibility_label {
             button = button.accessibility_label(label);
@@ -260,14 +234,16 @@ impl RenderOnce for Button {
         if let Some(on_click) = self.on_click {
             button = button.on_click(move |event, window, cx| on_click(event, window, cx));
         }
-        let button = track_pointer(button, &pointer);
-        let button = presenter.apply(button, &theme, window);
+        let button = track_pointer(button, &chrome.pointer);
+        let button = chrome.presenter.apply(button, &theme, window);
         let button = if self.stretch {
             button.flex_1().w_full()
         } else {
             // `HorizontalAlignment="Left"`: size to content.
             button.flex_none()
         };
-        button.children(self.content.map(Content::into_any))
+        button
+            .refine_style(&self.style_refinement)
+            .children(self.content.map(Content::into_any))
     }
 }

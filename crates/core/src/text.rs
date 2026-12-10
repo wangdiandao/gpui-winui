@@ -162,6 +162,22 @@ impl TextSpec {
         }
     }
 
+    /// The width of `text` laid out on one line with this font.
+    pub fn measure(&self, text: &str, window: &Window) -> Pixels {
+        let run = gpui::TextRun {
+            len: text.len(),
+            font: self.font(),
+            color: gpui::black(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        window
+            .text_system()
+            .layout_line(text, self.size, &[run], None)
+            .width
+    }
+
     /// The font's natural line height (ascent plus descent), which XAML uses for a
     /// `TextBlock` without an explicit `LineHeight`, rounded to device pixels as
     /// XAML layout rounding does. Cached per font, size, and scale factor.

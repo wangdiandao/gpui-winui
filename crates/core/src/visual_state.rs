@@ -3,7 +3,8 @@
 use std::time::{Duration, Instant};
 
 use gpui::{App, ElementId, Window};
-use gpui_winui_theme::Color;
+use gpui_base::motion::{Easing, Transition, transition};
+use gpui_winui_theme::{Color, ResourceKey, ResourceValue, Theme};
 
 /// The `CommonStates` visual state group used by most control templates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -94,9 +95,125 @@ pub fn lerp(from: Color, to: Color, t: f32) -> Color {
     }
 }
 
+/// A XAML `KeySpline`: the two control points of a cubic Bézier easing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct KeySpline {
+    /// First control point.
+    pub p1: (f32, f32),
+    /// Second control point.
+    pub p2: (f32, f32),
+}
+
+impl KeySpline {
+    /// A linear spline (`0,0,1,1`).
+    pub const LINEAR: Self = Self {
+        p1: (0.0, 0.0),
+        p2: (1.0, 1.0),
+    };
+
+    /// Parses `x1,y1,x2,y2`.
+    pub fn parse(text: &str) -> Option<Self> {
+        let values: Vec<f32> = text
+            .split(|c: char| c == ',' || c.is_whitespace())
+            .filter(|part| !part.is_empty())
+            .map(|part| part.parse().ok())
+            .collect::<Option<_>>()?;
+        match values[..] {
+            [x1, y1, x2, y2] => Some(Self {
+                p1: (x1, y1),
+                p2: (x2, y2),
+            }),
+            _ => None,
+        }
+    }
+
+    /// The `x:String` key spline resource `key`, such as `ControlFastOutSlowInKeySpline`.
+    pub fn resource(theme: &Theme, key: ResourceKey) -> Self {
+        match theme.resolve(key) {
+            ResourceValue::String(text) => Self::parse(text).unwrap_or(Self::LINEAR),
+            _ => Self::LINEAR,
+        }
+    }
+
+    /// The equivalent easing.
+    pub fn easing(self) -> Easing {
+        Easing::CubicBezier {
+            x1: self.p1.0,
+            y1: self.p1.1,
+            x2: self.p2.0,
+            y2: self.p2.1,
+        }
+    }
+}
+
+/// Parses a XAML `TimeSpan` such as `00:00:00.250` or `0:0:0.083`.
+pub fn parse_time_span(text: &str) -> Option<Duration> {
+    let mut seconds = 0.0f64;
+    for part in text.trim().split(':') {
+        seconds = seconds * 60.0 + part.parse::<f64>().ok()?;
+    }
+    (seconds >= 0.0).then(|| Duration::from_secs_f64(seconds))
+}
+
+/// The `x:String` duration resource `key`, such as `ControlFastAnimationDuration`.
+pub fn duration(theme: &Theme, key: ResourceKey) -> Duration {
+    match theme.resolve(key) {
+        ResourceValue::String(text) => parse_time_span(text).unwrap_or_default(),
+        _ => Duration::ZERO,
+    }
+}
+
+/// Animates a number toward `target` the way a `SplineDoubleKeyFrame` storyboard
+/// does when a visual state changes: from the displayed value, over `duration`,
+/// eased by `spline`. Respects reduced motion.
+pub fn transition_value(
+    id: impl Into<ElementId>,
+    target: f32,
+    duration: Duration,
+    spline: KeySpline,
+    window: &mut Window,
+    cx: &mut App,
+) -> f32 {
+    let id: ElementId = id.into();
+    transition(
+        id,
+        target,
+        Transition::new(duration).easing(spline.easing()),
+        window,
+        cx,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_time_spans_and_splines() {
+        assert_eq!(
+            parse_time_span("00:00:00.250"),
+            Some(Duration::from_millis(250))
+        );
+        assert_eq!(
+            parse_time_span("0:0:1.5"),
+            Some(Duration::from_millis(1500))
+        );
+        assert_eq!(
+            KeySpline::parse("0,0,0,1"),
+            Some(KeySpline {
+                p1: (0.0, 0.0),
+                p2: (0.0, 1.0)
+            })
+        );
+        let theme = Theme::new(gpui_winui_theme::ThemeVariant::Light);
+        assert_eq!(
+            duration(
+                &theme,
+                gpui_winui_theme::keys::CONTROL_FAST_ANIMATION_DURATION
+            ),
+            Duration::from_millis(167)
+        );
+    }
 
     #[test]
     fn state_precedence_matches_templates() {

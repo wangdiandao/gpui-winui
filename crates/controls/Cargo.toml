@@ -11,7 +11,7 @@ publish.workspace = true
 
 [features]
 default = ["full"]
-full = ["basic-input", "dialogs-flyouts", "text", "scrolling", "collections", "layout", "media", "styles"]
+full = ["basic-input", "dialogs-flyouts", "text", "scrolling", "collections", "layout", "media", "styles", "status-info"]
 basic-input = ["dialogs-flyouts"]
 dialogs-flyouts = ["basic-input"]
 text = []
@@ -20,6 +20,7 @@ collections = []
 layout = []
 media = []
 styles = []
+status-info = ["basic-input"]
 test-support = ["gpui/test-support", "gpui-base/test-support", "gpui-winui-core/test-support"]
 
 [dependencies]
