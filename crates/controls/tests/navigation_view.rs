@@ -251,7 +251,7 @@ fn top_mode_shows_children_in_a_flyout(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn item_info_badge_follows_the_pane_layout(cx: &mut TestAppContext) {
+fn item_info_badge_follows_the_pane_layout(_cx: &mut TestAppContext) {
     let badge_id = ElementId::from((item_id("home"), "InfoBadge"));
     for mode in [
         NavigationViewPaneDisplayMode::Left,
