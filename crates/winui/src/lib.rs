@@ -15,6 +15,8 @@ pub use gpui_winui_controls::dialogs_flyouts::*;
 pub use gpui_winui_controls::layout::*;
 #[cfg(feature = "media")]
 pub use gpui_winui_controls::media::*;
+#[cfg(feature = "navigation")]
+pub use gpui_winui_controls::navigation::*;
 #[cfg(feature = "scrolling")]
 pub use gpui_winui_controls::scrolling::*;
 #[cfg(feature = "status-info")]
@@ -23,6 +25,8 @@ pub use gpui_winui_controls::status_info::*;
 pub use gpui_winui_controls::styles::*;
 #[cfg(feature = "text")]
 pub use gpui_winui_controls::text::*;
+#[cfg(feature = "windowing")]
+pub use gpui_winui_controls::windowing::*;
 pub use gpui_winui_core::{
     RequestedTheme, SystemBackdrop, WinUiRoot, density, focus, init, paint, requested_theme,
     set_density, set_requested_theme, shadow, text, theme as active_theme, visual_state,

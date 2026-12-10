@@ -32,3 +32,8 @@ pub mod text;
 
 #[cfg(feature = "collections")]
 pub mod collections;
+#[cfg(feature = "navigation")]
+pub mod navigation;
+
+#[cfg(feature = "windowing")]
+pub mod windowing;

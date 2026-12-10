@@ -1,0 +1,505 @@
+//! Port of WinUI-Gallery `Samples/NavigationView/NavigationViewPage.xaml(.cs)`.
+
+use gpui::{
+    AnyElement, AnyView, App, AppContext, Context, ElementId, Entity, IntoElement, ParentElement,
+    Render, SharedString, Styled, Window, div, px,
+};
+use gpui_winui::{
+    NavigationView, NavigationViewItem, NavigationViewMenuItem, NavigationViewPaneDisplayMode,
+    NavigationViewSelectionChanged,
+};
+
+use crate::{control_example::ControlExample, sample_definition, sample_pages, symbols};
+
+pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
+    cx.new(|_| NavigationViewPage::new()).into()
+}
+
+/// One sample's selection and `Header`.
+struct Sample {
+    selected: SharedString,
+    header: Option<SharedString>,
+}
+
+impl Sample {
+    fn new(selected: &str, header: Option<&str>) -> Self {
+        Self {
+            selected: selected.to_owned().into(),
+            header: header.map(|h| h.to_owned().into()),
+        }
+    }
+}
+
+struct NavigationViewPage {
+    /// `nvSample5`, `nvSample6`, `nvSample2`, `nvSample7`, `nvSample4`,
+    /// `nvSample9`, `nvSample8`, and `nvSample`.
+    samples: [Sample; 8],
+}
+
+/// A menu item whose key is its content and whose `Tag` names a sample page.
+struct Entry {
+    content: &'static str,
+    tag: &'static str,
+}
+
+const fn entry(content: &'static str, tag: &'static str) -> Entry {
+    Entry { content, tag }
+}
+
+const DEFAULT_ITEMS: [Entry; 4] = [
+    entry("Menu Item1", "SamplePage1"),
+    entry("Menu Item2", "SamplePage2"),
+    entry("Menu Item3", "SamplePage3"),
+    entry("Menu Item4", "SamplePage4"),
+];
+const TOP_ITEMS: [Entry; 4] = [
+    entry("Menu Item1", "SamplePage1"),
+    entry("Menu Item2", "SamplePage2"),
+    entry("Menu Item3", "SamplePage3"),
+    entry("Menu Item4", "SamplePage3"),
+];
+const TAB_ITEMS: [Entry; 4] = [
+    entry("Item1", "SamplePage1"),
+    entry("Item2", "SamplePage2"),
+    entry("Item3", "SamplePage3"),
+    entry("Item4", "SamplePage4"),
+];
+const FOOTER_SAMPLE: [Entry; 6] = [
+    entry("Browse", "SamplePage1"),
+    entry("Track an Order", "SamplePage2"),
+    entry("Order History", "SamplePage3"),
+    entry("Account", "SamplePage4"),
+    entry("Your Cart", "SamplePage5"),
+    entry("Help", "SamplePage5"),
+];
+const HIERARCHY: [Entry; 6] = [
+    entry("Home", "SamplePage1"),
+    entry("Account", "SamplePage2"),
+    entry("Mail", "SamplePage3"),
+    entry("Calendar", "SamplePage4"),
+    entry("Create new", "SamplePage5"),
+    entry("Upload file", "SamplePage6"),
+];
+const API_ITEMS: [Entry; 3] = [
+    entry("Menu Item1", "SamplePage1"),
+    entry("Menu Item2", "SamplePage2"),
+    entry("Menu Item3", "SamplePage3"),
+];
+
+/// The sample page number a tag names (`SamplePageN`).
+fn page_number(entries: &[Entry], key: &str) -> usize {
+    entries
+        .iter()
+        .find(|e| e.content == key)
+        .and_then(|e| e.tag.chars().last())
+        .and_then(|c| c.to_digit(10))
+        .unwrap_or(1) as usize
+}
+
+impl NavigationViewPage {
+    fn new() -> Self {
+        // The constructor selects the first item of each sample, which raises
+        // `SelectionChanged` and sets the header where the handler does.
+        Self {
+            samples: [
+                Sample::new("Menu Item1", Some("Sample Page 1")),
+                Sample::new("Menu Item1", Some("This is Header Text")),
+                Sample::new("Menu Item1", None),
+                Sample::new("Item1", None),
+                Sample::new("Category 1", Some("Sample Page 1")),
+                Sample::new("Browse", Some("This is Header Text")),
+                Sample::new("Home", Some("Sample Page 1")),
+                Sample::new("", Some("Header")),
+            ],
+        }
+    }
+}
+
+fn item(content: &'static str, icon: Option<gpui_winui::icons::Glyph>) -> NavigationViewItem {
+    let item = NavigationViewItem::new(content, content);
+    match icon {
+        Some(glyph) => item.icon(glyph),
+        None => item,
+    }
+}
+
+/// A `TextBlock` with `Margin="0,0,0,12"` and `TextWrapping="WrapWholeWords"`.
+fn description(text: &'static str) -> impl IntoElement {
+    div().mb(px(12.0)).child(text)
+}
+
+/// The `Frame` of a sample: the selected item's page.
+fn frame(
+    id: &'static str,
+    entries: &[Entry],
+    selected: &SharedString,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    if selected.as_ref() == gpui_winui::SETTINGS_ITEM_KEY {
+        return sample_pages::settings_page(window, cx);
+    }
+    if selected.is_empty() {
+        return div().into_any_element();
+    }
+    sample_pages::sample_page(
+        page_number(entries, selected),
+        ElementId::from(SharedString::from(format!("{id}-{selected}"))),
+        window,
+        cx,
+    )
+}
+
+/// The `SelectionChanged` handler of sample `index`; `header` sets
+/// `"Sample Page " + last character of the tag`.
+fn on_selection(
+    page: &Entity<NavigationViewPage>,
+    index: usize,
+    entries: &'static [Entry],
+    header: bool,
+) -> impl Fn(&NavigationViewSelectionChanged, &mut Window, &mut App) + 'static {
+    let page = page.clone();
+    move |event, _, cx| {
+        let key = event.selected_key.clone();
+        page.update(cx, |page, cx| {
+            let sample = &mut page.samples[index];
+            if header && !event.is_settings_selected {
+                sample.header = Some(format!("Sample Page {}", page_number(entries, &key)).into());
+            }
+            sample.selected = key;
+            cx.notify();
+        });
+    }
+}
+
+/// `Height="460"`, stretched across the example (`HorizontalContentAlignment="Stretch"`).
+fn host(view: NavigationView, height: f32) -> impl IntoElement {
+    div().w_full().h(px(height)).child(view)
+}
+
+impl Render for NavigationViewPage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        let s = &self.samples;
+
+        // nvSample5: default PaneDisplayMode.
+        let sample5 = NavigationView::new("nvSample5")
+            .pane_display_mode(NavigationViewPaneDisplayMode::Auto)
+            .menu_items([
+                item("Menu Item1", Some(symbols::Play)),
+                item("Menu Item2", Some(symbols::Save)),
+                item("Menu Item3", Some(symbols::Refresh)),
+                item("Menu Item4", Some(symbols::Download)),
+            ])
+            .selected(Some(s[0].selected.clone()))
+            .on_selection_changed(on_selection(&entity, 0, &DEFAULT_ITEMS, true))
+            .content(frame(
+                "contentFrame5",
+                &DEFAULT_ITEMS,
+                &s[0].selected,
+                window,
+                cx,
+            ));
+        let sample5 = match &s[0].header {
+            Some(header) => sample5.header(header.clone()),
+            None => sample5,
+        };
+
+        // nvSample6: Top.
+        let sample6 = NavigationView::new("nvSample6")
+            .header(s[1].header.clone().unwrap_or_default())
+            .pane_display_mode(NavigationViewPaneDisplayMode::Top)
+            .menu_items(TOP_ITEMS.iter().map(|e| item(e.content, None)))
+            .selected(Some(s[1].selected.clone()))
+            .on_selection_changed(on_selection(&entity, 1, &TOP_ITEMS, false))
+            .content(frame(
+                "contentFrame6",
+                &TOP_ITEMS,
+                &s[1].selected,
+                window,
+                cx,
+            ));
+
+        // nvSample2: Auto, switched to Top by an `AdaptiveTrigger` at
+        // `MinWindowWidth="{x:Bind nvSample2.CompactModeThresholdWidth}"` (641).
+        let wide = f32::from(window.viewport_size().width) >= 641.0;
+        let sample2 = NavigationView::new("nvSample2")
+            .pane_display_mode(if wide {
+                NavigationViewPaneDisplayMode::Top
+            } else {
+                NavigationViewPaneDisplayMode::Auto
+            })
+            .menu_items(DEFAULT_ITEMS.iter().map(|e| item(e.content, None)))
+            .selected(Some(s[2].selected.clone()))
+            .on_selection_changed(on_selection(&entity, 2, &DEFAULT_ITEMS, false))
+            .content(frame(
+                "contentFrame2",
+                &DEFAULT_ITEMS,
+                &s[2].selected,
+                window,
+                cx,
+            ));
+
+        // nvSample7: tabs pattern.
+        let sample7 = NavigationView::new("nvSample7")
+            .back_button_visible(gpui_winui::NavigationViewBackButtonVisible::Collapsed)
+            .pane_display_mode(NavigationViewPaneDisplayMode::Top)
+            .selection_follows_focus(true)
+            .menu_items(TAB_ITEMS.iter().map(|e| item(e.content, None)))
+            .selected(Some(s[3].selected.clone()))
+            .on_selection_changed(on_selection(&entity, 3, &TAB_ITEMS, false))
+            .content(frame(
+                "contentFrame7",
+                &TAB_ITEMS,
+                &s[3].selected,
+                window,
+                cx,
+            ));
+
+        // nvSample4: data binding with `MenuItemTemplateSelector`.
+        const CATEGORIES: [Entry; 4] = [
+            entry("Category 1", "SamplePage1"),
+            entry("Category 2", "SamplePage1"),
+            entry("Category 3", "SamplePage1"),
+            entry("Category 4", "SamplePage1"),
+        ];
+        let category = |name: &'static str, glyph, tooltip: &'static str| {
+            NavigationViewMenuItem::from(item(name, Some(glyph)).tooltip(tooltip))
+        };
+        let index4 = 4;
+        let page4 = entity.clone();
+        let sample4 = NavigationView::new("nvSample4")
+            .menu_items([
+                category("Category 1", symbols::Home, "This is category 1"),
+                category("Category 2", symbols::Keyboard, "This is category 2"),
+                NavigationViewMenuItem::separator(),
+                NavigationViewMenuItem::header("More categories"),
+                category("Category 3", symbols::Library, "This is category 3"),
+                category("Category 4", symbols::Mail, "This is category 4"),
+            ])
+            .selected(Some(s[4].selected.clone()))
+            .on_selection_changed(move |event, _, cx| {
+                let key = event.selected_key.clone();
+                page4.update(cx, |page, cx| {
+                    let sample = &mut page.samples[index4];
+                    if !event.is_settings_selected {
+                        let last = key.chars().last().unwrap_or('1');
+                        sample.header = Some(format!("Sample Page {last}").into());
+                    }
+                    sample.selected = key;
+                    cx.notify();
+                })
+            })
+            .content(frame(
+                "contentFrame4",
+                &CATEGORIES,
+                &s[4].selected,
+                window,
+                cx,
+            ));
+        let sample4 = match &s[4].header {
+            Some(header) => sample4.header(header.clone()),
+            None => sample4,
+        };
+
+        // nvSample9: footer menu items.
+        let sample9 = NavigationView::new("nvSample9")
+            .header(s[5].header.clone().unwrap_or_default())
+            .settings_visible(false)
+            .pane_display_mode(NavigationViewPaneDisplayMode::Left)
+            .menu_items([
+                item("Browse", Some(symbols::Library)),
+                item("Track an Order", Some(symbols::Map)),
+                item("Order History", Some(symbols::Tag)),
+            ])
+            .footer_menu_items([
+                item("Account", Some(symbols::Contact)),
+                item("Your Cart", Some(symbols::Shop)),
+                item("Help", Some(symbols::Help)),
+            ])
+            .selected(Some(s[5].selected.clone()))
+            .on_selection_changed(on_selection(&entity, 5, &FOOTER_SAMPLE, false))
+            .content(frame(
+                "contentFrame9",
+                &FOOTER_SAMPLE,
+                &s[5].selected,
+                window,
+                cx,
+            ));
+
+        // nvSample8: hierarchy.
+        let sample8 = NavigationView::new("nvSample8")
+            .pane_display_mode(NavigationViewPaneDisplayMode::Left)
+            .menu_items([
+                item("Home", Some(symbols::Home)).tooltip("Home"),
+                item("Account", Some(symbols::Contact))
+                    .tooltip("Account")
+                    .children([
+                        item("Mail", Some(symbols::Mail)).tooltip("Mail").into(),
+                        item("Calendar", Some(symbols::Calendar))
+                            .tooltip("Calendar")
+                            .into(),
+                    ]),
+                item("Document options", Some(symbols::Page2))
+                    .selects_on_invoked(false)
+                    .tooltip("Document options")
+                    .children([
+                        item("Create new", Some(symbols::NewFolder))
+                            .tooltip("Create new")
+                            .into(),
+                        item("Upload file", Some(symbols::OpenLocal))
+                            .tooltip("Upload file")
+                            .into(),
+                    ]),
+            ])
+            .selected(Some(s[6].selected.clone()))
+            .on_selection_changed(on_selection(&entity, 6, &HIERARCHY, true))
+            .content(frame(
+                "contentFrame8",
+                &HIERARCHY,
+                &s[6].selected,
+                window,
+                cx,
+            ));
+        let sample8 = match &s[6].header {
+            Some(header) => sample8.header(header.clone()),
+            None => sample8,
+        };
+
+        // nvSample: API actions, with the options' initial values.
+        let api = NavigationView::new("nvSample")
+            .expanded_mode_threshold_width(500.0)
+            .header(s[7].header.clone().unwrap_or_default())
+            .pane_display_mode(NavigationViewPaneDisplayMode::Left)
+            .pane_title("Pane Title")
+            .auto_suggest_box(
+                gpui_winui::AutoSuggestBox::new("nvSampleSearch")
+                    .accessibility_label("Search")
+                    .query_icon(symbols::Find),
+            )
+            .menu_items([
+                NavigationViewMenuItem::from(item("Menu Item1", Some(symbols::Play))),
+                NavigationViewMenuItem::header("Actions"),
+                item("Menu Item2", Some(symbols::Save)).into(),
+                item("Menu Item3", Some(symbols::Refresh)).into(),
+            ])
+            .selected((!s[7].selected.is_empty()).then(|| s[7].selected.clone()))
+            .on_selection_changed(on_selection(&entity, 7, &API_ITEMS, true))
+            .content(frame(
+                "contentFrame",
+                &API_ITEMS,
+                &s[7].selected,
+                window,
+                cx,
+            ));
+
+        div()
+            .flex()
+            .flex_col()
+            .child(
+                ControlExample::new(
+                    "navigation-view-1",
+                    sample_definition!("NavigationView/NavigationviewDefaultPanedisplaymode.txt"),
+                )
+                .example(
+                    div()
+                        .w_full()
+                        .child(description("If you have five or more equally important navigation categories that should prominently appear on larger window widths, consider using a left navigation pane."))
+                        .child(host(sample5, 460.0)),
+                )
+                .source(include_str!("navigation_view.rs")),
+            )
+            .child(
+                ControlExample::new(
+                    "navigation-view-2",
+                    sample_definition!("NavigationView/NavigationviewPanedisplaymodeTop.txt"),
+                )
+                .example(
+                    div()
+                        .w_full()
+                        .child(description("If you have equally important navigation categories that should be de-emphasized relative to the content of your app, consider using a top navigation pane."))
+                        .child(host(sample6, 460.0)),
+                ),
+            )
+            .child(
+                ControlExample::new(
+                    "navigation-view-3",
+                    sample_definition!("NavigationView/NavigationviewSwitchesPaneOrientation.txt"),
+                )
+                .example(
+                    div()
+                        .w_full()
+                        .child(description("If you have equally important navigation categories and limited app content space, consider using a top navigation pane on larger window widths and a minimal left navigation pane on smaller window widths."))
+                        .child(host(sample2, 460.0)),
+                ),
+            )
+            .child(
+                ControlExample::new(
+                    "navigation-view-4",
+                    sample_definition!("NavigationView/NavigationViewTyingSelectionFocusTabs.txt"),
+                )
+                .example(
+                    div()
+                        .w_full()
+                        .child(description("For the tabs pattern, ensure that you unify selection and focus by setting the SelectionFollowsFocus property to Enabled. If using a Frame to swap out content, then navigating between items shouldn't be recorded into the Frame's navigation stack. Please see the C# in the sample below to understand how to do this."))
+                        .child(host(sample7, 460.0)),
+                ),
+            )
+            .child(
+                ControlExample::new(
+                    "navigation-view-5",
+                    sample_definition!("NavigationView/NavigationViewDataBinding.txt"),
+                )
+                .example(
+                    div()
+                        .w_full()
+                        .child(description("When data binding, use the MenuItemsSource property to bind to an observable collection of items, and do not set the MenuItems property. In addition, set the MenuItemTemplate property and use a NavigationViewItem as the data template. If you wish to bind to the header content as well, use data template selectors via the MenuItemTemplateSelector property. "))
+                        .child(host(sample4, 460.0)),
+                ),
+            )
+            .child(
+                ControlExample::new(
+                    "navigation-view-6",
+                    sample_definition!("NavigationView/NavigationviewFooterMenuItems.txt"),
+                )
+                .example(
+                    div()
+                        .w_full()
+                        .child(description("You can add clickable menu items to the footer of your NavigationView that participate in the same selection model as items in the main menu. In Top PaneDisplayMode, these items will appear aligned to the right of the NavigationView. In Left PaneDisplayMode, these items will appear aligned to the bottom of the NavigationView. "))
+                        .child(host(sample9, 460.0)),
+                ),
+            )
+            .child(
+                ControlExample::new(
+                    "navigation-view-7",
+                    sample_definition!("NavigationView/HierarchicalNavigationview.txt"),
+                )
+                .example(
+                    div()
+                        .w_full()
+                        // The `RichTextBlock` paragraphs, each ending with a `LineBreak`.
+                        .child(
+                            div()
+                                .mb(px(15.0))
+                                .flex()
+                                .flex_col()
+                                .child("NavigationView supports hierarchy in Left, LeftCompact, and Top display modes.")
+                                .child(div().child("\u{a0}"))
+                                .child("In the example below, the \"Account\" tab navigates to its own page while \"Document options\" only opens up its subtree of items. This is done by setting the SelectsOnInvoked property to false on the Document options NavigationView Item.")
+                                .child(div().child("\u{a0}"))
+                                .child("In both Top and Left modes, clicking the arrows on NavigationViewItems will expand or collapse the subtree. Clicking or tapping elsewhere on the NavigationViewItem will collapse or expand the subtree.")
+                                .child(div().child("\u{a0}"))
+                                .child("Switch between the three pane display modes on the right."),
+                        )
+                        .child(host(sample8, 460.0)),
+                ),
+            )
+            .child(
+                ControlExample::new(
+                    "navigation-view-8",
+                    sample_definition!("NavigationView/NavigationViewApiAction.txt"),
+                )
+                .example(div().w_full().mt(px(12.0)).child(host(api, 540.0))),
+            )
+    }
+}

@@ -1,0 +1,230 @@
+//! The pages navigation samples host: ports of WinUI-Gallery
+//! `SampleSupport/SamplePages/SamplePage1..6.xaml` and `SampleSettingsPage.xaml`.
+
+use gpui::{
+    AnyElement, App, Div, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, Window, div, px, rgb,
+};
+use gpui_winui::{
+    active_theme,
+    paint::hsla,
+    text::{TextSpec, TypeRamp},
+    theme::keys,
+};
+
+/// XAML named colors (`Colors.*`) used by the sample pages.
+mod colors {
+    pub const DARK_GRAY: u32 = 0xA9A9A9;
+    pub const LIGHT_GRAY: u32 = 0xD3D3D3;
+    pub const GRAY: u32 = 0x808080;
+    pub const DARK_SALMON: u32 = 0xE9967A;
+    pub const DARK_RED: u32 = 0x8B0000;
+    pub const LIGHT_CORAL: u32 = 0xF08080;
+    pub const INDIAN_RED: u32 = 0xCD5C5C;
+    pub const KHAKI: u32 = 0xF0E68C;
+    pub const DARK_KHAKI: u32 = 0xBDB76B;
+    pub const DARK_SEA_GREEN: u32 = 0x8FBC8F;
+    pub const MEDIUM_SEA_GREEN: u32 = 0x3CB371;
+    pub const DARK_OLIVE_GREEN: u32 = 0x556B2F;
+    pub const MEDIUM_TURQUOISE: u32 = 0x48D1CC;
+    pub const STEEL_BLUE: u32 = 0x4682B4;
+    pub const SKY_BLUE: u32 = 0x87CEEB;
+    pub const POWDER_BLUE: u32 = 0xB0E0E6;
+}
+
+/// `TileHeight` in the sample pages' resources.
+const TILE_HEIGHT: f32 = 150.0;
+const LOREM: &str = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.";
+
+fn named(color: u32) -> Hsla {
+    rgb(color).into()
+}
+
+/// A `Grid` tile: `MinHeight="{StaticResource TileHeight}"` with a margin.
+fn tile(color: u32, margin: f32) -> Div {
+    div()
+        .flex_1()
+        .min_h(px(TILE_HEIGHT))
+        .m(px(margin))
+        .bg(named(color))
+}
+
+/// An `Ellipse` centered in its cell.
+fn ellipse(color: u32, size: f32) -> Div {
+    div()
+        .flex_1()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(div().size(px(size)).rounded_full().bg(named(color)))
+}
+
+fn row() -> Div {
+    div().flex().flex_row()
+}
+
+/// `SamplePage1`..`SamplePage6` (by `number`), each in its `ScrollViewer`.
+pub fn sample_page(number: usize, id: ElementId, window: &mut Window, cx: &mut App) -> AnyElement {
+    use colors::*;
+    let theme = active_theme(cx).clone();
+    let accent = hsla(theme.color(keys::SYSTEM_ACCENT_COLOR));
+    let content = match number {
+        1 => div()
+            .flex()
+            .flex_col()
+            .child(
+                row()
+                    // `SourceElement`: MinWidth="250", spans rows 1 and 2.
+                    .child(div().flex_none().min_w(px(250.0)).m(px(5.0)).bg(accent))
+                    .child(
+                        div()
+                            .flex_1()
+                            .flex()
+                            .flex_col()
+                            .child(
+                                row()
+                                    .child(tile(DARK_GRAY, 6.0))
+                                    .child(tile(LIGHT_GRAY, 6.0)),
+                            )
+                            .child(
+                                row()
+                                    .child(tile(LIGHT_GRAY, 6.0))
+                                    .child(tile(DARK_GRAY, 6.0)),
+                            ),
+                    ),
+            )
+            .child(div().mx(px(6.0)).my(px(12.0)).child(LOREM)),
+        2 => {
+            let title = TextSpec::ramp(&theme, TypeRamp::Title);
+            row()
+                .items_start()
+                // `DestinationElement`: 150x200, Margin="12".
+                .child(
+                    div()
+                        .flex_none()
+                        .w(px(150.0))
+                        .h(px(200.0))
+                        .m(px(12.0))
+                        .bg(accent),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h(px(200.0))
+                        .m(px(12.0))
+                        .child(
+                            div()
+                                .mb(px(12.0))
+                                .font(title.font())
+                                .text_size(title.size)
+                                .line_height(title.line_height(window))
+                                .child("Lorem ipsum dolor sit amet, consectetur adipiscing elit"),
+                        )
+                        .child(LOREM),
+                )
+        }
+        3 => div()
+            .flex()
+            .flex_col()
+            .child(
+                row()
+                    // Column 0 is `2*`, columns 1 and 2 are `*`.
+                    .child(tile(LIGHT_GRAY, 5.0).flex_grow(2.0))
+                    .child(
+                        row()
+                            .flex_1()
+                            .flex_grow(2.0)
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .flex()
+                                    .flex_col()
+                                    .child(tile(DARK_GRAY, 5.0))
+                                    .child(tile(GRAY, 5.0)),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .flex()
+                                    .flex_col()
+                                    .child(tile(LIGHT_GRAY, 5.0))
+                                    .child(tile(DARK_GRAY, 5.0)),
+                            ),
+                    ),
+            )
+            .child(div().m(px(5.0)).child(LOREM)),
+        4 => div()
+            .flex()
+            .flex_col()
+            // Columns `2*`, `*`, `*`.
+            .child(
+                row()
+                    .child(tile(DARK_SALMON, 5.0).flex_grow(2.0))
+                    .child(tile(DARK_RED, 5.0))
+                    .child(tile(LIGHT_CORAL, 5.0)),
+            )
+            // Columns `*`, `*`, `2*`.
+            .child(
+                row()
+                    .child(tile(LIGHT_CORAL, 5.0))
+                    .child(tile(DARK_RED, 5.0))
+                    .child(tile(INDIAN_RED, 5.0).flex_grow(2.0)),
+            )
+            .child(div().m(px(5.0)).child(LOREM)),
+        5 => div()
+            .flex()
+            .flex_col()
+            // Columns `1*`, `1*`, `4*`.
+            .child(
+                row()
+                    .child(tile(KHAKI, 5.0))
+                    .child(tile(DARK_KHAKI, 5.0))
+                    .child(ellipse(DARK_SEA_GREEN, 150.0).flex_grow(4.0)),
+            )
+            .child(
+                row()
+                    .child(ellipse(MEDIUM_SEA_GREEN, 75.0).flex_grow(2.0))
+                    .child(tile(DARK_OLIVE_GREEN, 5.0).flex_grow(4.0)),
+            )
+            .child(div().m(px(5.0)).child(LOREM)),
+        _ => div()
+            .flex()
+            .flex_col()
+            .child(
+                row()
+                    .child(ellipse(MEDIUM_TURQUOISE, 20.0))
+                    .child(ellipse(STEEL_BLUE, 50.0))
+                    .child(tile(SKY_BLUE, 5.0).flex_grow(4.0)),
+            )
+            .child(
+                row()
+                    .child(ellipse(POWDER_BLUE, 50.0))
+                    .child(ellipse(MEDIUM_TURQUOISE, 20.0))
+                    .child(tile(STEEL_BLUE, 5.0).flex_grow(4.0)),
+            )
+            .child(div().m(px(5.0)).child(LOREM)),
+    };
+    div()
+        .id(id)
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .child(content)
+        .into_any_element()
+}
+
+/// `SampleSettingsPage`: a centered `TitleTextBlockStyle` text.
+pub fn settings_page(window: &mut Window, cx: &mut App) -> AnyElement {
+    let theme = active_theme(cx).clone();
+    let title = TextSpec::ramp(&theme, TypeRamp::Title);
+    div()
+        .flex_1()
+        .flex()
+        .items_center()
+        .justify_center()
+        .font(title.font())
+        .text_size(title.size)
+        .line_height(title.line_height(window))
+        .child("Sample Settings Page")
+        .into_any_element()
+}
