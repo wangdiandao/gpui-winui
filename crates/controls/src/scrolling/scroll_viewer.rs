@@ -24,17 +24,14 @@ use gpui::{
     ParentElement, Pixels, RenderOnce, ScrollDelta, ScrollEvent, StatefulInteractiveElement,
     StyleRefinement, Styled, Task, Window, canvas, div, point, prelude::FluentBuilder as _, px,
 };
-use gpui_winui_core::{focus::paint_focus_visual, theme};
+use gpui_winui_core::{focus::paint_focus_visual, theme, visual_state::duration};
 use gpui_winui_theme::{Brush, CornerRadius, ResourceKey, Theme, Thickness, keys};
 
 use super::{
     handle::ScrollViewHandle,
     scroll_bar::{ScrollBar, ScrollBarInput, ScrollingIndicatorMode},
 };
-use crate::common::{
-    pointer::{keyboard_focused, retained_focus},
-    style::duration,
-};
+use crate::common::pointer::{keyboard_focused, retained_focus};
 
 /// `ScrollViewerLineDelta` (`ScrollContentPresenter_Partial.cpp`): the arrow-key and
 /// scroll-bar arrow step of a `ScrollViewer`, in pixels.

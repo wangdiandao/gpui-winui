@@ -37,10 +37,11 @@ use gpui_winui_core::{
     paint::{Chrome, hsla},
     text::TextSpec,
     theme,
+    visual_state::duration,
 };
 use gpui_winui_theme::{Brush, Color, CornerRadius, Theme, Thickness, keys};
 
-use crate::common::style::{StyleExt, duration};
+use crate::common::style::StyleExt;
 
 /// `RepeatButton.Delay` default (250 ms) before a held arrow or track starts repeating.
 const REPEAT_DELAY: Duration = Duration::from_millis(250);

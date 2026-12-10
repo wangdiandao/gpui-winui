@@ -31,7 +31,7 @@ use gpui_winui_icons::glyphs;
 use gpui_winui_theme::{Color, CornerRadius, ResourceKey, Theme, Thickness, keys, styles};
 
 use crate::common::{
-    motion::{key_spline_points, key_time},
+    motion::key_spline_points,
     overlay::{
         FlyoutHandle, FlyoutHost, FlyoutShowMode, HostPresenter, OverlayMotion, PresenterChrome,
     },
@@ -1071,8 +1071,12 @@ impl RenderOnce for ComboBox {
                 .children(rows)
         };
 
-        let open_duration = key_time(&theme, keys::CONTROL_NORMAL_ANIMATION_DURATION);
-        let close_duration = key_time(&theme, keys::CONTROL_FAST_ANIMATION_DURATION);
+        let open_duration = gpui_winui_core::visual_state::duration(
+            &theme,
+            keys::CONTROL_NORMAL_ANIMATION_DURATION,
+        );
+        let close_duration =
+            gpui_winui_core::visual_state::duration(&theme, keys::CONTROL_FAST_ANIMATION_DURATION);
         let spline = key_spline_points(&theme, keys::CONTROL_FAST_OUT_SLOW_IN_KEY_SPLINE);
         let host_keys = open_keys.clone();
         let host = FlyoutHost::new((self.id.clone(), "drop-down"))

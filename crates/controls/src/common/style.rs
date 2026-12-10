@@ -99,29 +99,6 @@ impl StateKeys {
     }
 }
 
-/// Reads a `TimeSpan` resource written as an `x:String` (`"hh:mm:ss.fff"`), such as
-/// `ScrollBarExpandDuration`. Returns zero when the key is missing or malformed.
-pub fn duration(theme: &Theme, key: ResourceKey) -> std::time::Duration {
-    match theme.resolve(key) {
-        gpui_winui_theme::ResourceValue::String(text) => parse_time_span(text),
-        _ => None,
-    }
-    .unwrap_or_default()
-}
-
-/// Parses a XAML `TimeSpan` (`"[d.]hh:mm:ss[.fffffff]"`).
-pub fn parse_time_span(text: &str) -> Option<std::time::Duration> {
-    let mut parts = text.trim().rsplitn(3, ':');
-    let seconds: f64 = parts.next()?.parse().ok()?;
-    let minutes: f64 = parts.next().map_or(Some(0.0), |m| m.parse().ok())?;
-    let hours: f64 = match parts.next() {
-        Some(h) => h.rsplit('.').next()?.parse().ok()?,
-        None => 0.0,
-    };
-    let total = hours * 3600.0 + minutes * 60.0 + seconds;
-    (total >= 0.0).then(|| std::time::Duration::from_secs_f64(total))
-}
-
 /// Looks up a resource key by name.
 ///
 /// # Panics
@@ -151,23 +128,5 @@ pub fn faded(brush: Brush, opacity: f32) -> Brush {
             acrylic.fallback = acrylic.fallback.with_opacity(opacity);
             Brush::Acrylic(acrylic)
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use super::*;
-
-    #[test]
-    fn time_spans_parse() {
-        assert_eq!(
-            parse_time_span("00:00:00.167"),
-            Some(Duration::from_millis(167))
-        );
-        assert_eq!(parse_time_span("00:00:02"), Some(Duration::from_secs(2)));
-        assert_eq!(parse_time_span("0:0:0.5"), Some(Duration::from_millis(500)));
-        assert_eq!(parse_time_span("nope"), None);
     }
 }
