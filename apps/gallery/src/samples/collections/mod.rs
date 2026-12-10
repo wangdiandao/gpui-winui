@@ -2,7 +2,7 @@
 
 use super::PageFn;
 
-mod data;
+pub(crate) mod data;
 mod flip_view;
 mod grid_view;
 mod items_repeater;

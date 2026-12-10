@@ -7,6 +7,7 @@ mod easing_function;
 mod implicit_transition;
 mod page_transition;
 mod parallax_view;
+mod support;
 mod theme_transition;
 
 /// Pages in this group.
