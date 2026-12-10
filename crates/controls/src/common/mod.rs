@@ -1,9 +1,9 @@
 //! Building blocks shared by control ports.
 
-pub mod motion;
-pub mod overlay;
 pub mod animated_visual;
 pub mod animated_visuals;
+pub mod motion;
+pub mod overlay;
 pub mod pointer;
 pub mod presenter;
 pub mod slide;
