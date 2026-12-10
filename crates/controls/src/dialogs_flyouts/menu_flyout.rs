@@ -37,7 +37,9 @@ use gpui_winui_core::{
 use gpui_winui_icons::Glyph;
 use gpui_winui_theme::{Brush, ResourceKey, Style, Theme, Thickness, keys, styles};
 
+pub use crate::common::accelerator::KeyboardAccelerator;
 use crate::common::{
+    accelerator,
     overlay::{
         FlyoutHandle, FlyoutHost, FlyoutPlacementMode, FlyoutShowMode, HostPresenter,
         OverlayMotion, OverlaySurface, PresenterChrome,
@@ -68,51 +70,15 @@ const CHECK_GLYPH: Glyph = gpui_winui_icons::glyphs::CHECK_MARK;
 const CHEVRON_GLYPH: Glyph = gpui_winui_icons::glyphs::CHEVRON_RIGHT_MED;
 
 type Action = Rc<dyn Fn(&mut Window, &mut App)>;
+type Navigate = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type ToggleAction = Rc<dyn Fn(bool, &mut Window, &mut App)>;
-
-/// A `KeyboardAccelerator`, shown as the item's accelerator text.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct KeyboardAccelerator {
-    /// `Key`, as XAML names it (`S`, `Delete`).
-    pub key: SharedString,
-    /// `Modifiers`.
-    pub modifiers: gpui::Modifiers,
-}
-
-impl KeyboardAccelerator {
-    /// An accelerator for `key` with `modifiers`.
-    pub fn new(key: impl Into<SharedString>, modifiers: gpui::Modifiers) -> Self {
-        Self {
-            key: key.into(),
-            modifiers,
-        }
-    }
-
-    /// The text XAML generates for `KeyboardAcceleratorTextOverride`, such as `Ctrl+S`.
-    pub fn text(&self) -> SharedString {
-        let mut text = String::new();
-        if self.modifiers.control {
-            text.push_str("Ctrl+");
-        }
-        if self.modifiers.alt {
-            text.push_str("Alt+");
-        }
-        if self.modifiers.shift {
-            text.push_str("Shift+");
-        }
-        if self.modifiers.platform {
-            text.push_str("Win+");
-        }
-        text.push_str(&self.key);
-        text.into()
-    }
-}
 
 #[derive(Clone, Default)]
 struct Common {
     text: SharedString,
     icon: Option<Glyph>,
     accelerator: Option<SharedString>,
+    accelerator_keys: Vec<KeyboardAccelerator>,
     disabled: bool,
 }
 
@@ -124,9 +90,13 @@ macro_rules! common_builders {
             self
         }
 
-        /// A `KeyboardAccelerator`, shown as accelerator text.
+        /// A `KeyboardAccelerator`: shown as accelerator text, and invoking the
+        /// item while the menu's owner is rendered.
         pub fn keyboard_accelerator(mut self, accelerator: KeyboardAccelerator) -> Self {
-            self.common.accelerator = Some(accelerator.text());
+            if self.common.accelerator.is_none() {
+                self.common.accelerator = Some(accelerator.text());
+            }
+            self.common.accelerator_keys.push(accelerator);
             self
         }
 
@@ -539,6 +509,7 @@ fn handle_key(
     state: &gpui::Entity<MenuState>,
     items: &[MenuFlyoutItemBase],
     handle: &FlyoutHandle,
+    navigate: Option<&Navigate>,
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
@@ -551,6 +522,20 @@ fn handle_key(
         return false;
     };
     let focused = state.read(cx).levels.get(level).and_then(|l| l.focused);
+    // `MenuBarItem::OnPresenterKeyDown`: Left, and Right on anything but a
+    // submenu owner, move to the adjacent menu of a `MenuBar`.
+    if let Some(navigate) = navigate
+        && level == 0
+    {
+        let key = event.keystroke.key.as_str();
+        let on_sub_item = focused
+            .and_then(|i| current.get(i))
+            .is_some_and(|item| matches!(item, MenuFlyoutItemBase::SubItem(_)) && item.focusable());
+        if key == "left" || (key == "right" && !on_sub_item) {
+            navigate(key == "right", window, cx);
+            return true;
+        }
+    }
     let move_to = |index: Option<usize>, cx: &mut App| {
         state.update(cx, |state, cx| {
             state.close_from(level);
@@ -1118,6 +1103,7 @@ pub struct MenuFlyout {
     items: Vec<MenuFlyoutItemBase>,
     host: FlyoutHost,
     context: Option<AnyElement>,
+    navigate: Option<Navigate>,
 }
 
 impl MenuFlyout {
@@ -1133,6 +1119,7 @@ impl MenuFlyout {
             id,
             items: Vec::new(),
             context: None,
+            navigate: None,
         }
     }
 
@@ -1190,6 +1177,57 @@ impl MenuFlyout {
         self.host = self.host.on_open_change(handler);
         self
     }
+
+    /// Opens the menu with its top-left corner at `offset` from the target's
+    /// top-left corner (`FlyoutShowOptions.Position`).
+    pub fn offset(mut self, offset: gpui::Point<Pixels>) -> Self {
+        self.host = self.host.offset(offset);
+        self
+    }
+
+    /// Called with `true` for Right and `false` for Left when the top level of
+    /// the menu does not use the key, as a `MenuBar` moves between its menus.
+    pub fn on_horizontal_navigation(
+        mut self,
+        handler: impl Fn(bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.navigate = Some(Rc::new(handler));
+        self
+    }
+}
+
+/// Registers the keyboard accelerators of `items` and their submenus.
+fn register_accelerators(
+    id: &ElementId,
+    path: &str,
+    items: &[MenuFlyoutItemBase],
+    handle: &FlyoutHandle,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    for (index, item) in items.iter().enumerate() {
+        let path = format!("{path}/{index}");
+        if let Some(children) = item.children() {
+            register_accelerators(id, &path, children, handle, window, cx);
+            continue;
+        }
+        let Some(common) = item.common() else {
+            continue;
+        };
+        if common.accelerator_keys.is_empty() {
+            continue;
+        }
+        let item = item.clone();
+        let handle = handle.clone();
+        accelerator::register(
+            (id.clone(), SharedString::from(format!("accelerator{path}"))),
+            &common.accelerator_keys,
+            !common.disabled,
+            move |window, cx| invoke(&item, &handle, window, cx),
+            window,
+            cx,
+        );
+    }
 }
 
 impl RenderOnce for MenuFlyout {
@@ -1223,7 +1261,9 @@ impl RenderOnce for MenuFlyout {
             handle: handle.clone(),
             theme: theme.clone(),
         };
+        register_accelerators(&self.id, "", &items, &handle, window, cx);
         let key_ctx = ctx.clone();
+        let navigate = self.navigate.clone();
         let mut host = self
             .host
             .handle(handle.clone())
@@ -1236,6 +1276,7 @@ impl RenderOnce for MenuFlyout {
                     &key_ctx.state,
                     &key_ctx.items,
                     &key_ctx.handle,
+                    navigate.as_ref(),
                     window,
                     cx,
                 )
@@ -1305,23 +1346,5 @@ mod tests {
                 .into(),
         ];
         assert_eq!(placeholders(&icons), (false, true));
-    }
-
-    #[test]
-    fn accelerator_text_matches_xaml() {
-        let ctrl = gpui::Modifiers {
-            control: true,
-            ..Default::default()
-        };
-        assert_eq!(
-            KeyboardAccelerator::new("S", ctrl).text().as_ref(),
-            "Ctrl+S"
-        );
-        assert_eq!(
-            KeyboardAccelerator::new("Delete", Default::default())
-                .text()
-                .as_ref(),
-            "Delete"
-        );
     }
 }

@@ -554,6 +554,7 @@ pub struct FlyoutHost {
     priority: usize,
     on_key_down: Option<KeyHandler>,
     handle: Option<FlyoutHandle>,
+    placement_margin: f32,
 }
 
 impl FlyoutHost {
@@ -577,7 +578,16 @@ impl FlyoutHost {
             priority: POPUP_PRIORITY,
             on_key_down: None,
             handle: None,
+            placement_margin: FLYOUT_MARGIN,
         }
+    }
+
+    /// The gap between the target and a popup placed beside it
+    /// ([`FLYOUT_MARGIN`] by default), for popups such as a `CommandBar`'s
+    /// overflow menu that sit flush against their owner.
+    pub fn placement_margin(mut self, margin: f32) -> Self {
+        self.placement_margin = margin;
+        self
     }
 
     /// The placement target, built with the flyout's handle so that it can open it.
@@ -958,7 +968,7 @@ impl RenderOnce for FlyoutHost {
             Positioner::side(target_bounds)
                 .placement(side)
                 .align(align)
-                .offset(px(FLYOUT_MARGIN))
+                .offset(px(self.placement_margin))
         } else {
             // `Full`: the presenter is centered in the window.
             let viewport = window.viewport_size();

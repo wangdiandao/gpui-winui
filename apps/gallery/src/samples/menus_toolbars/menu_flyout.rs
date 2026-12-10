@@ -5,10 +5,9 @@ use gpui::{
     SharedString, Styled, Window, div, px,
 };
 use gpui_winui::{
-    Button, KeyboardAccelerator, MenuFlyout, MenuFlyoutItem, MenuFlyoutSeparator,
-    MenuFlyoutSubItem, RadioMenuFlyoutItem, ToggleMenuFlyoutItem, active_theme,
+    AppBarButton, Button, KeyboardAccelerator, MenuFlyout, MenuFlyoutItem, MenuFlyoutSeparator,
+    MenuFlyoutSubItem, RadioMenuFlyoutItem, ToggleMenuFlyoutItem,
     icons::{Glyph, glyphs},
-    text::TextSpec,
 };
 
 use crate::{control_example::ControlExample, sample_definition};
@@ -67,32 +66,20 @@ impl Render for MenuFlyoutPage {
                 })
             })
         };
-        // pending: AppBarButton (menus & toolbars family); a subtle Button with the Sort
-        // symbol stands in for the compact AppBarButton.
         let example1 = div()
             .flex()
             .items_center()
             .child(
-                MenuFlyout::new("Control1Flyout")
-                    .target(|handle, window, cx| {
-                        let handle = handle.clone();
-                        let icon = TextSpec::symbol(active_theme(cx), 16.0);
-                        Button::new("Control1Sort")
-                            .subtle()
-                            .accessibility_label("Sort")
-                            .content(
-                                div()
-                                    .font(icon.font())
-                                    .text_size(icon.size)
-                                    .line_height(icon.line_height(window))
-                                    .child(symbol("Sort").char().to_string())
-                                    .into_any_element(),
-                            )
-                            .on_click(move |_, window, cx| handle.show(window, cx))
-                    })
-                    .item(sort("rating", "By rating"))
-                    .item(sort("match", "By match"))
-                    .item(sort("distance", "By distance")),
+                AppBarButton::new("Control1Sort")
+                    .accessibility_label("Sort")
+                    .icon(symbol("Sort"))
+                    .compact(true)
+                    .flyout(
+                        MenuFlyout::new("Control1Flyout")
+                            .item(sort("rating", "By rating"))
+                            .item(sort("match", "By match"))
+                            .item(sort("distance", "By distance")),
+                    ),
             )
             .child(div().ml(px(8.0)).mt(px(8.0)).child(self.output1.clone()));
 

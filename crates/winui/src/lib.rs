@@ -15,6 +15,8 @@ pub use gpui_winui_controls::dialogs_flyouts::*;
 pub use gpui_winui_controls::layout::*;
 #[cfg(feature = "media")]
 pub use gpui_winui_controls::media::*;
+#[cfg(feature = "menus-toolbars")]
+pub use gpui_winui_controls::menus_toolbars::*;
 #[cfg(feature = "navigation")]
 pub use gpui_winui_controls::navigation::*;
 #[cfg(feature = "scrolling")]

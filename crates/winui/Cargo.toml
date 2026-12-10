@@ -11,7 +11,7 @@ publish.workspace = true
 
 [features]
 default = ["full"]
-full = ["basic-input", "dialogs-flyouts", "text", "scrolling", "collections", "layout", "media", "styles", "navigation", "windowing", "status-info"]
+full = ["basic-input", "dialogs-flyouts", "text", "scrolling", "collections", "layout", "media", "styles", "navigation", "windowing", "status-info", "menus-toolbars"]
 basic-input = ["gpui-winui-controls/basic-input"]
 dialogs-flyouts = ["gpui-winui-controls/dialogs-flyouts"]
 text = ["gpui-winui-controls/text"]
@@ -23,6 +23,7 @@ styles = ["gpui-winui-controls/styles"]
 navigation = ["gpui-winui-controls/navigation"]
 windowing = ["gpui-winui-controls/windowing"]
 status-info = ["basic-input", "gpui-winui-controls/status-info"]
+menus-toolbars = ["dialogs-flyouts", "gpui-winui-controls/menus-toolbars"]
 
 [dependencies]
 gpui-winui-controls.workspace = true

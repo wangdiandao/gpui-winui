@@ -1,5 +1,6 @@
 //! Building blocks shared by control ports.
 
+pub mod accelerator;
 pub mod animated_visual;
 pub mod animated_visuals;
 pub mod button_base;
