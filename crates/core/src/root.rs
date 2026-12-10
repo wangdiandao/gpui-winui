@@ -1,8 +1,11 @@
 //! The window root: system backdrop, default text style, and theme sync.
 
+use std::collections::HashMap;
+
 use gpui::{
-    AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
-    Subscription, Task, Window, WindowBackgroundAppearance, WindowHandle, WindowOptions, div,
+    AnyView, App, AppContext, Context, Entity, Global, IntoElement, ParentElement, Render, Styled,
+    Subscription, Task, Window, WindowBackgroundAppearance, WindowHandle, WindowId, WindowOptions,
+    div,
 };
 use gpui_base::Root;
 use gpui_winui_theme::keys;
@@ -17,6 +20,9 @@ pub enum SystemBackdrop {
     Mica,
     /// `MicaBackdrop` with `Kind="BaseAlt"`.
     MicaAlt,
+    /// `DesktopAcrylicBackdrop`. GPUI cannot apply it, so it is never supported and
+    /// windows draw it like [`SystemBackdrop::None`].
+    DesktopAcrylic,
     /// No backdrop: the window background is `SolidBackgroundFillColorBase`.
     None,
 }
@@ -30,7 +36,23 @@ impl SystemBackdrop {
             _ => WindowBackgroundAppearance::Opaque,
         }
     }
+
+    /// Whether the platform draws this backdrop (`MicaController.IsSupported`,
+    /// `DesktopAcrylicController.IsSupported`).
+    pub fn is_supported(self) -> bool {
+        match self {
+            Self::Mica | Self::MicaAlt => mica_supported(),
+            Self::DesktopAcrylic => false,
+            Self::None => true,
+        }
+    }
 }
+
+/// Backdrops set with [`WinUiRoot::set_backdrop`], by window.
+#[derive(Default)]
+struct WindowBackdrops(HashMap<WindowId, SystemBackdrop>);
+
+impl Global for WindowBackdrops {}
 
 /// Whether the platform draws Mica: Windows 11 22H2 (build 22621) or later, the
 /// first build GPUI applies `DWMWA_SYSTEMBACKDROP_TYPE` on.
@@ -88,10 +110,32 @@ impl WinUiRoot {
     ) -> Task<gpui::Result<WindowHandle<Root>>> {
         options.window_background = backdrop.window_background();
         cx.open_window(options, move |window, cx| {
+            let id = window.window_handle().window_id();
+            cx.default_global::<WindowBackdrops>()
+                .0
+                .insert(id, backdrop);
             let content = AnyView::from(build(window, cx));
             let frame = cx.new(|cx| WindowFrame::new(content, backdrop, window, cx));
             cx.new(|cx| Root::new(AnyView::from(frame), window, cx))
         })
+    }
+
+    /// Changes the system backdrop of an open window (`Window.SystemBackdrop`).
+    pub fn set_backdrop(backdrop: SystemBackdrop, window: &mut Window, cx: &mut App) {
+        window.set_background_appearance(backdrop.window_background());
+        let id = window.window_handle().window_id();
+        cx.default_global::<WindowBackdrops>()
+            .0
+            .insert(id, backdrop);
+        window.refresh();
+    }
+
+    /// The system backdrop of a window opened with [`WinUiRoot::open_window`].
+    pub fn backdrop(window: &Window, cx: &App) -> Option<SystemBackdrop> {
+        cx.try_global::<WindowBackdrops>()?
+            .0
+            .get(&window.window_handle().window_id())
+            .copied()
     }
 }
 
@@ -101,6 +145,7 @@ struct WindowFrame {
     backdrop: SystemBackdrop,
     _appearance: Subscription,
     _activation: Subscription,
+    _release: Subscription,
 }
 
 impl WindowFrame {
@@ -120,11 +165,18 @@ impl WindowFrame {
             }
         });
         crate::theme::sync_system(window, cx);
+        let id = window.window_handle().window_id();
+        let release = cx.on_release(move |_, cx| {
+            if cx.has_global::<WindowBackdrops>() {
+                cx.global_mut::<WindowBackdrops>().0.remove(&id);
+            }
+        });
         Self {
             content,
             backdrop,
             _appearance: appearance,
             _activation: activation,
+            _release: release,
         }
     }
 }
@@ -135,7 +187,7 @@ impl Render for WindowFrame {
         let text = TextSpec::ramp(theme, crate::text::TypeRamp::Body);
         let line_height = text.line_height(window);
         let foreground = hsla(theme.color(keys::TEXT_FILL_COLOR_PRIMARY_BRUSH));
-        let mica = window_uses_mica(self.backdrop);
+        let mica = window_uses_mica(WinUiRoot::backdrop(window, cx).unwrap_or(self.backdrop));
         let base = div()
             .size_full()
             .font(text.font())

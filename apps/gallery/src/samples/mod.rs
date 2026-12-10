@@ -4,6 +4,7 @@
 
 use gpui::{AnyView, App, Window};
 
+pub mod accessibility;
 pub mod basic_input;
 pub mod collections;
 pub mod design;
@@ -11,6 +12,7 @@ pub mod dialogs_flyouts;
 pub mod layout;
 pub mod media;
 pub mod menus_toolbars;
+pub mod motion;
 pub mod navigation;
 pub mod scrolling;
 pub mod status_info;
@@ -37,6 +39,8 @@ pub fn pages() -> impl Iterator<Item = (&'static str, PageFn)> {
         .chain(navigation::PAGES)
         .chain(windowing::PAGES)
         .chain(status_info::PAGES)
+        .chain(motion::PAGES)
+        .chain(accessibility::PAGES)
         .copied()
 }
 

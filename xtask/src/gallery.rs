@@ -21,6 +21,10 @@ const VENDORED: &[(&str, &[&str])] = &[
     (ICONS_DATA, &[]),
     ("WinUIGallery/SampleSupport/Data/ControlInfoData.json", &[]),
     ("WinUIGallery/Samples", &["txt"]),
+    (
+        "WinUIGallery/Controls/DesignGuidance/ColorSections",
+        &["xaml"],
+    ),
     ("WinUIGallery/Assets/ControlImages", &[]),
     ("WinUIGallery/Assets/Design", &[]),
     ("WinUIGallery/Assets/HomeHeaderTiles", &[]),

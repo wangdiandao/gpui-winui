@@ -30,8 +30,9 @@ pub use gpui_winui_controls::text::*;
 #[cfg(feature = "windowing")]
 pub use gpui_winui_controls::windowing::*;
 pub use gpui_winui_core::{
-    RequestedTheme, SystemBackdrop, WinUiRoot, density, focus, init, paint, requested_theme,
-    set_density, set_requested_theme, shadow, text, theme as active_theme, visual_state,
+    RequestedTheme, SystemBackdrop, ThemeScope, WinUiRoot, density, focus, init, paint,
+    requested_theme, set_density, set_requested_theme, shadow, text, theme as active_theme,
+    visual_state,
 };
 pub use gpui_winui_icons as icons;
 pub use gpui_winui_theme as theme;

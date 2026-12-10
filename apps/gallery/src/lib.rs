@@ -5,6 +5,7 @@
 
 pub mod catalog;
 pub mod control_example;
+pub mod copy_button;
 pub mod item_page;
 pub mod pages;
 pub mod resources;

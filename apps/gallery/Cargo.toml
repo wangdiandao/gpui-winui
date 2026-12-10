@@ -13,5 +13,6 @@ gpui.workspace = true
 gpui-base.workspace = true
 gpui_platform.workspace = true
 gpui-winui = { workspace = true, features = ["full"] }
+roxmltree = "0.21.2"
 serde.workspace = true
 serde_json.workspace = true

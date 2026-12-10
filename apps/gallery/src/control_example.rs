@@ -103,13 +103,14 @@ impl RenderOnce for ControlExample {
             window.use_keyed_state((self.id.clone(), "source-expanded"), cx, |_, _| false);
         let is_expanded = *expanded.read(cx);
 
-        // Header: StackPanel Margin="0,12" with a BodyStrongTextBlockStyle TextBlock.
+        // Header: StackPanel Margin="0,12" with a BodyStrongTextBlockStyle TextBlock,
+        // collapsed when the header text is empty.
         let header = div()
             .py(px(12.0))
             .font(strong.font())
             .text_size(strong.size)
             .line_height(strong.line_height(window))
-            .child(self.header.clone());
+            .children((!self.header.is_empty()).then(|| self.header.clone()));
 
         // ExampleContainer: GalleryTileGridStyle with CornerRadius="8,8,0,0".
         let tile = Chrome {

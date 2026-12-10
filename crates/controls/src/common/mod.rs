@@ -9,6 +9,7 @@ pub mod overlay;
 pub mod pointer;
 pub mod presenter;
 pub mod slide;
+pub mod stretch;
 pub mod style;
 
 /// `Orientation`, shared by panels and layouts.

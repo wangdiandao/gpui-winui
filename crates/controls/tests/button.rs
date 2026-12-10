@@ -86,3 +86,55 @@ fn disabled_ignores_input(cx: &mut TestAppContext) {
     });
     assert_eq!(disabled, Some(true));
 }
+
+struct TabOrderView {
+    handles: [gpui::FocusHandle; 3],
+}
+
+impl Render for TabOrderView {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        // XAML order: "Second" (TabIndex 2), "First" (TabIndex 1), "Skipped" (IsTabStop False).
+        div()
+            .tab_group()
+            .child(
+                Button::new("second")
+                    .content("Second")
+                    .tab_index(2)
+                    .track_focus(&self.handles[0]),
+            )
+            .child(
+                Button::new("first")
+                    .content("First")
+                    .tab_index(1)
+                    .track_focus(&self.handles[1]),
+            )
+            .child(
+                Button::new("skipped")
+                    .content("Skipped")
+                    .tab_stop(false)
+                    .track_focus(&self.handles[2]),
+            )
+    }
+}
+
+#[gpui::test]
+fn tab_index_and_tab_stop_order_focus(cx: &mut TestAppContext) {
+    cx.update(gpui_winui_core::init);
+    let (view, cx) = cx.add_window_view(|_, cx| TabOrderView {
+        handles: [cx.focus_handle(), cx.focus_handle(), cx.focus_handle()],
+    });
+    cx.update(|window, cx| {
+        window.activate_window();
+        window.draw(cx).clear(cx);
+    });
+    let focused = |cx: &mut gpui::VisualTestContext| {
+        let handles = view.read_with(cx, |view, _| view.handles.clone());
+        cx.update(|window, _| handles.iter().position(|handle| handle.is_focused(window)))
+    };
+    cx.update(|window, cx| window.focus_next(cx));
+    assert_eq!(focused(cx), Some(1));
+    cx.update(|window, cx| window.focus_next(cx));
+    assert_eq!(focused(cx), Some(0));
+    cx.update(|window, cx| window.focus_next(cx));
+    assert_eq!(focused(cx), Some(1));
+}

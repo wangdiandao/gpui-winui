@@ -9,28 +9,14 @@ use gpui::{
     StyledImage as _, Window, img,
 };
 
-/// `Stretch`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum Stretch {
-    /// `None`: the natural size, centered and clipped.
-    None,
-    /// `Fill`: the whole area, ignoring the aspect ratio.
-    Fill,
-    /// `Uniform`: as large as fits, keeping the aspect ratio.
-    #[default]
-    Uniform,
-    /// `UniformToFill`: covers the area, keeping the aspect ratio, clipped.
-    UniformToFill,
-}
+pub use crate::common::stretch::Stretch;
 
-impl Stretch {
-    fn object_fit(self) -> ObjectFit {
-        match self {
-            Self::None => ObjectFit::None,
-            Self::Fill => ObjectFit::Fill,
-            Self::Uniform => ObjectFit::Contain,
-            Self::UniformToFill => ObjectFit::Cover,
-        }
+fn object_fit(stretch: Stretch) -> ObjectFit {
+    match stretch {
+        Stretch::None => ObjectFit::None,
+        Stretch::Fill => ObjectFit::Fill,
+        Stretch::Uniform => ObjectFit::Contain,
+        Stretch::UniformToFill => ObjectFit::Cover,
     }
 }
 
@@ -68,7 +54,7 @@ impl Styled for Image {
 impl RenderOnce for Image {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let mut image = img(self.source)
-            .object_fit(self.stretch.object_fit())
+            .object_fit(object_fit(self.stretch))
             .flex_none();
         image.style().refine(&self.style);
         image

@@ -8,7 +8,7 @@
 
 use gpui::{
     App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
-    StyleRefinement, Styled, Window,
+    StatefulInteractiveElement, StyleRefinement, Styled, Window,
 };
 use gpui_base::StyledExt as _;
 use gpui_winui_theme::{CornerRadius, Thickness, keys, styles};
@@ -120,10 +120,14 @@ pub struct Button {
     padding: Option<Thickness>,
     corner_radius: Option<CornerRadius>,
     accessibility_label: Option<SharedString>,
+    accessibility_description: Option<SharedString>,
     on_click: Option<ClickHandler>,
     stretch: bool,
     focus: Option<gpui::FocusHandle>,
     style_refinement: StyleRefinement,
+    tab_index: isize,
+    tab_stop: bool,
+    position_in_set: Option<(usize, usize)>,
 }
 
 impl Button {
@@ -137,10 +141,14 @@ impl Button {
             padding: None,
             corner_radius: None,
             accessibility_label: None,
+            accessibility_description: None,
             on_click: None,
             stretch: false,
             focus: None,
             style_refinement: StyleRefinement::default(),
+            tab_index: 0,
+            tab_stop: true,
+            position_in_set: None,
         }
     }
 
@@ -196,6 +204,31 @@ impl Button {
         self
     }
 
+    /// Sets the accessible description (`AutomationProperties.FullDescription` or
+    /// `HelpText`).
+    pub fn accessibility_description(mut self, description: impl Into<SharedString>) -> Self {
+        self.accessibility_description = Some(description.into());
+        self
+    }
+
+    /// Sets `TabIndex`.
+    pub fn tab_index(mut self, tab_index: isize) -> Self {
+        self.tab_index = tab_index;
+        self
+    }
+
+    /// Sets `IsTabStop`.
+    pub fn tab_stop(mut self, tab_stop: bool) -> Self {
+        self.tab_stop = tab_stop;
+        self
+    }
+
+    /// Sets `AutomationProperties.PositionInSet` and `SizeOfSet`.
+    pub fn position_in_set(mut self, position: usize, size: usize) -> Self {
+        self.position_in_set = Some((position, size));
+        self
+    }
+
     /// Uses `focus` as the button's focus handle, so that a container can move focus to it.
     pub fn track_focus(mut self, focus: &gpui::FocusHandle) -> Self {
         self.focus = Some(focus.clone());
@@ -238,9 +271,17 @@ impl RenderOnce for Button {
 
         let mut button = gpui_base::Button::new(self.id.clone())
             .track_focus(&chrome.focus)
+            .tab_index(self.tab_index)
+            .tab_stop(self.tab_stop)
             .disabled(self.disabled);
+        if let Some((position, size)) = self.position_in_set {
+            button = button.aria_position_in_set(position).aria_size_of_set(size);
+        }
         if let Some(label) = self.accessibility_label {
             button = button.accessibility_label(label);
+        }
+        if let Some(description) = self.accessibility_description {
+            button = button.aria_description(description);
         }
         if let Some(on_click) = self.on_click {
             button = button.on_click(move |event, window, cx| on_click(event, window, cx));
