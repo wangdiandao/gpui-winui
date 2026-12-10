@@ -13,15 +13,7 @@ use std::rc::Rc;
 
 use gpui::{AnyElement, Div, IntoElement, ParentElement, Pixels, Styled, div, px};
 
-/// `Orientation` of a `StackLayout`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Orientation {
-    /// Items stack top to bottom.
-    #[default]
-    Vertical,
-    /// Items stack left to right.
-    Horizontal,
-}
+pub use crate::common::Orientation;
 
 /// `StackLayout`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

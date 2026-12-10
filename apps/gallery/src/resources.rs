@@ -40,3 +40,23 @@ fn high_contrast_or(theme: &Theme, key: ResourceKey) -> Brush {
         theme.brush(key)
     }
 }
+
+/// A XAML named color (`Microsoft.UI.Colors`) used by WinUI-Gallery samples, as a
+/// brush. Unknown names are transparent.
+pub fn named(name: &str) -> Brush {
+    let argb = match name {
+        "Black" => 0xFF00_0000,
+        "Blue" => 0xFF00_00FF,
+        "DarkGoldenRod" => 0xFFB8_860B,
+        "Gold" => 0xFFFF_D700,
+        "Gray" => 0xFF80_8080,
+        "Green" => 0xFF00_8000,
+        "LightGray" => 0xFFD3_D3D3,
+        "Red" => 0xFFFF_0000,
+        "SteelBlue" => 0xFF46_82B4,
+        "White" => 0xFFFF_FFFF,
+        "Yellow" => 0xFFFF_FF00,
+        _ => 0,
+    };
+    Brush::Solid(gpui_winui::theme::Color::from_argb(argb))
+}

@@ -2,6 +2,19 @@
 
 pub mod motion;
 pub mod overlay;
+pub mod animated_visual;
+pub mod animated_visuals;
 pub mod pointer;
 pub mod presenter;
+pub mod slide;
 pub mod style;
+
+/// `Orientation`, shared by panels and layouts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Orientation {
+    /// `Vertical`: top to bottom.
+    #[default]
+    Vertical,
+    /// `Horizontal`: left to right.
+    Horizontal,
+}

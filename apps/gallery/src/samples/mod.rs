@@ -8,7 +8,11 @@ pub mod basic_input;
 pub mod collections;
 pub mod dialogs_flyouts;
 pub mod menus_toolbars;
+pub mod design;
+pub mod layout;
+pub mod media;
 pub mod scrolling;
+pub mod styles;
 pub mod text;
 
 /// Creates a sample page view.
@@ -18,6 +22,10 @@ pub type PageFn = fn(&mut Window, &mut App) -> AnyView;
 pub fn pages() -> impl Iterator<Item = (&'static str, PageFn)> {
     basic_input::PAGES
         .iter()
+        .chain(design::PAGES)
+        .chain(layout::PAGES)
+        .chain(media::PAGES)
+        .chain(styles::PAGES)
         .chain(text::PAGES)
         .chain(scrolling::PAGES)
         .chain(collections::PAGES)
