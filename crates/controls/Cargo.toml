@@ -23,7 +23,7 @@ styles = []
 navigation = ["status-info"]
 windowing = []
 status-info = ["basic-input"]
-menus-toolbars = ["dialogs-flyouts"]
+menus-toolbars = ["dialogs-flyouts", "status-info"]
 test-support = ["gpui/test-support", "gpui-base/test-support", "gpui-winui-core/test-support"]
 
 [dependencies]

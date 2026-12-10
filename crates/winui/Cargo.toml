@@ -23,7 +23,7 @@ styles = ["gpui-winui-controls/styles"]
 navigation = ["status-info", "gpui-winui-controls/navigation"]
 windowing = ["gpui-winui-controls/windowing"]
 status-info = ["basic-input", "gpui-winui-controls/status-info"]
-menus-toolbars = ["dialogs-flyouts", "gpui-winui-controls/menus-toolbars"]
+menus-toolbars = ["dialogs-flyouts", "status-info", "gpui-winui-controls/menus-toolbars"]
 
 [dependencies]
 gpui-winui-controls.workspace = true

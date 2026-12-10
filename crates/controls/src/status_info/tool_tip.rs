@@ -17,6 +17,7 @@ use gpui::{
     MouseMoveEvent, ParentElement, Pixels, Point, RenderOnce, SharedString,
     StatefulInteractiveElement, Styled, Task, Window, anchored, canvas, deferred, div, point, px,
 };
+use gpui_base::TestSupportExt as _;
 use gpui_winui_core::{
     paint::{Chrome, hsla},
     text::TextSpec,
@@ -101,6 +102,7 @@ impl ToolTip {
         div()
             .id("tooltip")
             .role(gpui::Role::Tooltip)
+            .test_support()
             .relative()
             .max_w(px(style.number("MaxWidth").unwrap_or_default() as f32))
             .pl(px(padding.left + border.left))
