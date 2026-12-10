@@ -30,7 +30,7 @@ use gpui_winui_theme::{Brush, CornerRadius, Thickness, keys};
 
 use crate::common::{
     pointer::{keyboard_focused, retained_focus},
-    presenter::{Content, chrome_layer},
+    presenter::{Content, chrome_layer_with_focus},
     style::{StateKeys, StyleExt},
 };
 
@@ -597,7 +597,7 @@ impl RenderOnce for Slider {
                             .text_size(text.size)
                             .line_height(text.line_height(window))
                             .text_color(hsla(theme.color(keys::TOOL_TIP_FOREGROUND_BRUSH)))
-                            .child(chrome_layer(
+                            .child(chrome_layer_with_focus(
                                 Chrome {
                                     background: theme.brush(keys::TOOL_TIP_BACKGROUND_BRUSH),
                                     background_sizing: BackgroundSizing::InnerBorderEdge,

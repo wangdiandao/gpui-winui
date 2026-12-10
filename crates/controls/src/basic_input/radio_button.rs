@@ -24,7 +24,7 @@ use gpui_winui_theme::{CornerRadius, Thickness, keys};
 
 use crate::common::{
     pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
-    presenter::{Content, chrome_layer},
+    presenter::{Content, chrome_layer_with_focus},
     style::{StateKeys, StyleExt},
 };
 
@@ -138,7 +138,7 @@ impl RenderOnce for RadioButton {
                 .size(px(size))
                 .left(px((ELLIPSE_SIZE - size) / 2.0))
                 .top(px((ELLIPSE_ROW_HEIGHT - size) / 2.0))
-                .child(chrome_layer(
+                .child(chrome_layer_with_focus(
                     Chrome {
                         background: fill,
                         background_sizing: BackgroundSizing::OuterBorderEdge,
@@ -249,7 +249,7 @@ impl RenderOnce for RadioButton {
             .text_size(text.size)
             .line_height(text.line_height(window))
             .text_color(hsla(named("RadioButtonForeground").representative_color()))
-            .child(chrome_layer(
+            .child(chrome_layer_with_focus(
                 Chrome {
                     background: named("RadioButtonBackground"),
                     background_sizing: BackgroundSizing::InnerBorderEdge,

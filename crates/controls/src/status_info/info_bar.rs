@@ -26,7 +26,7 @@ use crate::{
     common::{
         button_base::{ButtonChrome, ButtonKeys},
         pointer::track_pointer,
-        presenter::chrome_layer,
+        presenter::chrome_layer_with_focus,
         style::{StateKeys, StyleExt, string},
     },
 };
@@ -529,7 +529,7 @@ impl RenderOnce for InfoBar {
             .font(primary.font())
             .text_size(primary.size)
             .line_height(line_height)
-            .child(chrome_layer(
+            .child(chrome_layer_with_focus(
                 Chrome {
                     background: theme.brush(background_key),
                     background_sizing: BackgroundSizing::InnerBorderEdge,

@@ -24,7 +24,7 @@ use gpui_winui_core::{
 };
 use gpui_winui_theme::keys;
 
-use crate::common::{presenter::chrome_layer, style::StyleExt};
+use crate::common::{presenter::chrome_layer_with_focus, style::StyleExt};
 
 /// The draw priority of tooltip popups (above `gpui_base::POPUP_PRIORITY`).
 const TOOLTIP_PRIORITY: usize = 200;
@@ -111,7 +111,7 @@ impl ToolTip {
             .text_size(text.size)
             .line_height(text.line_height(window))
             .text_color(hsla(theme.color(keys::TOOL_TIP_FOREGROUND_BRUSH)))
-            .child(chrome_layer(
+            .child(chrome_layer_with_focus(
                 Chrome {
                     background: theme.brush(keys::TOOL_TIP_BACKGROUND_BRUSH),
                     background_sizing: style.background_sizing(),

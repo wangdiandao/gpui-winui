@@ -24,7 +24,7 @@ use gpui_winui_theme::{Brush, CornerRadius, Thickness, keys};
 
 use crate::common::{
     pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
-    presenter::{Content, chrome_layer},
+    presenter::{Content, chrome_layer_with_focus},
     style::{StateKeys, StyleExt, faded},
 };
 
@@ -210,7 +210,7 @@ impl RenderOnce for ToggleSwitch {
             .w(px(TRACK_WIDTH))
             .h(px(TRACK_HEIGHT))
             // OuterBorder
-            .child(chrome_layer(
+            .child(chrome_layer_with_focus(
                 rounded(
                     faded(named("ToggleSwitchFillOff"), 1.0 - on),
                     faded(named("ToggleSwitchStrokeOff"), 1.0 - on),
@@ -221,7 +221,7 @@ impl RenderOnce for ToggleSwitch {
                 &theme,
             ))
             // SwitchKnobBounds
-            .child(chrome_layer(
+            .child(chrome_layer_with_focus(
                 rounded(
                     faded(named("ToggleSwitchFillOn"), on),
                     faded(named("ToggleSwitchStrokeOn"), on),
@@ -253,7 +253,7 @@ impl RenderOnce for ToggleSwitch {
                         .top(px(y))
                         .w(px(knob_w))
                         .h(px(knob_h))
-                        .child(chrome_layer(chrome, None, &theme))
+                        .child(chrome_layer_with_focus(chrome, None, &theme))
                 };
                 div()
                     .absolute()
@@ -330,7 +330,7 @@ impl RenderOnce for ToggleSwitch {
                     .right_0()
                     .top(px(SWITCH_AREA_MARGIN))
                     .bottom(px(SWITCH_AREA_MARGIN))
-                    .child(chrome_layer(
+                    .child(chrome_layer_with_focus(
                         Chrome {
                             background: named("ToggleSwitchContainerBackground"),
                             background_sizing: BackgroundSizing::InnerBorderEdge,

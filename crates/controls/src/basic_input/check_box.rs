@@ -28,7 +28,7 @@ use crate::{
     basic_input::ToggleState,
     common::{
         pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
-        presenter::{Content, chrome_layer},
+        presenter::{Content, chrome_layer_with_focus},
         style::{StateKeys, StyleExt, string},
     },
 };
@@ -177,7 +177,7 @@ impl RenderOnce for CheckBox {
             .flex()
             .items_center()
             .justify_center()
-            .child(chrome_layer(rectangle, None, &theme))
+            .child(chrome_layer_with_focus(rectangle, None, &theme))
             .children(glyph.map(|glyph| {
                 div()
                     .mt(px(glyph_offset))
@@ -222,7 +222,7 @@ impl RenderOnce for CheckBox {
             .text_size(text.size)
             .line_height(text.line_height(window))
             .text_color(hsla(brushes.foreground.representative_color()))
-            .child(chrome_layer(
+            .child(chrome_layer_with_focus(
                 Chrome {
                     background: brushes.background,
                     background_sizing: BackgroundSizing::InnerBorderEdge,

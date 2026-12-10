@@ -17,10 +17,10 @@ pub use gpui_winui_controls::layout::*;
 pub use gpui_winui_controls::media::*;
 #[cfg(feature = "scrolling")]
 pub use gpui_winui_controls::scrolling::*;
-#[cfg(feature = "styles")]
-pub use gpui_winui_controls::styles::*;
 #[cfg(feature = "status-info")]
 pub use gpui_winui_controls::status_info::*;
+#[cfg(feature = "styles")]
+pub use gpui_winui_controls::styles::*;
 #[cfg(feature = "text")]
 pub use gpui_winui_controls::text::*;
 pub use gpui_winui_core::{

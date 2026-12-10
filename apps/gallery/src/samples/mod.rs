@@ -12,8 +12,8 @@ pub mod layout;
 pub mod media;
 pub mod menus_toolbars;
 pub mod scrolling;
-pub mod styles;
 pub mod status_info;
+pub mod styles;
 pub mod text;
 
 /// Creates a sample page view.

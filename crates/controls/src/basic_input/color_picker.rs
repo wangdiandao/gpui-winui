@@ -29,7 +29,7 @@ use gpui_winui_theme::{Brush, Color, CornerRadius, Theme, Thickness, keys};
 
 use crate::{
     basic_input::{ToggleButton, ToggleState},
-    common::{presenter::chrome_layer, style::StateKeys},
+    common::{presenter::chrome_layer_with_focus, style::StateKeys},
 };
 
 /// `ColorSpectrum` MinWidth/MinHeight in the template: the spectrum, the 12px gap,
@@ -502,7 +502,7 @@ fn text_box(
         .text_size(text.size)
         .line_height(text.line_height(window))
         .text_color(hsla(named("TextControlForeground").representative_color()))
-        .child(chrome_layer(
+        .child(chrome_layer_with_focus(
             Chrome {
                 background: named("TextControlBackground"),
                 background_sizing: BackgroundSizing::InnerBorderEdge,

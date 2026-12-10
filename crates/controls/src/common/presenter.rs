@@ -71,7 +71,7 @@ impl Presenter {
 /// A layer that paints `chrome` into its parent's bounds, plus the focus visual
 /// when `focus_visual` holds its `FocusVisualMargin`. Add it as the first child of a
 /// `relative()` element.
-pub fn chrome_layer(
+pub fn chrome_layer_with_focus(
     chrome: Chrome,
     focus_visual: Option<Thickness>,
     theme: &Theme,

@@ -21,7 +21,7 @@ use gpui_winui_core::{
 };
 use gpui_winui_theme::{Brush, Color, CornerRadius, StyleKey, Thickness, keys, styles};
 
-use crate::common::{presenter::chrome_layer, style::StyleExt};
+use crate::common::{presenter::chrome_layer_with_focus, style::StyleExt};
 
 /// `FontIconSource`/`SymbolIconSource` render at a default `FontSize` of 20; the
 /// `IconPresenter` `Viewbox` scales them to the available height.
@@ -244,7 +244,7 @@ impl RenderOnce for InfoBadge {
             .pt(px(padding.top))
             .pb(px(padding.bottom))
             .text_color(hsla(foreground))
-            .child(chrome_layer(
+            .child(chrome_layer_with_focus(
                 Chrome {
                     background,
                     background_sizing: BackgroundSizing::InnerBorderEdge,
