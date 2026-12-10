@@ -9,7 +9,7 @@ use gpui::{
     Pixels, Render, Styled, Window, canvas, div, linear_color_stop, linear_gradient, point, px,
 };
 use gpui_winui::{
-    Button, CheckBox, NumberBox, ToggleState, active_theme,
+    Button, CheckBox, NumberBox, RequestedTheme, ThemeScope, ToggleState, active_theme,
     paint::hsla,
     text::{TextSpec, TypeRamp},
     theme::{Color, Theme, ThemeVariant, keys},
@@ -524,7 +524,12 @@ impl Render for ImplicitTransitionPage {
                         "ImplicitTransition/ImplicitTransitionImplicitlyAnimateGridTheme.txt"
                     ),
                 )
-                .example(theme_grid)
+                // `RequestedTheme` on ThemeExampleGrid: its controls use the grid's theme.
+                .example(ThemeScope::new(theme_grid).requested_theme(if self.grid_dark {
+                    RequestedTheme::Dark
+                } else {
+                    RequestedTheme::Light
+                }))
                 .options({
                     let entity = entity.clone();
                     Button::new("ChangeThemeBtn")
