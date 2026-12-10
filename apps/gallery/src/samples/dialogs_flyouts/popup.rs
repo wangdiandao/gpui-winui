@@ -5,7 +5,7 @@ use gpui::{
     div, px,
 };
 use gpui_winui::{
-    Button, NumberBox, Popup, SpinButtonPlacement, active_theme,
+    Button, NumberBox, Popup, SpinButtonPlacement, ToggleSwitch, active_theme,
     paint::{BackgroundSizing, Chrome},
     text::TextSpec,
     theme::{Thickness, keys},
@@ -16,6 +16,8 @@ use crate::{control_example::ControlExample, sample_definition};
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| PopupPage {
         open: false,
+        // IsLightDismissEnabledToggleSwitch IsOn="True".
+        light_dismiss: true,
         vertical_offset: 0.0,
         horizontal_offset: 200.0,
     })
@@ -24,6 +26,7 @@ pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
 
 struct PopupPage {
     open: bool,
+    light_dismiss: bool,
     vertical_offset: f64,
     horizontal_offset: f64,
 }
@@ -101,7 +104,7 @@ impl Render for PopupPage {
                         div().absolute().top_0().left_0().child(
                             Popup::new("StandardPopup")
                                 .open(self.open)
-                                .light_dismiss(true)
+                                .light_dismiss(self.light_dismiss)
                                 .horizontal_offset(self.horizontal_offset as f32)
                                 .vertical_offset(self.vertical_offset as f32)
                                 .on_closed(move |_, cx| closed(cx))
@@ -109,14 +112,27 @@ impl Render for PopupPage {
                         ),
                     ),
             )
-            // pending: the IsLightDismissEnabled ToggleSwitch (basic-input family).
             .options({
                 let vertical = entity.clone();
                 let horizontal = entity.clone();
+                let dismiss = entity.clone();
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(8.0))
+                    .child(
+                        ToggleSwitch::new("IsLightDismissEnabledToggleSwitch")
+                            .header("IsLightDismissEnabled")
+                            .off_content("False")
+                            .on_content("True")
+                            .is_on(self.light_dismiss)
+                            .on_change(move |on, _, cx| {
+                                dismiss.update(cx, |page, cx| {
+                                    page.light_dismiss = on;
+                                    cx.notify();
+                                })
+                            }),
+                    )
                     .child(
                         NumberBox::new("VerticalOffset")
                             .header("VerticalOffset")
