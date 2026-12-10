@@ -5,15 +5,26 @@ use std::path::{Path, PathBuf};
 use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px,
 };
-use gpui_winui::{Image, Stretch};
+use gpui_winui::{Image, RadioButtons, Stretch};
 
 use crate::{catalog::GALLERY_ROOT, control_example::ControlExample, sample_definition};
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| ImagePage).into()
+    // StretchNone is checked.
+    cx.new(|_| ImagePage { stretch: 0 }).into()
 }
 
-struct ImagePage;
+struct ImagePage {
+    stretch: usize,
+}
+
+/// The "Image stretch mode" radio buttons, parsed as `Stretch` by `ImageStretch_Checked`.
+const STRETCHES: [(&str, Stretch); 4] = [
+    ("None", Stretch::None),
+    ("Fill", Stretch::Fill),
+    ("Uniform", Stretch::Uniform),
+    ("UniformToFill", Stretch::UniformToFill),
+];
 
 fn asset(name: &str) -> PathBuf {
     Path::new(GALLERY_ROOT)
@@ -22,7 +33,8 @@ fn asset(name: &str) -> PathBuf {
 }
 
 impl Render for ImagePage {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
         div()
             .flex()
             .flex_col()
@@ -48,7 +60,19 @@ impl Render for ImagePage {
                         Image::new(asset("valley.jpg"))
                             .w(px(100.0))
                             .h(px(100.0))
-                            .stretch(Stretch::None),
+                            .stretch(STRETCHES[self.stretch].1),
+                    )
+                    .options(
+                        RadioButtons::new("ImageStretch")
+                            .header("Image stretch mode")
+                            .items(STRETCHES.map(|(name, _)| name))
+                            .selected_index(Some(self.stretch))
+                            .on_change(move |index, _, cx| {
+                                entity.update(cx, |page, cx| {
+                                    page.stretch = index;
+                                    cx.notify();
+                                })
+                            }),
                     )
                     .source(include_str!("image.rs")),
             )

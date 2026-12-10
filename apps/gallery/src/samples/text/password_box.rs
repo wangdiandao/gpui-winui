@@ -4,7 +4,9 @@ use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, SharedString, Styled,
     Window, div, px,
 };
-use gpui_winui::{PasswordBox, PasswordRevealMode, TextBlock, text::TypeRamp};
+use gpui_winui::{
+    CheckBox, PasswordBox, PasswordRevealMode, TextBlock, ToggleState, text::TypeRamp,
+};
 
 use crate::{control_example::ControlExample, sample_definition};
 
@@ -83,18 +85,34 @@ impl Render for PasswordBoxPage {
                     sample_definition!("PasswordBox/PasswordboxRevealMode.txt"),
                 )
                 .example(
-                    div().flex().flex_row().child(
-                        div().mr(px(8.0)).child(
-                            PasswordBox::new("passworBoxWithRevealmode")
-                                .width(250.0)
-                                .accessibility_label("Sample password box")
-                                .reveal_mode(if self.reveal {
-                                    PasswordRevealMode::Visible
-                                } else {
-                                    PasswordRevealMode::Hidden
-                                }),
-                        ),
-                    ),
+                    div()
+                        .flex()
+                        .flex_row()
+                        .child(
+                            div().mr(px(8.0)).child(
+                                PasswordBox::new("passworBoxWithRevealmode")
+                                    .width(250.0)
+                                    .accessibility_label("Sample password box")
+                                    .reveal_mode(if self.reveal {
+                                        PasswordRevealMode::Visible
+                                    } else {
+                                        PasswordRevealMode::Hidden
+                                    }),
+                            ),
+                        )
+                        .child({
+                            let entity = cx.entity();
+                            CheckBox::new("revealModeCheckBox")
+                                .content("Show password")
+                                .checked(self.reveal)
+                                .on_change(move |state: ToggleState, _, cx| {
+                                    // RevealModeCheckbox_Changed.
+                                    entity.update(cx, |page, cx| {
+                                        page.reveal = state.is_checked();
+                                        cx.notify();
+                                    })
+                                })
+                        }),
                 ),
             )
     }

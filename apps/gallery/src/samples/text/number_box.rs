@@ -3,7 +3,7 @@
 use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div,
 };
-use gpui_winui::{DecimalFormatter, NumberBox, SpinButtonPlacement};
+use gpui_winui::{DecimalFormatter, NumberBox, RadioButtons, SpinButtonPlacement};
 
 use crate::{control_example::ControlExample, sample_definition};
 
@@ -20,7 +20,8 @@ struct NumberBoxPage {
 }
 
 impl Render for NumberBoxPage {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
         div()
             .flex()
             .flex_col()
@@ -51,6 +52,25 @@ impl Render for NumberBoxPage {
                         .small_change(10.0)
                         .spin_button_placement(self.placement)
                         .value(10.0),
+                )
+                .options(
+                    RadioButtons::new("SpinButtonPlacementGroup")
+                        .header("SpinButton placement")
+                        .items(["Inline", "Compact"])
+                        .selected_index(Some(usize::from(
+                            self.placement == SpinButtonPlacement::Compact,
+                        )))
+                        .on_change(move |index, _, cx| {
+                            // SpinButtonPlacementGroup_SelectionChanged.
+                            entity.update(cx, |page, cx| {
+                                page.placement = if index == 1 {
+                                    SpinButtonPlacement::Compact
+                                } else {
+                                    SpinButtonPlacement::Inline
+                                };
+                                cx.notify();
+                            })
+                        }),
                 ),
             )
             .child(
