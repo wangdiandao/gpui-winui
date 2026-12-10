@@ -5,7 +5,7 @@ use gpui::{
     Window, div, px,
 };
 use gpui_winui::{
-    Button, Flyout, FlyoutPlacementMode, ToggleSplitButton, active_theme,
+    Button, Flyout, FlyoutPlacementMode, RichEditBox, ToggleSplitButton, active_theme,
     icons::{Glyph, glyphs},
     text::TextSpec,
     theme::Thickness,
@@ -105,6 +105,12 @@ impl Render for ToggleSplitButtonPage {
                                 ))
                         }),
                 ),
+        )
+        // pending: applying the list format to the RichEditBox paragraph.
+        .options(
+            RichEditBox::new("myRichEditBox")
+                .width(240.0)
+                .accessibility_label("Text entry"),
         )
         .source(include_str!("toggle_split_button.rs"))
     }

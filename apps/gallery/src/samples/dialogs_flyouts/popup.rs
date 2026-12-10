@@ -5,7 +5,7 @@ use gpui::{
     div, px,
 };
 use gpui_winui::{
-    Button, Popup, active_theme,
+    Button, NumberBox, Popup, SpinButtonPlacement, active_theme,
     paint::{BackgroundSizing, Chrome},
     text::TextSpec,
     theme::{Thickness, keys},
@@ -14,11 +14,18 @@ use gpui_winui::{
 use crate::{control_example::ControlExample, sample_definition};
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| PopupPage { open: false }).into()
+    cx.new(|_| PopupPage {
+        open: false,
+        vertical_offset: 0.0,
+        horizontal_offset: 200.0,
+    })
+    .into()
 }
 
 struct PopupPage {
     open: bool,
+    vertical_offset: f64,
+    horizontal_offset: f64,
 }
 
 impl Render for PopupPage {
@@ -95,15 +102,54 @@ impl Render for PopupPage {
                             Popup::new("StandardPopup")
                                 .open(self.open)
                                 .light_dismiss(true)
-                                .horizontal_offset(200.0)
-                                .vertical_offset(0.0)
+                                .horizontal_offset(self.horizontal_offset as f32)
+                                .vertical_offset(self.vertical_offset as f32)
                                 .on_closed(move |_, cx| closed(cx))
                                 .child(popup_child),
                         ),
                     ),
             )
-            // pending: the IsLightDismissEnabled ToggleSwitch and the offset NumberBoxes
-            // (status-info/text families) in the Options pane.
+            // pending: the IsLightDismissEnabled ToggleSwitch (basic-input family).
+            .options({
+                let vertical = entity.clone();
+                let horizontal = entity.clone();
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.0))
+                    .child(
+                        NumberBox::new("VerticalOffset")
+                            .header("VerticalOffset")
+                            .large_change(100.0)
+                            .maximum(100.0)
+                            .minimum(-100.0)
+                            .small_change(10.0)
+                            .spin_button_placement(SpinButtonPlacement::Inline)
+                            .value(self.vertical_offset)
+                            .on_value_changed(move |value, _, cx| {
+                                vertical.update(cx, |page, cx| {
+                                    page.vertical_offset = value;
+                                    cx.notify();
+                                })
+                            }),
+                    )
+                    .child(
+                        NumberBox::new("HorizontalOffset")
+                            .header("HorizontalOffset")
+                            .large_change(100.0)
+                            .maximum(500.0)
+                            .minimum(-100.0)
+                            .small_change(10.0)
+                            .spin_button_placement(SpinButtonPlacement::Inline)
+                            .value(self.horizontal_offset)
+                            .on_value_changed(move |value, _, cx| {
+                                horizontal.update(cx, |page, cx| {
+                                    page.horizontal_offset = value;
+                                    cx.notify();
+                                })
+                            }),
+                    )
+            })
             .source(include_str!("popup.rs")),
         )
     }

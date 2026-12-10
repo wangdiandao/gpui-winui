@@ -7,7 +7,7 @@ use gpui::{
     AnyView, App, AppContext, Context, InteractiveElement, IntoElement, ParentElement, Render,
     Rgba, SharedString, StatefulInteractiveElement, Styled, Window, div, px, rgb,
 };
-use gpui_winui::{Button, Flyout, FlyoutPlacementMode, SplitButton, theme::Thickness};
+use gpui_winui::{Button, Flyout, FlyoutPlacementMode, RichEditBox, SplitButton, theme::Thickness};
 
 use crate::{control_example::ControlExample, sample_definition};
 
@@ -101,6 +101,15 @@ impl Render for SplitButtonPage {
                                     }),
                             ),
                     ),
+                )
+                // pending: applying the chosen color to the RichEditBox text.
+                .options(
+                    RichEditBox::new("myRichEditBox")
+                        .width(240.0)
+                        .placeholder("Type something here")
+                        .text(
+                            "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Tempor commodo ullamcorper a lacus.",
+                        ),
                 )
                 .source(include_str!("split_button.rs")),
             )
