@@ -27,12 +27,12 @@ use gpui_winui_theme::{Brush, Theme, keys, styles};
 
 use super::glyph_button::{GlyphButton, GlyphButtonStyle};
 use crate::{
+    basic_input::ComboBox,
     common::{
         pointer::{keyboard_focused, pointer_state, track_pointer},
         presenter::Presenter,
         style::{StateKeys, StyleExt},
     },
-    basic_input::ComboBox,
     text::NumberBox,
 };
 
@@ -625,8 +625,14 @@ mod tests {
 
     #[test]
     fn auto_mode_uses_the_combo_box_below_ten_pages() {
-        assert_eq!(auto_display_mode(Some(9)), PagerControlDisplayMode::ComboBox);
-        assert_eq!(auto_display_mode(Some(10)), PagerControlDisplayMode::NumberBox);
+        assert_eq!(
+            auto_display_mode(Some(9)),
+            PagerControlDisplayMode::ComboBox
+        );
+        assert_eq!(
+            auto_display_mode(Some(10)),
+            PagerControlDisplayMode::NumberBox
+        );
         assert_eq!(auto_display_mode(None), PagerControlDisplayMode::NumberBox);
         assert_eq!(combo_box_pages(Some(3), 0), ["1", "2", "3"]);
         assert_eq!(combo_box_pages(None, 150).len(), 200);
