@@ -9,7 +9,7 @@ use gpui::{
     Pixels, Render, Styled, Window, canvas, div, linear_color_stop, linear_gradient, point, px,
 };
 use gpui_winui::{
-    Button, NumberBox, active_theme,
+    Button, CheckBox, NumberBox, ToggleState, active_theme,
     paint::hsla,
     text::{TextSpec, TypeRamp},
     theme::{Color, Theme, ThemeVariant, keys},
@@ -36,9 +36,9 @@ struct ImplicitTransitionPage {
     rotation_input: f64,
     rotation: Tween,
     scale_input: f64,
-    scale: Tween,
+    scale: Vector3,
     translation_input: f64,
-    translation: Tween,
+    translation: Vector3,
     /// `BrushPresenter.Background` is blue (`false`) or yellow (`true`).
     yellow: bool,
     background: Tween,
@@ -55,15 +55,76 @@ impl ImplicitTransitionPage {
             rotation_input: 45.0,
             rotation: Tween::new(0.0),
             scale_input: 1.0,
-            scale: Tween::new(1.0),
+            scale: Vector3::new(1.0),
             translation_input: 1.0,
-            translation: Tween::new(0.0),
+            translation: Vector3::new(0.0),
             yellow: false,
             background: Tween::new(1.0),
             grid_dark: false,
             grid_background: Tween::new(1.0),
         }
     }
+}
+
+/// A `Vector3Transition` and its `Components` (the "Animate X/Y/Z" check boxes):
+/// components that are not animated jump to the new value.
+struct Vector3 {
+    axes: [Tween; 3],
+    components: [bool; 3],
+}
+
+impl Vector3 {
+    fn new(value: f32) -> Self {
+        Self {
+            axes: [Tween::new(value); 3],
+            components: [true; 3],
+        }
+    }
+
+    /// Sets `Scale`/`Translation` to `(value, value, value)`.
+    fn set(&mut self, value: f32) {
+        for (axis, animate) in self.axes.iter_mut().zip(self.components) {
+            if animate {
+                axis.animate_to(value, SCALAR_DURATION, SCALAR_CURVE);
+            } else {
+                *axis = Tween::new(value);
+            }
+        }
+    }
+
+    /// X and Y this frame (Z has no visible effect without a perspective).
+    fn sample(&self, window: &mut Window, cx: &App) -> (f32, f32) {
+        (
+            self.axes[0].sample(window, cx),
+            self.axes[1].sample(window, cx),
+        )
+    }
+}
+
+/// The "Animate X/Y/Z" check boxes of a `Vector3Transition`.
+fn components(
+    id: &'static str,
+    components: [bool; 3],
+    entity: &Entity<ImplicitTransitionPage>,
+    vector: fn(&mut ImplicitTransitionPage) -> &mut Vector3,
+) -> impl Iterator<Item = gpui::AnyElement> {
+    let entity = entity.clone();
+    ["Animate X", "Animate Y", "Animate Z"]
+        .into_iter()
+        .enumerate()
+        .map(move |(axis, label)| {
+            let entity = entity.clone();
+            CheckBox::new((id, axis))
+                .content(label)
+                .checked(components[axis])
+                .on_change(move |state, _, cx| {
+                    entity.update(cx, |page, cx| {
+                        vector(page).components[axis] = state == ToggleState::Checked;
+                        cx.notify();
+                    })
+                })
+                .into_any_element()
+        })
 }
 
 /// `EnsureValueIsNumber`: a cleared `NumberBox` (NaN) reads as 0.
@@ -183,8 +244,8 @@ impl Render for ImplicitTransitionPage {
 
         let opacity = self.opacity.sample(window, cx);
         let rotation = self.rotation.sample(window, cx);
-        let scale = self.scale.sample(window, cx);
-        let translation = self.translation.sample(window, cx);
+        let (scale_x, scale_y) = self.scale.sample(window, cx);
+        let (translate_x, translate_y) = self.translation.sample(window, cx);
 
         let blue = named("Blue");
         let yellow = named("Yellow");
@@ -241,7 +302,8 @@ impl Render for ImplicitTransitionPage {
                             .line_height(body.line_height(window))
                             .child("The background of this grid animates when the theme changes."),
                     )
-                    .child(Button::new("grid-action").content("Action")),
+                    .child(Button::new("grid-action").content("Action"))
+                    .child(CheckBox::new("grid-option").content("Option")),
             );
 
         // VerticalAlignment="Center" on the opacity rectangle; the rotation rectangle
@@ -325,7 +387,8 @@ impl Render for ImplicitTransitionPage {
                             .absolute()
                             .top_0()
                             .left_0()
-                            .size(px(50.0 * scale))
+                            .w(px(50.0 * scale_x))
+                            .h(px(50.0 * scale_y))
                             .bg(accent),
                     ),
                 )
@@ -340,12 +403,20 @@ impl Render for ImplicitTransitionPage {
                                 _ => "Set Scale to (2.0, 2.0, 2.0)",
                             };
                             button(("scale", i), label, &entity, move |page| {
-                                page.scale.animate_to(value, SCALAR_DURATION, SCALAR_CURVE)
+                                page.scale.set(value)
                             })
                             .into_any_element()
                         })
                         .chain([
                             div().child("Components").into_any_element(),
+                        ])
+                        .chain(components(
+                            "scale-component",
+                            self.scale.components,
+                            &entity,
+                            |page| &mut page.scale,
+                        ))
+                        .chain([
                             number_box(
                                 "ScaleNumberBox",
                                 "Scale (0.0 to 5.0)",
@@ -357,7 +428,7 @@ impl Render for ImplicitTransitionPage {
                             .into_any_element(),
                             button("ScaleBtn", "Set custom scale", &entity, |page| {
                                 let value = number(page.scale_input);
-                                page.scale.animate_to(value, SCALAR_DURATION, SCALAR_CURVE);
+                                page.scale.set(value);
                             })
                             .into_any_element(),
                         ]),
@@ -375,8 +446,8 @@ impl Render for ImplicitTransitionPage {
                     slot().child(
                         div()
                             .absolute()
-                            .top(px(translation))
-                            .left(px(translation))
+                            .top(px(translate_y))
+                            .left(px(translate_x))
                             .size(px(50.0))
                             .bg(accent),
                     ),
@@ -392,13 +463,20 @@ impl Render for ImplicitTransitionPage {
                                 _ => "Set Translation to (200, 200, 200)",
                             };
                             button(("translate", i), label, &entity, move |page| {
-                                page.translation
-                                    .animate_to(value, SCALAR_DURATION, SCALAR_CURVE)
+                                page.translation.set(value)
                             })
                             .into_any_element()
                         })
                         .chain([
                             div().child("Components").into_any_element(),
+                        ])
+                        .chain(components(
+                            "translate-component",
+                            self.translation.components,
+                            &entity,
+                            |page| &mut page.translation,
+                        ))
+                        .chain([
                             number_box(
                                 "TranslationNumberBox",
                                 "Translation (0.0 to 200.0)",
@@ -410,8 +488,7 @@ impl Render for ImplicitTransitionPage {
                             .into_any_element(),
                             button("TranslateBtn", "Set custom Translation", &entity, |page| {
                                 let value = number(page.translation_input);
-                                page.translation
-                                    .animate_to(value, SCALAR_DURATION, SCALAR_CURVE);
+                                page.translation.set(value);
                             })
                             .into_any_element(),
                         ]),

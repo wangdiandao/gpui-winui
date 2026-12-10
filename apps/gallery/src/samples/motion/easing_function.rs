@@ -8,7 +8,7 @@ use gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
     div, px,
 };
-use gpui_winui::{Button, ComboBox, Inline, NumberBox, Paragraph, RichTextBlock};
+use gpui_winui::{Button, ComboBox, Inline, NumberBox, Paragraph, RadioButtons, RichTextBlock};
 
 use super::support::{Curve, EasingMode, Tween, XamlEasing, accent};
 use crate::{control_example::ControlExample, sample_definition};
@@ -150,6 +150,28 @@ impl Render for EasingFunctionPage {
                     })
                 })
         };
+        // GetEaseValue: easeOutRB (checked), easeInRB, easeInOutRB.
+        let modes = {
+            let entity = entity.clone();
+            let selected = match self.mode {
+                EasingMode::EaseOut => 0,
+                EasingMode::EaseIn => 1,
+                EasingMode::EaseInOut => 2,
+            };
+            RadioButtons::new("ease-mode")
+                .items(["EaseOut", "EaseIn", "EaseInOut"])
+                .selected_index(Some(selected))
+                .on_change(move |index, _, cx| {
+                    entity.update(cx, |page, cx| {
+                        page.mode = match index {
+                            0 => EasingMode::EaseOut,
+                            1 => EasingMode::EaseIn,
+                            _ => EasingMode::EaseInOut,
+                        };
+                        cx.notify();
+                    })
+                })
+        };
         let easing = {
             let entity = entity.clone();
             ComboBox::new("EasingComboBox")
@@ -234,7 +256,7 @@ impl Render for EasingFunctionPage {
                     xs[3],
                     cx,
                 ))
-                .options(div().flex().flex_col().child(easing))
+                .options(div().flex().flex_col().child(easing).child(modes))
                 .source(source),
             )
     }

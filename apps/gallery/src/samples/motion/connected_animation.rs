@@ -20,8 +20,8 @@ use gpui::{
     StyledImage, Window, deferred, div, img, prelude::FluentBuilder, px,
 };
 use gpui_winui::{
-    Button, FontIcon, GridView, ItemsRepeater, Layout, ListView, SelectionMode, TextBlock,
-    TextTrimming, TextWrapping, UniformGridLayout, active_theme,
+    Button, FontIcon, GridView, ItemsRepeater, Layout, ListView, RadioButtons, SelectionMode,
+    TextBlock, TextTrimming, TextWrapping, UniformGridLayout, active_theme,
     paint::hsla,
     text::{TextSpec, TypeRamp},
     theme::{StyleKey, Theme, Thickness, keys, styles},
@@ -60,7 +60,13 @@ enum Configuration {
     Gravity,
     /// `DirectConnectedAnimationConfiguration`.
     Direct,
+    /// `BasicConnectedAnimationConfiguration`: the service's default timing
+    /// without an effect.
+    Basic,
 }
+
+/// `ConfigurationPanel`: "Default" leaves `Configuration` unset (Gravity).
+const CONFIGURATIONS: [&str; 4] = ["Default", "Gravity", "Direct", "Basic"];
 
 /// What the animated visual shows.
 #[derive(Clone)]
@@ -105,7 +111,7 @@ impl Flight {
 
     fn timing(&self) -> (Duration, Curve) {
         match self.configuration {
-            Configuration::Gravity => (DEFAULT_DURATION, DEFAULT_CURVE),
+            Configuration::Gravity | Configuration::Basic => (DEFAULT_DURATION, DEFAULT_CURVE),
             Configuration::Direct => (DIRECT_DURATION, DIRECT_CURVE),
         }
     }
@@ -405,6 +411,8 @@ struct ConnectedAnimationPage {
     cards: Example,
     /// `SamplePage1` (false) or `SamplePage2` (true).
     simple_on_page_2: bool,
+    /// The selected `ConfigurationPanel` item.
+    configuration: usize,
     simple: Example,
     simple_source: BoundsProbe,
     content_panel: Option<Entrance>,
@@ -421,6 +429,7 @@ impl ConnectedAnimationPage {
             simple: Example::new(0),
             simple_source: BoundsProbe::new(),
             simple_on_page_2: false,
+            configuration: 0,
             content_panel: None,
             repeater: Example::new(all_objects.len()),
             objects: Rc::new(objects),
@@ -470,7 +479,13 @@ impl ConnectedAnimationPage {
             (&self.simple_source, &self.simple.detail_image)
         };
         let from = from.get();
-        self.simple.flight = Flight::new(from, to, Configuration::Gravity, Visual::Accent, 0.0);
+        // GetConfiguration.
+        let configuration = match CONFIGURATIONS[self.configuration] {
+            "Direct" => Configuration::Direct,
+            "Basic" => Configuration::Basic,
+            _ => Configuration::Gravity,
+        };
+        self.simple.flight = Flight::new(from, to, configuration, Visual::Accent, 0.0);
         self.simple_on_page_2 = !self.simple_on_page_2;
         // SamplePage2.AddContentPanelAnimations: an EntranceThemeTransition.
         self.content_panel = self
@@ -907,6 +922,18 @@ impl Render for ConnectedAnimationPage {
         let cards = self.card_page(&entity, window, cx);
         let simple = self.simple_frame(window, cx);
         let repeater = self.repeater_frame(&entity, window, cx);
+        let configurations = {
+            let entity = entity.clone();
+            RadioButtons::new("ConfigurationPanel")
+                .items(CONFIGURATIONS)
+                .selected_index(Some(self.configuration))
+                .on_change(move |index, _, cx| {
+                    entity.update(cx, |page, cx| {
+                        page.configuration = index;
+                        cx.notify();
+                    })
+                })
+        };
         let navigate = {
             let entity = entity.clone();
             Button::new("navigate")
@@ -949,7 +976,8 @@ impl Render for ConnectedAnimationPage {
                         .flex()
                         .flex_col()
                         .child(navigate)
-                        .child(styled_text(&base, "Configurations", window).my(px(6.0))),
+                        .child(styled_text(&base, "Configurations", window).my(px(6.0)))
+                        .child(configurations),
                 )
                 .source(source),
             )
