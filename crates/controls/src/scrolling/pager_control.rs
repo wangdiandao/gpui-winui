@@ -40,6 +40,8 @@ use crate::{
 const TEXT_GAP: f32 = 5.0;
 /// `NumberPanelCurrentPageIndicator`: `Height="2"`, `RadiusX/Y="1"`.
 const INDICATOR_HEIGHT: f32 = 2.0;
+/// `SymbolIcon` draws its glyph at a fixed 20 px.
+const SYMBOL_ICON_FONT_SIZE: f32 = 20.0;
 /// `PagerControlNumberPanelButtonStyle`'s `MinHeight="20"`.
 const NUMBER_PANEL_BUTTON_MIN_HEIGHT: f32 = 20.0;
 
@@ -325,8 +327,11 @@ impl RenderOnce for PanelButton {
             chrome: Chrome {
                 background: background.brush(&theme, state),
                 background_sizing: style.background_sizing(),
-                border_brush: Brush::Solid(Default::default()),
-                border_thickness: Default::default(),
+                // The default Button style's BorderBrush/BorderThickness still apply.
+                border_brush: style
+                    .brush("BorderBrush")
+                    .unwrap_or(Brush::Solid(Default::default())),
+                border_thickness: style.thickness("BorderThickness").unwrap_or_default(),
                 corner_radius: style.corner_radius("CornerRadius").unwrap_or_default(),
             },
             padding: style.thickness("Padding").unwrap_or_default(),
@@ -410,7 +415,11 @@ impl RenderOnce for PagerControl {
             })
         };
         let last_index = pages.map_or(0, |n| n.saturating_sub(1));
+        // Columns `*`, `Auto`, `*`: the side columns share any extra width.
         let left = div()
+            .flex_grow(1.0)
+            .flex_shrink_0()
+            .justify_end()
             .flex()
             .flex_row()
             .children(button(
@@ -431,6 +440,9 @@ impl RenderOnce for PagerControl {
             ));
         // InfiniteItems collapses the last-page button.
         let right = div()
+            .flex_grow(1.0)
+            .flex_shrink_0()
+            .justify_start()
             .flex()
             .flex_row()
             .children(button(
@@ -465,7 +477,7 @@ impl RenderOnce for PagerControl {
         let middle = match mode {
             PagerControlDisplayMode::ButtonPanel => {
                 let (items, underline) = number_panel(pages, selected, self.always_show_first_last);
-                let ellipsis = TextSpec::symbol(&theme, TextSpec::control(&theme).size.into());
+                let ellipsis = TextSpec::symbol(&theme, SYMBOL_ICON_FONT_SIZE);
                 let mut panel = div()
                     .relative()
                     .flex()
@@ -555,7 +567,6 @@ impl RenderOnce for PagerControl {
             .flex()
             .flex_row()
             .items_center()
-            .flex_none()
             .text_color(hsla(theme.color(keys::TEXT_FILL_COLOR_PRIMARY_BRUSH)))
             .role(gpui::Role::Navigation);
         if let Some(label) = self.accessibility_label {

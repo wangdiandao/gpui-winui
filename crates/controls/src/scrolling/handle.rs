@@ -53,7 +53,7 @@ pub struct ScrollAnimation {
 
 impl ScrollAnimation {
     /// The stock animation: one key frame at the target with the Composition default
-    /// cubic Bézier, lasting [`OFFSETS_CHANGE_MS_PER_UNIT`] per pixel of distance.
+    /// cubic Bézier, lasting 5 ms per pixel of distance (50 ms to 1 s).
     pub fn stock(distance: f32) -> Self {
         let ms = (distance * OFFSETS_CHANGE_MS_PER_UNIT)
             .clamp(OFFSETS_CHANGE_MIN_MS, OFFSETS_CHANGE_MAX_MS);
@@ -207,6 +207,12 @@ impl ScrollViewHandle {
         let mut inner = self.inner.borrow_mut();
         inner.zoom = factor.clamp(inner.min_zoom, inner.max_zoom);
         inner.last_zoom = inner.zoom;
+    }
+
+    /// Sets the offsets without animation or a redraw, for initial state; clamping
+    /// happens at the next layout.
+    pub fn set_offset(&self, offset: Point<f32>) {
+        self.set_offset_raw(point(offset.x.max(0.0), offset.y.max(0.0)));
     }
 
     /// `MinZoomFactor` and `MaxZoomFactor`.

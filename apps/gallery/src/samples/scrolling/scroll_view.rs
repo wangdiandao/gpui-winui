@@ -28,6 +28,11 @@ pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
         let zoom = ScrollViewHandle::new();
         // scrollView1.ZoomTo(4.0f, ...) on Loaded.
         zoom.set_zoom_factor(4.0);
+        // ZoomTo without a center point zooms around the viewport center (400 × 266).
+        zoom.set_offset(gpui::point(
+            (CLIFF_SIZE.0 * 4.0 - 400.0) / 2.0,
+            (CLIFF_SIZE.1 * 4.0 - 266.0) / 2.0,
+        ));
         ScrollViewPage {
             zoom,
             velocity: ScrollViewHandle::new(),
