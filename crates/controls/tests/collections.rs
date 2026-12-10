@@ -346,3 +346,75 @@ fn tree_view_expands_with_keys_and_selects(cx: &mut TestAppContext) {
     redraw(cx);
     assert!(find(cx, "a1").is_none());
 }
+
+struct GroupedGrid {
+    scroll: gpui_winui_controls::collections::ListViewScrollHandle,
+}
+
+impl Render for GroupedGrid {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        // Three groups of ten 100 x 100 items, three per row in a 300 px wide grid.
+        div().size_full().child(
+            GridView::new("grid", 30, |ix, _, _| {
+                div()
+                    .w(px(100.0))
+                    // Item 5 is taller than the others.
+                    .h(px(if ix == 5 { 150.0 } else { 100.0 }))
+                    .child(format!("Item {ix}"))
+                    .into_any_element()
+            })
+            .selection_mode(SelectionMode::None)
+            .group_header(|ix, _, _| {
+                (ix % 10 == 0).then(|| div().child(format!("Group {}", ix / 10)).into_any_element())
+            })
+            .track_scroll(&self.scroll)
+            .w(px(340.0))
+            .h(px(300.0)),
+        )
+    }
+}
+
+#[gpui::test]
+fn grid_view_groups_start_new_rows_and_scroll_into_view(cx: &mut TestAppContext) {
+    cx.update(gpui_winui_core::init);
+    let scroll = gpui_winui_controls::collections::ListViewScrollHandle::new();
+    let view_scroll = scroll.clone();
+    let (_root, cx) = cx.add_window_view(move |window, cx| {
+        let view = cx.new(|_| GroupedGrid {
+            scroll: view_scroll,
+        });
+        Root::new(view, window, cx)
+    });
+    let redraw = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.run_until_parked();
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    };
+    redraw(cx);
+    let bounds = |cx: &mut VisualTestContext, ix: usize| {
+        cx.update(|window, _| {
+            let id: ElementId = (ElementId::from("grid"), format!("item-{ix}")).into();
+            gpui_base::test_support::find(window, &[], &id)
+                .expect("item is rendered")
+                .bounds()
+        })
+    };
+    // ItemsWrapGrid arranges every item at the first item's size.
+    assert_eq!(bounds(cx, 5).size, bounds(cx, 0).size);
+    // Item 9 ends the first group alone on its row; item 10 starts the next group
+    // below its GridViewHeaderItem, back in the first column.
+    let last_of_first = bounds(cx, 9);
+    let first_of_second = bounds(cx, 10);
+    assert_eq!(first_of_second.left(), bounds(cx, 0).left());
+    assert!(first_of_second.top() > last_of_first.bottom());
+
+    // ScrollIntoView(Leading) on a group's first item brings its header to the top.
+    let top = bounds(cx, 0).top();
+    scroll.scroll_into_view(
+        20,
+        gpui_winui_controls::collections::ScrollIntoViewAlignment::Leading,
+    );
+    redraw(cx);
+    // Item 0 also sits one group header below the top of the viewport.
+    assert_eq!(bounds(cx, 20).top(), top);
+}

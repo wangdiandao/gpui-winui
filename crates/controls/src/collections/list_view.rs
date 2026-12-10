@@ -62,6 +62,9 @@ pub struct ScrollPosition {
 struct ScrollInner {
     list: Option<ListState>,
     leading: usize,
+    /// A `GridView`'s scroll container, its item bounds, and its group bounds (keyed by
+    /// the first item of each group).
+    grid: Option<(ScrollHandle, ItemBounds, ItemBounds)>,
 }
 
 /// Scrolls a [`ListView`] programmatically.
@@ -77,6 +80,22 @@ impl ListViewScrollHandle {
     /// `ScrollIntoView(item, alignment)`.
     pub fn scroll_into_view(&self, index: usize, alignment: ScrollIntoViewAlignment) {
         let inner = self.0.borrow();
+        if let Some((scroll, items, groups)) = &inner.grid {
+            // A group's first item brings its header into view as well (as
+            // `SemanticZoom` does when it shows a group in the zoomed-in view).
+            let Some(item) = groups.get(index).or_else(|| items.get(index)) else {
+                return;
+            };
+            match alignment {
+                ScrollIntoViewAlignment::Default => reveal(scroll, item),
+                ScrollIntoViewAlignment::Leading => {
+                    let mut offset = scroll.offset();
+                    offset.y += scroll.bounds().top() - item.top();
+                    scroll.set_offset(offset);
+                }
+            }
+            return;
+        }
         let Some(list) = &inner.list else { return };
         let index = index + inner.leading;
         match alignment {
@@ -129,6 +148,7 @@ struct BaseState {
     list: Option<(ListState, usize, ItemsAlignment)>,
     scroll: ScrollHandle,
     bounds: ItemBounds,
+    group_bounds: ItemBounds,
 }
 
 impl BaseState {
@@ -536,6 +556,13 @@ impl Shared {
             .selection_mode(self.mode)
             .track_focus(&focus)
             .position_in_set(index + 1, self.count)
+            // ItemsWrapGrid: without ItemWidth/ItemHeight every cell takes the size of
+            // the first item.
+            .cell(
+                (self.kind == ItemKind::Grid && index > 0)
+                    .then(|| bounds.get(0).map(|first| first.size))
+                    .flatten(),
+            )
             .on_click(move |event, window, cx| {
                 let keyboard = matches!(event, ClickEvent::Keyboard(_));
                 shared.activate(index, event.modifiers(), keyboard, window, cx)
@@ -552,9 +579,11 @@ impl Shared {
         if let Some(label) = &self.item_label {
             item = item.accessibility_label(label(index));
         }
+        // GridView groups are laid out by the grid panel, which places the headers.
         let group_header = self
             .group_header
             .as_ref()
+            .filter(|_| self.kind == ItemKind::List)
             .and_then(|header| header(index, window, cx));
         let item = div()
             .relative()
@@ -566,7 +595,7 @@ impl Shared {
                 .flex()
                 .flex_col()
                 .when(self.kind == ItemKind::List, |wrapper| wrapper.w_full())
-                .child(header_item(header, window, cx))
+                .child(header_item(self.kind, header, window, cx))
                 .child(item)
                 .into_any_element(),
             None => item.into_any_element(),
@@ -605,6 +634,7 @@ impl RenderOnce for ListViewBase {
             list: None,
             scroll: ScrollHandle::new(),
             bounds: ItemBounds::default(),
+            group_bounds: ItemBounds::default(),
         });
         let mut selection = SelectionState::new(self.selected.iter().copied());
         selection.coerce(self.mode, self.count);
@@ -728,10 +758,36 @@ impl RenderOnce for ListViewBase {
             }
             ItemKind::Grid => {
                 let scroll = state.read(cx).scroll.clone();
-                let mut items: Vec<AnyElement> = (0..self.count)
-                    .map(|index| shared.render_item(index, window, cx))
-                    .collect();
-                let panel = match self.max_columns {
+                let group_bounds = state.read(cx).group_bounds.clone();
+                if let Some(handle) = &self.scroll {
+                    let mut inner = handle.0.borrow_mut();
+                    inner.list = None;
+                    inner.grid = Some((
+                        scroll.clone(),
+                        state.read(cx).bounds.clone(),
+                        group_bounds.clone(),
+                    ));
+                }
+                // Grouped: each group is a GridViewHeaderItem above its own ItemsWrapGrid.
+                let mut groups: Vec<(usize, Option<AnyElement>, Vec<AnyElement>)> =
+                    vec![(0, None, Vec::new())];
+                for index in 0..self.count {
+                    let header = self
+                        .group_header
+                        .as_ref()
+                        .and_then(|header| header(index, window, cx));
+                    if let Some(header) = header {
+                        groups.push((
+                            index,
+                            Some(header_item(self.kind, header, window, cx)),
+                            Vec::new(),
+                        ));
+                    }
+                    let item = shared.render_item(index, window, cx);
+                    groups.last_mut().expect("a group").2.push(item);
+                }
+                let max_columns = self.max_columns;
+                let wrap_grid = |mut items: Vec<AnyElement>| match max_columns {
                     // ItemsWrapGrid with MaximumRowsOrColumns: rows of at most N items.
                     Some(columns) => {
                         let mut rows = Vec::new();
@@ -748,6 +804,20 @@ impl RenderOnce for ListViewBase {
                     }
                     None => div().flex().flex_row().flex_wrap().children(items),
                 };
+                let panel = div().flex().flex_col().children(
+                    groups
+                        .into_iter()
+                        .filter(|(_, header, items)| header.is_some() || !items.is_empty())
+                        .map(|(first, header, items)| {
+                            div()
+                                .relative()
+                                .flex()
+                                .flex_col()
+                                .children(header)
+                                .child(wrap_grid(items))
+                                .child(group_bounds.probe(first))
+                        }),
+                );
                 root.child(
                     div()
                         .id((self.id.clone(), "scroll"))
@@ -768,28 +838,46 @@ impl RenderOnce for ListViewBase {
     }
 }
 
-/// A `ListViewHeaderItem` (generic.xaml): `Margin="0,0,0,4"`, `Padding="12,8,12,0"`,
-/// the content at `ListViewHeaderItemThemeFontSize`, and a divider line below it
-/// with `Margin="12,8,12,0"`.
-fn header_item(content: AnyElement, window: &mut Window, cx: &mut App) -> AnyElement {
+/// A `ListViewHeaderItem` or `GridViewHeaderItem` (generic.xaml): `Margin="0,0,0,4"`,
+/// `Padding="12,8,12,0"`, the content at `ListViewHeaderItemThemeFontSize` /
+/// `GridViewHeaderItemThemeFontSize`, and a divider line below it with
+/// `Margin="12,8,12,0"`.
+fn header_item(
+    kind: ItemKind,
+    content: AnyElement,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    use gpui_winui_theme::keys;
     let theme = theme(cx);
-    let style = theme.control_style("ListViewHeaderItem", None);
+    let (target, font_size, min_height, background, divider) = match kind {
+        ItemKind::List => (
+            "ListViewHeaderItem",
+            keys::LIST_VIEW_HEADER_ITEM_THEME_FONT_SIZE,
+            keys::LIST_VIEW_HEADER_ITEM_MIN_HEIGHT,
+            keys::LIST_VIEW_HEADER_ITEM_BACKGROUND,
+            keys::LIST_VIEW_HEADER_ITEM_DIVIDER_STROKE,
+        ),
+        ItemKind::Grid => (
+            "GridViewHeaderItem",
+            keys::GRID_VIEW_HEADER_ITEM_THEME_FONT_SIZE,
+            keys::GRID_VIEW_HEADER_ITEM_MIN_HEIGHT,
+            keys::GRID_VIEW_HEADER_ITEM_BACKGROUND,
+            keys::GRID_VIEW_HEADER_ITEM_DIVIDER_STROKE,
+        ),
+    };
+    let style = theme.control_style(target, None);
     let padding = style.thickness("Padding").unwrap_or_default();
     let margin = style.thickness("Margin").unwrap_or_default();
-    let text = gpui_winui_core::text::TextSpec::control(theme).with_size(
-        theme.double(gpui_winui_theme::keys::LIST_VIEW_HEADER_ITEM_THEME_FONT_SIZE) as f32,
-    );
+    let text =
+        gpui_winui_core::text::TextSpec::control(theme).with_size(theme.double(font_size) as f32);
     div()
         .w_full()
         .flex()
         .flex_col()
-        .min_h(px(
-            theme.double(gpui_winui_theme::keys::LIST_VIEW_HEADER_ITEM_MIN_HEIGHT) as f32,
-        ))
+        .min_h(px(theme.double(min_height) as f32))
         .mb(px(margin.bottom))
-        .bg(hsla(theme.color(
-            gpui_winui_theme::keys::LIST_VIEW_HEADER_ITEM_BACKGROUND,
-        )))
+        .bg(hsla(theme.color(background)))
         .font(text.font())
         .text_size(text.size)
         .line_height(text.line_height(window))
@@ -808,9 +896,7 @@ fn header_item(content: AnyElement, window: &mut Window, cx: &mut App) -> AnyEle
                 .mx(px(12.0))
                 .h(px(1.0))
                 .border_t(px(0.5))
-                .border_color(hsla(
-                    theme.color(gpui_winui_theme::keys::LIST_VIEW_HEADER_ITEM_DIVIDER_STROKE),
-                )),
+                .border_color(hsla(theme.color(divider))),
         )
         .into_any_element()
 }

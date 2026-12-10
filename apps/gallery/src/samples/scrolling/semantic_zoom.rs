@@ -1,41 +1,49 @@
 //! Port of WinUI-Gallery `Samples/SemanticZoom/SemanticZoomPage.xaml`.
-//!
-//! Pending: the zoomed-in `GridView` and zoomed-out `ListView` need the collection
-//! ports; until then their item templates are laid out in `ScrollViewer`s.
 
-use std::{cell::RefCell, rc::Rc};
+use std::rc::Rc;
 
 use gpui::{
-    AnyView, App, AppContext, Context, ElementId, InteractiveElement, IntoElement, ParentElement,
-    Render, StatefulInteractiveElement, Styled, Window, canvas, div, px,
+    AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px,
 };
 use gpui_winui::{
-    ScrollViewHandle, ScrollViewer, ScrollingAnimationMode, SemanticZoom, active_theme,
+    GridView, ListView, ListViewScrollHandle, ScrollIntoViewAlignment, SelectionMode, SemanticZoom,
+    active_theme,
     paint::hsla,
     text::{TextSpec, TypeRamp},
     theme::keys,
 };
 
-use crate::{catalog, control_example::ControlExample, sample_definition};
+use crate::{
+    catalog::{self, Item},
+    control_example::ControlExample,
+    sample_definition,
+};
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| SemanticZoomPage {
         zoomed_in: true,
-        zoomed_in_scroll: ScrollViewHandle::new(),
-        zoomed_out_scroll: ScrollViewHandle::new(),
+        zoomed_in_scroll: ListViewScrollHandle::new(),
         pending_group: None,
-        group_tops: Rc::default(),
     })
     .into()
 }
 
 struct SemanticZoomPage {
     zoomed_in: bool,
-    zoomed_in_scroll: ScrollViewHandle,
-    zoomed_out_scroll: ScrollViewHandle,
+    zoomed_in_scroll: ListViewScrollHandle,
+    /// The group picked in the zoomed-out view, shown once the zoomed-in view is laid out.
     pending_group: Option<usize>,
-    /// Content offsets of the group headers, recorded while painting.
-    group_tops: Rc<RefCell<Vec<f32>>>,
+}
+
+/// `cvsGroups`: the catalog items flattened, with the index of each group's first item.
+fn grouped_items() -> (Vec<&'static Item>, Vec<usize>) {
+    let mut items = Vec::new();
+    let mut starts = Vec::new();
+    for group in catalog::groups() {
+        starts.push(items.len());
+        items.extend(group.items.iter());
+    }
+    (items, starts)
 }
 
 impl Render for SemanticZoomPage {
@@ -48,113 +56,96 @@ impl Render for SemanticZoomPage {
         let body_height = body.line_height(window);
         let base_height = base.line_height(window);
         let foreground = hsla(theme.color(keys::TEXT_FILL_COLOR_PRIMARY_BRUSH));
+        let header_foreground = hsla(theme.color(keys::APPLICATION_FOREGROUND_THEME_BRUSH));
         let groups = catalog::groups();
+        let (items, starts) = grouped_items();
+        let items = Rc::new(items);
+        let starts = Rc::new(starts);
 
-        // Scroll the zoomed-in view to a group chosen in the zoomed-out view.
+        // MakeVisible: the zoomed-in view shows the group picked in the zoomed-out view.
         if self.zoomed_in
             && let Some(group) = self.pending_group.take()
         {
-            match self.group_tops.borrow().get(group).copied() {
-                Some(top) => self.zoomed_in_scroll.scroll_to(
-                    0.0,
-                    top,
-                    ScrollingAnimationMode::Disabled,
-                    window,
-                    cx,
-                ),
-                // Not laid out yet: try again next frame.
-                None => self.pending_group = Some(group),
-            }
+            self.zoomed_in_scroll
+                .scroll_into_view(starts[group], ScrollIntoViewAlignment::Leading);
         }
-        let tops = self.group_tops.clone();
-        tops.borrow_mut().resize(catalog::groups().len(), 0.0);
+
+        let template_items = items.clone();
+        let header_starts = starts.clone();
+        // GridView SelectionMode="None" with GroupStyle ZoomedInGroupHeaderTemplate.
+        let zoomed_in_view = GridView::new("ZoomedInView", items.len(), move |ix, _, _| {
+            let item = template_items[ix];
+            // ZoomedInTemplate: StackPanel MinWidth="200" Margin="12,6,12,6".
+            div()
+                .min_w(px(200.0))
+                .mx(px(12.0))
+                .my(px(6.0))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .font(base.font())
+                        .text_size(base.size)
+                        .line_height(base_height)
+                        .child(item.title.clone()),
+                )
+                .child(
+                    div()
+                        .w(px(300.0))
+                        .font(body.font())
+                        .text_size(body.size)
+                        .line_height(body_height)
+                        .child(item.subtitle.clone()),
+                )
+                .into_any_element()
+        })
+        .selection_mode(SelectionMode::None)
+        .group_header({
+            let subtitle = subtitle.clone();
+            move |ix, _, _| {
+                let group = header_starts.binary_search(&ix).ok()?;
+                // ZoomedInGroupHeaderTemplate.
+                Some(
+                    div()
+                        .font(subtitle.font())
+                        .text_size(subtitle.size)
+                        .line_height(subtitle_height)
+                        .text_color(header_foreground)
+                        .child(groups[group].title.clone())
+                        .into_any_element(),
+                )
+            }
+        })
+        .item_label({
+            let items = items.clone();
+            move |ix| items[ix].title.clone().into()
+        })
+        .track_scroll(&self.zoomed_in_scroll)
+        .size_full();
 
         let entity = cx.entity();
-        let zoomed_in_view =
-            ScrollViewer::new("ZoomedInView")
-                .track_scroll(&self.zoomed_in_scroll)
-                .size_full()
-                .children(groups.iter().enumerate().map(|(index, group)| {
-                    let tops = tops.clone();
-                    let scroll = self.zoomed_in_scroll.clone();
-                    // ZoomedInGroupHeaderTemplate, then ZoomedInTemplate items.
-                    div()
-                        .relative()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            canvas(
-                                move |bounds, _, _| {
-                                    let viewport = scroll.scroll_handle().bounds().origin.y;
-                                    let top = f32::from(bounds.origin.y - viewport)
-                                        + scroll.vertical_offset();
-                                    if let Some(slot) = tops.borrow_mut().get_mut(index) {
-                                        *slot = top;
-                                    }
-                                },
-                                |_, _, _, _| {},
-                            )
-                            .absolute()
-                            .inset_0()
-                            .size_full(),
-                        )
-                        .child(
-                            div()
-                                .font(subtitle.font())
-                                .text_size(subtitle.size)
-                                .line_height(subtitle_height)
-                                .text_color(hsla(
-                                    theme.color(keys::APPLICATION_FOREGROUND_THEME_BRUSH),
-                                ))
-                                .child(group.title.clone()),
-                        )
-                        .child(div().flex().flex_row().flex_wrap().children(
-                            group.items.iter().map(|item| {
-                                div()
-                                    .min_w(px(200.0))
-                                    .mx(px(12.0))
-                                    .my(px(6.0))
-                                    .flex()
-                                    .flex_col()
-                                    .child(
-                                        div()
-                                            .font(base.font())
-                                            .text_size(base.size)
-                                            .line_height(base_height)
-                                            .child(item.title.clone()),
-                                    )
-                                    .child(
-                                        div()
-                                            .w(px(300.0))
-                                            .font(body.font())
-                                            .text_size(body.size)
-                                            .line_height(body_height)
-                                            .child(item.subtitle.clone()),
-                                    )
-                            }),
-                        ))
-                }));
-        let zoomed_out_view = ScrollViewer::new("ZoomedOutView")
-            .track_scroll(&self.zoomed_out_scroll)
-            .size_full()
-            .children(groups.iter().enumerate().map(|(index, group)| {
-                let entity = entity.clone();
-                div()
-                    .id(ElementId::NamedInteger("zoomed-out".into(), index as u64))
-                    .cursor_pointer()
-                    .font(subtitle.font())
-                    .text_size(subtitle.size)
-                    .line_height(subtitle_height)
-                    .child(group.title.clone())
-                    .on_click(move |_, _, cx| {
-                        entity.update(cx, |page, cx| {
-                            page.zoomed_in = true;
-                            page.pending_group = Some(index);
-                            cx.notify();
-                        })
-                    })
-            }));
-        let view_entity = entity.clone();
+        // ListView SelectionMode="None" with ZoomedOutTemplate.
+        let zoomed_out_view = ListView::new("ZoomedOutView", groups.len(), move |ix, _, _| {
+            div()
+                .font(subtitle.font())
+                .text_size(subtitle.size)
+                .line_height(subtitle_height)
+                .child(groups[ix].title.clone())
+                .into_any_element()
+        })
+        .selection_mode(SelectionMode::None)
+        .item_click_enabled(true)
+        .on_item_click(move |ix, _, cx| {
+            entity.update(cx, |page, cx| {
+                page.zoomed_in = true;
+                page.pending_group = Some(ix);
+                cx.notify();
+            })
+        })
+        .item_label(move |ix| groups[ix].title.clone().into())
+        .size_full();
+
+        let view_entity = cx.entity();
         div().flex().flex_col().text_color(foreground).child(
             ControlExample::new(
                 "semantic-zoom-1",

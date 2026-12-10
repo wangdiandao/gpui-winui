@@ -864,7 +864,6 @@ impl RenderOnce for ComboBox {
         let face_keys = closed_keys.clone();
         let id = self.id.clone();
         let editable = self.editable;
-        let stretch = self.stretch;
         let overlay_pointer = pointer_state((self.id.clone(), "overlay-pointer"), window, cx);
         let overlay_state = overlay_pointer.read(cx).common_state(disabled);
         let face_theme = theme.clone();
@@ -910,8 +909,9 @@ impl RenderOnce for ComboBox {
                 .child(content);
             let face = match width {
                 Some(width) => face.w(px(width)),
-                None if stretch => face.flex_1(),
-                None => face,
+                // The face fills the control (as wide as its header, or its container
+                // when stretched).
+                None => face.flex_1(),
             };
             if editable {
                 let handle = face_handle.clone();
@@ -1124,20 +1124,22 @@ impl RenderOnce for ComboBox {
                 })))
                 .child(header)
         });
-        div()
+        // The template Grid spans the header and the face across one column, so the
+        // face is as wide as the wider of the two.
+        let control = div()
             .flex()
             .flex_col()
-            .map(|root| {
-                if self.stretch {
-                    root.w_full().items_stretch()
-                } else {
-                    root.items_start()
-                }
-            })
+            .items_stretch()
             .font(text_spec.font())
             .text_size(text_spec.size)
             .children(header)
-            .child(host)
+            .child(host);
+        if self.stretch {
+            control.w_full()
+        } else {
+            // HorizontalAlignment="Left": the control keeps its own width.
+            div().flex().flex_col().items_start().child(control)
+        }
     }
 }
 

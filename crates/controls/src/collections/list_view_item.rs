@@ -359,6 +359,7 @@ pub struct ListViewBaseItem {
     label: Option<SharedString>,
     position: Option<(usize, usize)>,
     stretch: bool,
+    cell: Option<gpui::Size<gpui::Pixels>>,
     on_click: Option<ClickHandler>,
 }
 
@@ -401,6 +402,7 @@ impl ListViewBaseItem {
             label: None,
             position: None,
             stretch: kind == ItemKind::List,
+            cell: None,
             on_click: None,
         }
     }
@@ -456,6 +458,13 @@ impl ListViewBaseItem {
     /// Whether the container fills the available width (list items do).
     pub fn stretch(mut self, stretch: bool) -> Self {
         self.stretch = stretch;
+        self
+    }
+
+    /// The `ItemsWrapGrid` cell, margins included: the container is arranged at this
+    /// size whatever its content wants.
+    pub(crate) fn cell(mut self, cell: Option<gpui::Size<gpui::Pixels>>) -> Self {
+        self.cell = cell;
         self
     }
 
@@ -573,6 +582,11 @@ impl RenderOnce for ListViewBaseItem {
         .items_center()
         .when(self.stretch, |root| root.w_full())
         .when(!self.stretch, |root| root.flex_none())
+        .when_some(self.cell, |root, cell| {
+            root.w(cell.width - px(margin.left + margin.right))
+                .h(cell.height - px(margin.top + margin.bottom))
+                .overflow_hidden()
+        })
         .min_h(px(min_height))
         .min_w(px(min_width))
         .mt(px(margin.top))

@@ -95,10 +95,15 @@ fn label(text: &'static str, row: usize, top: f32) -> GridItem {
 
 /// A centered section title spanning both columns.
 fn title(text: &'static str, row: usize, top: f32, bottom: f32) -> GridItem {
-    GridItem::new(div().mt(px(top)).mb(px(bottom)).child(SharedString::from(text)))
-        .row(row)
-        .column_span(2)
-        .horizontal_alignment(HorizontalAlignment::Center)
+    GridItem::new(
+        div()
+            .mt(px(top))
+            .mb(px(bottom))
+            .child(SharedString::from(text)),
+    )
+    .row(row)
+    .column_span(2)
+    .horizontal_alignment(HorizontalAlignment::Center)
 }
 
 impl Render for ScrollViewerPage {
