@@ -8,7 +8,7 @@
 
 use gpui::{
     App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
-    StyleRefinement, Styled, Window,
+    StatefulInteractiveElement, StyleRefinement, Styled, Window,
 };
 use gpui_base::StyledExt as _;
 use gpui_winui_theme::{CornerRadius, Thickness, keys, styles};
@@ -124,6 +124,9 @@ pub struct Button {
     stretch: bool,
     focus: Option<gpui::FocusHandle>,
     style_refinement: StyleRefinement,
+    tab_index: isize,
+    tab_stop: bool,
+    position_in_set: Option<(usize, usize)>,
 }
 
 impl Button {
@@ -141,6 +144,9 @@ impl Button {
             stretch: false,
             focus: None,
             style_refinement: StyleRefinement::default(),
+            tab_index: 0,
+            tab_stop: true,
+            position_in_set: None,
         }
     }
 
@@ -196,6 +202,24 @@ impl Button {
         self
     }
 
+    /// Sets `TabIndex`.
+    pub fn tab_index(mut self, tab_index: isize) -> Self {
+        self.tab_index = tab_index;
+        self
+    }
+
+    /// Sets `IsTabStop`.
+    pub fn tab_stop(mut self, tab_stop: bool) -> Self {
+        self.tab_stop = tab_stop;
+        self
+    }
+
+    /// Sets `AutomationProperties.PositionInSet` and `SizeOfSet`.
+    pub fn position_in_set(mut self, position: usize, size: usize) -> Self {
+        self.position_in_set = Some((position, size));
+        self
+    }
+
     /// Uses `focus` as the button's focus handle, so that a container can move focus to it.
     pub fn track_focus(mut self, focus: &gpui::FocusHandle) -> Self {
         self.focus = Some(focus.clone());
@@ -238,7 +262,12 @@ impl RenderOnce for Button {
 
         let mut button = gpui_base::Button::new(self.id.clone())
             .track_focus(&chrome.focus)
+            .tab_index(self.tab_index)
+            .tab_stop(self.tab_stop)
             .disabled(self.disabled);
+        if let Some((position, size)) = self.position_in_set {
+            button = button.aria_position_in_set(position).aria_size_of_set(size);
+        }
         if let Some(label) = self.accessibility_label {
             button = button.accessibility_label(label);
         }

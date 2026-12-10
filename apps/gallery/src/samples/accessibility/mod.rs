@@ -3,6 +3,7 @@
 use super::PageFn;
 
 mod color_contrast;
+mod common;
 mod keyboard;
 mod screen_reader;
 
