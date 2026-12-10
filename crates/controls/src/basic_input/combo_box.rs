@@ -77,6 +77,7 @@ pub struct ComboBox {
     placeholder: Option<SharedString>,
     width: Option<f32>,
     min_width: Option<f32>,
+    stretch: bool,
     disabled: bool,
     editable: bool,
     accessibility_label: Option<SharedString>,
@@ -95,6 +96,7 @@ impl ComboBox {
             placeholder: None,
             width: None,
             min_width: None,
+            stretch: false,
             disabled: false,
             editable: false,
             accessibility_label: None,
@@ -124,6 +126,13 @@ impl ComboBox {
     /// `PlaceholderText`.
     pub fn placeholder(mut self, text: impl Into<SharedString>) -> Self {
         self.placeholder = Some(text.into());
+        self
+    }
+
+    /// `HorizontalAlignment="Stretch"`: the combo box fills its container's width
+    /// instead of sizing to its content.
+    pub fn stretch(mut self, stretch: bool) -> Self {
+        self.stretch = stretch;
         self
     }
 
@@ -855,6 +864,7 @@ impl RenderOnce for ComboBox {
         let face_keys = closed_keys.clone();
         let id = self.id.clone();
         let editable = self.editable;
+        let stretch = self.stretch;
         let overlay_pointer = pointer_state((self.id.clone(), "overlay-pointer"), window, cx);
         let overlay_state = overlay_pointer.read(cx).common_state(disabled);
         let face_theme = theme.clone();
@@ -900,6 +910,7 @@ impl RenderOnce for ComboBox {
                 .child(content);
             let face = match width {
                 Some(width) => face.w(px(width)),
+                None if stretch => face.flex_1(),
                 None => face,
             };
             if editable {
@@ -1116,7 +1127,13 @@ impl RenderOnce for ComboBox {
         div()
             .flex()
             .flex_col()
-            .items_start()
+            .map(|root| {
+                if self.stretch {
+                    root.w_full().items_stretch()
+                } else {
+                    root.items_start()
+                }
+            })
             .font(text_spec.font())
             .text_size(text_spec.size)
             .children(header)
