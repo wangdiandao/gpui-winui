@@ -7,8 +7,10 @@ use gpui::{
     SharedString, Styled, Window, div, px,
 };
 use gpui_winui::{
-    ItemsView, Layout, LinedFlowItemsStretch, LinedFlowLayout, SelectionMode, UniformGridLayout,
-    active_theme, paint::hsla, text::TypeRamp, theme::keys,
+    CheckBox, ComboBox, Grid, GridItem, GridLength, ItemsView, Layout, LinedFlowItemsStretch,
+    LinedFlowLayout, NumberBox, RadioButtons, SelectionMode, SpinButtonPlacement, StackLayout,
+    ToggleState, UniformGridLayout, VerticalAlignment, active_theme, paint::hsla, text::TypeRamp,
+    theme::keys,
 };
 
 use super::data::{DataObject, fill_image, output, paragraph, text};
@@ -26,6 +28,71 @@ struct ItemsViewPage {
     basic_output: SharedString,
     invocation_output: SharedString,
     selection_output: SharedString,
+    /// The "Layout" radio buttons: LinedFlowLayout (checked), UniformGridLayout, StackLayout.
+    layout: usize,
+    /// `nbLineSpacing` and `nbMinItemSpacing` (`Value="5"`), and the "Line height"
+    /// radio buttons ("Large" is checked).
+    line_spacing: f64,
+    min_item_spacing: f64,
+    small_line_height: bool,
+    /// `nbSpacing` (`Value="5"`).
+    stack_spacing: f64,
+    /// `nbMinColumnSpacing`, `nbMinRowSpacing` (`Value="5"`), and
+    /// `nbMaximumRowsOrColumns` (`Value="3"`).
+    min_column_spacing: f64,
+    min_row_spacing: f64,
+    maximum_rows_or_columns: f64,
+    /// `cmbSelectionMode` (`SelectedIndex="2"`) and `chkIsItemInvokedEnabled`.
+    selection_mode: usize,
+    item_invoked_enabled: bool,
+}
+
+/// `ItemsViewSelectionMode`, in the order of `cmbSelectionMode`.
+const SELECTION_MODES: [(&str, SelectionMode); 4] = [
+    ("None", SelectionMode::None),
+    ("Single", SelectionMode::Single),
+    ("Multiple", SelectionMode::Multiple),
+    ("Extended", SelectionMode::Extended),
+];
+
+/// A `DefaultNumberBoxStyle` `NumberBox`: inline spin buttons, `SmallChange="1"`,
+/// `MaxWidth="250"`, and `Margin="0,0,0,16"`.
+fn layout_number_box(
+    page: &gpui::Entity<ItemsViewPage>,
+    id: &'static str,
+    header: &'static str,
+    (minimum, maximum): (f64, f64),
+    value: f64,
+    set: fn(&mut ItemsViewPage, f64),
+) -> impl IntoElement {
+    let page = page.clone();
+    div().mb(px(16.0)).max_w(px(250.0)).child(
+        NumberBox::new(id)
+            .header(header)
+            .accessibility_label(header)
+            .spin_button_placement(SpinButtonPlacement::Inline)
+            .small_change(1.0)
+            .minimum(minimum)
+            .maximum(maximum)
+            .value(value)
+            .on_value_changed(move |value, _, cx| {
+                if value.is_finite() {
+                    page.update(cx, |page, cx| {
+                        set(page, value);
+                        cx.notify();
+                    })
+                }
+            }),
+    )
+}
+
+/// A `FontWeight="SemiBold"` settings title with `Margin="0,15,0,10"`.
+fn settings_title(text: &'static str) -> impl IntoElement {
+    div()
+        .mt(px(15.0))
+        .mb(px(10.0))
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .child(text)
 }
 
 impl ItemsViewPage {
@@ -38,6 +105,16 @@ impl ItemsViewPage {
             basic_output: SharedString::default(),
             invocation_output: SharedString::default(),
             selection_output: SharedString::default(),
+            layout: 0,
+            line_spacing: 5.0,
+            min_item_spacing: 5.0,
+            small_line_height: false,
+            stack_spacing: 5.0,
+            min_column_spacing: 5.0,
+            min_row_spacing: 5.0,
+            maximum_rows_or_columns: 3.0,
+            selection_mode: 2,
+            item_invoked_enabled: false,
         }
     }
 }
@@ -75,6 +152,159 @@ fn caption_overlay(item: &DataObject, image: AnyElement, window: &Window, cx: &A
                 )),
         )
         .into_any_element()
+}
+
+impl ItemsViewPage {
+    /// Example 2's options: the layout and the visible layout's settings.
+    fn layout_options(&self, entity: &gpui::Entity<Self>) -> impl IntoElement {
+        let layout = entity.clone();
+        let line_height = entity.clone();
+        let settings = match self.layout {
+            1 => div()
+                .flex()
+                .flex_col()
+                .child(settings_title("UniformGridLayout settings"))
+                .child(layout_number_box(
+                    entity,
+                    "nbMinColumnSpacing",
+                    "Minimum space between columns",
+                    (0.0, 100.0),
+                    self.min_column_spacing,
+                    |page, value| page.min_column_spacing = value,
+                ))
+                .child(layout_number_box(
+                    entity,
+                    "nbMinRowSpacing",
+                    "Minimum space between rows",
+                    (0.0, 100.0),
+                    self.min_row_spacing,
+                    |page, value| page.min_row_spacing = value,
+                ))
+                .child(layout_number_box(
+                    entity,
+                    "nbMaximumRowsOrColumns",
+                    "Maximum number of items per row before wrapping",
+                    (1.0, 8.0),
+                    self.maximum_rows_or_columns,
+                    |page, value| page.maximum_rows_or_columns = value,
+                )),
+            2 => div()
+                .flex()
+                .flex_col()
+                .child(settings_title("StackLayout settings"))
+                .child(layout_number_box(
+                    entity,
+                    "nbSpacing",
+                    "Space between rows",
+                    (0.0, 100.0),
+                    self.stack_spacing,
+                    |page, value| page.stack_spacing = value,
+                )),
+            _ => div()
+                .flex()
+                .flex_col()
+                .child(settings_title("LinedFlowLayout settings"))
+                .child(layout_number_box(
+                    entity,
+                    "nbLineSpacing",
+                    "Space between lines",
+                    (0.0, 100.0),
+                    self.line_spacing,
+                    |page, value| page.line_spacing = value,
+                ))
+                .child(layout_number_box(
+                    entity,
+                    "nbMinItemSpacing",
+                    "Minimum space between items on a line",
+                    (0.0, 100.0),
+                    self.min_item_spacing,
+                    |page, value| page.min_item_spacing = value,
+                ))
+                .child(
+                    RadioButtons::new("LinedFlowLayoutLineHeights")
+                        .header("Line height")
+                        .items(["Small", "Large"])
+                        .selected_index(Some(usize::from(!self.small_line_height)))
+                        .on_change(move |index, _, cx| {
+                            line_height.update(cx, |page, cx| {
+                                page.small_line_height = index == 0;
+                                cx.notify();
+                            })
+                        }),
+                ),
+        };
+        div()
+            .min_w(px(300.0))
+            .flex()
+            .flex_col()
+            .child(
+                RadioButtons::new("ItemsViewLayouts")
+                    .header("Layout")
+                    .items(["LinedFlowLayout", "UniformGridLayout", "StackLayout"])
+                    .selected_index(Some(self.layout))
+                    .on_change(move |index, _, cx| {
+                        layout.update(cx, |page, cx| {
+                            page.layout = index;
+                            cx.notify();
+                        })
+                    }),
+            )
+            // Each settings StackPanel has MinHeight="300".
+            .child(settings.min_h(px(300.0)))
+    }
+
+    /// Example 3's options grid: `ColumnDefinitions="Auto, *"`.
+    fn selection_options(&self, entity: &gpui::Entity<Self>) -> impl IntoElement {
+        let mode = entity.clone();
+        let invoked = entity.clone();
+        let label = |text: &'static str, row: usize| {
+            GridItem::new(div().mr(px(10.0)).child(text))
+                .row(row)
+                .vertical_alignment(VerticalAlignment::Center)
+        };
+        Grid::new("ItemsViewSelectionOptions")
+            .min_w(px(200.0))
+            .columns(GridLength::parse_list("Auto, *"))
+            .rows(GridLength::parse_list("Auto, Auto"))
+            .item(label("SelectionMode", 0))
+            .item(
+                GridItem::new(
+                    ComboBox::new("cmbSelectionMode")
+                        .accessibility_label("selection mode")
+                        .stretch(true)
+                        .items(SELECTION_MODES.map(|(name, _)| name))
+                        .selected_index(Some(self.selection_mode))
+                        .on_selection_change(move |index, _, cx| {
+                            // CmbSelectionMode_SelectionChanged.
+                            if let Some(index) = index {
+                                mode.update(cx, |page, cx| {
+                                    page.selection_mode = index;
+                                    cx.notify();
+                                })
+                            }
+                        }),
+                )
+                .column(1),
+            )
+            .item(label("IsItemInvokedEnabled", 1))
+            .item(
+                GridItem::new(
+                    CheckBox::new("chkIsItemInvokedEnabled")
+                        .accessibility_label("is item invocation enabled?")
+                        .checked(self.item_invoked_enabled)
+                        .on_change(move |state: ToggleState, _, cx| {
+                            // ChkIsItemInvokedEnabled_IsCheckedChanged clears the output.
+                            invoked.update(cx, |page, cx| {
+                                page.item_invoked_enabled = state.is_checked();
+                                page.invocation_output = SharedString::default();
+                                cx.notify();
+                            })
+                        }),
+                )
+                .row(1)
+                .column(1),
+            )
+    }
 }
 
 impl Render for ItemsViewPage {
@@ -121,28 +351,95 @@ impl Render for ItemsViewPage {
             .h(px(400.0))
         };
 
-        // 2. Swappable layouts: LinedFlowLayout (the layout options are pending
-        // RadioButtons and NumberBox).
+        // The first item's size (Grid Width="150", the image at its aspect ratio) sizes
+        // every item of a UniformGridLayout.
+        let item_height = 150.0 / items[0].aspect_ratio();
+
+        // 2. Swappable layouts: RbLayout_Checked swaps the layout and the item template.
         let lined = {
             let data = items.clone();
             let ratios = items.clone();
             let select_entity = entity.clone();
-            let mut layout = LinedFlowLayout::new(160.0, move |ix| ratios[ix].aspect_ratio());
-            layout.line_spacing = 5.0;
-            layout.min_item_spacing = 5.0;
-            layout.items_stretch = LinedFlowItemsStretch::Fill;
+            let kind = self.layout;
+            let layout = match kind {
+                1 => Layout::UniformGrid(UniformGridLayout {
+                    min_item_width: 150.0,
+                    min_item_height: item_height,
+                    min_column_spacing: self.min_column_spacing as f32,
+                    min_row_spacing: self.min_row_spacing as f32,
+                    maximum_rows_or_columns: Some(self.maximum_rows_or_columns.max(1.0) as usize),
+                    ..UniformGridLayout::default()
+                }),
+                2 => Layout::Stack(StackLayout {
+                    spacing: self.stack_spacing as f32,
+                    ..StackLayout::default()
+                }),
+                _ => {
+                    // ApplyLinedFlowLayoutLineHeight: 80 when "Small" is checked, else 160.
+                    let line_height = if self.small_line_height { 80.0 } else { 160.0 };
+                    let mut layout =
+                        LinedFlowLayout::new(line_height, move |ix| ratios[ix].aspect_ratio());
+                    layout.line_spacing = self.line_spacing as f32;
+                    layout.min_item_spacing = self.min_item_spacing as f32;
+                    layout.items_stretch = LinedFlowItemsStretch::Fill;
+                    Layout::LinedFlow(layout)
+                }
+            };
             ItemsView::new(
                 "SwappableLayoutsItemsView",
                 data.len(),
-                move |ix, window, cx| {
-                    let image = fill_image(data[ix].image.clone())
-                        .size_full()
-                        .min_w(px(70.0))
-                        .into_any_element();
-                    caption_overlay(&data[ix], image, window, cx)
+                move |ix, window, cx| match kind {
+                    // UniformGridLayoutItemTemplate.
+                    1 => {
+                        let image = fill_image(data[ix].image.clone())
+                            .size_full()
+                            .into_any_element();
+                        caption_overlay(&data[ix], image, window, cx)
+                    }
+                    // StackLayoutItemTemplate: a RelativePanel Width="480" MinHeight="80"
+                    // MaxHeight="100".
+                    2 => div()
+                        .w(px(480.0))
+                        .min_h(px(80.0))
+                        .max_h(px(100.0))
+                        .overflow_hidden()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .flex()
+                                .flex_row()
+                                .items_start()
+                                .child(
+                                    fill_image(data[ix].image.clone())
+                                        .flex_none()
+                                        .w(px(24.0))
+                                        .h(px(16.0))
+                                        .mt(px(4.0)),
+                                )
+                                .child(
+                                    text(TypeRamp::BodyStrong, data[ix].title.clone(), window, cx)
+                                        .ml(px(8.0)),
+                                ),
+                        )
+                        .child(
+                            text(TypeRamp::Caption, data[ix].description.clone(), window, cx)
+                                .mt(px(4.0))
+                                .mr(px(8.0))
+                                .mb(px(4.0)),
+                        )
+                        .into_any_element(),
+                    // LinedFlowLayoutItemTemplate.
+                    _ => {
+                        let image = fill_image(data[ix].image.clone())
+                            .size_full()
+                            .min_w(px(70.0))
+                            .into_any_element();
+                        caption_overlay(&data[ix], image, window, cx)
+                    }
                 },
             )
-            .layout(Layout::LinedFlow(layout))
+            .layout(layout)
             .item_label({
                 let data = items.clone();
                 move |ix| data[ix].title.clone()
@@ -160,9 +457,7 @@ impl Render for ItemsViewPage {
             .max_w(px(500.0))
         };
 
-        // 3. Item invocation and selection with a UniformGridLayout. The first item's
-        // size (Grid Width="150", the image at its aspect ratio) sizes every item.
-        let item_height = 150.0 / items[0].aspect_ratio();
+        // 3. Item invocation and selection with a UniformGridLayout.
         let modes = {
             let data = items.clone();
             let invoked = items.clone();
@@ -190,7 +485,8 @@ impl Render for ItemsViewPage {
                 let data = items.clone();
                 move |ix| data[ix].title.clone()
             })
-            .selection_mode(SelectionMode::Multiple)
+            .selection_mode(SELECTION_MODES[self.selection_mode].1)
+            .item_invoked_enabled(self.item_invoked_enabled)
             .on_item_invoked(move |ix, _, cx| {
                 let title = invoked[ix].title.clone();
                 invoke_entity.update(cx, |page, cx| {
@@ -247,7 +543,8 @@ impl Render for ItemsViewPage {
                             "Use the options on the right to control different layout customizations to the ItemsView below.",
                         ))
                         .child(lined),
-                ),
+                )
+                .options(self.layout_options(&entity)),
             )
             .child(
                 ControlExample::new(
@@ -277,7 +574,8 @@ impl Render for ItemsViewPage {
                         .child(modes)
                         .child(output(self.invocation_output.clone(), window, cx))
                         .child(output(self.selection_output.clone(), window, cx)),
-                ),
+                )
+                .options(self.selection_options(&entity)),
             )
     }
 }
