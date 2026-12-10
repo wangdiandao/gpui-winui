@@ -109,3 +109,15 @@ impl From<AnyElement> for Content {
         Self::Element(element)
     }
 }
+
+/// An absolutely positioned layer that paints `chrome` behind its siblings. Add it
+/// as the first child of a `relative()` element.
+pub fn chrome_layer(chrome: Chrome) -> impl IntoElement {
+    canvas(
+        |bounds, _, _| bounds,
+        move |bounds: Bounds<Pixels>, _, window, _| chrome.paint(bounds, window),
+    )
+    .absolute()
+    .inset_0()
+    .size_full()
+}

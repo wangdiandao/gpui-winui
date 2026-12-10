@@ -11,8 +11,14 @@ pub use gpui_winui_controls::collections::*;
 pub use gpui_winui_controls::common;
 #[cfg(feature = "dialogs-flyouts")]
 pub use gpui_winui_controls::dialogs_flyouts::*;
+#[cfg(feature = "layout")]
+pub use gpui_winui_controls::layout::*;
+#[cfg(feature = "media")]
+pub use gpui_winui_controls::media::*;
 #[cfg(feature = "scrolling")]
 pub use gpui_winui_controls::scrolling::*;
+#[cfg(feature = "styles")]
+pub use gpui_winui_controls::styles::*;
 #[cfg(feature = "text")]
 pub use gpui_winui_controls::text::*;
 pub use gpui_winui_core::{
