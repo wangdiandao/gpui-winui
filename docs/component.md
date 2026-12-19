@@ -37,6 +37,16 @@ Cargo features of `gpui-winui-controls` and the facade follow the groups of the 
 | `styles` | AcrylicBrush, AnimatedIcon, IconElement, Line, Shape, RadialGradientBrush, system backdrops, ThemeShadow |
 | `windowing` | TitleBar |
 
+<a id="日期与时间值"></a>
+
+## Date and time values
+
+The `date-time` controls exchange `Date` (year, month, day) and `Time` (hour, minute) values in the Gregorian calendar, the calendar WinUI uses by default. Like other controls they are controlled: `CalendarView` reports `SelectedDatesChanged`, `CalendarDatePicker` reports `DateChanged`, `DatePicker` reports `SelectedDateChanged`, and `TimePicker` reports `SelectedTimeChanged`. Text is formatted with the patterns the upstream controls pass to `DateTimeFormatter` (for example `{month.full}`, `{day.integer}`, `{hour.integer(1)}`, and `shortdate`). "Today" and the current time are read from the local clock.
+
+- **`CalendarView`** shows month, year, and decade views with the upstream header, navigation buttons, and keyboard handling: arrow keys move by item, Home and End go to the first and last item of the scope, Page Up and Page Down change the scope, and Ctrl+Up and Ctrl+Down switch views. `SelectionMode` is `None`, `Single`, or `Multiple`; blackout dates come from a callback, as an app sets `IsBlackout` in `CalendarViewDayItemChanging`.
+- **`CalendarDatePicker`** opens a `CalendarView` in a flyout below itself and closes it when a date is picked.
+- **`DatePicker`** and **`TimePicker`** open a picker flyout of `LoopingSelector` columns over themselves, with the highlighted row centered on the control, and commit the value with the accept button, Enter, or Space.
+
 <a id="实现状态"></a>
 
 ## Implementation status

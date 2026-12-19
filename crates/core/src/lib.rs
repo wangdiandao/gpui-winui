@@ -18,7 +18,7 @@ pub mod visual_state;
 pub use gpui_winui_icons as icons;
 pub use gpui_winui_theme as resources;
 pub use root::{SystemBackdrop, WinUiRoot, mica_supported};
-pub use system::{high_contrast_enabled, read_system_inputs};
+pub use system::{LocalTime, high_contrast_enabled, local_time, read_system_inputs};
 pub use theme::{
     RequestedTheme, ThemeScope, WinUiTheme, density, requested_theme, set_density,
     set_requested_theme, sync_system, theme,

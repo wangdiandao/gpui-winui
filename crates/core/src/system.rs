@@ -13,6 +13,29 @@ pub fn high_contrast_enabled() -> bool {
     imp::high_contrast()
 }
 
+/// The local wall-clock time, as `Windows.Globalization.Calendar.SetToNow` reads
+/// it for date and time controls.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LocalTime {
+    /// The year.
+    pub year: i32,
+    /// The month, 1 to 12.
+    pub month: u32,
+    /// The day of the month, from 1.
+    pub day: u32,
+    /// The hour, 0 to 23.
+    pub hour: u32,
+    /// The minute, 0 to 59.
+    pub minute: u32,
+    /// The second, 0 to 59.
+    pub second: u32,
+}
+
+/// Reads the local time (`GetLocalTime`). Off Windows, returns UTC.
+pub fn local_time() -> LocalTime {
+    imp::local_time()
+}
+
 #[cfg(windows)]
 mod imp {
     use gpui_winui_theme::Color;
@@ -33,6 +56,19 @@ mod imp {
     };
 
     use super::*;
+
+    pub(super) fn local_time() -> LocalTime {
+        // SAFETY: `GetLocalTime` only writes the returned structure.
+        let time = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+        LocalTime {
+            year: i32::from(time.wYear),
+            month: u32::from(time.wMonth),
+            day: u32::from(time.wDay),
+            hour: u32::from(time.wHour),
+            minute: u32::from(time.wMinute),
+            second: u32::from(time.wSecond),
+        }
+    }
 
     pub(super) fn read() -> SystemInputs {
         let defaults = SystemInputs::default();
@@ -111,6 +147,32 @@ mod imp {
 #[cfg(not(windows))]
 mod imp {
     use super::*;
+
+    pub(super) fn local_time() -> LocalTime {
+        let seconds = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_secs() as i64);
+        let days = seconds.div_euclid(86_400);
+        let of_day = seconds.rem_euclid(86_400) as u32;
+        // Howard Hinnant's `civil_from_days`.
+        let z = days + 719_468;
+        let era = z.div_euclid(146_097);
+        let doe = z.rem_euclid(146_097);
+        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
+        let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+        let year = (yoe + era * 400 + i64::from(month <= 2)) as i32;
+        LocalTime {
+            year,
+            month,
+            day,
+            hour: of_day / 3600,
+            minute: of_day / 60 % 60,
+            second: of_day % 60,
+        }
+    }
 
     pub(super) fn read() -> SystemInputs {
         SystemInputs {

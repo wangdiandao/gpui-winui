@@ -9,6 +9,8 @@ pub use gpui_winui_controls::basic_input::*;
 #[cfg(feature = "collections")]
 pub use gpui_winui_controls::collections::*;
 pub use gpui_winui_controls::common;
+#[cfg(feature = "date-time")]
+pub use gpui_winui_controls::date_time::*;
 #[cfg(feature = "dialogs-flyouts")]
 pub use gpui_winui_controls::dialogs_flyouts::*;
 #[cfg(feature = "layout")]
