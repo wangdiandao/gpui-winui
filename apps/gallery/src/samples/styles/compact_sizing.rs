@@ -8,8 +8,8 @@ use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px,
 };
 use gpui_winui::{
-    Inline, Paragraph, PasswordBox, RadioButtons, RichTextBlock, Run, TextBox, ThemeScope,
-    theme::Density,
+    DatePicker, Inline, Paragraph, PasswordBox, RadioButtons, RichTextBlock, Run, TextBox,
+    ThemeScope, theme::Density,
 };
 
 use crate::{control_example::ControlExample, sample_definition};
@@ -54,6 +54,7 @@ fn sizing_page(compact: bool) -> impl IntoElement {
         .child(TextBox::new("lastName").header("Last Name:"))
         .child(PasswordBox::new("password").header("Password:"))
         .child(PasswordBox::new("confirmPassword").header("Confirm Password:"))
+        .child(DatePicker::new("chosenDate").header("Pick a date"))
 }
 
 impl Render for CompactSizingPage {

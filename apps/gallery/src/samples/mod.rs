@@ -7,6 +7,7 @@ use gpui::{AnyView, App, Window};
 pub mod accessibility;
 pub mod basic_input;
 pub mod collections;
+pub mod date_time;
 pub mod design;
 pub mod dialogs_flyouts;
 pub mod layout;
@@ -34,6 +35,7 @@ pub fn pages() -> impl Iterator<Item = (&'static str, PageFn)> {
         .chain(text::PAGES)
         .chain(scrolling::PAGES)
         .chain(collections::PAGES)
+        .chain(date_time::PAGES)
         .chain(dialogs_flyouts::PAGES)
         .chain(menus_toolbars::PAGES)
         .chain(navigation::PAGES)
