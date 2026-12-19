@@ -7,6 +7,7 @@ mod animated_icon;
 mod compact_sizing;
 mod icon_element;
 mod line;
+mod radial_gradient_brush;
 mod shape;
 mod system_backdrop_element;
 mod system_backdrops;
@@ -19,6 +20,7 @@ pub const PAGES: &[(&str, PageFn)] = &[
     ("CompactSizing", compact_sizing::page),
     ("IconElement", icon_element::page),
     ("Line", line::page),
+    ("RadialGradientBrush", radial_gradient_brush::page),
     ("Shape", shape::page),
     ("SystemBackdropElement", system_backdrop_element::page),
     ("SystemBackdrops", system_backdrops::page),

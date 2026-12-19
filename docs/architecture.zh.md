@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | `gpui-winui-theme` | 无（纯 Rust） | 生成的 WinUI 资源字典、主题变体、资源解析、强调色阶梯与系统颜色输入。 |
 | `gpui-winui-icons` | 无（纯 Rust） | 由 WinUI-Gallery 图标目录生成的 Segoe Fluent Icons 码位。字形使用 `SymbolThemeFontFamily` 字体渲染。 |
-| `gpui-winui-core` | → `theme`、`icons`、`gpui`、`gpui-base` | 窗口根与背景材质、默认文本样式、渲染原语、视觉状态机、焦点视觉与弹出层定位。 |
+| `gpui-winui-core` | → `theme`、`icons`、`gpui`、`gpui-base` | 窗口根与背景材质、`AppWindow` 操作、默认文本样式、渲染原语、视觉状态机、焦点视觉与弹出层定位。 |
 | `gpui-winui-controls` | → `core`、`theme`、`icons` | 全部控件，按 Gallery 分组划分为 Cargo 特性。 |
 | `gpui-winui` | → 以上全部 | 应用依赖的门面。 |
 | `gpui-winui-gallery` | → `gpui-winui` | WinUI 3 Gallery 移植。 |

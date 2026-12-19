@@ -8,7 +8,6 @@
 mod flip_view;
 mod item_container;
 mod items_view;
-mod layout;
 mod list_box;
 mod list_view;
 mod list_view_item;
@@ -16,13 +15,14 @@ mod parts;
 mod selection;
 mod tree_view;
 
+use crate::common::layouts as layout;
+pub use crate::common::layouts::{
+    ItemsStretch, Layout, LinedFlowItemsStretch, LinedFlowLayout, NonVirtualizingLayout,
+    Orientation, StackLayout, UniformGridLayout,
+};
 pub use flip_view::FlipView;
 pub use item_container::ItemContainer;
 pub use items_view::{ContainerBuilder, ItemsRepeater, ItemsView};
-pub use layout::{
-    ItemsStretch, Layout, LinedFlowItemsStretch, LinedFlowLayout, Orientation, StackLayout,
-    UniformGridLayout,
-};
 pub use list_box::ListBox;
 pub use list_view::{
     ElementBuilder, GridView, GroupHeaderBuilder, ItemsAlignment, ListView, ListViewBase,

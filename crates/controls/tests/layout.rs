@@ -6,9 +6,11 @@ use gpui::{
 };
 use gpui_base::Root;
 use gpui_winui_controls::layout::{
-    Canvas, CanvasItem, Grid, GridItem, GridLength, Relation, RelativeItem, RelativePanel,
-    SplitView, SplitViewDisplayMode, StackPanel, VariableSizedWrapGrid, WrapGridItem,
+    Canvas, CanvasItem, Grid, GridItem, GridLength, Layout, LayoutPanel, NonVirtualizingLayout,
+    Relation, RelativeItem, RelativePanel, SplitView, SplitViewDisplayMode, StackLayout,
+    StackPanel, VariableSizedWrapGrid, WrapGridItem,
 };
+use gpui_winui_theme::Thickness;
 
 struct View(fn() -> AnyElement);
 
@@ -167,4 +169,69 @@ fn inline_split_view_moves_content(cx: &mut TestAppContext) {
     let (px_, _) = origin(cx, "pane");
     let (cx_, _) = origin(cx, "content");
     assert_eq!(cx_ - px_, 256.0);
+}
+
+#[gpui::test]
+fn layout_panel_insets_its_layout_by_padding_and_border(cx: &mut TestAppContext) {
+    let cx = layout(cx, || {
+        div()
+            .debug_selector(|| "panel-host".into())
+            .child(
+                LayoutPanel::new(
+                    "panel",
+                    Layout::Stack(StackLayout {
+                        spacing: 8.0,
+                        ..Default::default()
+                    }),
+                )
+                .border_thickness(Thickness::uniform(1.0))
+                .padding(Thickness::uniform(12.0))
+                .w(px(200.0))
+                .child(marker("first", 40.0))
+                .child(marker("second", 40.0)),
+            )
+            .into_any_element()
+    });
+    let panel = bounds(cx, "panel-host");
+    let (x1, y1) = origin(cx, "first");
+    let (_, y2) = origin(cx, "second");
+    // `ArrangeOverride`: children are offset by `Padding.Left + BorderThickness.Left`.
+    assert_eq!(x1 - f32::from(panel.origin.x), 13.0);
+    assert_eq!(y1 - f32::from(panel.origin.y), 13.0);
+    assert_eq!(y2 - y1, 48.0);
+    // `MeasureOverride`: the layout's height plus padding and border.
+    assert_eq!(panel.size.height, px(40.0 + 8.0 + 40.0 + 26.0));
+}
+
+/// Places every child side by side in columns of equal width.
+struct Columns;
+
+impl NonVirtualizingLayout for Columns {
+    fn arrange(&self, children: Vec<AnyElement>, width: Pixels) -> AnyElement {
+        let column = width / children.len().max(1) as f32;
+        div()
+            .flex()
+            .flex_row()
+            .children(
+                children
+                    .into_iter()
+                    .map(|child| div().flex_none().w(column).child(child)),
+            )
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn layout_panel_gives_custom_layouts_its_inner_width(cx: &mut TestAppContext) {
+    let cx = layout(cx, || {
+        LayoutPanel::new("panel", Layout::Custom(std::rc::Rc::new(Columns)))
+            .padding(Thickness::uniform(10.0))
+            .w(px(220.0))
+            .child(marker("a", 10.0))
+            .child(marker("b", 10.0))
+            .into_any_element()
+    });
+    let (ax, _) = origin(cx, "a");
+    let (bx, _) = origin(cx, "b");
+    assert_eq!(bx - ax, 100.0);
 }

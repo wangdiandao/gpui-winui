@@ -18,6 +18,7 @@ pub mod navigation;
 pub mod scrolling;
 pub mod status_info;
 pub mod styles;
+pub mod system;
 pub mod text;
 pub mod windowing;
 
@@ -32,6 +33,7 @@ pub fn pages() -> impl Iterator<Item = (&'static str, PageFn)> {
         .chain(layout::PAGES)
         .chain(media::PAGES)
         .chain(styles::PAGES)
+        .chain(system::PAGES)
         .chain(text::PAGES)
         .chain(scrolling::PAGES)
         .chain(collections::PAGES)

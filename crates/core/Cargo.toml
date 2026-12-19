@@ -19,6 +19,7 @@ gpui-winui-icons.workspace = true
 gpui-winui-theme.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6.2"
 windows = { workspace = true, features = [
     "Foundation",
     "UI",

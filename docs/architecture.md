@@ -12,7 +12,7 @@ Arrows point from a crate to its dependencies.
 | --- | --- | --- |
 | `gpui-winui-theme` | none (pure Rust) | Generated WinUI resource dictionaries, theme variants, resource resolution, the accent ramp, and system color inputs. |
 | `gpui-winui-icons` | none (pure Rust) | Segoe Fluent Icons code points generated from the WinUI-Gallery icon catalog. Glyphs render with the `SymbolThemeFontFamily` fonts. |
-| `gpui-winui-core` | → `theme`, `icons`, `gpui`, `gpui-base` | Window root and backdrop, default text style, rendering primitives, visual state machine, focus visuals, and popup placement. |
+| `gpui-winui-core` | → `theme`, `icons`, `gpui`, `gpui-base` | Window root and backdrop, `AppWindow` operations, default text style, rendering primitives, visual state machine, focus visuals, and popup placement. |
 | `gpui-winui-controls` | → `core`, `theme`, `icons` | Every control, grouped into Cargo features that follow the Gallery groups. |
 | `gpui-winui` | → all of the above | The facade applications depend on. |
 | `gpui-winui-gallery` | → `gpui-winui` | The WinUI 3 Gallery port. |
