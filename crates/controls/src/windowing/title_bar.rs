@@ -46,7 +46,7 @@ const BUTTON_GLYPH_SIZE: f32 = 16.0;
 const BUTTON_MARGIN: f32 = 2.0;
 /// Width of a Windows 11 caption button. The system draws these buttons; the
 /// value is the DWM caption button width, not a XAML resource.
-const CAPTION_BUTTON_WIDTH: f32 = 46.0;
+pub(super) const CAPTION_BUTTON_WIDTH: f32 = 46.0;
 /// Size of the Segoe Fluent Icons caption glyphs drawn by the system.
 const CAPTION_GLYPH_SIZE: f32 = 10.0;
 
@@ -81,6 +81,22 @@ pub struct TitleBar {
     window_title_bar: bool,
     on_back_requested: Option<Handler>,
     on_pane_toggle_requested: Option<Handler>,
+    caption: Option<SystemCaption>,
+}
+
+/// How `AppWindowTitleBar` draws the system title bar with this control.
+#[derive(Clone)]
+pub(super) struct SystemCaption {
+    /// `PreferredTheme`.
+    pub(super) theme: Theme,
+    /// The bar's height.
+    pub(super) height: f32,
+    /// `BackgroundColor` and `InactiveBackgroundColor`.
+    pub(super) background: (Option<Color>, Option<Color>),
+    /// `ForegroundColor` and `InactiveForegroundColor`.
+    pub(super) foreground: (Option<Color>, Option<Color>),
+    /// The caption button colors.
+    pub(super) buttons: CaptionButtonColors,
 }
 
 impl TitleBar {
@@ -101,7 +117,15 @@ impl TitleBar {
             window_title_bar: false,
             on_back_requested: None,
             on_pane_toggle_requested: None,
+            caption: None,
         }
+    }
+
+    /// Draws the system title bar of `AppWindowTitleBar`.
+    pub(super) fn system_caption(mut self, caption: SystemCaption) -> Self {
+        self.caption = Some(caption);
+        self.window_title_bar = true;
+        self
     }
 
     /// Sets `Title`.
@@ -318,31 +342,55 @@ fn bar_button(
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Caption {
+pub(super) enum Caption {
     Minimize,
     Maximize,
     Restore,
     Close,
 }
 
-/// A caption button drawn the way Windows 11 draws them.
-fn caption_button(
+/// Caption button colors set by the application (`AppWindowTitleBar.Button*Color`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct CaptionButtonColors {
+    pub(super) background: Option<Color>,
+    pub(super) foreground: Option<Color>,
+    pub(super) hover_background: Option<Color>,
+    pub(super) hover_foreground: Option<Color>,
+    pub(super) pressed_background: Option<Color>,
+    pub(super) pressed_foreground: Option<Color>,
+    pub(super) inactive_background: Option<Color>,
+    pub(super) inactive_foreground: Option<Color>,
+}
+
+/// A caption button drawn the way Windows 11 draws them, in `theme` with the
+/// application's `colors`.
+pub(super) fn caption_button(
     id: ElementId,
     caption: Caption,
     deactivated: bool,
+    theme: &Theme,
+    colors: &CaptionButtonColors,
     window: &mut Window,
     cx: &mut App,
 ) -> impl IntoElement {
-    let theme = theme(cx).clone();
     let pointer = pointer_state((id.clone(), "pointer"), window, cx);
     let pointer_state = *pointer.read(cx);
-    let (background, foreground) = caption_colors(
-        &theme,
-        caption,
-        pointer_state.common_state(false),
-        deactivated,
-    );
-    let symbol = TextSpec::symbol(&theme, CAPTION_GLYPH_SIZE);
+    let state = pointer_state.common_state(false);
+    let (mut background, mut foreground) = caption_colors(theme, caption, state, deactivated);
+    // The close button keeps the system red while hovered or pressed.
+    let system_close = caption == Caption::Close
+        && matches!(state, CommonState::PointerOver | CommonState::Pressed);
+    if !system_close {
+        let (bg, fg) = match state {
+            CommonState::PointerOver => (colors.hover_background, colors.hover_foreground),
+            CommonState::Pressed => (colors.pressed_background, colors.pressed_foreground),
+            _ if deactivated => (colors.inactive_background, colors.inactive_foreground),
+            _ => (colors.background, colors.foreground),
+        };
+        background = bg.unwrap_or(background);
+        foreground = fg.unwrap_or(foreground);
+    }
+    let symbol = TextSpec::symbol(theme, CAPTION_GLYPH_SIZE);
     let (glyph, area, label) = match caption {
         Caption::Minimize => (glyphs::CHROME_MINIMIZE, WindowControlArea::Min, "Minimize"),
         Caption::Maximize => (glyphs::CHROME_MAXIMIZE, WindowControlArea::Max, "Maximize"),
@@ -414,7 +462,10 @@ fn caption_colors(
 
 impl RenderOnce for TitleBar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = theme(cx).clone();
+        let theme = match &self.caption {
+            Some(caption) => caption.theme.clone(),
+            None => theme(cx).clone(),
+        };
         let style = theme.control_style("TitleBar", Some(styles::DEFAULT_TITLE_BAR_STYLE));
         let double = |key| theme.double(key) as f32;
         let deactivated = !window.is_window_active();
@@ -428,11 +479,14 @@ impl RenderOnce for TitleBar {
         // `UpdateHeight`.
         let expanded =
             self.content.is_some() || self.left_header.is_some() || self.right_header.is_some();
-        let height = double(if expanded {
-            keys::TITLE_BAR_EXPANDED_HEIGHT
-        } else {
-            keys::TITLE_BAR_COMPACT_HEIGHT
-        });
+        let height = match &self.caption {
+            Some(caption) => caption.height,
+            None => double(if expanded {
+                keys::TITLE_BAR_EXPANDED_HEIGHT
+            } else {
+                keys::TITLE_BAR_COMPACT_HEIGHT
+            }),
+        };
         // `UpdateLeftHeaderSpacing`.
         let header_padding = double(
             if self.back_button_visible == self.pane_toggle_button_visible {
@@ -449,6 +503,30 @@ impl RenderOnce for TitleBar {
                 .map(|brush| brush.representative_color())
                 .unwrap_or_else(|| theme.color(keys::TITLE_BAR_FOREGROUND_BRUSH))
         };
+        // `AppWindowTitleBar.ForegroundColor` / `InactiveForegroundColor`.
+        let foreground = self
+            .caption
+            .as_ref()
+            .and_then(|caption| {
+                if deactivated {
+                    caption.foreground.1
+                } else {
+                    caption.foreground.0
+                }
+            })
+            .unwrap_or(foreground);
+        let caption_background = self.caption.as_ref().and_then(|caption| {
+            if deactivated {
+                caption.background.1
+            } else {
+                caption.background.0
+            }
+        });
+        let button_colors = self
+            .caption
+            .as_ref()
+            .map(|caption| caption.buttons)
+            .unwrap_or_default();
         let subtitle_foreground = theme.color(if deactivated {
             keys::TITLE_BAR_SUBTITLE_DEACTIVATED_FOREGROUND_BRUSH
         } else {
@@ -471,7 +549,8 @@ impl RenderOnce for TitleBar {
             .items_stretch()
             .when_some(style.brush("Background"), |bar, brush| {
                 bar.bg(hsla(brush.representative_color()))
-            });
+            })
+            .when_some(caption_background, |bar, color| bar.bg(hsla(color)));
 
         let mut drag = div()
             .id((self.id.clone(), "drag"))
@@ -637,6 +716,8 @@ impl RenderOnce for TitleBar {
                     (self.id.clone(), "minimize").into(),
                     Caption::Minimize,
                     deactivated,
+                    &theme,
+                    &button_colors,
                     window,
                     cx,
                 ));
@@ -651,6 +732,8 @@ impl RenderOnce for TitleBar {
                     (self.id.clone(), "maximize").into(),
                     caption,
                     deactivated,
+                    &theme,
+                    &button_colors,
                     window,
                     cx,
                 ));
@@ -659,6 +742,8 @@ impl RenderOnce for TitleBar {
                 (self.id.clone(), "close").into(),
                 Caption::Close,
                 deactivated,
+                &theme,
+                &button_colors,
                 window,
                 cx,
             ));

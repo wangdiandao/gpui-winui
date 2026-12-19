@@ -3,8 +3,8 @@
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use gpui::{
-    AnyElement, App, Bounds, Div, ElementId, Entity, Hsla, IntoElement, ParentElement, Pixels,
-    SharedString, Styled, Window, canvas, div, px,
+    AnyElement, App, Bounds, Div, Hsla, IntoElement, ParentElement, Pixels, SharedString, Styled,
+    Window, canvas, div, px,
 };
 use gpui_winui_core::{paint::hsla, text::TextSpec};
 use gpui_winui_theme::{ResourceKey, ResourceValue, Theme};
@@ -64,34 +64,7 @@ pub(crate) fn font_icon(
         .child(glyph.into())
 }
 
-/// The width an element had in the last frame, for layouts that need it
-/// (`UniformGridLayout`, `LinedFlowLayout`, `ItemsWrapGrid`).
-pub(crate) fn measured_width(
-    id: impl Into<ElementId>,
-    window: &mut Window,
-    cx: &mut App,
-) -> Entity<Option<Pixels>> {
-    window.use_keyed_state(id, cx, |_, _| None)
-}
-
-/// An absolutely positioned probe that records its parent's width into `state`
-/// and re-renders when it changes.
-pub(crate) fn width_probe(state: Entity<Option<Pixels>>) -> impl IntoElement {
-    canvas(
-        move |bounds: Bounds<Pixels>, _, cx| {
-            state.update(cx, |width, cx| {
-                if *width != Some(bounds.size.width) {
-                    *width = Some(bounds.size.width);
-                    cx.notify();
-                }
-            });
-        },
-        |_, _, _, _| {},
-    )
-    .absolute()
-    .inset_0()
-    .size_full()
-}
+pub(crate) use crate::common::layouts::{measured_width, width_probe};
 
 /// Bounds of realized items in the last frame, for XY keyboard navigation and
 /// scrolling an item into view.

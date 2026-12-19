@@ -26,6 +26,7 @@ gpui-winui-controls = { version = "=0.1.0", path = "crates/controls", default-fe
 gpui-winui-core = { version = "=0.1.0", path = "crates/core" }
 gpui-winui-icons = { version = "=0.1.0", path = "crates/icons" }
 gpui-winui-theme = { version = "=0.1.0", path = "crates/theme" }
+image = { version = "0.25.10", default-features = false }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 windows = "0.62.2"

@@ -28,14 +28,14 @@
 | `status-info` | InfoBadge、InfoBar、ProgressBar、ProgressRing、ToolTip |
 | `dialogs-flyouts` | ContentDialog、Flyout、MenuFlyout、Popup、TeachingTip |
 | `menus-toolbars` | AppBarButton、AppBarSeparator、AppBarToggleButton、CommandBar、CommandBarFlyout、MenuBar、SwipeControl、StandardUICommand、XamlUICommand |
-| `collections` | FlipView、GridView、ItemsRepeater、ItemsView、ListView、PullToRefresh、TableView、TreeView |
+| `collections` | FlipView、GridView、ItemsRepeater、ItemsView、ListView、TableView、TreeView |
 | `navigation` | BreadcrumbBar、NavigationView、Pivot、SelectorBar、TabView |
 | `scrolling` | AnnotatedScrollBar、PipsPager、PagerControl、ScrollView、ScrollViewer、SemanticZoom |
-| `layout` | Border、Canvas、Expander、Grid、RelativePanel、SplitView、StackPanel、VariableSizedWrapGrid、WrapPanel、Viewbox |
+| `layout` | Border、Canvas、Expander、Grid、LayoutPanel、RelativePanel、SplitView、StackPanel、VariableSizedWrapGrid、WrapPanel、Viewbox |
 | `date-time` | CalendarDatePicker、CalendarView、DatePicker、TimePicker |
 | `media` | Image、PersonPicture |
 | `styles` | AcrylicBrush、AnimatedIcon、IconElement、Line、Shape、RadialGradientBrush、系统背景材质、ThemeShadow |
-| `windowing` | TitleBar |
+| `windowing` | AppWindowTitleBar、TitleBar |
 
 <a id="date-and-time-values"></a>
 

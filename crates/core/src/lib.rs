@@ -6,6 +6,7 @@
 
 #![deny(missing_docs)]
 
+mod app_window;
 pub mod focus;
 pub mod paint;
 mod root;
@@ -15,6 +16,7 @@ pub mod text;
 mod theme;
 pub mod visual_state;
 
+pub use app_window::{AppWindow, PixelRect};
 pub use gpui_winui_icons as icons;
 pub use gpui_winui_theme as resources;
 pub use root::{SystemBackdrop, WinUiRoot, mica_supported};

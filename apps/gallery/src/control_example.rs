@@ -29,6 +29,7 @@ pub struct ControlExample {
     options: Option<AnyElement>,
     source: Option<SharedString>,
     stretch: bool,
+    experimental: bool,
 }
 
 impl ControlExample {
@@ -42,6 +43,7 @@ impl ControlExample {
             options: None,
             source: None,
             stretch: false,
+            experimental: false,
         }
     }
 
@@ -66,6 +68,13 @@ impl ControlExample {
     /// `HorizontalContentAlignment="Stretch"`: the example fills the width.
     pub fn stretch(mut self) -> Self {
         self.stretch = true;
+        self
+    }
+
+    /// `IsExperimental="True"`: the "EXPERIMENTAL" badge, the warning border, and
+    /// the "Experimental API" InfoBar above the source.
+    pub fn experimental(mut self) -> Self {
+        self.experimental = true;
         self
     }
 
@@ -105,12 +114,52 @@ impl RenderOnce for ControlExample {
 
         // Header: StackPanel Margin="0,12" with a BodyStrongTextBlockStyle TextBlock,
         // collapsed when the header text is empty.
+        let warning = hsla(theme.color(keys::INFO_BAR_WARNING_SEVERITY_ICON_BACKGROUND));
+        let badge_symbol = TextSpec::symbol(&theme, 10.0);
         let header = div()
             .py(px(12.0))
-            .font(strong.font())
-            .text_size(strong.size)
-            .line_height(strong.line_height(window))
-            .children((!self.header.is_empty()).then(|| self.header.clone()));
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(8.0))
+            .children((!self.header.is_empty()).then(|| {
+                div()
+                    .font(strong.font())
+                    .text_size(strong.size)
+                    .line_height(strong.line_height(window))
+                    .child(self.header.clone())
+            }))
+            .when(self.experimental, |header| {
+                // Border Padding="8,2" CornerRadius="8" with a FontSize="10" icon and text.
+                header.child(
+                    div()
+                        .relative()
+                        .px(px(8.0 + 1.0))
+                        .py(px(2.0 + 1.0))
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(4.0))
+                        .text_size(px(10.0))
+                        .text_color(warning)
+                        .child(chrome_layer(Chrome {
+                            background: theme
+                                .brush(keys::INFO_BAR_WARNING_SEVERITY_BACKGROUND_BRUSH),
+                            background_sizing: BackgroundSizing::InnerBorderEdge,
+                            border_brush: theme
+                                .brush(keys::INFO_BAR_WARNING_SEVERITY_ICON_BACKGROUND),
+                            border_thickness: Thickness::uniform(1.0),
+                            corner_radius: CornerRadius::uniform(8.0),
+                        }))
+                        .child(
+                            div()
+                                .font(badge_symbol.font())
+                                .text_size(badge_symbol.size)
+                                .child(glyphs::WARNING.char().to_string()),
+                        )
+                        .child("EXPERIMENTAL"),
+                )
+            });
 
         // ExampleContainer: GalleryTileGridStyle with CornerRadius="8,8,0,0".
         let tile = Chrome {
@@ -250,6 +299,16 @@ impl RenderOnce for ControlExample {
                 .font_family("Cascadia Mono")
                 .text_size(px(12.0))
                 .whitespace_normal()
+                .when(self.experimental, |body| {
+                    body.child(
+                        gpui_winui::InfoBar::new((self.id.clone(), "experimental"))
+                            .title("Experimental API")
+                            .message("This example uses an experimental Windows App SDK API that may change before release.")
+                            .severity(gpui_winui::InfoBarSeverity::Warning)
+                            .closable(false)
+                            .is_open(true),
+                    )
+                })
                 .child(self.source.clone().unwrap_or_default())
         });
 
@@ -262,8 +321,24 @@ impl RenderOnce for ControlExample {
             .line_height(body.line_height(window))
             .text_color(hsla(theme.color(keys::TEXT_FILL_COLOR_PRIMARY_BRUSH)))
             .child(header)
-            .child(row)
-            .child(source_header)
-            .children(source_body)
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .child(row)
+                    .child(source_header)
+                    .children(source_body)
+                    .when(self.experimental, |body| {
+                        body.child(chrome_layer(Chrome {
+                            background: Brush::Solid(Default::default()),
+                            background_sizing: BackgroundSizing::InnerBorderEdge,
+                            border_brush: theme
+                                .brush(keys::INFO_BAR_WARNING_SEVERITY_ICON_BACKGROUND),
+                            border_thickness: Thickness::uniform(1.0),
+                            corner_radius: CornerRadius::uniform(overlay),
+                        }))
+                    }),
+            )
     }
 }

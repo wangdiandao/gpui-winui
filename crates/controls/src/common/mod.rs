@@ -4,6 +4,7 @@ pub mod accelerator;
 pub mod animated_visual;
 pub mod animated_visuals;
 pub mod button_base;
+pub mod layouts;
 pub mod motion;
 pub mod overlay;
 pub mod pointer;

@@ -6,6 +6,7 @@ mod border;
 mod canvas;
 mod expander;
 mod grid;
+mod layout_panel;
 mod relative_panel;
 mod split_view;
 mod stack_panel;
@@ -19,6 +20,7 @@ pub const PAGES: &[(&str, PageFn)] = &[
     ("Canvas", canvas::page),
     ("Expander", expander::page),
     ("Grid", grid::page),
+    ("LayoutPanel", layout_panel::page),
     ("RelativePanel", relative_panel::page),
     ("SplitView", split_view::page),
     ("StackPanel", stack_panel::page),

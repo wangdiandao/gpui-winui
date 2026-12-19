@@ -33,6 +33,7 @@ gpui-base.workspace = true
 gpui-winui-core.workspace = true
 gpui-winui-icons.workspace = true
 gpui-winui-theme.workspace = true
+image.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

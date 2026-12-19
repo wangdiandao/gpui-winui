@@ -1,5 +1,6 @@
-//! Virtualizing layouts for `ItemsRepeater` and `ItemsView`: `StackLayout`,
-//! `UniformGridLayout`, and `LinedFlowLayout`.
+//! Layouts for `ItemsRepeater`, `ItemsView`, and `LayoutPanel`: `StackLayout`,
+//! `UniformGridLayout`, `LinedFlowLayout`, and application layouts
+//! ([`NonVirtualizingLayout`]).
 //!
 //! Ports of `controls/dev/Repeater/StackLayout.cpp`, `UniformGridLayout.cpp`, and
 //! `controls/dev/LinedFlowLayout` (microsoft-ui-xaml `winui3/release/2.5.4-experimental`).
@@ -11,7 +12,10 @@
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, Div, IntoElement, ParentElement, Pixels, Styled, div, px};
+use gpui::{
+    AnyElement, App, Bounds, Div, ElementId, Entity, IntoElement, ParentElement, Pixels, Styled,
+    Window, canvas, div, px,
+};
 
 pub use crate::common::Orientation;
 
@@ -166,7 +170,16 @@ impl LinedFlowLayout {
     }
 }
 
-/// A layout for `ItemsRepeater` and `ItemsView`.
+/// A `NonVirtualizingLayout` subclass written by the application: it arranges
+/// every child, in order, for the available width (`MeasureOverride` and
+/// `ArrangeOverride`).
+pub trait NonVirtualizingLayout {
+    /// Arranges `children` for `width` of available space (zero before the first
+    /// frame).
+    fn arrange(&self, children: Vec<AnyElement>, width: Pixels) -> AnyElement;
+}
+
+/// A layout for `ItemsRepeater`, `ItemsView`, and `LayoutPanel`.
 #[derive(Clone)]
 pub enum Layout {
     /// `StackLayout`.
@@ -175,6 +188,8 @@ pub enum Layout {
     UniformGrid(UniformGridLayout),
     /// `LinedFlowLayout`.
     LinedFlow(LinedFlowLayout),
+    /// An application layout.
+    Custom(Rc<dyn NonVirtualizingLayout>),
 }
 
 impl Default for Layout {
@@ -186,9 +201,10 @@ impl Default for Layout {
 impl Layout {
     /// Arranges `items` (one element per item, in order) for the available `width`.
     /// Items placed in a fixed slot are wrapped in a sized box.
-    pub(crate) fn arrange(&self, items: Vec<AnyElement>, width: Option<Pixels>) -> Div {
+    pub fn arrange(&self, items: Vec<AnyElement>, width: Option<Pixels>) -> Div {
         let width = width.map(f32::from).unwrap_or(0.0);
         match self {
+            Self::Custom(layout) => div().w_full().child(layout.arrange(items, px(width))),
             Self::Stack(stack) => {
                 let panel = div().flex().gap(px(stack.spacing));
                 match stack.orientation {
@@ -251,6 +267,35 @@ impl Layout {
             }
         }
     }
+}
+
+/// The width an element had in the last frame, for layouts that need it
+/// (`UniformGridLayout`, `LinedFlowLayout`, `ItemsWrapGrid`).
+pub(crate) fn measured_width(
+    id: impl Into<ElementId>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<Option<Pixels>> {
+    window.use_keyed_state(id, cx, |_, _| None)
+}
+
+/// An absolutely positioned probe that records its parent's width into `state`
+/// and re-renders when it changes.
+pub(crate) fn width_probe(state: Entity<Option<Pixels>>) -> impl IntoElement {
+    canvas(
+        move |bounds: Bounds<Pixels>, _, cx| {
+            state.update(cx, |width, cx| {
+                if *width != Some(bounds.size.width) {
+                    *width = Some(bounds.size.width);
+                    cx.notify();
+                }
+            });
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0()
+    .size_full()
 }
 
 trait SizedSlot {
