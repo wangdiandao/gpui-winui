@@ -30,6 +30,7 @@ pub struct ControlExample {
     source: Option<SharedString>,
     stretch: bool,
     experimental: bool,
+    wide_options: bool,
 }
 
 impl ControlExample {
@@ -44,6 +45,7 @@ impl ControlExample {
             source: None,
             stretch: false,
             experimental: false,
+            wide_options: false,
         }
     }
 
@@ -68,6 +70,14 @@ impl ControlExample {
     /// `HorizontalContentAlignment="Stretch"`: the example fills the width.
     pub fn stretch(mut self) -> Self {
         self.stretch = true;
+        self
+    }
+
+    /// Options that cannot shrink to the column's `MaxWidth="320"`. XAML's Grid
+    /// measures the column at 320 and then gives it the content's desired width,
+    /// so options of a fixed width wider than 320 keep their width.
+    pub fn wide_options(mut self) -> Self {
+        self.wide_options = true;
         self
     }
 
@@ -225,7 +235,7 @@ impl RenderOnce for ControlExample {
                 div()
                     .relative()
                     .flex_none()
-                    .max_w(px(320.0))
+                    .when(!self.wide_options, |pane| pane.max_w(px(320.0)))
                     .p(px(16.0))
                     .pl(px(16.0 + 1.0))
                     .child(chrome_layer(Chrome {

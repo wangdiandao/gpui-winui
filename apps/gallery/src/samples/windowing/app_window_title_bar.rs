@@ -313,6 +313,7 @@ impl Render for AppWindowTitleBarPage {
                     self.open[0],
                 )))
                 .options(color_options)
+                .wide_options()
                 .source(include_str!("app_window_title_bar.rs")),
             )
             .child(

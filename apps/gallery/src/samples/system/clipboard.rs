@@ -118,9 +118,7 @@ impl Render for ClipboardPage {
         let entity = cx.entity();
         let on = |f: fn(&mut ClipboardPage, &mut Context<ClipboardPage>)| {
             let entity = entity.clone();
-            move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
-                entity.update(cx, f)
-            }
+            move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| entity.update(cx, f)
         };
         let edit = entity.clone();
 
