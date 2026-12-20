@@ -47,6 +47,21 @@
 - **`CalendarDatePicker`** 在自身下方的浮出控件中打开 `CalendarView`，选取日期后关闭。
 - **`DatePicker`** 与 **`TimePicker`** 在自身上方打开由 `LoopingSelector` 列组成的选取器浮出控件，高亮行居中于控件，通过确认按钮、Enter 或 Space 提交值。
 
+<a id="tableview"></a>
+
+## TableView
+
+`TableView`（`Microsoft.UI.Xaml.Controls.Tabular`）以开发者定义的列将项显示为行。其尺寸与画刷来自 Tabular 库的 `TableView*`、`TabularSurface*`、`SortIndicator*` 与 `ResizeGripper*` 资源。与其他集合控件一样，它是受控控件：应用拥有数据及其整形。
+
+- **列。**`TableViewColumn` 是文本列（每项一个单元格文本）或模板列（每项一个单元格元素）。列宽为像素值或剩余宽度的星号份额，并限制在 `MinWidth` 与 `MaxWidth` 之间。标题单元格使用当前密度的标题内边距与 SemiBold 标题字号；文本单元格使用当前密度的单元格内边距，并以省略号截断。
+- **行。**应用按显示顺序传入要显示的项索引，或传入项索引分组。行是虚拟化的。分组标题显示键、项数与展开箭头，并报告展开变化；获得焦点的分组标题上 Enter 与 Space 切换展开，Right 与 Left 展开与折叠。
+- **排序。**在 `CanUserSortColumns` 与列的 `CanSort` 均启用时，单击标题会按列的 `SortCycle` 推进其 `SortDirection`，并以该列与下一方向引发 `Sorted`；由应用重新排列项。标题显示排序箭头。
+- **调整列宽。**在 `CanUserResizeColumns` 与列的 `CanResize` 均启用时，标题尾边缘的调整手柄改变列宽；获得焦点的标题上 Left 与 Right 按手柄的键盘步长调整列宽，按住 Shift 时为四倍步长，Escape 取消拖动。
+- **冻结列。**位于开头且 `FrozenEdge` 为 `Leading` 的列在其他列水平滚动时保持不动。
+- **选择与键盘。**`SelectionMode` 为 `None` 或 `Single`。Up、Down、Home、End、Page Up 与 Page Down 在行间移动焦点并选中获得焦点的行；按住 Ctrl 时只移动焦点，Space 选中获得焦点的行。
+- **编辑。**除非表格或列为只读，双击文本单元格或按 F2 会在其上打开 `TextBox`。Enter 提交，Escape 取消；`CellEditEnding` 报告操作与文本，应用可在提交未通过验证时保持编辑器打开。
+- **呈现。**`Density`（`Compact`、`Standard`、`Comfortable`）选择行高与内边距，`GridLinesVisibility` 选择水平与垂直网格线，`RowBackground` 与 `AlternatingRowBackground` 为行着色，没有行时由空模板代替行。
+
 <a id="implementation-status"></a>
 
 ## 实现状态

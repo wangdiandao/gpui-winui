@@ -47,6 +47,21 @@ The `date-time` controls exchange `Date` (year, month, day) and `Time` (hour, mi
 - **`CalendarDatePicker`** opens a `CalendarView` in a flyout below itself and closes it when a date is picked.
 - **`DatePicker`** and **`TimePicker`** open a picker flyout of `LoopingSelector` columns over themselves, with the highlighted row centered on the control, and commit the value with the accept button, Enter, or Space.
 
+<a id="tableview"></a>
+
+## TableView
+
+`TableView` (`Microsoft.UI.Xaml.Controls.Tabular`) shows items as rows of developer-defined columns. Its metrics and brushes are the `TableView*`, `TabularSurface*`, `SortIndicator*`, and `ResizeGripper*` resources of the Tabular library. Like other collection controls it is controlled: the application owns the data and its shaping.
+
+- **Columns.** A `TableViewColumn` is a text column (a cell text per item) or a template column (a cell element per item). Its width is in pixels or a star share of the remaining width, clamped to `MinWidth` and `MaxWidth`. Header cells use the density's header padding and the SemiBold header font size; text cells use the density's cell padding and trim with an ellipsis.
+- **Rows.** The application passes the item indices to show, in display order, or groups of item indices. Rows are virtualized. Group headers show the key, the item count, and an expand chevron, and report expansion changes; Enter and Space toggle a focused group header, and Right and Left expand and collapse it.
+- **Sorting.** With `CanUserSortColumns` and a column's `CanSort`, clicking a header moves its `SortDirection` through the column's `SortCycle` and raises `Sorted` with the column and the next direction; the application reorders its items. The header shows the sort chevron.
+- **Resizing.** With `CanUserResizeColumns` and a column's `CanResize`, the resize gripper at a header's trailing edge changes the column width; Left and Right on a focused header resize it by the gripper's keyboard increment, four times that with Shift, and Escape cancels a drag.
+- **Frozen columns.** Columns with `FrozenEdge` `Leading` at the start stay in place while the other columns scroll horizontally.
+- **Selection and keyboard.** `SelectionMode` is `None` or `Single`. Up, Down, Home, End, Page Up, and Page Down move focus between rows and select the focused row; with Ctrl they move focus only, and Space selects the focused row.
+- **Editing.** Unless the table or the column is read-only, double-clicking a text cell or pressing F2 opens a `TextBox` over it. Enter commits and Escape cancels; `CellEditEnding` reports the action and the text, and the application can keep the editor open after a commit that fails validation.
+- **Presentation.** `Density` (`Compact`, `Standard`, `Comfortable`) selects row heights and paddings, `GridLinesVisibility` selects horizontal and vertical lines, `RowBackground` and `AlternatingRowBackground` band the rows, and the empty template replaces the rows when there are none.
+
 <a id="实现状态"></a>
 
 ## Implementation status

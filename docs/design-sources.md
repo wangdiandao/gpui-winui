@@ -24,8 +24,8 @@ The microsoft-ui-xaml revision is the WinUI build that WinUI 3 Gallery 3.0.4 shi
 The files used by the importer and by control ports are vendored under [`third_party/microsoft-ui-xaml`](../third_party/microsoft-ui-xaml/README.md) by `cargo xtask vendor-xaml <checkout>`:
 
 - `dxaml/xcp/dxaml/themes/generic.xaml`: resources and default styles of the in-box controls.
-- Every XAML page that WinUI's build merges into the controls library: theme resources, default styles and templates, and the Compact density overrides.
-- The project files that define those pages and their merge order (`controls/ProjectImports.targets`, the `.vcxitems` projects, and the controls library project).
+- Every XAML page that WinUI's build merges into the controls library and into the Tabular library that hosts `TableView`: theme resources, default styles and templates, and the Compact density overrides.
+- The project files that define those pages and their merge order (`controls/ProjectImports.targets`, `controls/Tabular.ProjectImports.targets`, the `.vcxitems` projects, and the controls library project).
 
 The `*_perf2026.xaml` variants are not vendored: they replace storyboards with setters and carry the same values.
 

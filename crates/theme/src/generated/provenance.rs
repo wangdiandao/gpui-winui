@@ -167,6 +167,18 @@ pub const INPUTS: &[(&str, &str)] = &[
         "b607ba1d7a66f4897aced00c231b5e99d0262b568cab4bf66a3555fe89e6de39",
     ),
     (
+        "controls/dev/ResizeGripper/ResizeGripper.xaml",
+        "a73319ac833dd5edd506ca4d6d7c7cf969674883184ec9813ada57f409d306a6",
+    ),
+    (
+        "controls/dev/SortIndicator/SortIndicator.xaml",
+        "aee218af66b30c3fab8b0b4dde1a52138602d7e2d835d422695c3facdcc9087b",
+    ),
+    (
+        "controls/dev/TableView/TableView.xaml",
+        "cf8011d0bd9dadf7c7aee7054a899c5dce6684f8713317d0b2f5b4b0e1677e9d",
+    ),
+    (
         "controls/dev/CommonStyles/Common_themeresources.xaml",
         "17a6edca9102af820e0a929ce8593966a6e6df6c768f2145093b0ab67cac268b",
     ),
@@ -489,6 +501,18 @@ pub const INPUTS: &[(&str, &str)] = &[
     (
         "controls/dev/InkToolbar/InkToolbar_themeresources.xaml",
         "3195509b41d607e686e84a65b4c8563cee26cc58c4c2ea79eb588a21d5fdc747",
+    ),
+    (
+        "controls/dev/CommonStyles/TabularSurfaces_themeresources.xaml",
+        "f8aa43982ca2883f7b8035e995e89c78117f263a62e637cc2f465be1ddfbdee9",
+    ),
+    (
+        "controls/dev/SortIndicator/SortIndicator_themeresources.xaml",
+        "fd75e077b65fd84b42074e5fe2f6378838917e4a750c714e9b3405bc4231129b",
+    ),
+    (
+        "controls/dev/TableView/TableView_themeresources.xaml",
+        "66e1e3cadac1484cc4faa7390f8dd77da7fc8b7380f9a57f91d0a4a1f054ee7e",
     ),
     (
         "controls/dev/dll/DensityStyles/Compact.xaml",

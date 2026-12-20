@@ -18,11 +18,11 @@ use gpui_base::input::{
 };
 use gpui_winui_core::theme;
 use gpui_winui_icons::Glyph;
-use gpui_winui_theme::{Color, keys, styles};
+use gpui_winui_theme::{Color, Thickness, keys, styles};
 
 use super::field::{
-    EditorHandlers, EditorHost, Field, FieldFont, FieldStyle, HelperButton, TextHandler,
-    content_width, editor_focus, sync_flags, sync_text,
+    Callback, EditorHandlers, EditorHost, Field, FieldFont, FieldStyle, FocusHandler, HelperButton,
+    TextHandler, content_width, editor_focus, sync_flags, sync_text,
 };
 use super::text_block::TextWrapping;
 use crate::common::pointer::pointer_state;
@@ -47,6 +47,8 @@ pub struct TextBox {
     width: Option<f32>,
     min_width: Option<f32>,
     height: Option<f32>,
+    min_height: Option<f32>,
+    padding: Option<Thickness>,
     font_family: Option<SharedString>,
     font_size: Option<f32>,
     italic: bool,
@@ -54,6 +56,9 @@ pub struct TextBox {
     selection_highlight: Option<Color>,
     accessibility_label: Option<SharedString>,
     on_text_changed: Option<TextHandler>,
+    on_enter: Option<Callback>,
+    on_focus_changed: Option<FocusHandler>,
+    begin_edit: Option<SharedString>,
 }
 
 impl TextBox {
@@ -72,6 +77,8 @@ impl TextBox {
             width: None,
             min_width: None,
             height: None,
+            min_height: None,
+            padding: None,
             font_family: None,
             font_size: None,
             italic: false,
@@ -79,6 +86,9 @@ impl TextBox {
             selection_highlight: None,
             accessibility_label: None,
             on_text_changed: None,
+            on_enter: None,
+            on_focus_changed: None,
+            begin_edit: None,
         }
     }
 
@@ -134,6 +144,18 @@ impl TextBox {
     /// Sets `Width`.
     pub fn width(mut self, width: f32) -> Self {
         self.width = Some(width);
+        self
+    }
+
+    /// Sets `MinHeight`.
+    pub fn min_height(mut self, height: f32) -> Self {
+        self.min_height = Some(height);
+        self
+    }
+
+    /// Overrides `Padding`.
+    pub fn padding(mut self, padding: Thickness) -> Self {
+        self.padding = Some(padding);
         self
     }
 
@@ -227,10 +249,38 @@ impl RenderOnce for TextBox {
 }
 
 impl TextBox {
+    /// Handles Enter in a single-line text box.
+    #[cfg_attr(not(feature = "collections"), allow(dead_code))]
+    pub(crate) fn on_enter(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_enter = Some(Rc::new(handler));
+        self
+    }
+
+    /// Shows `text` selected and moves focus into the editor on this render, as a host
+    /// that opens the text box as an editor does.
+    #[cfg_attr(not(feature = "collections"), allow(dead_code))]
+    pub(crate) fn begin_edit(mut self, text: Option<SharedString>) -> Self {
+        self.begin_edit = text;
+        self
+    }
+
+    /// Handles focus arriving (`true`) or leaving the editor.
+    #[cfg_attr(not(feature = "collections"), allow(dead_code))]
+    pub(crate) fn on_focus_changed(
+        mut self,
+        handler: impl Fn(bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_focus_changed = Some(Rc::new(handler));
+        self
+    }
+}
+
+impl TextBox {
     fn handlers(&self) -> EditorHandlers {
         EditorHandlers {
             changed: self.on_text_changed.clone(),
-            ..EditorHandlers::default()
+            enter: self.on_enter.clone(),
+            focus: self.on_focus_changed.clone(),
         }
     }
 }
@@ -246,15 +296,28 @@ fn render_text_box<M: InputModeKind>(
     if let Some(text) = &text_box.text {
         sync_text(&state, text, window, cx);
     }
+    if let Some(text) = text_box.begin_edit.clone() {
+        state.update(cx, |state, cx| {
+            state.set_value(text, window, cx);
+            state.select_all(window, cx);
+        });
+        editor_focus(&state, cx).focus(window, cx);
+    }
     sync_flags(&state, text_box.disabled, text_box.read_only, cx);
     let value = state.read(cx).value();
     let focus = editor_focus(&state, cx);
     let focused = focus.is_focused(window);
     let pointer = pointer_state((text_box.id.clone(), "pointer"), window, cx);
-    let style = FieldStyle::new(
+    let mut style = FieldStyle::new(
         &theme.control_style("TextBox", Some(styles::DEFAULT_TEXT_BOX_STYLE)),
         &theme,
     );
+    if let Some(padding) = text_box.padding {
+        style.padding = padding;
+    }
+    if let Some(min_height) = text_box.min_height {
+        style.min_height = min_height;
+    }
     let font = FieldFont::new(
         &theme,
         text_box.font_family.as_ref(),
