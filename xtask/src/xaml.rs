@@ -211,6 +211,9 @@ const RELEASE_FILTERS: [(&str, &[&str]); 3] = [
 ];
 
 const PROJECT_IMPORTS: &str = "controls/ProjectImports.targets";
+/// The imports of the separate `Microsoft.UI.Xaml.Controls.Tabular` library
+/// (`TabularControlsResources`), which hosts `TableView`.
+const TABULAR_IMPORTS: &str = "controls/Tabular.ProjectImports.targets";
 const CONTROLS_PROJECT: &str = "controls/dev/dll/Microsoft.UI.Xaml.Controls.vcxproj";
 const GENERIC: &str = "dxaml/xcp/dxaml/themes/generic.xaml";
 const MSBUILD_NS: &str = "http://schemas.microsoft.com/developer/msbuild/2003";
@@ -221,10 +224,11 @@ fn read_text(root: &Path, relative: &str) -> Result<String> {
     Ok(text.trim_start_matches('\u{feff}').to_owned())
 }
 
-/// The `.vcxitems` projects imported by `ProjectImports.targets`, in import order.
-fn imported_projects(root: &Path) -> Result<Vec<String>> {
-    let text = read_text(root, PROJECT_IMPORTS)?;
-    let document = Document::parse(&text).map_err(|error| format!("{PROJECT_IMPORTS}: {error}"))?;
+/// The `.vcxitems` projects imported by `targets` (a `*ProjectImports.targets`
+/// file under `controls/`), in import order.
+fn imported_projects(root: &Path, targets: &str) -> Result<Vec<String>> {
+    let text = read_text(root, targets)?;
+    let document = Document::parse(&text).map_err(|error| format!("{targets}: {error}"))?;
     document
         .descendants()
         .filter(|node| node.has_tag_name((MSBUILD_NS, "Import")))
@@ -240,6 +244,93 @@ fn imported_projects(root: &Path) -> Result<Vec<String>> {
         .collect()
 }
 
+/// The `DefaultStyle` and `ThemeResources` pages that `project` lists, with their
+/// priorities, in document order. `project` is a `.vcxitems` project or a
+/// `*ProjectImports.targets` file.
+fn project_pages(root: &Path, project: &str) -> Result<Vec<(u8, Page)>> {
+    let dir = project
+        .rsplit_once('/')
+        .map_or("", |(dir, _)| dir)
+        .to_owned();
+    let text = read_text(root, project)?;
+    let document = Document::parse(&text).map_err(|error| format!("{project}: {error}"))?;
+    let mut pages = Vec::new();
+    for page in document
+        .descendants()
+        .filter(|node| node.has_tag_name((MSBUILD_NS, "Page")))
+    {
+        let metadata = |name: &str| {
+            page.children()
+                .find(|child| child.has_tag_name((MSBUILD_NS, name)))
+                .and_then(|child| child.text())
+                .map(str::trim)
+        };
+        let layer = match metadata("Type") {
+            Some("ThemeResources") => Layer::ThemeResources,
+            Some("DefaultStyle") => Layer::DefaultStyles,
+            _ => continue,
+        };
+        if metadata("UseVisualStyle") == Some("V2dot5") {
+            continue;
+        }
+        let release_copy = match page.attribute("Condition").map(|c| c.replace(' ', "")) {
+            None => false,
+            Some(condition) if condition == "$(MUXFinalRelease)!='true'" => continue,
+            Some(condition) if condition == "$(MUXFinalRelease)=='true'" => true,
+            Some(condition) => {
+                return Err(format!("{project}: unsupported condition {condition}").into());
+            }
+        };
+        let include = page
+            .attribute("Include")
+            .ok_or("Page without Include")?
+            .replace('\\', "/");
+        let file = include
+            .strip_prefix("$(MSBuildThisFileDirectory)")
+            .or_else(|| include.strip_prefix("$(MUXProjectRoot)BuildOutput/Temp/ThemeResources/"))
+            .unwrap_or(&include)
+            .to_owned();
+        let release_filter = if release_copy {
+            let (_, filter) = RELEASE_FILTERS
+                .iter()
+                .find(|(name, _)| *name == file)
+                .ok_or_else(|| format!("{project}: no release filter for {file}"))?;
+            Some(*filter)
+        } else {
+            None
+        };
+        let priority = match metadata("Priority") {
+            Some(priority) => priority
+                .parse::<u8>()
+                .map_err(|_| format!("{project}: bad priority {priority}"))?,
+            None => u8::MAX,
+        };
+        pages.push((
+            priority,
+            Page {
+                path: format!("{dir}/{file}"),
+                layer,
+                release_filter,
+            },
+        ));
+    }
+    Ok(pages)
+}
+
+/// The pages of one library (`ProjectImports.targets` or `Tabular.ProjectImports.targets`):
+/// the pages of its imported projects in import order, then the pages the targets file
+/// lists itself, ordered by `Priority` (1–8, then undefined) with a stable sort.
+fn library_pages(root: &Path, targets: &str) -> Result<Vec<Page>> {
+    let mut ordered = Vec::new();
+    for vcxitems in imported_projects(root, targets)? {
+        ordered.extend(project_pages(root, &vcxitems)?);
+    }
+    ordered.extend(project_pages(root, targets)?);
+    // A stable sort keeps import order within each priority.
+    ordered.sort_by_key(|(priority, _)| *priority);
+    Ok(ordered.into_iter().map(|(_, page)| page).collect())
+}
+
 /// Resolves the pages WinUI's build merges, in merge order.
 ///
 /// Mirrors `CategorizeSharedPages` in `controls/dev/dll/Microsoft.UI.Xaml.Common.targets`:
@@ -248,77 +339,14 @@ fn imported_projects(root: &Path) -> Result<Vec<String>> {
 /// `ThemeResources` pages are merged separately; pages for the `V2dot5` visual
 /// style are not part of the default (latest) build; release builds use the
 /// filtered copies made by `UpdateThemeResources.ps1`.
+///
+/// The Tabular library (`TabularControlsResources`) is merged by applications after
+/// `XamlControlsResources`, so its default styles follow the controls library's
+/// default styles and its theme resources follow the controls library's theme
+/// resources.
 fn pages(root: &Path) -> Result<Vec<Page>> {
-    let mut ordered = Vec::new();
-    for vcxitems in imported_projects(root)? {
-        let dir = vcxitems
-            .rsplit_once('/')
-            .map_or("", |(dir, _)| dir)
-            .to_owned();
-        let text = read_text(root, &vcxitems)?;
-        let document = Document::parse(&text).map_err(|error| format!("{vcxitems}: {error}"))?;
-        for page in document
-            .descendants()
-            .filter(|node| node.has_tag_name((MSBUILD_NS, "Page")))
-        {
-            let metadata = |name: &str| {
-                page.children()
-                    .find(|child| child.has_tag_name((MSBUILD_NS, name)))
-                    .and_then(|child| child.text())
-                    .map(str::trim)
-            };
-            let layer = match metadata("Type") {
-                Some("ThemeResources") => Layer::ThemeResources,
-                Some("DefaultStyle") => Layer::DefaultStyles,
-                _ => continue,
-            };
-            if metadata("UseVisualStyle") == Some("V2dot5") {
-                continue;
-            }
-            let release_copy = match page.attribute("Condition").map(|c| c.replace(' ', "")) {
-                None => false,
-                Some(condition) if condition == "$(MUXFinalRelease)!='true'" => continue,
-                Some(condition) if condition == "$(MUXFinalRelease)=='true'" => true,
-                Some(condition) => {
-                    return Err(format!("{vcxitems}: unsupported condition {condition}").into());
-                }
-            };
-            let include = page
-                .attribute("Include")
-                .ok_or("Page without Include")?
-                .replace('\\', "/");
-            let file = include
-                .strip_prefix("$(MSBuildThisFileDirectory)")
-                .or_else(|| {
-                    include.strip_prefix("$(MUXProjectRoot)BuildOutput/Temp/ThemeResources/")
-                })
-                .unwrap_or(&include)
-                .to_owned();
-            let release_filter = if release_copy {
-                let (_, filter) = RELEASE_FILTERS
-                    .iter()
-                    .find(|(name, _)| *name == file)
-                    .ok_or_else(|| format!("{vcxitems}: no release filter for {file}"))?;
-                Some(*filter)
-            } else {
-                None
-            };
-            let priority = match metadata("Priority") {
-                Some(priority) => priority
-                    .parse::<u8>()
-                    .map_err(|_| format!("{vcxitems}: bad priority {priority}"))?,
-                None => u8::MAX,
-            };
-            let page = Page {
-                path: format!("{dir}/{file}"),
-                layer,
-                release_filter,
-            };
-            ordered.push((priority, page));
-        }
-    }
-    // A stable sort keeps import order within each priority.
-    ordered.sort_by_key(|(priority, _)| *priority);
+    let controls = library_pages(root, PROJECT_IMPORTS)?;
+    let tabular = library_pages(root, TABULAR_IMPORTS)?;
 
     let mut pages = vec![Page {
         path: GENERIC.to_owned(),
@@ -326,12 +354,9 @@ fn pages(root: &Path) -> Result<Vec<Page>> {
         release_filter: None,
     }];
     for layer in [Layer::DefaultStyles, Layer::ThemeResources] {
-        pages.extend(
-            ordered
-                .iter()
-                .filter(|(_, page)| page.layer == layer)
-                .map(|(_, page)| page.clone()),
-        );
+        for library in [&controls, &tabular] {
+            pages.extend(library.iter().filter(|page| page.layer == layer).cloned());
+        }
     }
     let text = read_text(root, CONTROLS_PROJECT)?;
     let project = Document::parse(&text).map_err(|error| format!("{CONTROLS_PROJECT}: {error}"))?;
@@ -362,9 +387,11 @@ pub(crate) fn vendor(upstream: &Path) -> Result {
     let mut files = vec![
         "LICENSE".to_owned(),
         PROJECT_IMPORTS.to_owned(),
+        TABULAR_IMPORTS.to_owned(),
         CONTROLS_PROJECT.to_owned(),
     ];
-    files.extend(imported_projects(upstream)?);
+    files.extend(imported_projects(upstream, PROJECT_IMPORTS)?);
+    files.extend(imported_projects(upstream, TABULAR_IMPORTS)?);
     files.extend(pages(upstream)?.into_iter().map(|page| page.path));
     files.sort();
     files.dedup();

@@ -166,14 +166,40 @@ where
     E: gpui::ParentElement + InteractiveElement + Styled,
     H: gpui_base::ScrollbarHandle + Clone,
 {
+    scroll_bars_overlay(root, id, handle, None::<&H>, window, cx)
+}
+
+/// [`vertical_scroll_bar_overlay`] with a horizontal scroll bar as well: the horizontal
+/// bar along the bottom edge, both with `ScrollBarVisibility="Auto"`, and the
+/// `ScrollViewerScrollBarSeparatorBackground` corner while both are shown as mouse
+/// indicators.
+#[cfg(feature = "collections")]
+pub(crate) fn scroll_bars_overlay<E, V, H>(
+    root: E,
+    id: ElementId,
+    vertical: &V,
+    horizontal: Option<&H>,
+    window: &mut Window,
+    cx: &mut App,
+) -> E
+where
+    E: gpui::ParentElement + InteractiveElement + Styled,
+    V: gpui_base::ScrollbarHandle + Clone,
+    H: gpui_base::ScrollbarHandle + Clone,
+{
     let theme = theme(cx).clone();
     let state =
         window.use_keyed_state((id.clone(), "scroll-host"), cx, |_, _| HostState::default());
     let delay = duration(&theme, keys::SCROLL_BAR_CONTRACT_DELAY);
-    let viewport = handle.viewport_bounds().size.height;
-    let scrollable = f32::from(handle.content_size().height - viewport);
+    let scrollable_y =
+        f32::from(vertical.content_size().height - vertical.viewport_bounds().size.height);
+    let scrollable_x = horizontal.map_or(0.0, |handle| {
+        f32::from(handle.content_size().width - handle.viewport_bounds().size.width)
+    });
+    let show_vertical = scrollable_y > 0.0;
+    let show_horizontal = scrollable_x > 0.0;
     let root = root.relative();
-    if scrollable <= 0.0 {
+    if !show_vertical && !show_horizontal {
         return root;
     }
     let indicator = if state.read(cx).showing {
@@ -182,30 +208,39 @@ where
         ScrollingIndicatorMode::None
     };
     let margin = theme.thickness(keys::SCROLL_VIEWER_SCROLL_BAR_MARGIN);
-    let column = theme.double(keys::SCROLL_BAR_SIZE) as f32 + margin.left + margin.right;
-    let input_state = state.clone();
-    let bar = ScrollBar::vertical((id, "VerticalScrollBar"), handle)
-        .indicator_mode(indicator)
-        .small_change(SCROLL_VIEWER_LINE_DELTA)
-        .on_input(move |input, window, cx| {
+    let bar_size = theme.double(keys::SCROLL_BAR_SIZE) as f32;
+    let column = bar_size + margin.left + margin.right;
+    let row = bar_size + margin.top + margin.bottom;
+    let bar_input = |index: usize| {
+        let input_state = state.clone();
+        move |input: ScrollBarInput, window: &mut Window, cx: &mut App| {
             let released = input_state.update(cx, |host, _| {
-                let was = host.bars[0].scrolling_with_mouse;
-                host.bars[0] = input;
+                let was = host.bars[index].scrolling_with_mouse;
+                host.bars[index] = input;
                 was && !input.scrolling_with_mouse
             });
             if released || !input.pointer_over {
                 show_indicators(&input_state, delay, window, cx);
             }
-        });
+        }
+    };
     let move_state = state.clone();
-    root.on_mouse_move(move |_, window, cx| show_indicators(&move_state, delay, window, cx))
-        .on_scroll(move |_, window, cx| show_indicators(&state, delay, window, cx))
-        .child(
+    let scroll_state = state.clone();
+    let mut root = root
+        .on_mouse_move(move |_, window, cx| show_indicators(&move_state, delay, window, cx))
+        .on_scroll(move |_, window, cx| show_indicators(&scroll_state, delay, window, cx));
+    if show_vertical {
+        let bar = ScrollBar::vertical((id.clone(), "VerticalScrollBar"), vertical)
+            .indicator_mode(indicator)
+            .small_change(SCROLL_VIEWER_LINE_DELTA)
+            .on_input(bar_input(0));
+        root = root.child(
             div()
                 .absolute()
                 .top_0()
                 .right_0()
-                .bottom_0()
+                .when(show_horizontal, |el| el.bottom(px(row)))
+                .when(!show_horizontal, |el| el.bottom_0())
                 .w(px(column))
                 .pl(px(margin.left))
                 .pt(px(margin.top))
@@ -214,7 +249,43 @@ where
                 .flex()
                 .justify_end()
                 .child(bar),
-        )
+        );
+    }
+    if let Some(handle) = horizontal.filter(|_| show_horizontal) {
+        let bar = ScrollBar::horizontal((id.clone(), "HorizontalScrollBar"), handle)
+            .indicator_mode(indicator)
+            .small_change(SCROLL_VIEWER_LINE_DELTA)
+            .on_input(bar_input(1));
+        root = root.child(
+            div()
+                .absolute()
+                .left_0()
+                .bottom_0()
+                .h(px(row))
+                .when(show_vertical, |el| el.right(px(column)))
+                .when(!show_vertical, |el| el.right_0())
+                .pl(px(margin.left))
+                .pt(px(margin.top))
+                .pr(px(margin.right))
+                .pb(px(margin.bottom))
+                .child(bar),
+        );
+    }
+    if show_vertical && show_horizontal && indicator == ScrollingIndicatorMode::MouseIndicator {
+        // ScrollBarSeparator in the corner cell.
+        root = root.child(
+            div()
+                .absolute()
+                .right_0()
+                .bottom_0()
+                .w(px(column))
+                .h(px(row))
+                .bg(gpui_winui_core::paint::hsla(
+                    theme.color(keys::SCROLL_VIEWER_SCROLL_BAR_SEPARATOR_BACKGROUND),
+                )),
+        );
+    }
+    root
 }
 
 /// The shared engine of `ScrollViewer` and `ScrollView`.

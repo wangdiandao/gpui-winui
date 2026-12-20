@@ -3068,3505 +3068,3687 @@ pub const MTC_VERTICAL_VOLUME_SLIDER_MIN_HEIGHT: ResourceKey = ResourceKey(1489)
 pub const MTC_VERTICAL_VOLUME_SLIDER_TOP_GAP: ResourceKey = ResourceKey(1490);
 /// `MTCVerticalVolumeSliderTopPadding`
 pub const MTC_VERTICAL_VOLUME_SLIDER_TOP_PADDING: ResourceKey = ResourceKey(1491);
+/// `MUX_TabularSurfaceCellPadding`
+pub const MUX_TABULAR_SURFACE_CELL_PADDING: ResourceKey = ResourceKey(1492);
+/// `MUX_TabularSurfaceCornerRadius`
+pub const MUX_TABULAR_SURFACE_CORNER_RADIUS: ResourceKey = ResourceKey(1493);
+/// `MUX_TabularSurfaceFocusBorderBrush`
+pub const MUX_TABULAR_SURFACE_FOCUS_BORDER_BRUSH: ResourceKey = ResourceKey(1494);
+/// `MUX_TabularSurfaceGridLineBrush`
+pub const MUX_TABULAR_SURFACE_GRID_LINE_BRUSH: ResourceKey = ResourceKey(1495);
+/// `MUX_TabularSurfaceGridLineThickness`
+pub const MUX_TABULAR_SURFACE_GRID_LINE_THICKNESS: ResourceKey = ResourceKey(1496);
+/// `MUX_TabularSurfaceGroupHeaderBackgroundBrush`
+pub const MUX_TABULAR_SURFACE_GROUP_HEADER_BACKGROUND_BRUSH: ResourceKey = ResourceKey(1497);
+/// `MUX_TabularSurfaceGroupHeaderCountForegroundBrush`
+pub const MUX_TABULAR_SURFACE_GROUP_HEADER_COUNT_FOREGROUND_BRUSH: ResourceKey = ResourceKey(1498);
+/// `MUX_TabularSurfaceGroupHeaderForegroundBrush`
+pub const MUX_TABULAR_SURFACE_GROUP_HEADER_FOREGROUND_BRUSH: ResourceKey = ResourceKey(1499);
+/// `MUX_TabularSurfaceHeaderBackgroundBrush`
+pub const MUX_TABULAR_SURFACE_HEADER_BACKGROUND_BRUSH: ResourceKey = ResourceKey(1500);
+/// `MUX_TabularSurfaceHeaderCellPadding`
+pub const MUX_TABULAR_SURFACE_HEADER_CELL_PADDING: ResourceKey = ResourceKey(1501);
+/// `MUX_TabularSurfaceHeaderForegroundBrush`
+pub const MUX_TABULAR_SURFACE_HEADER_FOREGROUND_BRUSH: ResourceKey = ResourceKey(1502);
+/// `MUX_TabularSurfaceHeaderMinHeight`
+pub const MUX_TABULAR_SURFACE_HEADER_MIN_HEIGHT: ResourceKey = ResourceKey(1503);
+/// `MUX_TabularSurfaceHeaderSeparatorBrush`
+pub const MUX_TABULAR_SURFACE_HEADER_SEPARATOR_BRUSH: ResourceKey = ResourceKey(1504);
+/// `MUX_TabularSurfaceRowBackgroundAlternatingBrush`
+pub const MUX_TABULAR_SURFACE_ROW_BACKGROUND_ALTERNATING_BRUSH: ResourceKey = ResourceKey(1505);
+/// `MUX_TabularSurfaceRowBackgroundBrush`
+pub const MUX_TABULAR_SURFACE_ROW_BACKGROUND_BRUSH: ResourceKey = ResourceKey(1506);
+/// `MUX_TabularSurfaceRowBackgroundDisabledBrush`
+pub const MUX_TABULAR_SURFACE_ROW_BACKGROUND_DISABLED_BRUSH: ResourceKey = ResourceKey(1507);
+/// `MUX_TabularSurfaceRowBackgroundPointerOverBrush`
+pub const MUX_TABULAR_SURFACE_ROW_BACKGROUND_POINTER_OVER_BRUSH: ResourceKey = ResourceKey(1508);
+/// `MUX_TabularSurfaceRowBackgroundPressedBrush`
+pub const MUX_TABULAR_SURFACE_ROW_BACKGROUND_PRESSED_BRUSH: ResourceKey = ResourceKey(1509);
+/// `MUX_TabularSurfaceRowBackgroundSelectedBrush`
+pub const MUX_TABULAR_SURFACE_ROW_BACKGROUND_SELECTED_BRUSH: ResourceKey = ResourceKey(1510);
+/// `MUX_TabularSurfaceRowBackgroundSelectedPointerOverBrush`
+pub const MUX_TABULAR_SURFACE_ROW_BACKGROUND_SELECTED_POINTER_OVER_BRUSH: ResourceKey =
+    ResourceKey(1511);
+/// `MUX_TabularSurfaceRowBackgroundSelectedPressedBrush`
+pub const MUX_TABULAR_SURFACE_ROW_BACKGROUND_SELECTED_PRESSED_BRUSH: ResourceKey =
+    ResourceKey(1512);
+/// `MUX_TabularSurfaceRowForegroundBrush`
+pub const MUX_TABULAR_SURFACE_ROW_FOREGROUND_BRUSH: ResourceKey = ResourceKey(1513);
+/// `MUX_TabularSurfaceRowForegroundDisabledBrush`
+pub const MUX_TABULAR_SURFACE_ROW_FOREGROUND_DISABLED_BRUSH: ResourceKey = ResourceKey(1514);
+/// `MUX_TabularSurfaceRowForegroundSelectedBrush`
+pub const MUX_TABULAR_SURFACE_ROW_FOREGROUND_SELECTED_BRUSH: ResourceKey = ResourceKey(1515);
+/// `MUX_TabularSurfaceRowForegroundSelectedPointerOverBrush`
+pub const MUX_TABULAR_SURFACE_ROW_FOREGROUND_SELECTED_POINTER_OVER_BRUSH: ResourceKey =
+    ResourceKey(1516);
+/// `MUX_TabularSurfaceRowForegroundSelectedPressedBrush`
+pub const MUX_TABULAR_SURFACE_ROW_FOREGROUND_SELECTED_PRESSED_BRUSH: ResourceKey =
+    ResourceKey(1517);
+/// `MUX_TabularSurfaceRowMinHeight`
+pub const MUX_TABULAR_SURFACE_ROW_MIN_HEIGHT: ResourceKey = ResourceKey(1518);
+/// `MUX_TabularSurfaceSelectedBorderBrush`
+pub const MUX_TABULAR_SURFACE_SELECTED_BORDER_BRUSH: ResourceKey = ResourceKey(1519);
+/// `MUX_TabularSurfaceSelectedBorderThickness`
+pub const MUX_TABULAR_SURFACE_SELECTED_BORDER_THICKNESS: ResourceKey = ResourceKey(1520);
+/// `MUX_TabularSurfaceSelectionIndicatorBrush`
+pub const MUX_TABULAR_SURFACE_SELECTION_INDICATOR_BRUSH: ResourceKey = ResourceKey(1521);
+/// `MUX_TabularSurfaceVerticalGridLineThickness`
+pub const MUX_TABULAR_SURFACE_VERTICAL_GRID_LINE_THICKNESS: ResourceKey = ResourceKey(1522);
 /// `MediaButtonBackgroundThemeBrush`
-pub const MEDIA_BUTTON_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1492);
+pub const MEDIA_BUTTON_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1523);
 /// `MediaButtonForegroundThemeBrush`
-pub const MEDIA_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1493);
+pub const MEDIA_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1524);
 /// `MediaButtonPointerOverBackgroundThemeBrush`
-pub const MEDIA_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1494);
+pub const MEDIA_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1525);
 /// `MediaButtonPointerOverForegroundThemeBrush`
-pub const MEDIA_BUTTON_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1495);
+pub const MEDIA_BUTTON_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1526);
 /// `MediaButtonPressedBackgroundThemeBrush`
-pub const MEDIA_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1496);
+pub const MEDIA_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1527);
 /// `MediaButtonPressedBorderThemeBrush`
-pub const MEDIA_BUTTON_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1497);
+pub const MEDIA_BUTTON_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1528);
 /// `MediaButtonPressedForegroundThemeBrush`
-pub const MEDIA_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1498);
+pub const MEDIA_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1529);
 /// `MediaControlPanelAudioThemeBrush`
-pub const MEDIA_CONTROL_PANEL_AUDIO_THEME_BRUSH: ResourceKey = ResourceKey(1499);
+pub const MEDIA_CONTROL_PANEL_AUDIO_THEME_BRUSH: ResourceKey = ResourceKey(1530);
 /// `MediaControlPanelVideoThemeBrush`
-pub const MEDIA_CONTROL_PANEL_VIDEO_THEME_BRUSH: ResourceKey = ResourceKey(1500);
+pub const MEDIA_CONTROL_PANEL_VIDEO_THEME_BRUSH: ResourceKey = ResourceKey(1531);
 /// `MediaDownloadProgressIndicatorThemeBrush`
-pub const MEDIA_DOWNLOAD_PROGRESS_INDICATOR_THEME_BRUSH: ResourceKey = ResourceKey(1501);
+pub const MEDIA_DOWNLOAD_PROGRESS_INDICATOR_THEME_BRUSH: ResourceKey = ResourceKey(1532);
 /// `MediaErrorBackgroundThemeBrush`
-pub const MEDIA_ERROR_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1502);
+pub const MEDIA_ERROR_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1533);
 /// `MediaTextThemeBrush`
-pub const MEDIA_TEXT_THEME_BRUSH: ResourceKey = ResourceKey(1503);
+pub const MEDIA_TEXT_THEME_BRUSH: ResourceKey = ResourceKey(1534);
 /// `MediaTransportControlsAppBarButtonHeight`
-pub const MEDIA_TRANSPORT_CONTROLS_APP_BAR_BUTTON_HEIGHT: ResourceKey = ResourceKey(1504);
+pub const MEDIA_TRANSPORT_CONTROLS_APP_BAR_BUTTON_HEIGHT: ResourceKey = ResourceKey(1535);
 /// `MediaTransportControlsAppBarButtonWidth`
-pub const MEDIA_TRANSPORT_CONTROLS_APP_BAR_BUTTON_WIDTH: ResourceKey = ResourceKey(1505);
+pub const MEDIA_TRANSPORT_CONTROLS_APP_BAR_BUTTON_WIDTH: ResourceKey = ResourceKey(1536);
 /// `MediaTransportControlsBorderBrush`
-pub const MEDIA_TRANSPORT_CONTROLS_BORDER_BRUSH: ResourceKey = ResourceKey(1506);
+pub const MEDIA_TRANSPORT_CONTROLS_BORDER_BRUSH: ResourceKey = ResourceKey(1537);
 /// `MediaTransportControlsBorderThickness`
-pub const MEDIA_TRANSPORT_CONTROLS_BORDER_THICKNESS: ResourceKey = ResourceKey(1507);
+pub const MEDIA_TRANSPORT_CONTROLS_BORDER_THICKNESS: ResourceKey = ResourceKey(1538);
 /// `MediaTransportControlsFillMediaText`
-pub const MEDIA_TRANSPORT_CONTROLS_FILL_MEDIA_TEXT: ResourceKey = ResourceKey(1508);
+pub const MEDIA_TRANSPORT_CONTROLS_FILL_MEDIA_TEXT: ResourceKey = ResourceKey(1539);
 /// `MediaTransportControlsFillTimeElapsedText`
-pub const MEDIA_TRANSPORT_CONTROLS_FILL_TIME_ELAPSED_TEXT: ResourceKey = ResourceKey(1509);
+pub const MEDIA_TRANSPORT_CONTROLS_FILL_TIME_ELAPSED_TEXT: ResourceKey = ResourceKey(1540);
 /// `MediaTransportControlsFlyoutBackground`
-pub const MEDIA_TRANSPORT_CONTROLS_FLYOUT_BACKGROUND: ResourceKey = ResourceKey(1510);
+pub const MEDIA_TRANSPORT_CONTROLS_FLYOUT_BACKGROUND: ResourceKey = ResourceKey(1541);
 /// `MediaTransportControlsMargin`
-pub const MEDIA_TRANSPORT_CONTROLS_MARGIN: ResourceKey = ResourceKey(1511);
+pub const MEDIA_TRANSPORT_CONTROLS_MARGIN: ResourceKey = ResourceKey(1542);
 /// `MediaTransportControlsMaxWidth`
-pub const MEDIA_TRANSPORT_CONTROLS_MAX_WIDTH: ResourceKey = ResourceKey(1512);
+pub const MEDIA_TRANSPORT_CONTROLS_MAX_WIDTH: ResourceKey = ResourceKey(1543);
 /// `MediaTransportControlsMinWidth`
-pub const MEDIA_TRANSPORT_CONTROLS_MIN_WIDTH: ResourceKey = ResourceKey(1513);
+pub const MEDIA_TRANSPORT_CONTROLS_MIN_WIDTH: ResourceKey = ResourceKey(1544);
 /// `MediaTransportControlsPanelBackground`
-pub const MEDIA_TRANSPORT_CONTROLS_PANEL_BACKGROUND: ResourceKey = ResourceKey(1514);
+pub const MEDIA_TRANSPORT_CONTROLS_PANEL_BACKGROUND: ResourceKey = ResourceKey(1545);
 /// `MediaTransportControlsProgressSliderCompactMargin`
-pub const MEDIA_TRANSPORT_CONTROLS_PROGRESS_SLIDER_COMPACT_MARGIN: ResourceKey = ResourceKey(1515);
+pub const MEDIA_TRANSPORT_CONTROLS_PROGRESS_SLIDER_COMPACT_MARGIN: ResourceKey = ResourceKey(1546);
 /// `MediaTransportControlsProgressSliderMargin`
-pub const MEDIA_TRANSPORT_CONTROLS_PROGRESS_SLIDER_MARGIN: ResourceKey = ResourceKey(1516);
+pub const MEDIA_TRANSPORT_CONTROLS_PROGRESS_SLIDER_MARGIN: ResourceKey = ResourceKey(1547);
 /// `MediaTransportControlsSliderHeight`
-pub const MEDIA_TRANSPORT_CONTROLS_SLIDER_HEIGHT: ResourceKey = ResourceKey(1517);
+pub const MEDIA_TRANSPORT_CONTROLS_SLIDER_HEIGHT: ResourceKey = ResourceKey(1548);
 /// `MediaTransportControlsSliderWidth`
-pub const MEDIA_TRANSPORT_CONTROLS_SLIDER_WIDTH: ResourceKey = ResourceKey(1518);
+pub const MEDIA_TRANSPORT_CONTROLS_SLIDER_WIDTH: ResourceKey = ResourceKey(1549);
 /// `MediaTransportControlsThumbBorderBackground`
-pub const MEDIA_TRANSPORT_CONTROLS_THUMB_BORDER_BACKGROUND: ResourceKey = ResourceKey(1519);
+pub const MEDIA_TRANSPORT_CONTROLS_THUMB_BORDER_BACKGROUND: ResourceKey = ResourceKey(1550);
 /// `MediaTransportControlsTitleSafeBounds`
-pub const MEDIA_TRANSPORT_CONTROLS_TITLE_SAFE_BOUNDS: ResourceKey = ResourceKey(1520);
+pub const MEDIA_TRANSPORT_CONTROLS_TITLE_SAFE_BOUNDS: ResourceKey = ResourceKey(1551);
 /// `MenuBarBackground`
-pub const MENU_BAR_BACKGROUND: ResourceKey = ResourceKey(1521);
+pub const MENU_BAR_BACKGROUND: ResourceKey = ResourceKey(1552);
 /// `MenuBarHeight`
-pub const MENU_BAR_HEIGHT: ResourceKey = ResourceKey(1522);
+pub const MENU_BAR_HEIGHT: ResourceKey = ResourceKey(1553);
 /// `MenuBarItemBackground`
-pub const MENU_BAR_ITEM_BACKGROUND: ResourceKey = ResourceKey(1523);
+pub const MENU_BAR_ITEM_BACKGROUND: ResourceKey = ResourceKey(1554);
 /// `MenuBarItemBackgroundPointerOver`
-pub const MENU_BAR_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1524);
+pub const MENU_BAR_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1555);
 /// `MenuBarItemBackgroundPressed`
-pub const MENU_BAR_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1525);
+pub const MENU_BAR_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1556);
 /// `MenuBarItemBackgroundSelected`
-pub const MENU_BAR_ITEM_BACKGROUND_SELECTED: ResourceKey = ResourceKey(1526);
+pub const MENU_BAR_ITEM_BACKGROUND_SELECTED: ResourceKey = ResourceKey(1557);
 /// `MenuBarItemBorderBrush`
-pub const MENU_BAR_ITEM_BORDER_BRUSH: ResourceKey = ResourceKey(1527);
+pub const MENU_BAR_ITEM_BORDER_BRUSH: ResourceKey = ResourceKey(1558);
 /// `MenuBarItemBorderBrushPointerOver`
-pub const MENU_BAR_ITEM_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1528);
+pub const MENU_BAR_ITEM_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1559);
 /// `MenuBarItemBorderBrushPressed`
-pub const MENU_BAR_ITEM_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1529);
+pub const MENU_BAR_ITEM_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1560);
 /// `MenuBarItemBorderBrushSelected`
-pub const MENU_BAR_ITEM_BORDER_BRUSH_SELECTED: ResourceKey = ResourceKey(1530);
+pub const MENU_BAR_ITEM_BORDER_BRUSH_SELECTED: ResourceKey = ResourceKey(1561);
 /// `MenuBarItemBorderThickness`
-pub const MENU_BAR_ITEM_BORDER_THICKNESS: ResourceKey = ResourceKey(1531);
+pub const MENU_BAR_ITEM_BORDER_THICKNESS: ResourceKey = ResourceKey(1562);
 /// `MenuBarItemButtonPadding`
-pub const MENU_BAR_ITEM_BUTTON_PADDING: ResourceKey = ResourceKey(1532);
+pub const MENU_BAR_ITEM_BUTTON_PADDING: ResourceKey = ResourceKey(1563);
 /// `MenuBarItemForeground`
-pub const MENU_BAR_ITEM_FOREGROUND: ResourceKey = ResourceKey(1533);
+pub const MENU_BAR_ITEM_FOREGROUND: ResourceKey = ResourceKey(1564);
 /// `MenuBarItemMargin`
-pub const MENU_BAR_ITEM_MARGIN: ResourceKey = ResourceKey(1534);
+pub const MENU_BAR_ITEM_MARGIN: ResourceKey = ResourceKey(1565);
 /// `MenuFlyoutItemBackground`
-pub const MENU_FLYOUT_ITEM_BACKGROUND: ResourceKey = ResourceKey(1535);
+pub const MENU_FLYOUT_ITEM_BACKGROUND: ResourceKey = ResourceKey(1566);
 /// `MenuFlyoutItemBackgroundBrush`
-pub const MENU_FLYOUT_ITEM_BACKGROUND_BRUSH: ResourceKey = ResourceKey(1536);
+pub const MENU_FLYOUT_ITEM_BACKGROUND_BRUSH: ResourceKey = ResourceKey(1567);
 /// `MenuFlyoutItemBackgroundDisabled`
-pub const MENU_FLYOUT_ITEM_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1537);
+pub const MENU_FLYOUT_ITEM_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1568);
 /// `MenuFlyoutItemBackgroundPointerOver`
-pub const MENU_FLYOUT_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1538);
+pub const MENU_FLYOUT_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1569);
 /// `MenuFlyoutItemBackgroundPressed`
-pub const MENU_FLYOUT_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1539);
+pub const MENU_FLYOUT_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1570);
 /// `MenuFlyoutItemBorderThickness`
-pub const MENU_FLYOUT_ITEM_BORDER_THICKNESS: ResourceKey = ResourceKey(1540);
+pub const MENU_FLYOUT_ITEM_BORDER_THICKNESS: ResourceKey = ResourceKey(1571);
 /// `MenuFlyoutItemCheckGlyphMargin`
-pub const MENU_FLYOUT_ITEM_CHECK_GLYPH_MARGIN: ResourceKey = ResourceKey(1541);
+pub const MENU_FLYOUT_ITEM_CHECK_GLYPH_MARGIN: ResourceKey = ResourceKey(1572);
 /// `MenuFlyoutItemChevronMargin`
-pub const MENU_FLYOUT_ITEM_CHEVRON_MARGIN: ResourceKey = ResourceKey(1542);
+pub const MENU_FLYOUT_ITEM_CHEVRON_MARGIN: ResourceKey = ResourceKey(1573);
 /// `MenuFlyoutItemDisabledForegroundThemeBrush`
-pub const MENU_FLYOUT_ITEM_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1543);
+pub const MENU_FLYOUT_ITEM_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1574);
 /// `MenuFlyoutItemDoublePlaceholderThemeThickness`
-pub const MENU_FLYOUT_ITEM_DOUBLE_PLACEHOLDER_THEME_THICKNESS: ResourceKey = ResourceKey(1544);
+pub const MENU_FLYOUT_ITEM_DOUBLE_PLACEHOLDER_THEME_THICKNESS: ResourceKey = ResourceKey(1575);
 /// `MenuFlyoutItemFocusedBackgroundThemeBrush`
-pub const MENU_FLYOUT_ITEM_FOCUSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1545);
+pub const MENU_FLYOUT_ITEM_FOCUSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1576);
 /// `MenuFlyoutItemFocusedForegroundThemeBrush`
-pub const MENU_FLYOUT_ITEM_FOCUSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1546);
+pub const MENU_FLYOUT_ITEM_FOCUSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1577);
 /// `MenuFlyoutItemForeground`
-pub const MENU_FLYOUT_ITEM_FOREGROUND: ResourceKey = ResourceKey(1547);
+pub const MENU_FLYOUT_ITEM_FOREGROUND: ResourceKey = ResourceKey(1578);
 /// `MenuFlyoutItemForegroundDisabled`
-pub const MENU_FLYOUT_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1548);
+pub const MENU_FLYOUT_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1579);
 /// `MenuFlyoutItemForegroundPointerOver`
-pub const MENU_FLYOUT_ITEM_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1549);
+pub const MENU_FLYOUT_ITEM_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1580);
 /// `MenuFlyoutItemForegroundPressed`
-pub const MENU_FLYOUT_ITEM_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1550);
+pub const MENU_FLYOUT_ITEM_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1581);
 /// `MenuFlyoutItemKeyboardAcceleratorTextForeground`
-pub const MENU_FLYOUT_ITEM_KEYBOARD_ACCELERATOR_TEXT_FOREGROUND: ResourceKey = ResourceKey(1551);
+pub const MENU_FLYOUT_ITEM_KEYBOARD_ACCELERATOR_TEXT_FOREGROUND: ResourceKey = ResourceKey(1582);
 /// `MenuFlyoutItemKeyboardAcceleratorTextForegroundDisabled`
 pub const MENU_FLYOUT_ITEM_KEYBOARD_ACCELERATOR_TEXT_FOREGROUND_DISABLED: ResourceKey =
-    ResourceKey(1552);
+    ResourceKey(1583);
 /// `MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver`
 pub const MENU_FLYOUT_ITEM_KEYBOARD_ACCELERATOR_TEXT_FOREGROUND_POINTER_OVER: ResourceKey =
-    ResourceKey(1553);
+    ResourceKey(1584);
 /// `MenuFlyoutItemKeyboardAcceleratorTextForegroundPressed`
 pub const MENU_FLYOUT_ITEM_KEYBOARD_ACCELERATOR_TEXT_FOREGROUND_PRESSED: ResourceKey =
-    ResourceKey(1554);
+    ResourceKey(1585);
 /// `MenuFlyoutItemMargin`
-pub const MENU_FLYOUT_ITEM_MARGIN: ResourceKey = ResourceKey(1555);
+pub const MENU_FLYOUT_ITEM_MARGIN: ResourceKey = ResourceKey(1586);
 /// `MenuFlyoutItemPlaceholderThemeThickness`
-pub const MENU_FLYOUT_ITEM_PLACEHOLDER_THEME_THICKNESS: ResourceKey = ResourceKey(1556);
+pub const MENU_FLYOUT_ITEM_PLACEHOLDER_THEME_THICKNESS: ResourceKey = ResourceKey(1587);
 /// `MenuFlyoutItemPointerOverBackgroundThemeBrush`
-pub const MENU_FLYOUT_ITEM_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1557);
+pub const MENU_FLYOUT_ITEM_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1588);
 /// `MenuFlyoutItemPointerOverForegroundThemeBrush`
-pub const MENU_FLYOUT_ITEM_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1558);
+pub const MENU_FLYOUT_ITEM_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1589);
 /// `MenuFlyoutItemPressedBackgroundThemeBrush`
-pub const MENU_FLYOUT_ITEM_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1559);
+pub const MENU_FLYOUT_ITEM_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1590);
 /// `MenuFlyoutItemPressedForegroundThemeBrush`
-pub const MENU_FLYOUT_ITEM_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1560);
+pub const MENU_FLYOUT_ITEM_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1591);
 /// `MenuFlyoutItemRevealBackground`
-pub const MENU_FLYOUT_ITEM_REVEAL_BACKGROUND: ResourceKey = ResourceKey(1561);
+pub const MENU_FLYOUT_ITEM_REVEAL_BACKGROUND: ResourceKey = ResourceKey(1592);
 /// `MenuFlyoutItemRevealBackgroundDisabled`
-pub const MENU_FLYOUT_ITEM_REVEAL_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1562);
+pub const MENU_FLYOUT_ITEM_REVEAL_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1593);
 /// `MenuFlyoutItemRevealBackgroundPointerOver`
-pub const MENU_FLYOUT_ITEM_REVEAL_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1563);
+pub const MENU_FLYOUT_ITEM_REVEAL_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1594);
 /// `MenuFlyoutItemRevealBackgroundPressed`
-pub const MENU_FLYOUT_ITEM_REVEAL_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1564);
+pub const MENU_FLYOUT_ITEM_REVEAL_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1595);
 /// `MenuFlyoutItemRevealBorderBrush`
-pub const MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(1565);
+pub const MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(1596);
 /// `MenuFlyoutItemRevealBorderBrushDisabled`
-pub const MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1566);
+pub const MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1597);
 /// `MenuFlyoutItemRevealBorderBrushPointerOver`
-pub const MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1567);
+pub const MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1598);
 /// `MenuFlyoutItemRevealBorderBrushPressed`
-pub const MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1568);
+pub const MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1599);
 /// `MenuFlyoutItemRevealBorderThickness`
-pub const MENU_FLYOUT_ITEM_REVEAL_BORDER_THICKNESS: ResourceKey = ResourceKey(1569);
+pub const MENU_FLYOUT_ITEM_REVEAL_BORDER_THICKNESS: ResourceKey = ResourceKey(1600);
 /// `MenuFlyoutItemThemePadding`
-pub const MENU_FLYOUT_ITEM_THEME_PADDING: ResourceKey = ResourceKey(1570);
+pub const MENU_FLYOUT_ITEM_THEME_PADDING: ResourceKey = ResourceKey(1601);
 /// `MenuFlyoutItemThemePaddingNarrow`
-pub const MENU_FLYOUT_ITEM_THEME_PADDING_NARROW: ResourceKey = ResourceKey(1571);
+pub const MENU_FLYOUT_ITEM_THEME_PADDING_NARROW: ResourceKey = ResourceKey(1602);
 /// `MenuFlyoutLightDismissOverlayBackground`
-pub const MENU_FLYOUT_LIGHT_DISMISS_OVERLAY_BACKGROUND: ResourceKey = ResourceKey(1572);
+pub const MENU_FLYOUT_LIGHT_DISMISS_OVERLAY_BACKGROUND: ResourceKey = ResourceKey(1603);
 /// `MenuFlyoutPresenterBackground`
-pub const MENU_FLYOUT_PRESENTER_BACKGROUND: ResourceKey = ResourceKey(1573);
+pub const MENU_FLYOUT_PRESENTER_BACKGROUND: ResourceKey = ResourceKey(1604);
 /// `MenuFlyoutPresenterBorderBrush`
-pub const MENU_FLYOUT_PRESENTER_BORDER_BRUSH: ResourceKey = ResourceKey(1574);
+pub const MENU_FLYOUT_PRESENTER_BORDER_BRUSH: ResourceKey = ResourceKey(1605);
 /// `MenuFlyoutPresenterBorderThemeThickness`
-pub const MENU_FLYOUT_PRESENTER_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(1575);
+pub const MENU_FLYOUT_PRESENTER_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(1606);
 /// `MenuFlyoutPresenterThemePadding`
-pub const MENU_FLYOUT_PRESENTER_THEME_PADDING: ResourceKey = ResourceKey(1576);
+pub const MENU_FLYOUT_PRESENTER_THEME_PADDING: ResourceKey = ResourceKey(1607);
 /// `MenuFlyoutScrollerMargin`
-pub const MENU_FLYOUT_SCROLLER_MARGIN: ResourceKey = ResourceKey(1577);
+pub const MENU_FLYOUT_SCROLLER_MARGIN: ResourceKey = ResourceKey(1608);
 /// `MenuFlyoutSeparatorBackground`
-pub const MENU_FLYOUT_SEPARATOR_BACKGROUND: ResourceKey = ResourceKey(1578);
+pub const MENU_FLYOUT_SEPARATOR_BACKGROUND: ResourceKey = ResourceKey(1609);
 /// `MenuFlyoutSeparatorHeight`
-pub const MENU_FLYOUT_SEPARATOR_HEIGHT: ResourceKey = ResourceKey(1579);
+pub const MENU_FLYOUT_SEPARATOR_HEIGHT: ResourceKey = ResourceKey(1610);
 /// `MenuFlyoutSeparatorThemeBrush`
-pub const MENU_FLYOUT_SEPARATOR_THEME_BRUSH: ResourceKey = ResourceKey(1580);
+pub const MENU_FLYOUT_SEPARATOR_THEME_BRUSH: ResourceKey = ResourceKey(1611);
 /// `MenuFlyoutSeparatorThemeHeight`
-pub const MENU_FLYOUT_SEPARATOR_THEME_HEIGHT: ResourceKey = ResourceKey(1581);
+pub const MENU_FLYOUT_SEPARATOR_THEME_HEIGHT: ResourceKey = ResourceKey(1612);
 /// `MenuFlyoutSeparatorThemePadding`
-pub const MENU_FLYOUT_SEPARATOR_THEME_PADDING: ResourceKey = ResourceKey(1582);
+pub const MENU_FLYOUT_SEPARATOR_THEME_PADDING: ResourceKey = ResourceKey(1613);
 /// `MenuFlyoutSubItemBackground`
-pub const MENU_FLYOUT_SUB_ITEM_BACKGROUND: ResourceKey = ResourceKey(1583);
+pub const MENU_FLYOUT_SUB_ITEM_BACKGROUND: ResourceKey = ResourceKey(1614);
 /// `MenuFlyoutSubItemBackgroundBrush`
-pub const MENU_FLYOUT_SUB_ITEM_BACKGROUND_BRUSH: ResourceKey = ResourceKey(1584);
+pub const MENU_FLYOUT_SUB_ITEM_BACKGROUND_BRUSH: ResourceKey = ResourceKey(1615);
 /// `MenuFlyoutSubItemBackgroundDisabled`
-pub const MENU_FLYOUT_SUB_ITEM_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1585);
+pub const MENU_FLYOUT_SUB_ITEM_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1616);
 /// `MenuFlyoutSubItemBackgroundPointerOver`
-pub const MENU_FLYOUT_SUB_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1586);
+pub const MENU_FLYOUT_SUB_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1617);
 /// `MenuFlyoutSubItemBackgroundPressed`
-pub const MENU_FLYOUT_SUB_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1587);
+pub const MENU_FLYOUT_SUB_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1618);
 /// `MenuFlyoutSubItemBackgroundSubMenuOpened`
-pub const MENU_FLYOUT_SUB_ITEM_BACKGROUND_SUB_MENU_OPENED: ResourceKey = ResourceKey(1588);
+pub const MENU_FLYOUT_SUB_ITEM_BACKGROUND_SUB_MENU_OPENED: ResourceKey = ResourceKey(1619);
 /// `MenuFlyoutSubItemBorderThickness`
-pub const MENU_FLYOUT_SUB_ITEM_BORDER_THICKNESS: ResourceKey = ResourceKey(1589);
+pub const MENU_FLYOUT_SUB_ITEM_BORDER_THICKNESS: ResourceKey = ResourceKey(1620);
 /// `MenuFlyoutSubItemChevron`
-pub const MENU_FLYOUT_SUB_ITEM_CHEVRON: ResourceKey = ResourceKey(1590);
+pub const MENU_FLYOUT_SUB_ITEM_CHEVRON: ResourceKey = ResourceKey(1621);
 /// `MenuFlyoutSubItemChevronDisabled`
-pub const MENU_FLYOUT_SUB_ITEM_CHEVRON_DISABLED: ResourceKey = ResourceKey(1591);
+pub const MENU_FLYOUT_SUB_ITEM_CHEVRON_DISABLED: ResourceKey = ResourceKey(1622);
 /// `MenuFlyoutSubItemChevronPointerOver`
-pub const MENU_FLYOUT_SUB_ITEM_CHEVRON_POINTER_OVER: ResourceKey = ResourceKey(1592);
+pub const MENU_FLYOUT_SUB_ITEM_CHEVRON_POINTER_OVER: ResourceKey = ResourceKey(1623);
 /// `MenuFlyoutSubItemChevronPressed`
-pub const MENU_FLYOUT_SUB_ITEM_CHEVRON_PRESSED: ResourceKey = ResourceKey(1593);
+pub const MENU_FLYOUT_SUB_ITEM_CHEVRON_PRESSED: ResourceKey = ResourceKey(1624);
 /// `MenuFlyoutSubItemChevronSubMenuOpened`
-pub const MENU_FLYOUT_SUB_ITEM_CHEVRON_SUB_MENU_OPENED: ResourceKey = ResourceKey(1594);
+pub const MENU_FLYOUT_SUB_ITEM_CHEVRON_SUB_MENU_OPENED: ResourceKey = ResourceKey(1625);
 /// `MenuFlyoutSubItemForeground`
-pub const MENU_FLYOUT_SUB_ITEM_FOREGROUND: ResourceKey = ResourceKey(1595);
+pub const MENU_FLYOUT_SUB_ITEM_FOREGROUND: ResourceKey = ResourceKey(1626);
 /// `MenuFlyoutSubItemForegroundDisabled`
-pub const MENU_FLYOUT_SUB_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1596);
+pub const MENU_FLYOUT_SUB_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1627);
 /// `MenuFlyoutSubItemForegroundPointerOver`
-pub const MENU_FLYOUT_SUB_ITEM_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1597);
+pub const MENU_FLYOUT_SUB_ITEM_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1628);
 /// `MenuFlyoutSubItemForegroundPressed`
-pub const MENU_FLYOUT_SUB_ITEM_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1598);
+pub const MENU_FLYOUT_SUB_ITEM_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1629);
 /// `MenuFlyoutSubItemForegroundSubMenuOpened`
-pub const MENU_FLYOUT_SUB_ITEM_FOREGROUND_SUB_MENU_OPENED: ResourceKey = ResourceKey(1599);
+pub const MENU_FLYOUT_SUB_ITEM_FOREGROUND_SUB_MENU_OPENED: ResourceKey = ResourceKey(1630);
 /// `MenuFlyoutSubItemRevealBackground`
-pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BACKGROUND: ResourceKey = ResourceKey(1600);
+pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BACKGROUND: ResourceKey = ResourceKey(1631);
 /// `MenuFlyoutSubItemRevealBackgroundDisabled`
-pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1601);
+pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1632);
 /// `MenuFlyoutSubItemRevealBackgroundPointerOver`
-pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1602);
+pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1633);
 /// `MenuFlyoutSubItemRevealBackgroundPressed`
-pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1603);
+pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1634);
 /// `MenuFlyoutSubItemRevealBackgroundSubMenuOpened`
-pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BACKGROUND_SUB_MENU_OPENED: ResourceKey = ResourceKey(1604);
+pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BACKGROUND_SUB_MENU_OPENED: ResourceKey = ResourceKey(1635);
 /// `MenuFlyoutSubItemRevealBorderBrush`
-pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(1605);
+pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(1636);
 /// `MenuFlyoutSubItemRevealBorderBrushDisabled`
-pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1606);
+pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1637);
 /// `MenuFlyoutSubItemRevealBorderBrushPointerOver`
-pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1607);
+pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1638);
 /// `MenuFlyoutSubItemRevealBorderBrushPressed`
-pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1608);
+pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1639);
 /// `MenuFlyoutSubItemRevealBorderBrushSubMenuOpened`
-pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BORDER_BRUSH_SUB_MENU_OPENED: ResourceKey = ResourceKey(1609);
+pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BORDER_BRUSH_SUB_MENU_OPENED: ResourceKey = ResourceKey(1640);
 /// `MenuFlyoutSubItemRevealBorderThickness`
-pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BORDER_THICKNESS: ResourceKey = ResourceKey(1610);
+pub const MENU_FLYOUT_SUB_ITEM_REVEAL_BORDER_THICKNESS: ResourceKey = ResourceKey(1641);
 /// `MenuFlyoutSystemBackdrop`
-pub const MENU_FLYOUT_SYSTEM_BACKDROP: ResourceKey = ResourceKey(1611);
+pub const MENU_FLYOUT_SYSTEM_BACKDROP: ResourceKey = ResourceKey(1642);
 /// `MenuFlyoutThemeMinHeight`
-pub const MENU_FLYOUT_THEME_MIN_HEIGHT: ResourceKey = ResourceKey(1612);
+pub const MENU_FLYOUT_THEME_MIN_HEIGHT: ResourceKey = ResourceKey(1643);
 /// `NavigationBackButtonHeight`
-pub const NAVIGATION_BACK_BUTTON_HEIGHT: ResourceKey = ResourceKey(1613);
+pub const NAVIGATION_BACK_BUTTON_HEIGHT: ResourceKey = ResourceKey(1644);
 /// `NavigationBackButtonWidth`
-pub const NAVIGATION_BACK_BUTTON_WIDTH: ResourceKey = ResourceKey(1614);
+pub const NAVIGATION_BACK_BUTTON_WIDTH: ResourceKey = ResourceKey(1645);
 /// `NavigationViewAutoSuggestAreaHeight`
-pub const NAVIGATION_VIEW_AUTO_SUGGEST_AREA_HEIGHT: ResourceKey = ResourceKey(1615);
+pub const NAVIGATION_VIEW_AUTO_SUGGEST_AREA_HEIGHT: ResourceKey = ResourceKey(1646);
 /// `NavigationViewAutoSuggestBoxMargin`
-pub const NAVIGATION_VIEW_AUTO_SUGGEST_BOX_MARGIN: ResourceKey = ResourceKey(1616);
+pub const NAVIGATION_VIEW_AUTO_SUGGEST_BOX_MARGIN: ResourceKey = ResourceKey(1647);
 /// `NavigationViewBackButtonBackground`
-pub const NAVIGATION_VIEW_BACK_BUTTON_BACKGROUND: ResourceKey = ResourceKey(1617);
+pub const NAVIGATION_VIEW_BACK_BUTTON_BACKGROUND: ResourceKey = ResourceKey(1648);
 /// `NavigationViewBorderThickness`
-pub const NAVIGATION_VIEW_BORDER_THICKNESS: ResourceKey = ResourceKey(1618);
+pub const NAVIGATION_VIEW_BORDER_THICKNESS: ResourceKey = ResourceKey(1649);
 /// `NavigationViewButtonBackgroundDisabled`
-pub const NAVIGATION_VIEW_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1619);
+pub const NAVIGATION_VIEW_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1650);
 /// `NavigationViewButtonBackgroundPointerOver`
-pub const NAVIGATION_VIEW_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1620);
+pub const NAVIGATION_VIEW_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1651);
 /// `NavigationViewButtonBackgroundPressed`
-pub const NAVIGATION_VIEW_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1621);
+pub const NAVIGATION_VIEW_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1652);
 /// `NavigationViewButtonForegroundDisabled`
-pub const NAVIGATION_VIEW_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1622);
+pub const NAVIGATION_VIEW_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1653);
 /// `NavigationViewButtonForegroundPointerOver`
-pub const NAVIGATION_VIEW_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1623);
+pub const NAVIGATION_VIEW_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1654);
 /// `NavigationViewButtonForegroundPressed`
-pub const NAVIGATION_VIEW_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1624);
+pub const NAVIGATION_VIEW_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1655);
 /// `NavigationViewButtonHolderGridMargin`
-pub const NAVIGATION_VIEW_BUTTON_HOLDER_GRID_MARGIN: ResourceKey = ResourceKey(1625);
+pub const NAVIGATION_VIEW_BUTTON_HOLDER_GRID_MARGIN: ResourceKey = ResourceKey(1656);
 /// `NavigationViewCompactItemContentPresenterMargin`
-pub const NAVIGATION_VIEW_COMPACT_ITEM_CONTENT_PRESENTER_MARGIN: ResourceKey = ResourceKey(1626);
+pub const NAVIGATION_VIEW_COMPACT_ITEM_CONTENT_PRESENTER_MARGIN: ResourceKey = ResourceKey(1657);
 /// `NavigationViewCompactItemSeparatorMargin`
-pub const NAVIGATION_VIEW_COMPACT_ITEM_SEPARATOR_MARGIN: ResourceKey = ResourceKey(1627);
+pub const NAVIGATION_VIEW_COMPACT_ITEM_SEPARATOR_MARGIN: ResourceKey = ResourceKey(1658);
 /// `NavigationViewCompactPaneLength`
-pub const NAVIGATION_VIEW_COMPACT_PANE_LENGTH: ResourceKey = ResourceKey(1628);
+pub const NAVIGATION_VIEW_COMPACT_PANE_LENGTH: ResourceKey = ResourceKey(1659);
 /// `NavigationViewContentBackground`
-pub const NAVIGATION_VIEW_CONTENT_BACKGROUND: ResourceKey = ResourceKey(1629);
+pub const NAVIGATION_VIEW_CONTENT_BACKGROUND: ResourceKey = ResourceKey(1660);
 /// `NavigationViewContentGridBorderBrush`
-pub const NAVIGATION_VIEW_CONTENT_GRID_BORDER_BRUSH: ResourceKey = ResourceKey(1630);
+pub const NAVIGATION_VIEW_CONTENT_GRID_BORDER_BRUSH: ResourceKey = ResourceKey(1661);
 /// `NavigationViewContentGridBorderThickness`
-pub const NAVIGATION_VIEW_CONTENT_GRID_BORDER_THICKNESS: ResourceKey = ResourceKey(1631);
+pub const NAVIGATION_VIEW_CONTENT_GRID_BORDER_THICKNESS: ResourceKey = ResourceKey(1662);
 /// `NavigationViewContentGridCornerRadius`
-pub const NAVIGATION_VIEW_CONTENT_GRID_CORNER_RADIUS: ResourceKey = ResourceKey(1632);
+pub const NAVIGATION_VIEW_CONTENT_GRID_CORNER_RADIUS: ResourceKey = ResourceKey(1663);
 /// `NavigationViewContentMargin`
-pub const NAVIGATION_VIEW_CONTENT_MARGIN: ResourceKey = ResourceKey(1633);
+pub const NAVIGATION_VIEW_CONTENT_MARGIN: ResourceKey = ResourceKey(1664);
 /// `NavigationViewContentPresenterMargin`
-pub const NAVIGATION_VIEW_CONTENT_PRESENTER_MARGIN: ResourceKey = ResourceKey(1634);
+pub const NAVIGATION_VIEW_CONTENT_PRESENTER_MARGIN: ResourceKey = ResourceKey(1665);
 /// `NavigationViewDefaultPaneBackground`
-pub const NAVIGATION_VIEW_DEFAULT_PANE_BACKGROUND: ResourceKey = ResourceKey(1635);
+pub const NAVIGATION_VIEW_DEFAULT_PANE_BACKGROUND: ResourceKey = ResourceKey(1666);
 /// `NavigationViewExpandedPaneBackground`
-pub const NAVIGATION_VIEW_EXPANDED_PANE_BACKGROUND: ResourceKey = ResourceKey(1636);
+pub const NAVIGATION_VIEW_EXPANDED_PANE_BACKGROUND: ResourceKey = ResourceKey(1667);
 /// `NavigationViewHeaderMargin`
-pub const NAVIGATION_VIEW_HEADER_MARGIN: ResourceKey = ResourceKey(1637);
+pub const NAVIGATION_VIEW_HEADER_MARGIN: ResourceKey = ResourceKey(1668);
 /// `NavigationViewIconBoxWidth`
-pub const NAVIGATION_VIEW_ICON_BOX_WIDTH: ResourceKey = ResourceKey(1638);
+pub const NAVIGATION_VIEW_ICON_BOX_WIDTH: ResourceKey = ResourceKey(1669);
 /// `NavigationViewItemBackground`
-pub const NAVIGATION_VIEW_ITEM_BACKGROUND: ResourceKey = ResourceKey(1639);
+pub const NAVIGATION_VIEW_ITEM_BACKGROUND: ResourceKey = ResourceKey(1670);
 /// `NavigationViewItemBackgroundChecked`
-pub const NAVIGATION_VIEW_ITEM_BACKGROUND_CHECKED: ResourceKey = ResourceKey(1640);
+pub const NAVIGATION_VIEW_ITEM_BACKGROUND_CHECKED: ResourceKey = ResourceKey(1671);
 /// `NavigationViewItemBackgroundCheckedDisabled`
-pub const NAVIGATION_VIEW_ITEM_BACKGROUND_CHECKED_DISABLED: ResourceKey = ResourceKey(1641);
+pub const NAVIGATION_VIEW_ITEM_BACKGROUND_CHECKED_DISABLED: ResourceKey = ResourceKey(1672);
 /// `NavigationViewItemBackgroundCheckedPointerOver`
-pub const NAVIGATION_VIEW_ITEM_BACKGROUND_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(1642);
+pub const NAVIGATION_VIEW_ITEM_BACKGROUND_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(1673);
 /// `NavigationViewItemBackgroundCheckedPressed`
-pub const NAVIGATION_VIEW_ITEM_BACKGROUND_CHECKED_PRESSED: ResourceKey = ResourceKey(1643);
+pub const NAVIGATION_VIEW_ITEM_BACKGROUND_CHECKED_PRESSED: ResourceKey = ResourceKey(1674);
 /// `NavigationViewItemBackgroundDisabled`
-pub const NAVIGATION_VIEW_ITEM_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1644);
+pub const NAVIGATION_VIEW_ITEM_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1675);
 /// `NavigationViewItemBackgroundPointerOver`
-pub const NAVIGATION_VIEW_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1645);
+pub const NAVIGATION_VIEW_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1676);
 /// `NavigationViewItemBackgroundPressed`
-pub const NAVIGATION_VIEW_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1646);
+pub const NAVIGATION_VIEW_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1677);
 /// `NavigationViewItemBackgroundSelected`
-pub const NAVIGATION_VIEW_ITEM_BACKGROUND_SELECTED: ResourceKey = ResourceKey(1647);
+pub const NAVIGATION_VIEW_ITEM_BACKGROUND_SELECTED: ResourceKey = ResourceKey(1678);
 /// `NavigationViewItemBackgroundSelectedDisabled`
-pub const NAVIGATION_VIEW_ITEM_BACKGROUND_SELECTED_DISABLED: ResourceKey = ResourceKey(1648);
+pub const NAVIGATION_VIEW_ITEM_BACKGROUND_SELECTED_DISABLED: ResourceKey = ResourceKey(1679);
 /// `NavigationViewItemBackgroundSelectedPointerOver`
-pub const NAVIGATION_VIEW_ITEM_BACKGROUND_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(1649);
+pub const NAVIGATION_VIEW_ITEM_BACKGROUND_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(1680);
 /// `NavigationViewItemBackgroundSelectedPressed`
-pub const NAVIGATION_VIEW_ITEM_BACKGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(1650);
+pub const NAVIGATION_VIEW_ITEM_BACKGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(1681);
 /// `NavigationViewItemBorderBrush`
-pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH: ResourceKey = ResourceKey(1651);
+pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH: ResourceKey = ResourceKey(1682);
 /// `NavigationViewItemBorderBrushChecked`
-pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_CHECKED: ResourceKey = ResourceKey(1652);
+pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_CHECKED: ResourceKey = ResourceKey(1683);
 /// `NavigationViewItemBorderBrushCheckedDisabled`
-pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_CHECKED_DISABLED: ResourceKey = ResourceKey(1653);
+pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_CHECKED_DISABLED: ResourceKey = ResourceKey(1684);
 /// `NavigationViewItemBorderBrushCheckedPointerOver`
-pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(1654);
+pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(1685);
 /// `NavigationViewItemBorderBrushCheckedPressed`
-pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_CHECKED_PRESSED: ResourceKey = ResourceKey(1655);
+pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_CHECKED_PRESSED: ResourceKey = ResourceKey(1686);
 /// `NavigationViewItemBorderBrushDisabled`
-pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1656);
+pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1687);
 /// `NavigationViewItemBorderBrushPointerOver`
-pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1657);
+pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1688);
 /// `NavigationViewItemBorderBrushPressed`
-pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1658);
+pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1689);
 /// `NavigationViewItemBorderBrushSelected`
-pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_SELECTED: ResourceKey = ResourceKey(1659);
+pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_SELECTED: ResourceKey = ResourceKey(1690);
 /// `NavigationViewItemBorderBrushSelectedDisabled`
-pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_SELECTED_DISABLED: ResourceKey = ResourceKey(1660);
+pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_SELECTED_DISABLED: ResourceKey = ResourceKey(1691);
 /// `NavigationViewItemBorderBrushSelectedPointerOver`
-pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(1661);
+pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(1692);
 /// `NavigationViewItemBorderBrushSelectedPressed`
-pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_SELECTED_PRESSED: ResourceKey = ResourceKey(1662);
+pub const NAVIGATION_VIEW_ITEM_BORDER_BRUSH_SELECTED_PRESSED: ResourceKey = ResourceKey(1693);
 /// `NavigationViewItemBorderThickness`
-pub const NAVIGATION_VIEW_ITEM_BORDER_THICKNESS: ResourceKey = ResourceKey(1663);
+pub const NAVIGATION_VIEW_ITEM_BORDER_THICKNESS: ResourceKey = ResourceKey(1694);
 /// `NavigationViewItemButtonMargin`
-pub const NAVIGATION_VIEW_ITEM_BUTTON_MARGIN: ResourceKey = ResourceKey(1664);
+pub const NAVIGATION_VIEW_ITEM_BUTTON_MARGIN: ResourceKey = ResourceKey(1695);
 /// `NavigationViewItemChildrenMenuFlyoutPadding`
-pub const NAVIGATION_VIEW_ITEM_CHILDREN_MENU_FLYOUT_PADDING: ResourceKey = ResourceKey(1665);
+pub const NAVIGATION_VIEW_ITEM_CHILDREN_MENU_FLYOUT_PADDING: ResourceKey = ResourceKey(1696);
 /// `NavigationViewItemContentPresenterMargin`
-pub const NAVIGATION_VIEW_ITEM_CONTENT_PRESENTER_MARGIN: ResourceKey = ResourceKey(1666);
+pub const NAVIGATION_VIEW_ITEM_CONTENT_PRESENTER_MARGIN: ResourceKey = ResourceKey(1697);
 /// `NavigationViewItemExpandChevronMargin`
-pub const NAVIGATION_VIEW_ITEM_EXPAND_CHEVRON_MARGIN: ResourceKey = ResourceKey(1667);
+pub const NAVIGATION_VIEW_ITEM_EXPAND_CHEVRON_MARGIN: ResourceKey = ResourceKey(1698);
 /// `NavigationViewItemExpandedGlyph`
-pub const NAVIGATION_VIEW_ITEM_EXPANDED_GLYPH: ResourceKey = ResourceKey(1668);
+pub const NAVIGATION_VIEW_ITEM_EXPANDED_GLYPH: ResourceKey = ResourceKey(1699);
 /// `NavigationViewItemExpandedGlyphFontSize`
-pub const NAVIGATION_VIEW_ITEM_EXPANDED_GLYPH_FONT_SIZE: ResourceKey = ResourceKey(1669);
+pub const NAVIGATION_VIEW_ITEM_EXPANDED_GLYPH_FONT_SIZE: ResourceKey = ResourceKey(1700);
 /// `NavigationViewItemForeground`
-pub const NAVIGATION_VIEW_ITEM_FOREGROUND: ResourceKey = ResourceKey(1670);
+pub const NAVIGATION_VIEW_ITEM_FOREGROUND: ResourceKey = ResourceKey(1701);
 /// `NavigationViewItemForegroundChecked`
-pub const NAVIGATION_VIEW_ITEM_FOREGROUND_CHECKED: ResourceKey = ResourceKey(1671);
+pub const NAVIGATION_VIEW_ITEM_FOREGROUND_CHECKED: ResourceKey = ResourceKey(1702);
 /// `NavigationViewItemForegroundCheckedDisabled`
-pub const NAVIGATION_VIEW_ITEM_FOREGROUND_CHECKED_DISABLED: ResourceKey = ResourceKey(1672);
+pub const NAVIGATION_VIEW_ITEM_FOREGROUND_CHECKED_DISABLED: ResourceKey = ResourceKey(1703);
 /// `NavigationViewItemForegroundCheckedPointerOver`
-pub const NAVIGATION_VIEW_ITEM_FOREGROUND_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(1673);
+pub const NAVIGATION_VIEW_ITEM_FOREGROUND_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(1704);
 /// `NavigationViewItemForegroundCheckedPressed`
-pub const NAVIGATION_VIEW_ITEM_FOREGROUND_CHECKED_PRESSED: ResourceKey = ResourceKey(1674);
+pub const NAVIGATION_VIEW_ITEM_FOREGROUND_CHECKED_PRESSED: ResourceKey = ResourceKey(1705);
 /// `NavigationViewItemForegroundDisabled`
-pub const NAVIGATION_VIEW_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1675);
+pub const NAVIGATION_VIEW_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1706);
 /// `NavigationViewItemForegroundPointerOver`
-pub const NAVIGATION_VIEW_ITEM_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1676);
+pub const NAVIGATION_VIEW_ITEM_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1707);
 /// `NavigationViewItemForegroundPressed`
-pub const NAVIGATION_VIEW_ITEM_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1677);
+pub const NAVIGATION_VIEW_ITEM_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1708);
 /// `NavigationViewItemForegroundSelected`
-pub const NAVIGATION_VIEW_ITEM_FOREGROUND_SELECTED: ResourceKey = ResourceKey(1678);
+pub const NAVIGATION_VIEW_ITEM_FOREGROUND_SELECTED: ResourceKey = ResourceKey(1709);
 /// `NavigationViewItemForegroundSelectedDisabled`
-pub const NAVIGATION_VIEW_ITEM_FOREGROUND_SELECTED_DISABLED: ResourceKey = ResourceKey(1679);
+pub const NAVIGATION_VIEW_ITEM_FOREGROUND_SELECTED_DISABLED: ResourceKey = ResourceKey(1710);
 /// `NavigationViewItemForegroundSelectedPointerOver`
-pub const NAVIGATION_VIEW_ITEM_FOREGROUND_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(1680);
+pub const NAVIGATION_VIEW_ITEM_FOREGROUND_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(1711);
 /// `NavigationViewItemForegroundSelectedPressed`
-pub const NAVIGATION_VIEW_ITEM_FOREGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(1681);
+pub const NAVIGATION_VIEW_ITEM_FOREGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(1712);
 /// `NavigationViewItemHeaderForeground`
-pub const NAVIGATION_VIEW_ITEM_HEADER_FOREGROUND: ResourceKey = ResourceKey(1682);
+pub const NAVIGATION_VIEW_ITEM_HEADER_FOREGROUND: ResourceKey = ResourceKey(1713);
 /// `NavigationViewItemIconBackground`
-pub const NAVIGATION_VIEW_ITEM_ICON_BACKGROUND: ResourceKey = ResourceKey(1683);
+pub const NAVIGATION_VIEW_ITEM_ICON_BACKGROUND: ResourceKey = ResourceKey(1714);
 /// `NavigationViewItemInnerHeaderMargin`
-pub const NAVIGATION_VIEW_ITEM_INNER_HEADER_MARGIN: ResourceKey = ResourceKey(1684);
+pub const NAVIGATION_VIEW_ITEM_INNER_HEADER_MARGIN: ResourceKey = ResourceKey(1715);
 /// `NavigationViewItemMargin`
-pub const NAVIGATION_VIEW_ITEM_MARGIN: ResourceKey = ResourceKey(1685);
+pub const NAVIGATION_VIEW_ITEM_MARGIN: ResourceKey = ResourceKey(1716);
 /// `NavigationViewItemOnLeftIconBoxHeight`
-pub const NAVIGATION_VIEW_ITEM_ON_LEFT_ICON_BOX_HEIGHT: ResourceKey = ResourceKey(1686);
+pub const NAVIGATION_VIEW_ITEM_ON_LEFT_ICON_BOX_HEIGHT: ResourceKey = ResourceKey(1717);
 /// `NavigationViewItemOnLeftIconBoxMargin`
-pub const NAVIGATION_VIEW_ITEM_ON_LEFT_ICON_BOX_MARGIN: ResourceKey = ResourceKey(1687);
+pub const NAVIGATION_VIEW_ITEM_ON_LEFT_ICON_BOX_MARGIN: ResourceKey = ResourceKey(1718);
 /// `NavigationViewItemOnLeftMinHeight`
-pub const NAVIGATION_VIEW_ITEM_ON_LEFT_MIN_HEIGHT: ResourceKey = ResourceKey(1688);
+pub const NAVIGATION_VIEW_ITEM_ON_LEFT_MIN_HEIGHT: ResourceKey = ResourceKey(1719);
 /// `NavigationViewItemSeparatorForeground`
-pub const NAVIGATION_VIEW_ITEM_SEPARATOR_FOREGROUND: ResourceKey = ResourceKey(1689);
+pub const NAVIGATION_VIEW_ITEM_SEPARATOR_FOREGROUND: ResourceKey = ResourceKey(1720);
 /// `NavigationViewItemSeparatorHeight`
-pub const NAVIGATION_VIEW_ITEM_SEPARATOR_HEIGHT: ResourceKey = ResourceKey(1690);
+pub const NAVIGATION_VIEW_ITEM_SEPARATOR_HEIGHT: ResourceKey = ResourceKey(1721);
 /// `NavigationViewItemSeparatorMargin`
-pub const NAVIGATION_VIEW_ITEM_SEPARATOR_MARGIN: ResourceKey = ResourceKey(1691);
+pub const NAVIGATION_VIEW_ITEM_SEPARATOR_MARGIN: ResourceKey = ResourceKey(1722);
 /// `NavigationViewMinimalContentGridBorderThickness`
-pub const NAVIGATION_VIEW_MINIMAL_CONTENT_GRID_BORDER_THICKNESS: ResourceKey = ResourceKey(1692);
+pub const NAVIGATION_VIEW_MINIMAL_CONTENT_GRID_BORDER_THICKNESS: ResourceKey = ResourceKey(1723);
 /// `NavigationViewMinimalContentGridCornerRadius`
-pub const NAVIGATION_VIEW_MINIMAL_CONTENT_GRID_CORNER_RADIUS: ResourceKey = ResourceKey(1693);
+pub const NAVIGATION_VIEW_MINIMAL_CONTENT_GRID_CORNER_RADIUS: ResourceKey = ResourceKey(1724);
 /// `NavigationViewMinimalContentMargin`
-pub const NAVIGATION_VIEW_MINIMAL_CONTENT_MARGIN: ResourceKey = ResourceKey(1694);
+pub const NAVIGATION_VIEW_MINIMAL_CONTENT_MARGIN: ResourceKey = ResourceKey(1725);
 /// `NavigationViewMinimalHeaderMargin`
-pub const NAVIGATION_VIEW_MINIMAL_HEADER_MARGIN: ResourceKey = ResourceKey(1695);
+pub const NAVIGATION_VIEW_MINIMAL_HEADER_MARGIN: ResourceKey = ResourceKey(1726);
 /// `NavigationViewPaneContentGridMargin`
-pub const NAVIGATION_VIEW_PANE_CONTENT_GRID_MARGIN: ResourceKey = ResourceKey(1696);
+pub const NAVIGATION_VIEW_PANE_CONTENT_GRID_MARGIN: ResourceKey = ResourceKey(1727);
 /// `NavigationViewPaneHeaderRowMinHeight`
-pub const NAVIGATION_VIEW_PANE_HEADER_ROW_MIN_HEIGHT: ResourceKey = ResourceKey(1697);
+pub const NAVIGATION_VIEW_PANE_HEADER_ROW_MIN_HEIGHT: ResourceKey = ResourceKey(1728);
 /// `NavigationViewPaneTitlePresenterMargin`
-pub const NAVIGATION_VIEW_PANE_TITLE_PRESENTER_MARGIN: ResourceKey = ResourceKey(1698);
+pub const NAVIGATION_VIEW_PANE_TITLE_PRESENTER_MARGIN: ResourceKey = ResourceKey(1729);
 /// `NavigationViewSelectionIndicatorForeground`
-pub const NAVIGATION_VIEW_SELECTION_INDICATOR_FOREGROUND: ResourceKey = ResourceKey(1699);
+pub const NAVIGATION_VIEW_SELECTION_INDICATOR_FOREGROUND: ResourceKey = ResourceKey(1730);
 /// `NavigationViewSelectionIndicatorHeight`
-pub const NAVIGATION_VIEW_SELECTION_INDICATOR_HEIGHT: ResourceKey = ResourceKey(1700);
+pub const NAVIGATION_VIEW_SELECTION_INDICATOR_HEIGHT: ResourceKey = ResourceKey(1731);
 /// `NavigationViewSelectionIndicatorRadius`
-pub const NAVIGATION_VIEW_SELECTION_INDICATOR_RADIUS: ResourceKey = ResourceKey(1701);
+pub const NAVIGATION_VIEW_SELECTION_INDICATOR_RADIUS: ResourceKey = ResourceKey(1732);
 /// `NavigationViewSelectionIndicatorWidth`
-pub const NAVIGATION_VIEW_SELECTION_INDICATOR_WIDTH: ResourceKey = ResourceKey(1702);
+pub const NAVIGATION_VIEW_SELECTION_INDICATOR_WIDTH: ResourceKey = ResourceKey(1733);
 /// `NavigationViewToggleBorderThickness`
-pub const NAVIGATION_VIEW_TOGGLE_BORDER_THICKNESS: ResourceKey = ResourceKey(1703);
+pub const NAVIGATION_VIEW_TOGGLE_BORDER_THICKNESS: ResourceKey = ResourceKey(1734);
 /// `NavigationViewTopPaneBackground`
-pub const NAVIGATION_VIEW_TOP_PANE_BACKGROUND: ResourceKey = ResourceKey(1704);
+pub const NAVIGATION_VIEW_TOP_PANE_BACKGROUND: ResourceKey = ResourceKey(1735);
 /// `NavigationViewTopPaneHeight`
-pub const NAVIGATION_VIEW_TOP_PANE_HEIGHT: ResourceKey = ResourceKey(1705);
+pub const NAVIGATION_VIEW_TOP_PANE_HEIGHT: ResourceKey = ResourceKey(1736);
 /// `NumberBoxIconMargin`
-pub const NUMBER_BOX_ICON_MARGIN: ResourceKey = ResourceKey(1706);
+pub const NUMBER_BOX_ICON_MARGIN: ResourceKey = ResourceKey(1737);
 /// `NumberBoxMinWidth`
-pub const NUMBER_BOX_MIN_WIDTH: ResourceKey = ResourceKey(1707);
+pub const NUMBER_BOX_MIN_WIDTH: ResourceKey = ResourceKey(1738);
 /// `NumberBoxPopupBackground`
-pub const NUMBER_BOX_POPUP_BACKGROUND: ResourceKey = ResourceKey(1708);
+pub const NUMBER_BOX_POPUP_BACKGROUND: ResourceKey = ResourceKey(1739);
 /// `NumberBoxPopupBorderBrush`
-pub const NUMBER_BOX_POPUP_BORDER_BRUSH: ResourceKey = ResourceKey(1709);
+pub const NUMBER_BOX_POPUP_BORDER_BRUSH: ResourceKey = ResourceKey(1740);
 /// `NumberBoxPopupBorderThickness`
-pub const NUMBER_BOX_POPUP_BORDER_THICKNESS: ResourceKey = ResourceKey(1710);
+pub const NUMBER_BOX_POPUP_BORDER_THICKNESS: ResourceKey = ResourceKey(1741);
 /// `NumberBoxPopupHorizonalOffset`
-pub const NUMBER_BOX_POPUP_HORIZONAL_OFFSET: ResourceKey = ResourceKey(1711);
+pub const NUMBER_BOX_POPUP_HORIZONAL_OFFSET: ResourceKey = ResourceKey(1742);
 /// `NumberBoxPopupIndicatorForeground`
-pub const NUMBER_BOX_POPUP_INDICATOR_FOREGROUND: ResourceKey = ResourceKey(1712);
+pub const NUMBER_BOX_POPUP_INDICATOR_FOREGROUND: ResourceKey = ResourceKey(1743);
 /// `NumberBoxPopupIndicatorMargin`
-pub const NUMBER_BOX_POPUP_INDICATOR_MARGIN: ResourceKey = ResourceKey(1713);
+pub const NUMBER_BOX_POPUP_INDICATOR_MARGIN: ResourceKey = ResourceKey(1744);
 /// `NumberBoxPopupShadowDepth`
-pub const NUMBER_BOX_POPUP_SHADOW_DEPTH: ResourceKey = ResourceKey(1714);
+pub const NUMBER_BOX_POPUP_SHADOW_DEPTH: ResourceKey = ResourceKey(1745);
 /// `NumberBoxPopupSpinButtonBackground`
-pub const NUMBER_BOX_POPUP_SPIN_BUTTON_BACKGROUND: ResourceKey = ResourceKey(1715);
+pub const NUMBER_BOX_POPUP_SPIN_BUTTON_BACKGROUND: ResourceKey = ResourceKey(1746);
 /// `NumberBoxPopupSpinButtonBorderThickness`
-pub const NUMBER_BOX_POPUP_SPIN_BUTTON_BORDER_THICKNESS: ResourceKey = ResourceKey(1716);
+pub const NUMBER_BOX_POPUP_SPIN_BUTTON_BORDER_THICKNESS: ResourceKey = ResourceKey(1747);
 /// `NumberBoxPopupVerticalOffset`
-pub const NUMBER_BOX_POPUP_VERTICAL_OFFSET: ResourceKey = ResourceKey(1717);
+pub const NUMBER_BOX_POPUP_VERTICAL_OFFSET: ResourceKey = ResourceKey(1748);
 /// `NumberBoxSpinButtonBorderThickness`
-pub const NUMBER_BOX_SPIN_BUTTON_BORDER_THICKNESS: ResourceKey = ResourceKey(1718);
+pub const NUMBER_BOX_SPIN_BUTTON_BORDER_THICKNESS: ResourceKey = ResourceKey(1749);
 /// `OverlayCornerRadius`
-pub const OVERLAY_CORNER_RADIUS: ResourceKey = ResourceKey(1719);
+pub const OVERLAY_CORNER_RADIUS: ResourceKey = ResourceKey(1750);
 /// `PagerControlNumberPanelButtonWidth`
-pub const PAGER_CONTROL_NUMBER_PANEL_BUTTON_WIDTH: ResourceKey = ResourceKey(1720);
+pub const PAGER_CONTROL_NUMBER_PANEL_BUTTON_WIDTH: ResourceKey = ResourceKey(1751);
 /// `PagerControlPageNavigationButtonBackgroundDisabled`
-pub const PAGER_CONTROL_PAGE_NAVIGATION_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1721);
+pub const PAGER_CONTROL_PAGE_NAVIGATION_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1752);
 /// `PagerControlPageNavigationButtonBackgroundPointerOver`
 pub const PAGER_CONTROL_PAGE_NAVIGATION_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey =
-    ResourceKey(1722);
+    ResourceKey(1753);
 /// `PagerControlPageNavigationButtonBackgroundPressed`
-pub const PAGER_CONTROL_PAGE_NAVIGATION_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1723);
+pub const PAGER_CONTROL_PAGE_NAVIGATION_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1754);
 /// `PagerControlPageNavigationButtonForegroundDisabled`
-pub const PAGER_CONTROL_PAGE_NAVIGATION_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1724);
+pub const PAGER_CONTROL_PAGE_NAVIGATION_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1755);
 /// `PagerControlPageNavigationButtonForegroundPointerOver`
 pub const PAGER_CONTROL_PAGE_NAVIGATION_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey =
-    ResourceKey(1725);
+    ResourceKey(1756);
 /// `PagerControlPageNavigationButtonForegroundPressed`
-pub const PAGER_CONTROL_PAGE_NAVIGATION_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1726);
+pub const PAGER_CONTROL_PAGE_NAVIGATION_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1757);
 /// `PagerControlSelectionIndicatorForeground`
-pub const PAGER_CONTROL_SELECTION_INDICATOR_FOREGROUND: ResourceKey = ResourceKey(1727);
+pub const PAGER_CONTROL_SELECTION_INDICATOR_FOREGROUND: ResourceKey = ResourceKey(1758);
 /// `PaneOverlayShadowDepth`
-pub const PANE_OVERLAY_SHADOW_DEPTH: ResourceKey = ResourceKey(1728);
+pub const PANE_OVERLAY_SHADOW_DEPTH: ResourceKey = ResourceKey(1759);
 /// `PaneToggleButtonHeight`
-pub const PANE_TOGGLE_BUTTON_HEIGHT: ResourceKey = ResourceKey(1729);
+pub const PANE_TOGGLE_BUTTON_HEIGHT: ResourceKey = ResourceKey(1760);
 /// `PaneToggleButtonSize`
-pub const PANE_TOGGLE_BUTTON_SIZE: ResourceKey = ResourceKey(1730);
+pub const PANE_TOGGLE_BUTTON_SIZE: ResourceKey = ResourceKey(1761);
 /// `PaneToggleButtonWidth`
-pub const PANE_TOGGLE_BUTTON_WIDTH: ResourceKey = ResourceKey(1731);
+pub const PANE_TOGGLE_BUTTON_WIDTH: ResourceKey = ResourceKey(1762);
 /// `PasswordBoxIconFontSize`
-pub const PASSWORD_BOX_ICON_FONT_SIZE: ResourceKey = ResourceKey(1732);
+pub const PASSWORD_BOX_ICON_FONT_SIZE: ResourceKey = ResourceKey(1763);
 /// `PasswordBoxLeftHeaderMargin`
-pub const PASSWORD_BOX_LEFT_HEADER_MARGIN: ResourceKey = ResourceKey(1733);
+pub const PASSWORD_BOX_LEFT_HEADER_MARGIN: ResourceKey = ResourceKey(1764);
 /// `PasswordBoxLeftHeaderMaxWidth`
-pub const PASSWORD_BOX_LEFT_HEADER_MAX_WIDTH: ResourceKey = ResourceKey(1734);
+pub const PASSWORD_BOX_LEFT_HEADER_MAX_WIDTH: ResourceKey = ResourceKey(1765);
 /// `PasswordBoxTopHeaderMargin`
-pub const PASSWORD_BOX_TOP_HEADER_MARGIN: ResourceKey = ResourceKey(1735);
+pub const PASSWORD_BOX_TOP_HEADER_MARGIN: ResourceKey = ResourceKey(1766);
 /// `PersonPictureBadgeGridMargin`
-pub const PERSON_PICTURE_BADGE_GRID_MARGIN: ResourceKey = ResourceKey(1736);
+pub const PERSON_PICTURE_BADGE_GRID_MARGIN: ResourceKey = ResourceKey(1767);
 /// `PersonPictureEllipseBadgeFillThemeBrush`
-pub const PERSON_PICTURE_ELLIPSE_BADGE_FILL_THEME_BRUSH: ResourceKey = ResourceKey(1737);
+pub const PERSON_PICTURE_ELLIPSE_BADGE_FILL_THEME_BRUSH: ResourceKey = ResourceKey(1768);
 /// `PersonPictureEllipseBadgeForegroundThemeBrush`
-pub const PERSON_PICTURE_ELLIPSE_BADGE_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1738);
+pub const PERSON_PICTURE_ELLIPSE_BADGE_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1769);
 /// `PersonPictureEllipseBadgeImageSourceStrokeOpacity`
-pub const PERSON_PICTURE_ELLIPSE_BADGE_IMAGE_SOURCE_STROKE_OPACITY: ResourceKey = ResourceKey(1739);
+pub const PERSON_PICTURE_ELLIPSE_BADGE_IMAGE_SOURCE_STROKE_OPACITY: ResourceKey = ResourceKey(1770);
 /// `PersonPictureEllipseBadgeStrokeOpacity`
-pub const PERSON_PICTURE_ELLIPSE_BADGE_STROKE_OPACITY: ResourceKey = ResourceKey(1740);
+pub const PERSON_PICTURE_ELLIPSE_BADGE_STROKE_OPACITY: ResourceKey = ResourceKey(1771);
 /// `PersonPictureEllipseBadgeStrokeThemeBrush`
-pub const PERSON_PICTURE_ELLIPSE_BADGE_STROKE_THEME_BRUSH: ResourceKey = ResourceKey(1741);
+pub const PERSON_PICTURE_ELLIPSE_BADGE_STROKE_THEME_BRUSH: ResourceKey = ResourceKey(1772);
 /// `PersonPictureEllipseBadgeStrokeThickness`
-pub const PERSON_PICTURE_ELLIPSE_BADGE_STROKE_THICKNESS: ResourceKey = ResourceKey(1742);
+pub const PERSON_PICTURE_ELLIPSE_BADGE_STROKE_THICKNESS: ResourceKey = ResourceKey(1773);
 /// `PersonPictureEllipseFillStrokeBrush`
-pub const PERSON_PICTURE_ELLIPSE_FILL_STROKE_BRUSH: ResourceKey = ResourceKey(1743);
+pub const PERSON_PICTURE_ELLIPSE_FILL_STROKE_BRUSH: ResourceKey = ResourceKey(1774);
 /// `PersonPictureEllipseFillThemeBrush`
-pub const PERSON_PICTURE_ELLIPSE_FILL_THEME_BRUSH: ResourceKey = ResourceKey(1744);
+pub const PERSON_PICTURE_ELLIPSE_FILL_THEME_BRUSH: ResourceKey = ResourceKey(1775);
 /// `PersonPictureEllipseStrokeThickness`
-pub const PERSON_PICTURE_ELLIPSE_STROKE_THICKNESS: ResourceKey = ResourceKey(1745);
+pub const PERSON_PICTURE_ELLIPSE_STROKE_THICKNESS: ResourceKey = ResourceKey(1776);
 /// `PersonPictureForegroundThemeBrush`
-pub const PERSON_PICTURE_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1746);
+pub const PERSON_PICTURE_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1777);
 /// `PhoneFontFamilyNormal`
-pub const PHONE_FONT_FAMILY_NORMAL: ResourceKey = ResourceKey(1747);
+pub const PHONE_FONT_FAMILY_NORMAL: ResourceKey = ResourceKey(1778);
 /// `PhoneFontFamilySemiLight`
-pub const PHONE_FONT_FAMILY_SEMI_LIGHT: ResourceKey = ResourceKey(1748);
+pub const PHONE_FONT_FAMILY_SEMI_LIGHT: ResourceKey = ResourceKey(1779);
 /// `PickerFlyoutContentPanelLandscapeThemeMargin`
-pub const PICKER_FLYOUT_CONTENT_PANEL_LANDSCAPE_THEME_MARGIN: ResourceKey = ResourceKey(1749);
+pub const PICKER_FLYOUT_CONTENT_PANEL_LANDSCAPE_THEME_MARGIN: ResourceKey = ResourceKey(1780);
 /// `PickerFlyoutContentPanelPortraitThemeMargin`
-pub const PICKER_FLYOUT_CONTENT_PANEL_PORTRAIT_THEME_MARGIN: ResourceKey = ResourceKey(1750);
+pub const PICKER_FLYOUT_CONTENT_PANEL_PORTRAIT_THEME_MARGIN: ResourceKey = ResourceKey(1781);
 /// `PickerFlyoutTitleThemeMargin`
-pub const PICKER_FLYOUT_TITLE_THEME_MARGIN: ResourceKey = ResourceKey(1751);
+pub const PICKER_FLYOUT_TITLE_THEME_MARGIN: ResourceKey = ResourceKey(1782);
 /// `PipsPagerButtonBorderThickness`
-pub const PIPS_PAGER_BUTTON_BORDER_THICKNESS: ResourceKey = ResourceKey(1752);
+pub const PIPS_PAGER_BUTTON_BORDER_THICKNESS: ResourceKey = ResourceKey(1783);
 /// `PipsPagerButtonHeight`
-pub const PIPS_PAGER_BUTTON_HEIGHT: ResourceKey = ResourceKey(1753);
+pub const PIPS_PAGER_BUTTON_HEIGHT: ResourceKey = ResourceKey(1784);
 /// `PipsPagerButtonWidth`
-pub const PIPS_PAGER_BUTTON_WIDTH: ResourceKey = ResourceKey(1754);
+pub const PIPS_PAGER_BUTTON_WIDTH: ResourceKey = ResourceKey(1785);
 /// `PipsPagerHorizontalOrientationButtonHeight`
-pub const PIPS_PAGER_HORIZONTAL_ORIENTATION_BUTTON_HEIGHT: ResourceKey = ResourceKey(1755);
+pub const PIPS_PAGER_HORIZONTAL_ORIENTATION_BUTTON_HEIGHT: ResourceKey = ResourceKey(1786);
 /// `PipsPagerHorizontalOrientationButtonWidth`
-pub const PIPS_PAGER_HORIZONTAL_ORIENTATION_BUTTON_WIDTH: ResourceKey = ResourceKey(1756);
+pub const PIPS_PAGER_HORIZONTAL_ORIENTATION_BUTTON_WIDTH: ResourceKey = ResourceKey(1787);
 /// `PipsPagerNavigationButtonBackground`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_BACKGROUND: ResourceKey = ResourceKey(1757);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_BACKGROUND: ResourceKey = ResourceKey(1788);
 /// `PipsPagerNavigationButtonBackgroundDisabled`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1758);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1789);
 /// `PipsPagerNavigationButtonBackgroundPointerOver`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1759);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1790);
 /// `PipsPagerNavigationButtonBackgroundPressed`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1760);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1791);
 /// `PipsPagerNavigationButtonBorderBrush`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(1761);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(1792);
 /// `PipsPagerNavigationButtonBorderBrushDisabled`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1762);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1793);
 /// `PipsPagerNavigationButtonBorderBrushPointerOver`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1763);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1794);
 /// `PipsPagerNavigationButtonBorderBrushPressed`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1764);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1795);
 /// `PipsPagerNavigationButtonBorderThickness`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_BORDER_THICKNESS: ResourceKey = ResourceKey(1765);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_BORDER_THICKNESS: ResourceKey = ResourceKey(1796);
 /// `PipsPagerNavigationButtonFontSize`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_FONT_SIZE: ResourceKey = ResourceKey(1766);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_FONT_SIZE: ResourceKey = ResourceKey(1797);
 /// `PipsPagerNavigationButtonForeground`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_FOREGROUND: ResourceKey = ResourceKey(1767);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_FOREGROUND: ResourceKey = ResourceKey(1798);
 /// `PipsPagerNavigationButtonForegroundDisabled`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1768);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1799);
 /// `PipsPagerNavigationButtonForegroundPointerOver`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1769);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1800);
 /// `PipsPagerNavigationButtonForegroundPressed`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1770);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1801);
 /// `PipsPagerNavigationButtonHeight`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_HEIGHT: ResourceKey = ResourceKey(1771);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_HEIGHT: ResourceKey = ResourceKey(1802);
 /// `PipsPagerNavigationButtonScalePressed`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_SCALE_PRESSED: ResourceKey = ResourceKey(1772);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_SCALE_PRESSED: ResourceKey = ResourceKey(1803);
 /// `PipsPagerNavigationButtonWidth`
-pub const PIPS_PAGER_NAVIGATION_BUTTON_WIDTH: ResourceKey = ResourceKey(1773);
+pub const PIPS_PAGER_NAVIGATION_BUTTON_WIDTH: ResourceKey = ResourceKey(1804);
 /// `PipsPagerNextPageButtonGlyph`
-pub const PIPS_PAGER_NEXT_PAGE_BUTTON_GLYPH: ResourceKey = ResourceKey(1774);
+pub const PIPS_PAGER_NEXT_PAGE_BUTTON_GLYPH: ResourceKey = ResourceKey(1805);
 /// `PipsPagerNormalGlyph`
-pub const PIPS_PAGER_NORMAL_GLYPH: ResourceKey = ResourceKey(1775);
+pub const PIPS_PAGER_NORMAL_GLYPH: ResourceKey = ResourceKey(1806);
 /// `PipsPagerNormalGlyphFontSize`
-pub const PIPS_PAGER_NORMAL_GLYPH_FONT_SIZE: ResourceKey = ResourceKey(1776);
+pub const PIPS_PAGER_NORMAL_GLYPH_FONT_SIZE: ResourceKey = ResourceKey(1807);
 /// `PipsPagerPreviousPageButtonGlyph`
-pub const PIPS_PAGER_PREVIOUS_PAGE_BUTTON_GLYPH: ResourceKey = ResourceKey(1777);
+pub const PIPS_PAGER_PREVIOUS_PAGE_BUTTON_GLYPH: ResourceKey = ResourceKey(1808);
 /// `PipsPagerSelectedGlyph`
-pub const PIPS_PAGER_SELECTED_GLYPH: ResourceKey = ResourceKey(1778);
+pub const PIPS_PAGER_SELECTED_GLYPH: ResourceKey = ResourceKey(1809);
 /// `PipsPagerSelectedGlyphFontSize`
-pub const PIPS_PAGER_SELECTED_GLYPH_FONT_SIZE: ResourceKey = ResourceKey(1779);
+pub const PIPS_PAGER_SELECTED_GLYPH_FONT_SIZE: ResourceKey = ResourceKey(1810);
 /// `PipsPagerSelectionIndicatorBackground`
-pub const PIPS_PAGER_SELECTION_INDICATOR_BACKGROUND: ResourceKey = ResourceKey(1780);
+pub const PIPS_PAGER_SELECTION_INDICATOR_BACKGROUND: ResourceKey = ResourceKey(1811);
 /// `PipsPagerSelectionIndicatorBackgroundDisabled`
-pub const PIPS_PAGER_SELECTION_INDICATOR_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1781);
+pub const PIPS_PAGER_SELECTION_INDICATOR_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1812);
 /// `PipsPagerSelectionIndicatorBackgroundPointerOver`
-pub const PIPS_PAGER_SELECTION_INDICATOR_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1782);
+pub const PIPS_PAGER_SELECTION_INDICATOR_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1813);
 /// `PipsPagerSelectionIndicatorBackgroundPressed`
-pub const PIPS_PAGER_SELECTION_INDICATOR_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1783);
+pub const PIPS_PAGER_SELECTION_INDICATOR_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1814);
 /// `PipsPagerSelectionIndicatorBackgroundSelected`
-pub const PIPS_PAGER_SELECTION_INDICATOR_BACKGROUND_SELECTED: ResourceKey = ResourceKey(1784);
+pub const PIPS_PAGER_SELECTION_INDICATOR_BACKGROUND_SELECTED: ResourceKey = ResourceKey(1815);
 /// `PipsPagerSelectionIndicatorBorderBrush`
-pub const PIPS_PAGER_SELECTION_INDICATOR_BORDER_BRUSH: ResourceKey = ResourceKey(1785);
+pub const PIPS_PAGER_SELECTION_INDICATOR_BORDER_BRUSH: ResourceKey = ResourceKey(1816);
 /// `PipsPagerSelectionIndicatorBorderBrushDisabled`
-pub const PIPS_PAGER_SELECTION_INDICATOR_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1786);
+pub const PIPS_PAGER_SELECTION_INDICATOR_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1817);
 /// `PipsPagerSelectionIndicatorBorderBrushPointerOver`
-pub const PIPS_PAGER_SELECTION_INDICATOR_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1787);
+pub const PIPS_PAGER_SELECTION_INDICATOR_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1818);
 /// `PipsPagerSelectionIndicatorBorderBrushPressed`
-pub const PIPS_PAGER_SELECTION_INDICATOR_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1788);
+pub const PIPS_PAGER_SELECTION_INDICATOR_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1819);
 /// `PipsPagerSelectionIndicatorBorderBrushSelected`
-pub const PIPS_PAGER_SELECTION_INDICATOR_BORDER_BRUSH_SELECTED: ResourceKey = ResourceKey(1789);
+pub const PIPS_PAGER_SELECTION_INDICATOR_BORDER_BRUSH_SELECTED: ResourceKey = ResourceKey(1820);
 /// `PipsPagerSelectionIndicatorForeground`
-pub const PIPS_PAGER_SELECTION_INDICATOR_FOREGROUND: ResourceKey = ResourceKey(1790);
+pub const PIPS_PAGER_SELECTION_INDICATOR_FOREGROUND: ResourceKey = ResourceKey(1821);
 /// `PipsPagerSelectionIndicatorForegroundDisabled`
-pub const PIPS_PAGER_SELECTION_INDICATOR_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1791);
+pub const PIPS_PAGER_SELECTION_INDICATOR_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1822);
 /// `PipsPagerSelectionIndicatorForegroundPointerOver`
-pub const PIPS_PAGER_SELECTION_INDICATOR_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1792);
+pub const PIPS_PAGER_SELECTION_INDICATOR_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1823);
 /// `PipsPagerSelectionIndicatorForegroundPressed`
-pub const PIPS_PAGER_SELECTION_INDICATOR_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1793);
+pub const PIPS_PAGER_SELECTION_INDICATOR_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1824);
 /// `PipsPagerSelectionIndicatorForegroundSelected`
-pub const PIPS_PAGER_SELECTION_INDICATOR_FOREGROUND_SELECTED: ResourceKey = ResourceKey(1794);
+pub const PIPS_PAGER_SELECTION_INDICATOR_FOREGROUND_SELECTED: ResourceKey = ResourceKey(1825);
 /// `PipsPagerVerticalOrientationButtonHeight`
-pub const PIPS_PAGER_VERTICAL_ORIENTATION_BUTTON_HEIGHT: ResourceKey = ResourceKey(1795);
+pub const PIPS_PAGER_VERTICAL_ORIENTATION_BUTTON_HEIGHT: ResourceKey = ResourceKey(1826);
 /// `PipsPagerVerticalOrientationButtonWidth`
-pub const PIPS_PAGER_VERTICAL_ORIENTATION_BUTTON_WIDTH: ResourceKey = ResourceKey(1796);
+pub const PIPS_PAGER_VERTICAL_ORIENTATION_BUTTON_WIDTH: ResourceKey = ResourceKey(1827);
 /// `PivotBackground`
-pub const PIVOT_BACKGROUND: ResourceKey = ResourceKey(1797);
+pub const PIVOT_BACKGROUND: ResourceKey = ResourceKey(1828);
 /// `PivotForegroundThemeBrush`
-pub const PIVOT_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1798);
+pub const PIVOT_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1829);
 /// `PivotHeaderBackground`
-pub const PIVOT_HEADER_BACKGROUND: ResourceKey = ResourceKey(1799);
+pub const PIVOT_HEADER_BACKGROUND: ResourceKey = ResourceKey(1830);
 /// `PivotHeaderBackgroundSelectedBrush`
-pub const PIVOT_HEADER_BACKGROUND_SELECTED_BRUSH: ResourceKey = ResourceKey(1800);
+pub const PIVOT_HEADER_BACKGROUND_SELECTED_BRUSH: ResourceKey = ResourceKey(1831);
 /// `PivotHeaderBackgroundUnselectedBrush`
-pub const PIVOT_HEADER_BACKGROUND_UNSELECTED_BRUSH: ResourceKey = ResourceKey(1801);
+pub const PIVOT_HEADER_BACKGROUND_UNSELECTED_BRUSH: ResourceKey = ResourceKey(1832);
 /// `PivotHeaderForegroundSelectedBrush`
-pub const PIVOT_HEADER_FOREGROUND_SELECTED_BRUSH: ResourceKey = ResourceKey(1802);
+pub const PIVOT_HEADER_FOREGROUND_SELECTED_BRUSH: ResourceKey = ResourceKey(1833);
 /// `PivotHeaderForegroundUnselectedBrush`
-pub const PIVOT_HEADER_FOREGROUND_UNSELECTED_BRUSH: ResourceKey = ResourceKey(1803);
+pub const PIVOT_HEADER_FOREGROUND_UNSELECTED_BRUSH: ResourceKey = ResourceKey(1834);
 /// `PivotHeaderItemBackgroundDisabled`
-pub const PIVOT_HEADER_ITEM_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1804);
+pub const PIVOT_HEADER_ITEM_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1835);
 /// `PivotHeaderItemBackgroundSelected`
-pub const PIVOT_HEADER_ITEM_BACKGROUND_SELECTED: ResourceKey = ResourceKey(1805);
+pub const PIVOT_HEADER_ITEM_BACKGROUND_SELECTED: ResourceKey = ResourceKey(1836);
 /// `PivotHeaderItemBackgroundSelectedPointerOver`
-pub const PIVOT_HEADER_ITEM_BACKGROUND_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(1806);
+pub const PIVOT_HEADER_ITEM_BACKGROUND_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(1837);
 /// `PivotHeaderItemBackgroundSelectedPressed`
-pub const PIVOT_HEADER_ITEM_BACKGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(1807);
+pub const PIVOT_HEADER_ITEM_BACKGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(1838);
 /// `PivotHeaderItemBackgroundUnselected`
-pub const PIVOT_HEADER_ITEM_BACKGROUND_UNSELECTED: ResourceKey = ResourceKey(1808);
+pub const PIVOT_HEADER_ITEM_BACKGROUND_UNSELECTED: ResourceKey = ResourceKey(1839);
 /// `PivotHeaderItemBackgroundUnselectedPointerOver`
-pub const PIVOT_HEADER_ITEM_BACKGROUND_UNSELECTED_POINTER_OVER: ResourceKey = ResourceKey(1809);
+pub const PIVOT_HEADER_ITEM_BACKGROUND_UNSELECTED_POINTER_OVER: ResourceKey = ResourceKey(1840);
 /// `PivotHeaderItemBackgroundUnselectedPressed`
-pub const PIVOT_HEADER_ITEM_BACKGROUND_UNSELECTED_PRESSED: ResourceKey = ResourceKey(1810);
+pub const PIVOT_HEADER_ITEM_BACKGROUND_UNSELECTED_PRESSED: ResourceKey = ResourceKey(1841);
 /// `PivotHeaderItemCharacterSpacing`
-pub const PIVOT_HEADER_ITEM_CHARACTER_SPACING: ResourceKey = ResourceKey(1811);
+pub const PIVOT_HEADER_ITEM_CHARACTER_SPACING: ResourceKey = ResourceKey(1842);
 /// `PivotHeaderItemFocusPipeFill`
-pub const PIVOT_HEADER_ITEM_FOCUS_PIPE_FILL: ResourceKey = ResourceKey(1812);
+pub const PIVOT_HEADER_ITEM_FOCUS_PIPE_FILL: ResourceKey = ResourceKey(1843);
 /// `PivotHeaderItemFontFamily`
-pub const PIVOT_HEADER_ITEM_FONT_FAMILY: ResourceKey = ResourceKey(1813);
+pub const PIVOT_HEADER_ITEM_FONT_FAMILY: ResourceKey = ResourceKey(1844);
 /// `PivotHeaderItemFontSize`
-pub const PIVOT_HEADER_ITEM_FONT_SIZE: ResourceKey = ResourceKey(1814);
+pub const PIVOT_HEADER_ITEM_FONT_SIZE: ResourceKey = ResourceKey(1845);
 /// `PivotHeaderItemForegroundDisabled`
-pub const PIVOT_HEADER_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1815);
+pub const PIVOT_HEADER_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1846);
 /// `PivotHeaderItemForegroundSelected`
-pub const PIVOT_HEADER_ITEM_FOREGROUND_SELECTED: ResourceKey = ResourceKey(1816);
+pub const PIVOT_HEADER_ITEM_FOREGROUND_SELECTED: ResourceKey = ResourceKey(1847);
 /// `PivotHeaderItemForegroundSelectedPointerOver`
-pub const PIVOT_HEADER_ITEM_FOREGROUND_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(1817);
+pub const PIVOT_HEADER_ITEM_FOREGROUND_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(1848);
 /// `PivotHeaderItemForegroundSelectedPressed`
-pub const PIVOT_HEADER_ITEM_FOREGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(1818);
+pub const PIVOT_HEADER_ITEM_FOREGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(1849);
 /// `PivotHeaderItemForegroundUnselected`
-pub const PIVOT_HEADER_ITEM_FOREGROUND_UNSELECTED: ResourceKey = ResourceKey(1819);
+pub const PIVOT_HEADER_ITEM_FOREGROUND_UNSELECTED: ResourceKey = ResourceKey(1850);
 /// `PivotHeaderItemForegroundUnselectedPointerOver`
-pub const PIVOT_HEADER_ITEM_FOREGROUND_UNSELECTED_POINTER_OVER: ResourceKey = ResourceKey(1820);
+pub const PIVOT_HEADER_ITEM_FOREGROUND_UNSELECTED_POINTER_OVER: ResourceKey = ResourceKey(1851);
 /// `PivotHeaderItemForegroundUnselectedPressed`
-pub const PIVOT_HEADER_ITEM_FOREGROUND_UNSELECTED_PRESSED: ResourceKey = ResourceKey(1821);
+pub const PIVOT_HEADER_ITEM_FOREGROUND_UNSELECTED_PRESSED: ResourceKey = ResourceKey(1852);
 /// `PivotHeaderItemLockedTranslation`
-pub const PIVOT_HEADER_ITEM_LOCKED_TRANSLATION: ResourceKey = ResourceKey(1822);
+pub const PIVOT_HEADER_ITEM_LOCKED_TRANSLATION: ResourceKey = ResourceKey(1853);
 /// `PivotHeaderItemMargin`
-pub const PIVOT_HEADER_ITEM_MARGIN: ResourceKey = ResourceKey(1823);
+pub const PIVOT_HEADER_ITEM_MARGIN: ResourceKey = ResourceKey(1854);
 /// `PivotHeaderItemSelectedPipeCornerRadius`
-pub const PIVOT_HEADER_ITEM_SELECTED_PIPE_CORNER_RADIUS: ResourceKey = ResourceKey(1824);
+pub const PIVOT_HEADER_ITEM_SELECTED_PIPE_CORNER_RADIUS: ResourceKey = ResourceKey(1855);
 /// `PivotHeaderItemSelectedPipeFill`
-pub const PIVOT_HEADER_ITEM_SELECTED_PIPE_FILL: ResourceKey = ResourceKey(1825);
+pub const PIVOT_HEADER_ITEM_SELECTED_PIPE_FILL: ResourceKey = ResourceKey(1856);
 /// `PivotHeaderItemThemeFontWeight`
-pub const PIVOT_HEADER_ITEM_THEME_FONT_WEIGHT: ResourceKey = ResourceKey(1826);
+pub const PIVOT_HEADER_ITEM_THEME_FONT_WEIGHT: ResourceKey = ResourceKey(1857);
 /// `PivotItemBackground`
-pub const PIVOT_ITEM_BACKGROUND: ResourceKey = ResourceKey(1827);
+pub const PIVOT_ITEM_BACKGROUND: ResourceKey = ResourceKey(1858);
 /// `PivotItemMargin`
-pub const PIVOT_ITEM_MARGIN: ResourceKey = ResourceKey(1828);
+pub const PIVOT_ITEM_MARGIN: ResourceKey = ResourceKey(1859);
 /// `PivotLandscapeThemePadding`
-pub const PIVOT_LANDSCAPE_THEME_PADDING: ResourceKey = ResourceKey(1829);
+pub const PIVOT_LANDSCAPE_THEME_PADDING: ResourceKey = ResourceKey(1860);
 /// `PivotNavButtonBackgroundThemeBrush`
-pub const PIVOT_NAV_BUTTON_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1830);
+pub const PIVOT_NAV_BUTTON_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1861);
 /// `PivotNavButtonBorderThemeBrush`
-pub const PIVOT_NAV_BUTTON_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1831);
+pub const PIVOT_NAV_BUTTON_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1862);
 /// `PivotNavButtonBorderThemeThickness`
-pub const PIVOT_NAV_BUTTON_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(1832);
+pub const PIVOT_NAV_BUTTON_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(1863);
 /// `PivotNavButtonForegroundThemeBrush`
-pub const PIVOT_NAV_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1833);
+pub const PIVOT_NAV_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1864);
 /// `PivotNavButtonMargin`
-pub const PIVOT_NAV_BUTTON_MARGIN: ResourceKey = ResourceKey(1834);
+pub const PIVOT_NAV_BUTTON_MARGIN: ResourceKey = ResourceKey(1865);
 /// `PivotNavButtonPointerOverBackgroundThemeBrush`
-pub const PIVOT_NAV_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1835);
+pub const PIVOT_NAV_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1866);
 /// `PivotNavButtonPointerOverBorderThemeBrush`
-pub const PIVOT_NAV_BUTTON_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1836);
+pub const PIVOT_NAV_BUTTON_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1867);
 /// `PivotNavButtonPointerOverForegroundThemeBrush`
-pub const PIVOT_NAV_BUTTON_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1837);
+pub const PIVOT_NAV_BUTTON_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1868);
 /// `PivotNavButtonPressedBackgroundThemeBrush`
-pub const PIVOT_NAV_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1838);
+pub const PIVOT_NAV_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1869);
 /// `PivotNavButtonPressedBorderThemeBrush`
-pub const PIVOT_NAV_BUTTON_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1839);
+pub const PIVOT_NAV_BUTTON_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1870);
 /// `PivotNavButtonPressedForegroundThemeBrush`
-pub const PIVOT_NAV_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1840);
+pub const PIVOT_NAV_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1871);
 /// `PivotNextButtonBackground`
-pub const PIVOT_NEXT_BUTTON_BACKGROUND: ResourceKey = ResourceKey(1841);
+pub const PIVOT_NEXT_BUTTON_BACKGROUND: ResourceKey = ResourceKey(1872);
 /// `PivotNextButtonBackgroundPointerOver`
-pub const PIVOT_NEXT_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1842);
+pub const PIVOT_NEXT_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1873);
 /// `PivotNextButtonBackgroundPressed`
-pub const PIVOT_NEXT_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1843);
+pub const PIVOT_NEXT_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1874);
 /// `PivotNextButtonBorderBrush`
-pub const PIVOT_NEXT_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(1844);
+pub const PIVOT_NEXT_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(1875);
 /// `PivotNextButtonBorderBrushPointerOver`
-pub const PIVOT_NEXT_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1845);
+pub const PIVOT_NEXT_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1876);
 /// `PivotNextButtonBorderBrushPressed`
-pub const PIVOT_NEXT_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1846);
+pub const PIVOT_NEXT_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1877);
 /// `PivotNextButtonForeground`
-pub const PIVOT_NEXT_BUTTON_FOREGROUND: ResourceKey = ResourceKey(1847);
+pub const PIVOT_NEXT_BUTTON_FOREGROUND: ResourceKey = ResourceKey(1878);
 /// `PivotNextButtonForegroundPointerOver`
-pub const PIVOT_NEXT_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1848);
+pub const PIVOT_NEXT_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1879);
 /// `PivotNextButtonForegroundPressed`
-pub const PIVOT_NEXT_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1849);
+pub const PIVOT_NEXT_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1880);
 /// `PivotPortraitThemePadding`
-pub const PIVOT_PORTRAIT_THEME_PADDING: ResourceKey = ResourceKey(1850);
+pub const PIVOT_PORTRAIT_THEME_PADDING: ResourceKey = ResourceKey(1881);
 /// `PivotPreviousButtonBackground`
-pub const PIVOT_PREVIOUS_BUTTON_BACKGROUND: ResourceKey = ResourceKey(1851);
+pub const PIVOT_PREVIOUS_BUTTON_BACKGROUND: ResourceKey = ResourceKey(1882);
 /// `PivotPreviousButtonBackgroundPointerOver`
-pub const PIVOT_PREVIOUS_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1852);
+pub const PIVOT_PREVIOUS_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1883);
 /// `PivotPreviousButtonBackgroundPressed`
-pub const PIVOT_PREVIOUS_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1853);
+pub const PIVOT_PREVIOUS_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1884);
 /// `PivotPreviousButtonBorderBrush`
-pub const PIVOT_PREVIOUS_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(1854);
+pub const PIVOT_PREVIOUS_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(1885);
 /// `PivotPreviousButtonBorderBrushPointerOver`
-pub const PIVOT_PREVIOUS_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1855);
+pub const PIVOT_PREVIOUS_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1886);
 /// `PivotPreviousButtonBorderBrushPressed`
-pub const PIVOT_PREVIOUS_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1856);
+pub const PIVOT_PREVIOUS_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1887);
 /// `PivotPreviousButtonForeground`
-pub const PIVOT_PREVIOUS_BUTTON_FOREGROUND: ResourceKey = ResourceKey(1857);
+pub const PIVOT_PREVIOUS_BUTTON_FOREGROUND: ResourceKey = ResourceKey(1888);
 /// `PivotPreviousButtonForegroundPointerOver`
-pub const PIVOT_PREVIOUS_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1858);
+pub const PIVOT_PREVIOUS_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1889);
 /// `PivotPreviousButtonForegroundPressed`
-pub const PIVOT_PREVIOUS_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1859);
+pub const PIVOT_PREVIOUS_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1890);
 /// `PivotTitleFontFamily`
-pub const PIVOT_TITLE_FONT_FAMILY: ResourceKey = ResourceKey(1860);
+pub const PIVOT_TITLE_FONT_FAMILY: ResourceKey = ResourceKey(1891);
 /// `PivotTitleFontSize`
-pub const PIVOT_TITLE_FONT_SIZE: ResourceKey = ResourceKey(1861);
+pub const PIVOT_TITLE_FONT_SIZE: ResourceKey = ResourceKey(1892);
 /// `PivotTitleThemeFontWeight`
-pub const PIVOT_TITLE_THEME_FONT_WEIGHT: ResourceKey = ResourceKey(1862);
+pub const PIVOT_TITLE_THEME_FONT_WEIGHT: ResourceKey = ResourceKey(1893);
 /// `PopupLightDismissOverlayBackground`
-pub const POPUP_LIGHT_DISMISS_OVERLAY_BACKGROUND: ResourceKey = ResourceKey(1863);
+pub const POPUP_LIGHT_DISMISS_OVERLAY_BACKGROUND: ResourceKey = ResourceKey(1894);
 /// `ProgressBarBackground`
-pub const PROGRESS_BAR_BACKGROUND: ResourceKey = ResourceKey(1864);
+pub const PROGRESS_BAR_BACKGROUND: ResourceKey = ResourceKey(1895);
 /// `ProgressBarBackgroundThemeBrush`
-pub const PROGRESS_BAR_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1865);
+pub const PROGRESS_BAR_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1896);
 /// `ProgressBarBorderBrush`
-pub const PROGRESS_BAR_BORDER_BRUSH: ResourceKey = ResourceKey(1866);
+pub const PROGRESS_BAR_BORDER_BRUSH: ResourceKey = ResourceKey(1897);
 /// `ProgressBarBorderThemeBrush`
-pub const PROGRESS_BAR_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1867);
+pub const PROGRESS_BAR_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1898);
 /// `ProgressBarBorderThemeThickness`
-pub const PROGRESS_BAR_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(1868);
+pub const PROGRESS_BAR_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(1899);
 /// `ProgressBarCornerRadius`
-pub const PROGRESS_BAR_CORNER_RADIUS: ResourceKey = ResourceKey(1869);
+pub const PROGRESS_BAR_CORNER_RADIUS: ResourceKey = ResourceKey(1900);
 /// `ProgressBarErrorForegroundColor`
-pub const PROGRESS_BAR_ERROR_FOREGROUND_COLOR: ResourceKey = ResourceKey(1870);
+pub const PROGRESS_BAR_ERROR_FOREGROUND_COLOR: ResourceKey = ResourceKey(1901);
 /// `ProgressBarForeground`
-pub const PROGRESS_BAR_FOREGROUND: ResourceKey = ResourceKey(1871);
+pub const PROGRESS_BAR_FOREGROUND: ResourceKey = ResourceKey(1902);
 /// `ProgressBarForegroundThemeBrush`
-pub const PROGRESS_BAR_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1872);
+pub const PROGRESS_BAR_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1903);
 /// `ProgressBarIndeterminateForegroundThemeBrush`
-pub const PROGRESS_BAR_INDETERMINATE_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1873);
+pub const PROGRESS_BAR_INDETERMINATE_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1904);
 /// `ProgressBarIndicatorPauseOpacity`
-pub const PROGRESS_BAR_INDICATOR_PAUSE_OPACITY: ResourceKey = ResourceKey(1874);
+pub const PROGRESS_BAR_INDICATOR_PAUSE_OPACITY: ResourceKey = ResourceKey(1905);
 /// `ProgressBarMinHeight`
-pub const PROGRESS_BAR_MIN_HEIGHT: ResourceKey = ResourceKey(1875);
+pub const PROGRESS_BAR_MIN_HEIGHT: ResourceKey = ResourceKey(1906);
 /// `ProgressBarPausedForegroundColor`
-pub const PROGRESS_BAR_PAUSED_FOREGROUND_COLOR: ResourceKey = ResourceKey(1876);
+pub const PROGRESS_BAR_PAUSED_FOREGROUND_COLOR: ResourceKey = ResourceKey(1907);
 /// `ProgressBarThemeMinHeight`
-pub const PROGRESS_BAR_THEME_MIN_HEIGHT: ResourceKey = ResourceKey(1877);
+pub const PROGRESS_BAR_THEME_MIN_HEIGHT: ResourceKey = ResourceKey(1908);
 /// `ProgressBarTrackCornerRadius`
-pub const PROGRESS_BAR_TRACK_CORNER_RADIUS: ResourceKey = ResourceKey(1878);
+pub const PROGRESS_BAR_TRACK_CORNER_RADIUS: ResourceKey = ResourceKey(1909);
 /// `ProgressBarTrackHeight`
-pub const PROGRESS_BAR_TRACK_HEIGHT: ResourceKey = ResourceKey(1879);
+pub const PROGRESS_BAR_TRACK_HEIGHT: ResourceKey = ResourceKey(1910);
 /// `ProgressRingBackgroundThemeBrush`
-pub const PROGRESS_RING_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1880);
+pub const PROGRESS_RING_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1911);
 /// `ProgressRingForegroundThemeBrush`
-pub const PROGRESS_RING_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1881);
+pub const PROGRESS_RING_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1912);
 /// `ProgressRingStrokeThickness`
-pub const PROGRESS_RING_STROKE_THICKNESS: ResourceKey = ResourceKey(1882);
+pub const PROGRESS_RING_STROKE_THICKNESS: ResourceKey = ResourceKey(1913);
 /// `RadioButtonBackground`
-pub const RADIO_BUTTON_BACKGROUND: ResourceKey = ResourceKey(1883);
+pub const RADIO_BUTTON_BACKGROUND: ResourceKey = ResourceKey(1914);
 /// `RadioButtonBackgroundDisabled`
-pub const RADIO_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1884);
+pub const RADIO_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1915);
 /// `RadioButtonBackgroundPointerOver`
-pub const RADIO_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1885);
+pub const RADIO_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1916);
 /// `RadioButtonBackgroundPressed`
-pub const RADIO_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1886);
+pub const RADIO_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1917);
 /// `RadioButtonBackgroundThemeBrush`
-pub const RADIO_BUTTON_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1887);
+pub const RADIO_BUTTON_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1918);
 /// `RadioButtonBorderBrush`
-pub const RADIO_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(1888);
+pub const RADIO_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(1919);
 /// `RadioButtonBorderBrushDisabled`
-pub const RADIO_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1889);
+pub const RADIO_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1920);
 /// `RadioButtonBorderBrushPointerOver`
-pub const RADIO_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1890);
+pub const RADIO_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1921);
 /// `RadioButtonBorderBrushPressed`
-pub const RADIO_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1891);
+pub const RADIO_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1922);
 /// `RadioButtonBorderThemeBrush`
-pub const RADIO_BUTTON_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1892);
+pub const RADIO_BUTTON_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1923);
 /// `RadioButtonBorderThemeThickness`
-pub const RADIO_BUTTON_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(1893);
+pub const RADIO_BUTTON_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(1924);
 /// `RadioButtonCheckGlyphFill`
-pub const RADIO_BUTTON_CHECK_GLYPH_FILL: ResourceKey = ResourceKey(1894);
+pub const RADIO_BUTTON_CHECK_GLYPH_FILL: ResourceKey = ResourceKey(1925);
 /// `RadioButtonCheckGlyphFillDisabled`
-pub const RADIO_BUTTON_CHECK_GLYPH_FILL_DISABLED: ResourceKey = ResourceKey(1895);
+pub const RADIO_BUTTON_CHECK_GLYPH_FILL_DISABLED: ResourceKey = ResourceKey(1926);
 /// `RadioButtonCheckGlyphFillPointerOver`
-pub const RADIO_BUTTON_CHECK_GLYPH_FILL_POINTER_OVER: ResourceKey = ResourceKey(1896);
+pub const RADIO_BUTTON_CHECK_GLYPH_FILL_POINTER_OVER: ResourceKey = ResourceKey(1927);
 /// `RadioButtonCheckGlyphFillPressed`
-pub const RADIO_BUTTON_CHECK_GLYPH_FILL_PRESSED: ResourceKey = ResourceKey(1897);
+pub const RADIO_BUTTON_CHECK_GLYPH_FILL_PRESSED: ResourceKey = ResourceKey(1928);
 /// `RadioButtonCheckGlyphPointerOverSize`
-pub const RADIO_BUTTON_CHECK_GLYPH_POINTER_OVER_SIZE: ResourceKey = ResourceKey(1898);
+pub const RADIO_BUTTON_CHECK_GLYPH_POINTER_OVER_SIZE: ResourceKey = ResourceKey(1929);
 /// `RadioButtonCheckGlyphPressedOverSize`
-pub const RADIO_BUTTON_CHECK_GLYPH_PRESSED_OVER_SIZE: ResourceKey = ResourceKey(1899);
+pub const RADIO_BUTTON_CHECK_GLYPH_PRESSED_OVER_SIZE: ResourceKey = ResourceKey(1930);
 /// `RadioButtonCheckGlyphSize`
-pub const RADIO_BUTTON_CHECK_GLYPH_SIZE: ResourceKey = ResourceKey(1900);
+pub const RADIO_BUTTON_CHECK_GLYPH_SIZE: ResourceKey = ResourceKey(1931);
 /// `RadioButtonCheckGlyphStroke`
-pub const RADIO_BUTTON_CHECK_GLYPH_STROKE: ResourceKey = ResourceKey(1901);
+pub const RADIO_BUTTON_CHECK_GLYPH_STROKE: ResourceKey = ResourceKey(1932);
 /// `RadioButtonCheckGlyphStrokeChecked`
-pub const RADIO_BUTTON_CHECK_GLYPH_STROKE_CHECKED: ResourceKey = ResourceKey(1902);
+pub const RADIO_BUTTON_CHECK_GLYPH_STROKE_CHECKED: ResourceKey = ResourceKey(1933);
 /// `RadioButtonCheckGlyphStrokeCheckedDisabled`
-pub const RADIO_BUTTON_CHECK_GLYPH_STROKE_CHECKED_DISABLED: ResourceKey = ResourceKey(1903);
+pub const RADIO_BUTTON_CHECK_GLYPH_STROKE_CHECKED_DISABLED: ResourceKey = ResourceKey(1934);
 /// `RadioButtonCheckGlyphStrokeCheckedPointerOver`
-pub const RADIO_BUTTON_CHECK_GLYPH_STROKE_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(1904);
+pub const RADIO_BUTTON_CHECK_GLYPH_STROKE_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(1935);
 /// `RadioButtonCheckGlyphStrokeCheckedPressed`
-pub const RADIO_BUTTON_CHECK_GLYPH_STROKE_CHECKED_PRESSED: ResourceKey = ResourceKey(1905);
+pub const RADIO_BUTTON_CHECK_GLYPH_STROKE_CHECKED_PRESSED: ResourceKey = ResourceKey(1936);
 /// `RadioButtonCheckGlyphStrokeDisabled`
-pub const RADIO_BUTTON_CHECK_GLYPH_STROKE_DISABLED: ResourceKey = ResourceKey(1906);
+pub const RADIO_BUTTON_CHECK_GLYPH_STROKE_DISABLED: ResourceKey = ResourceKey(1937);
 /// `RadioButtonCheckGlyphStrokePointerOver`
-pub const RADIO_BUTTON_CHECK_GLYPH_STROKE_POINTER_OVER: ResourceKey = ResourceKey(1907);
+pub const RADIO_BUTTON_CHECK_GLYPH_STROKE_POINTER_OVER: ResourceKey = ResourceKey(1938);
 /// `RadioButtonCheckGlyphStrokePressed`
-pub const RADIO_BUTTON_CHECK_GLYPH_STROKE_PRESSED: ResourceKey = ResourceKey(1908);
+pub const RADIO_BUTTON_CHECK_GLYPH_STROKE_PRESSED: ResourceKey = ResourceKey(1939);
 /// `RadioButtonContentDisabledForegroundThemeBrush`
-pub const RADIO_BUTTON_CONTENT_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1909);
+pub const RADIO_BUTTON_CONTENT_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1940);
 /// `RadioButtonContentForegroundThemeBrush`
-pub const RADIO_BUTTON_CONTENT_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1910);
+pub const RADIO_BUTTON_CONTENT_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1941);
 /// `RadioButtonContentPointerOverForegroundThemeBrush`
-pub const RADIO_BUTTON_CONTENT_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1911);
+pub const RADIO_BUTTON_CONTENT_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1942);
 /// `RadioButtonDisabledBackgroundThemeBrush`
-pub const RADIO_BUTTON_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1912);
+pub const RADIO_BUTTON_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1943);
 /// `RadioButtonDisabledBorderThemeBrush`
-pub const RADIO_BUTTON_DISABLED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1913);
+pub const RADIO_BUTTON_DISABLED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1944);
 /// `RadioButtonDisabledForegroundThemeBrush`
-pub const RADIO_BUTTON_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1914);
+pub const RADIO_BUTTON_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1945);
 /// `RadioButtonForeground`
-pub const RADIO_BUTTON_FOREGROUND: ResourceKey = ResourceKey(1915);
+pub const RADIO_BUTTON_FOREGROUND: ResourceKey = ResourceKey(1946);
 /// `RadioButtonForegroundDisabled`
-pub const RADIO_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1916);
+pub const RADIO_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1947);
 /// `RadioButtonForegroundPointerOver`
-pub const RADIO_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1917);
+pub const RADIO_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1948);
 /// `RadioButtonForegroundPressed`
-pub const RADIO_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1918);
+pub const RADIO_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1949);
 /// `RadioButtonForegroundThemeBrush`
-pub const RADIO_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1919);
+pub const RADIO_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1950);
 /// `RadioButtonOuterEllipseCheckedFill`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_FILL: ResourceKey = ResourceKey(1920);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_FILL: ResourceKey = ResourceKey(1951);
 /// `RadioButtonOuterEllipseCheckedFillDisabled`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_FILL_DISABLED: ResourceKey = ResourceKey(1921);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_FILL_DISABLED: ResourceKey = ResourceKey(1952);
 /// `RadioButtonOuterEllipseCheckedFillPointerOver`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_FILL_POINTER_OVER: ResourceKey = ResourceKey(1922);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_FILL_POINTER_OVER: ResourceKey = ResourceKey(1953);
 /// `RadioButtonOuterEllipseCheckedFillPressed`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_FILL_PRESSED: ResourceKey = ResourceKey(1923);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_FILL_PRESSED: ResourceKey = ResourceKey(1954);
 /// `RadioButtonOuterEllipseCheckedStroke`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_STROKE: ResourceKey = ResourceKey(1924);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_STROKE: ResourceKey = ResourceKey(1955);
 /// `RadioButtonOuterEllipseCheckedStrokeDisabled`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_STROKE_DISABLED: ResourceKey = ResourceKey(1925);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_STROKE_DISABLED: ResourceKey = ResourceKey(1956);
 /// `RadioButtonOuterEllipseCheckedStrokePointerOver`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_STROKE_POINTER_OVER: ResourceKey = ResourceKey(1926);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_STROKE_POINTER_OVER: ResourceKey = ResourceKey(1957);
 /// `RadioButtonOuterEllipseCheckedStrokePressed`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_STROKE_PRESSED: ResourceKey = ResourceKey(1927);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_CHECKED_STROKE_PRESSED: ResourceKey = ResourceKey(1958);
 /// `RadioButtonOuterEllipseFill`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_FILL: ResourceKey = ResourceKey(1928);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_FILL: ResourceKey = ResourceKey(1959);
 /// `RadioButtonOuterEllipseFillDisabled`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_FILL_DISABLED: ResourceKey = ResourceKey(1929);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_FILL_DISABLED: ResourceKey = ResourceKey(1960);
 /// `RadioButtonOuterEllipseFillPointerOver`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_FILL_POINTER_OVER: ResourceKey = ResourceKey(1930);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_FILL_POINTER_OVER: ResourceKey = ResourceKey(1961);
 /// `RadioButtonOuterEllipseFillPressed`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_FILL_PRESSED: ResourceKey = ResourceKey(1931);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_FILL_PRESSED: ResourceKey = ResourceKey(1962);
 /// `RadioButtonOuterEllipseStroke`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_STROKE: ResourceKey = ResourceKey(1932);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_STROKE: ResourceKey = ResourceKey(1963);
 /// `RadioButtonOuterEllipseStrokeDisabled`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_STROKE_DISABLED: ResourceKey = ResourceKey(1933);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_STROKE_DISABLED: ResourceKey = ResourceKey(1964);
 /// `RadioButtonOuterEllipseStrokePointerOver`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_STROKE_POINTER_OVER: ResourceKey = ResourceKey(1934);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_STROKE_POINTER_OVER: ResourceKey = ResourceKey(1965);
 /// `RadioButtonOuterEllipseStrokePressed`
-pub const RADIO_BUTTON_OUTER_ELLIPSE_STROKE_PRESSED: ResourceKey = ResourceKey(1935);
+pub const RADIO_BUTTON_OUTER_ELLIPSE_STROKE_PRESSED: ResourceKey = ResourceKey(1966);
 /// `RadioButtonPointerOverBackgroundThemeBrush`
-pub const RADIO_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1936);
+pub const RADIO_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1967);
 /// `RadioButtonPointerOverBorderThemeBrush`
-pub const RADIO_BUTTON_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1937);
+pub const RADIO_BUTTON_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1968);
 /// `RadioButtonPointerOverForegroundThemeBrush`
-pub const RADIO_BUTTON_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1938);
+pub const RADIO_BUTTON_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1969);
 /// `RadioButtonPressedBackgroundThemeBrush`
-pub const RADIO_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1939);
+pub const RADIO_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1970);
 /// `RadioButtonPressedBorderThemeBrush`
-pub const RADIO_BUTTON_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1940);
+pub const RADIO_BUTTON_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1971);
 /// `RadioButtonPressedForegroundThemeBrush`
-pub const RADIO_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1941);
+pub const RADIO_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1972);
 /// `RadioButtonsColumnSpacing`
-pub const RADIO_BUTTONS_COLUMN_SPACING: ResourceKey = ResourceKey(1942);
+pub const RADIO_BUTTONS_COLUMN_SPACING: ResourceKey = ResourceKey(1973);
 /// `RadioButtonsHeaderForeground`
-pub const RADIO_BUTTONS_HEADER_FOREGROUND: ResourceKey = ResourceKey(1943);
+pub const RADIO_BUTTONS_HEADER_FOREGROUND: ResourceKey = ResourceKey(1974);
 /// `RadioButtonsHeaderForegroundDisabled`
-pub const RADIO_BUTTONS_HEADER_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1944);
+pub const RADIO_BUTTONS_HEADER_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1975);
 /// `RadioButtonsRowSpacing`
-pub const RADIO_BUTTONS_ROW_SPACING: ResourceKey = ResourceKey(1945);
+pub const RADIO_BUTTONS_ROW_SPACING: ResourceKey = ResourceKey(1976);
 /// `RadioButtonsTopHeaderMargin`
-pub const RADIO_BUTTONS_TOP_HEADER_MARGIN: ResourceKey = ResourceKey(1946);
+pub const RADIO_BUTTONS_TOP_HEADER_MARGIN: ResourceKey = ResourceKey(1977);
 /// `RatingControlCaptionForeground`
-pub const RATING_CONTROL_CAPTION_FOREGROUND: ResourceKey = ResourceKey(1947);
+pub const RATING_CONTROL_CAPTION_FOREGROUND: ResourceKey = ResourceKey(1978);
 /// `RatingControlCaptionTopMargin`
-pub const RATING_CONTROL_CAPTION_TOP_MARGIN: ResourceKey = ResourceKey(1948);
+pub const RATING_CONTROL_CAPTION_TOP_MARGIN: ResourceKey = ResourceKey(1979);
 /// `RatingControlDisabledSelectedForeground`
-pub const RATING_CONTROL_DISABLED_SELECTED_FOREGROUND: ResourceKey = ResourceKey(1949);
+pub const RATING_CONTROL_DISABLED_SELECTED_FOREGROUND: ResourceKey = ResourceKey(1980);
 /// `RatingControlFontSizeForRendering`
-pub const RATING_CONTROL_FONT_SIZE_FOR_RENDERING: ResourceKey = ResourceKey(1950);
+pub const RATING_CONTROL_FONT_SIZE_FOR_RENDERING: ResourceKey = ResourceKey(1981);
 /// `RatingControlItemSpacing`
-pub const RATING_CONTROL_ITEM_SPACING: ResourceKey = ResourceKey(1951);
+pub const RATING_CONTROL_ITEM_SPACING: ResourceKey = ResourceKey(1982);
 /// `RatingControlPlaceholderForeground`
-pub const RATING_CONTROL_PLACEHOLDER_FOREGROUND: ResourceKey = ResourceKey(1952);
+pub const RATING_CONTROL_PLACEHOLDER_FOREGROUND: ResourceKey = ResourceKey(1983);
 /// `RatingControlPointerOverPlaceholderForeground`
-pub const RATING_CONTROL_POINTER_OVER_PLACEHOLDER_FOREGROUND: ResourceKey = ResourceKey(1953);
+pub const RATING_CONTROL_POINTER_OVER_PLACEHOLDER_FOREGROUND: ResourceKey = ResourceKey(1984);
 /// `RatingControlPointerOverSelectedForeground`
-pub const RATING_CONTROL_POINTER_OVER_SELECTED_FOREGROUND: ResourceKey = ResourceKey(1954);
+pub const RATING_CONTROL_POINTER_OVER_SELECTED_FOREGROUND: ResourceKey = ResourceKey(1985);
 /// `RatingControlPointerOverUnselectedForeground`
-pub const RATING_CONTROL_POINTER_OVER_UNSELECTED_FOREGROUND: ResourceKey = ResourceKey(1955);
+pub const RATING_CONTROL_POINTER_OVER_UNSELECTED_FOREGROUND: ResourceKey = ResourceKey(1986);
 /// `RatingControlSelectedForeground`
-pub const RATING_CONTROL_SELECTED_FOREGROUND: ResourceKey = ResourceKey(1956);
+pub const RATING_CONTROL_SELECTED_FOREGROUND: ResourceKey = ResourceKey(1987);
 /// `RatingControlUnselectedForeground`
-pub const RATING_CONTROL_UNSELECTED_FOREGROUND: ResourceKey = ResourceKey(1957);
+pub const RATING_CONTROL_UNSELECTED_FOREGROUND: ResourceKey = ResourceKey(1988);
 /// `RefreshContainerBackgroundBrush`
-pub const REFRESH_CONTAINER_BACKGROUND_BRUSH: ResourceKey = ResourceKey(1958);
+pub const REFRESH_CONTAINER_BACKGROUND_BRUSH: ResourceKey = ResourceKey(1989);
 /// `RefreshContainerForegroundBrush`
-pub const REFRESH_CONTAINER_FOREGROUND_BRUSH: ResourceKey = ResourceKey(1959);
+pub const REFRESH_CONTAINER_FOREGROUND_BRUSH: ResourceKey = ResourceKey(1990);
 /// `RefreshVisualizerBackground`
-pub const REFRESH_VISUALIZER_BACKGROUND: ResourceKey = ResourceKey(1960);
+pub const REFRESH_VISUALIZER_BACKGROUND: ResourceKey = ResourceKey(1991);
 /// `RefreshVisualizerForeground`
-pub const REFRESH_VISUALIZER_FOREGROUND: ResourceKey = ResourceKey(1961);
+pub const REFRESH_VISUALIZER_FOREGROUND: ResourceKey = ResourceKey(1992);
 /// `RepeatButtonBackground`
-pub const REPEAT_BUTTON_BACKGROUND: ResourceKey = ResourceKey(1962);
+pub const REPEAT_BUTTON_BACKGROUND: ResourceKey = ResourceKey(1993);
 /// `RepeatButtonBackgroundDisabled`
-pub const REPEAT_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1963);
+pub const REPEAT_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1994);
 /// `RepeatButtonBackgroundPointerOver`
-pub const REPEAT_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1964);
+pub const REPEAT_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1995);
 /// `RepeatButtonBackgroundPressed`
-pub const REPEAT_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1965);
+pub const REPEAT_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1996);
 /// `RepeatButtonBorderBrush`
-pub const REPEAT_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(1966);
+pub const REPEAT_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(1997);
 /// `RepeatButtonBorderBrushDisabled`
-pub const REPEAT_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1967);
+pub const REPEAT_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1998);
 /// `RepeatButtonBorderBrushPointerOver`
-pub const REPEAT_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1968);
+pub const REPEAT_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1999);
 /// `RepeatButtonBorderBrushPressed`
-pub const REPEAT_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1969);
+pub const REPEAT_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2000);
 /// `RepeatButtonBorderThemeBrush`
-pub const REPEAT_BUTTON_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1970);
+pub const REPEAT_BUTTON_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2001);
 /// `RepeatButtonBorderThemeThickness`
-pub const REPEAT_BUTTON_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(1971);
+pub const REPEAT_BUTTON_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2002);
 /// `RepeatButtonDisabledBackgroundThemeBrush`
-pub const REPEAT_BUTTON_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1972);
+pub const REPEAT_BUTTON_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2003);
 /// `RepeatButtonDisabledBorderThemeBrush`
-pub const REPEAT_BUTTON_DISABLED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(1973);
+pub const REPEAT_BUTTON_DISABLED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2004);
 /// `RepeatButtonDisabledForegroundThemeBrush`
-pub const REPEAT_BUTTON_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1974);
+pub const REPEAT_BUTTON_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2005);
 /// `RepeatButtonForeground`
-pub const REPEAT_BUTTON_FOREGROUND: ResourceKey = ResourceKey(1975);
+pub const REPEAT_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2006);
 /// `RepeatButtonForegroundDisabled`
-pub const REPEAT_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(1976);
+pub const REPEAT_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2007);
 /// `RepeatButtonForegroundPointerOver`
-pub const REPEAT_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(1977);
+pub const REPEAT_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2008);
 /// `RepeatButtonForegroundPressed`
-pub const REPEAT_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(1978);
+pub const REPEAT_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2009);
 /// `RepeatButtonForegroundThemeBrush`
-pub const REPEAT_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1979);
+pub const REPEAT_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2010);
 /// `RepeatButtonPointerOverBackgroundThemeBrush`
-pub const REPEAT_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1980);
+pub const REPEAT_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2011);
 /// `RepeatButtonPointerOverForegroundThemeBrush`
-pub const REPEAT_BUTTON_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1981);
+pub const REPEAT_BUTTON_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2012);
 /// `RepeatButtonPressedBackgroundThemeBrush`
-pub const REPEAT_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1982);
+pub const REPEAT_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2013);
 /// `RepeatButtonPressedForegroundThemeBrush`
-pub const REPEAT_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(1983);
+pub const REPEAT_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2014);
 /// `RepeatButtonRevealBackground`
-pub const REPEAT_BUTTON_REVEAL_BACKGROUND: ResourceKey = ResourceKey(1984);
+pub const REPEAT_BUTTON_REVEAL_BACKGROUND: ResourceKey = ResourceKey(2015);
 /// `RepeatButtonRevealBackgroundDisabled`
-pub const REPEAT_BUTTON_REVEAL_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1985);
+pub const REPEAT_BUTTON_REVEAL_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2016);
 /// `RepeatButtonRevealBackgroundPointerOver`
-pub const REPEAT_BUTTON_REVEAL_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1986);
+pub const REPEAT_BUTTON_REVEAL_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2017);
 /// `RepeatButtonRevealBackgroundPressed`
-pub const REPEAT_BUTTON_REVEAL_BACKGROUND_PRESSED: ResourceKey = ResourceKey(1987);
+pub const REPEAT_BUTTON_REVEAL_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2018);
 /// `RepeatButtonRevealBorderBrush`
-pub const REPEAT_BUTTON_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(1988);
+pub const REPEAT_BUTTON_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2019);
 /// `RepeatButtonRevealBorderBrushDisabled`
-pub const REPEAT_BUTTON_REVEAL_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(1989);
+pub const REPEAT_BUTTON_REVEAL_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2020);
 /// `RepeatButtonRevealBorderBrushPointerOver`
-pub const REPEAT_BUTTON_REVEAL_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(1990);
+pub const REPEAT_BUTTON_REVEAL_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2021);
 /// `RepeatButtonRevealBorderBrushPressed`
-pub const REPEAT_BUTTON_REVEAL_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(1991);
+pub const REPEAT_BUTTON_REVEAL_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2022);
 /// `RepeatButtonRevealBorderThemeThickness`
-pub const REPEAT_BUTTON_REVEAL_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(1992);
+pub const REPEAT_BUTTON_REVEAL_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2023);
 /// `RequiredHeaderContent`
-pub const REQUIRED_HEADER_CONTENT: ResourceKey = ResourceKey(1993);
+pub const REQUIRED_HEADER_CONTENT: ResourceKey = ResourceKey(2024);
+/// `ResizeGripperSeparatorBrush`
+pub const RESIZE_GRIPPER_SEPARATOR_BRUSH: ResourceKey = ResourceKey(2025);
+/// `ResizeGripperSeparatorThickness`
+pub const RESIZE_GRIPPER_SEPARATOR_THICKNESS: ResourceKey = ResourceKey(2026);
+/// `ResizeGripperSeparatorThicknessVertical`
+pub const RESIZE_GRIPPER_SEPARATOR_THICKNESS_VERTICAL: ResourceKey = ResourceKey(2027);
 /// `RichEditBoxLeftHeaderMargin`
-pub const RICH_EDIT_BOX_LEFT_HEADER_MARGIN: ResourceKey = ResourceKey(1994);
+pub const RICH_EDIT_BOX_LEFT_HEADER_MARGIN: ResourceKey = ResourceKey(2028);
 /// `RichEditBoxLeftHeaderMaxWidth`
-pub const RICH_EDIT_BOX_LEFT_HEADER_MAX_WIDTH: ResourceKey = ResourceKey(1995);
+pub const RICH_EDIT_BOX_LEFT_HEADER_MAX_WIDTH: ResourceKey = ResourceKey(2029);
 /// `RichEditBoxTopHeaderMargin`
-pub const RICH_EDIT_BOX_TOP_HEADER_MARGIN: ResourceKey = ResourceKey(1996);
+pub const RICH_EDIT_BOX_TOP_HEADER_MARGIN: ResourceKey = ResourceKey(2030);
 /// `ScrollBarBackground`
-pub const SCROLL_BAR_BACKGROUND: ResourceKey = ResourceKey(1997);
+pub const SCROLL_BAR_BACKGROUND: ResourceKey = ResourceKey(2031);
 /// `ScrollBarBackgroundDisabled`
-pub const SCROLL_BAR_BACKGROUND_DISABLED: ResourceKey = ResourceKey(1998);
+pub const SCROLL_BAR_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2032);
 /// `ScrollBarBackgroundPointerOver`
-pub const SCROLL_BAR_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(1999);
+pub const SCROLL_BAR_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2033);
 /// `ScrollBarBorderBrush`
-pub const SCROLL_BAR_BORDER_BRUSH: ResourceKey = ResourceKey(2000);
+pub const SCROLL_BAR_BORDER_BRUSH: ResourceKey = ResourceKey(2034);
 /// `ScrollBarBorderBrushDisabled`
-pub const SCROLL_BAR_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2001);
+pub const SCROLL_BAR_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2035);
 /// `ScrollBarBorderBrushPointerOver`
-pub const SCROLL_BAR_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2002);
+pub const SCROLL_BAR_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2036);
 /// `ScrollBarButtonArrowForeground`
-pub const SCROLL_BAR_BUTTON_ARROW_FOREGROUND: ResourceKey = ResourceKey(2003);
+pub const SCROLL_BAR_BUTTON_ARROW_FOREGROUND: ResourceKey = ResourceKey(2037);
 /// `ScrollBarButtonArrowForegroundDisabled`
-pub const SCROLL_BAR_BUTTON_ARROW_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2004);
+pub const SCROLL_BAR_BUTTON_ARROW_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2038);
 /// `ScrollBarButtonArrowForegroundPointerOver`
-pub const SCROLL_BAR_BUTTON_ARROW_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2005);
+pub const SCROLL_BAR_BUTTON_ARROW_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2039);
 /// `ScrollBarButtonArrowForegroundPressed`
-pub const SCROLL_BAR_BUTTON_ARROW_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2006);
+pub const SCROLL_BAR_BUTTON_ARROW_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2040);
 /// `ScrollBarButtonArrowIconFontSize`
-pub const SCROLL_BAR_BUTTON_ARROW_ICON_FONT_SIZE: ResourceKey = ResourceKey(2007);
+pub const SCROLL_BAR_BUTTON_ARROW_ICON_FONT_SIZE: ResourceKey = ResourceKey(2041);
 /// `ScrollBarButtonArrowScalePressed`
-pub const SCROLL_BAR_BUTTON_ARROW_SCALE_PRESSED: ResourceKey = ResourceKey(2008);
+pub const SCROLL_BAR_BUTTON_ARROW_SCALE_PRESSED: ResourceKey = ResourceKey(2042);
 /// `ScrollBarButtonBackground`
-pub const SCROLL_BAR_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2009);
+pub const SCROLL_BAR_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2043);
 /// `ScrollBarButtonBackgroundDisabled`
-pub const SCROLL_BAR_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2010);
+pub const SCROLL_BAR_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2044);
 /// `ScrollBarButtonBackgroundPointerOver`
-pub const SCROLL_BAR_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2011);
+pub const SCROLL_BAR_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2045);
 /// `ScrollBarButtonBackgroundPressed`
-pub const SCROLL_BAR_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2012);
+pub const SCROLL_BAR_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2046);
 /// `ScrollBarButtonBorderBrush`
-pub const SCROLL_BAR_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2013);
+pub const SCROLL_BAR_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2047);
 /// `ScrollBarButtonBorderBrushDisabled`
-pub const SCROLL_BAR_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2014);
+pub const SCROLL_BAR_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2048);
 /// `ScrollBarButtonBorderBrushPointerOver`
-pub const SCROLL_BAR_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2015);
+pub const SCROLL_BAR_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2049);
 /// `ScrollBarButtonBorderBrushPressed`
-pub const SCROLL_BAR_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2016);
+pub const SCROLL_BAR_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2050);
 /// `ScrollBarButtonForegroundThemeBrush`
-pub const SCROLL_BAR_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2017);
+pub const SCROLL_BAR_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2051);
 /// `ScrollBarButtonPointerOverBackgroundThemeBrush`
-pub const SCROLL_BAR_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2018);
+pub const SCROLL_BAR_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2052);
 /// `ScrollBarButtonPointerOverBorderThemeBrush`
-pub const SCROLL_BAR_BUTTON_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2019);
+pub const SCROLL_BAR_BUTTON_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2053);
 /// `ScrollBarButtonPointerOverForegroundThemeBrush`
-pub const SCROLL_BAR_BUTTON_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2020);
+pub const SCROLL_BAR_BUTTON_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2054);
 /// `ScrollBarButtonPressedBackgroundThemeBrush`
-pub const SCROLL_BAR_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2021);
+pub const SCROLL_BAR_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2055);
 /// `ScrollBarButtonPressedBorderThemeBrush`
-pub const SCROLL_BAR_BUTTON_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2022);
+pub const SCROLL_BAR_BUTTON_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2056);
 /// `ScrollBarButtonPressedForegroundThemeBrush`
-pub const SCROLL_BAR_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2023);
+pub const SCROLL_BAR_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2057);
 /// `ScrollBarColorChangeDuration`
-pub const SCROLL_BAR_COLOR_CHANGE_DURATION: ResourceKey = ResourceKey(2024);
+pub const SCROLL_BAR_COLOR_CHANGE_DURATION: ResourceKey = ResourceKey(2058);
 /// `ScrollBarContractBeginTime`
-pub const SCROLL_BAR_CONTRACT_BEGIN_TIME: ResourceKey = ResourceKey(2025);
+pub const SCROLL_BAR_CONTRACT_BEGIN_TIME: ResourceKey = ResourceKey(2059);
 /// `ScrollBarContractDelay`
-pub const SCROLL_BAR_CONTRACT_DELAY: ResourceKey = ResourceKey(2026);
+pub const SCROLL_BAR_CONTRACT_DELAY: ResourceKey = ResourceKey(2060);
 /// `ScrollBarContractDuration`
-pub const SCROLL_BAR_CONTRACT_DURATION: ResourceKey = ResourceKey(2027);
+pub const SCROLL_BAR_CONTRACT_DURATION: ResourceKey = ResourceKey(2061);
 /// `ScrollBarContractFinalKeyframe`
-pub const SCROLL_BAR_CONTRACT_FINAL_KEYFRAME: ResourceKey = ResourceKey(2028);
+pub const SCROLL_BAR_CONTRACT_FINAL_KEYFRAME: ResourceKey = ResourceKey(2062);
 /// `ScrollBarCornerRadius`
-pub const SCROLL_BAR_CORNER_RADIUS: ResourceKey = ResourceKey(2029);
+pub const SCROLL_BAR_CORNER_RADIUS: ResourceKey = ResourceKey(2063);
 /// `ScrollBarExpandBeginTime`
-pub const SCROLL_BAR_EXPAND_BEGIN_TIME: ResourceKey = ResourceKey(2030);
+pub const SCROLL_BAR_EXPAND_BEGIN_TIME: ResourceKey = ResourceKey(2064);
 /// `ScrollBarExpandDuration`
-pub const SCROLL_BAR_EXPAND_DURATION: ResourceKey = ResourceKey(2031);
+pub const SCROLL_BAR_EXPAND_DURATION: ResourceKey = ResourceKey(2065);
 /// `ScrollBarForeground`
-pub const SCROLL_BAR_FOREGROUND: ResourceKey = ResourceKey(2032);
+pub const SCROLL_BAR_FOREGROUND: ResourceKey = ResourceKey(2066);
 /// `ScrollBarHorizontalDecreaseMargin`
-pub const SCROLL_BAR_HORIZONTAL_DECREASE_MARGIN: ResourceKey = ResourceKey(2033);
+pub const SCROLL_BAR_HORIZONTAL_DECREASE_MARGIN: ResourceKey = ResourceKey(2067);
 /// `ScrollBarHorizontalIncreaseMargin`
-pub const SCROLL_BAR_HORIZONTAL_INCREASE_MARGIN: ResourceKey = ResourceKey(2034);
+pub const SCROLL_BAR_HORIZONTAL_INCREASE_MARGIN: ResourceKey = ResourceKey(2068);
 /// `ScrollBarHorizontalThumbMinHeight`
-pub const SCROLL_BAR_HORIZONTAL_THUMB_MIN_HEIGHT: ResourceKey = ResourceKey(2035);
+pub const SCROLL_BAR_HORIZONTAL_THUMB_MIN_HEIGHT: ResourceKey = ResourceKey(2069);
 /// `ScrollBarHorizontalThumbMinWidth`
-pub const SCROLL_BAR_HORIZONTAL_THUMB_MIN_WIDTH: ResourceKey = ResourceKey(2036);
+pub const SCROLL_BAR_HORIZONTAL_THUMB_MIN_WIDTH: ResourceKey = ResourceKey(2070);
 /// `ScrollBarOpacityChangeDuration`
-pub const SCROLL_BAR_OPACITY_CHANGE_DURATION: ResourceKey = ResourceKey(2037);
+pub const SCROLL_BAR_OPACITY_CHANGE_DURATION: ResourceKey = ResourceKey(2071);
 /// `ScrollBarPanningBackgroundThemeBrush`
-pub const SCROLL_BAR_PANNING_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2038);
+pub const SCROLL_BAR_PANNING_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2072);
 /// `ScrollBarPanningBorderThemeBrush`
-pub const SCROLL_BAR_PANNING_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2039);
+pub const SCROLL_BAR_PANNING_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2073);
 /// `ScrollBarPanningBorderThemeThickness`
-pub const SCROLL_BAR_PANNING_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2040);
+pub const SCROLL_BAR_PANNING_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2074);
 /// `ScrollBarPanningThumbBackground`
-pub const SCROLL_BAR_PANNING_THUMB_BACKGROUND: ResourceKey = ResourceKey(2041);
+pub const SCROLL_BAR_PANNING_THUMB_BACKGROUND: ResourceKey = ResourceKey(2075);
 /// `ScrollBarPanningThumbBackgroundColor`
-pub const SCROLL_BAR_PANNING_THUMB_BACKGROUND_COLOR: ResourceKey = ResourceKey(2042);
+pub const SCROLL_BAR_PANNING_THUMB_BACKGROUND_COLOR: ResourceKey = ResourceKey(2076);
 /// `ScrollBarPanningThumbBackgroundDisabled`
-pub const SCROLL_BAR_PANNING_THUMB_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2043);
+pub const SCROLL_BAR_PANNING_THUMB_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2077);
 /// `ScrollBarSize`
-pub const SCROLL_BAR_SIZE: ResourceKey = ResourceKey(2044);
+pub const SCROLL_BAR_SIZE: ResourceKey = ResourceKey(2078);
 /// `ScrollBarThumbBackground`
-pub const SCROLL_BAR_THUMB_BACKGROUND: ResourceKey = ResourceKey(2045);
+pub const SCROLL_BAR_THUMB_BACKGROUND: ResourceKey = ResourceKey(2079);
 /// `ScrollBarThumbBackgroundColor`
-pub const SCROLL_BAR_THUMB_BACKGROUND_COLOR: ResourceKey = ResourceKey(2046);
+pub const SCROLL_BAR_THUMB_BACKGROUND_COLOR: ResourceKey = ResourceKey(2080);
 /// `ScrollBarThumbBackgroundThemeBrush`
-pub const SCROLL_BAR_THUMB_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2047);
+pub const SCROLL_BAR_THUMB_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2081);
 /// `ScrollBarThumbBorderBrush`
-pub const SCROLL_BAR_THUMB_BORDER_BRUSH: ResourceKey = ResourceKey(2048);
+pub const SCROLL_BAR_THUMB_BORDER_BRUSH: ResourceKey = ResourceKey(2082);
 /// `ScrollBarThumbBorderThemeBrush`
-pub const SCROLL_BAR_THUMB_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2049);
+pub const SCROLL_BAR_THUMB_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2083);
 /// `ScrollBarThumbFill`
-pub const SCROLL_BAR_THUMB_FILL: ResourceKey = ResourceKey(2050);
+pub const SCROLL_BAR_THUMB_FILL: ResourceKey = ResourceKey(2084);
 /// `ScrollBarThumbFillDisabled`
-pub const SCROLL_BAR_THUMB_FILL_DISABLED: ResourceKey = ResourceKey(2051);
+pub const SCROLL_BAR_THUMB_FILL_DISABLED: ResourceKey = ResourceKey(2085);
 /// `ScrollBarThumbFillPointerOver`
-pub const SCROLL_BAR_THUMB_FILL_POINTER_OVER: ResourceKey = ResourceKey(2052);
+pub const SCROLL_BAR_THUMB_FILL_POINTER_OVER: ResourceKey = ResourceKey(2086);
 /// `ScrollBarThumbFillPressed`
-pub const SCROLL_BAR_THUMB_FILL_PRESSED: ResourceKey = ResourceKey(2053);
+pub const SCROLL_BAR_THUMB_FILL_PRESSED: ResourceKey = ResourceKey(2087);
 /// `ScrollBarThumbOffset`
-pub const SCROLL_BAR_THUMB_OFFSET: ResourceKey = ResourceKey(2054);
+pub const SCROLL_BAR_THUMB_OFFSET: ResourceKey = ResourceKey(2088);
 /// `ScrollBarThumbPointerOverBackgroundThemeBrush`
-pub const SCROLL_BAR_THUMB_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2055);
+pub const SCROLL_BAR_THUMB_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2089);
 /// `ScrollBarThumbPointerOverBorderThemeBrush`
-pub const SCROLL_BAR_THUMB_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2056);
+pub const SCROLL_BAR_THUMB_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2090);
 /// `ScrollBarThumbPressedBackgroundThemeBrush`
-pub const SCROLL_BAR_THUMB_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2057);
+pub const SCROLL_BAR_THUMB_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2091);
 /// `ScrollBarThumbPressedBorderThemeBrush`
-pub const SCROLL_BAR_THUMB_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2058);
+pub const SCROLL_BAR_THUMB_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2092);
 /// `ScrollBarThumbStrokeThickness`
-pub const SCROLL_BAR_THUMB_STROKE_THICKNESS: ResourceKey = ResourceKey(2059);
+pub const SCROLL_BAR_THUMB_STROKE_THICKNESS: ResourceKey = ResourceKey(2093);
 /// `ScrollBarTrackBackgroundThemeBrush`
-pub const SCROLL_BAR_TRACK_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2060);
+pub const SCROLL_BAR_TRACK_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2094);
 /// `ScrollBarTrackBorderThemeBrush`
-pub const SCROLL_BAR_TRACK_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2061);
+pub const SCROLL_BAR_TRACK_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2095);
 /// `ScrollBarTrackBorderThemeThickness`
-pub const SCROLL_BAR_TRACK_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2062);
+pub const SCROLL_BAR_TRACK_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2096);
 /// `ScrollBarTrackFill`
-pub const SCROLL_BAR_TRACK_FILL: ResourceKey = ResourceKey(2063);
+pub const SCROLL_BAR_TRACK_FILL: ResourceKey = ResourceKey(2097);
 /// `ScrollBarTrackFillDisabled`
-pub const SCROLL_BAR_TRACK_FILL_DISABLED: ResourceKey = ResourceKey(2064);
+pub const SCROLL_BAR_TRACK_FILL_DISABLED: ResourceKey = ResourceKey(2098);
 /// `ScrollBarTrackFillPointerOver`
-pub const SCROLL_BAR_TRACK_FILL_POINTER_OVER: ResourceKey = ResourceKey(2065);
+pub const SCROLL_BAR_TRACK_FILL_POINTER_OVER: ResourceKey = ResourceKey(2099);
 /// `ScrollBarTrackStroke`
-pub const SCROLL_BAR_TRACK_STROKE: ResourceKey = ResourceKey(2066);
+pub const SCROLL_BAR_TRACK_STROKE: ResourceKey = ResourceKey(2100);
 /// `ScrollBarTrackStrokeDisabled`
-pub const SCROLL_BAR_TRACK_STROKE_DISABLED: ResourceKey = ResourceKey(2067);
+pub const SCROLL_BAR_TRACK_STROKE_DISABLED: ResourceKey = ResourceKey(2101);
 /// `ScrollBarTrackStrokePointerOver`
-pub const SCROLL_BAR_TRACK_STROKE_POINTER_OVER: ResourceKey = ResourceKey(2068);
+pub const SCROLL_BAR_TRACK_STROKE_POINTER_OVER: ResourceKey = ResourceKey(2102);
 /// `ScrollBarVerticalDecreaseMargin`
-pub const SCROLL_BAR_VERTICAL_DECREASE_MARGIN: ResourceKey = ResourceKey(2069);
+pub const SCROLL_BAR_VERTICAL_DECREASE_MARGIN: ResourceKey = ResourceKey(2103);
 /// `ScrollBarVerticalIncreaseMargin`
-pub const SCROLL_BAR_VERTICAL_INCREASE_MARGIN: ResourceKey = ResourceKey(2070);
+pub const SCROLL_BAR_VERTICAL_INCREASE_MARGIN: ResourceKey = ResourceKey(2104);
 /// `ScrollBarVerticalThumbMinHeight`
-pub const SCROLL_BAR_VERTICAL_THUMB_MIN_HEIGHT: ResourceKey = ResourceKey(2071);
+pub const SCROLL_BAR_VERTICAL_THUMB_MIN_HEIGHT: ResourceKey = ResourceKey(2105);
 /// `ScrollBarVerticalThumbMinWidth`
-pub const SCROLL_BAR_VERTICAL_THUMB_MIN_WIDTH: ResourceKey = ResourceKey(2072);
+pub const SCROLL_BAR_VERTICAL_THUMB_MIN_WIDTH: ResourceKey = ResourceKey(2106);
 /// `ScrollButtonBackground`
-pub const SCROLL_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2073);
+pub const SCROLL_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2107);
 /// `ScrollButtonBorderBrush`
-pub const SCROLL_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2074);
+pub const SCROLL_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2108);
 /// `ScrollButtonFontSize`
-pub const SCROLL_BUTTON_FONT_SIZE: ResourceKey = ResourceKey(2075);
+pub const SCROLL_BUTTON_FONT_SIZE: ResourceKey = ResourceKey(2109);
 /// `ScrollButtonForeground`
-pub const SCROLL_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2076);
+pub const SCROLL_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2110);
 /// `ScrollButtonForegroundDisabled`
-pub const SCROLL_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2077);
+pub const SCROLL_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2111);
 /// `ScrollButtonForegroundPointerOver`
-pub const SCROLL_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2078);
+pub const SCROLL_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2112);
 /// `ScrollButtonForegroundPressed`
-pub const SCROLL_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2079);
+pub const SCROLL_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2113);
 /// `ScrollButtonStyleBorderThickness`
-pub const SCROLL_BUTTON_STYLE_BORDER_THICKNESS: ResourceKey = ResourceKey(2080);
+pub const SCROLL_BUTTON_STYLE_BORDER_THICKNESS: ResourceKey = ResourceKey(2114);
 /// `ScrollViewScrollBarsMargin`
-pub const SCROLL_VIEW_SCROLL_BARS_MARGIN: ResourceKey = ResourceKey(2081);
+pub const SCROLL_VIEW_SCROLL_BARS_MARGIN: ResourceKey = ResourceKey(2115);
 /// `ScrollViewScrollBarsNoTouchDuration`
-pub const SCROLL_VIEW_SCROLL_BARS_NO_TOUCH_DURATION: ResourceKey = ResourceKey(2082);
+pub const SCROLL_VIEW_SCROLL_BARS_NO_TOUCH_DURATION: ResourceKey = ResourceKey(2116);
 /// `ScrollViewScrollBarsSeparatorBackground`
-pub const SCROLL_VIEW_SCROLL_BARS_SEPARATOR_BACKGROUND: ResourceKey = ResourceKey(2083);
+pub const SCROLL_VIEW_SCROLL_BARS_SEPARATOR_BACKGROUND: ResourceKey = ResourceKey(2117);
 /// `ScrollViewScrollBarsSeparatorContractDelay`
-pub const SCROLL_VIEW_SCROLL_BARS_SEPARATOR_CONTRACT_DELAY: ResourceKey = ResourceKey(2084);
+pub const SCROLL_VIEW_SCROLL_BARS_SEPARATOR_CONTRACT_DELAY: ResourceKey = ResourceKey(2118);
 /// `ScrollViewScrollBarsSeparatorContractDelayDisabled`
 pub const SCROLL_VIEW_SCROLL_BARS_SEPARATOR_CONTRACT_DELAY_DISABLED: ResourceKey =
-    ResourceKey(2085);
+    ResourceKey(2119);
 /// `ScrollViewScrollBarsSeparatorContractDelayWithoutAnimation`
 pub const SCROLL_VIEW_SCROLL_BARS_SEPARATOR_CONTRACT_DELAY_WITHOUT_ANIMATION: ResourceKey =
-    ResourceKey(2086);
+    ResourceKey(2120);
 /// `ScrollViewScrollBarsSeparatorContractDuration`
-pub const SCROLL_VIEW_SCROLL_BARS_SEPARATOR_CONTRACT_DURATION: ResourceKey = ResourceKey(2087);
+pub const SCROLL_VIEW_SCROLL_BARS_SEPARATOR_CONTRACT_DURATION: ResourceKey = ResourceKey(2121);
 /// `ScrollViewScrollBarsSeparatorDisplayDelayWithoutAnimation`
 pub const SCROLL_VIEW_SCROLL_BARS_SEPARATOR_DISPLAY_DELAY_WITHOUT_ANIMATION: ResourceKey =
-    ResourceKey(2088);
+    ResourceKey(2122);
 /// `ScrollViewScrollBarsSeparatorExpandDelay`
-pub const SCROLL_VIEW_SCROLL_BARS_SEPARATOR_EXPAND_DELAY: ResourceKey = ResourceKey(2089);
+pub const SCROLL_VIEW_SCROLL_BARS_SEPARATOR_EXPAND_DELAY: ResourceKey = ResourceKey(2123);
 /// `ScrollViewScrollBarsSeparatorExpandDelayWithoutAnimation`
 pub const SCROLL_VIEW_SCROLL_BARS_SEPARATOR_EXPAND_DELAY_WITHOUT_ANIMATION: ResourceKey =
-    ResourceKey(2090);
+    ResourceKey(2124);
 /// `ScrollViewScrollBarsSeparatorExpandDuration`
-pub const SCROLL_VIEW_SCROLL_BARS_SEPARATOR_EXPAND_DURATION: ResourceKey = ResourceKey(2091);
+pub const SCROLL_VIEW_SCROLL_BARS_SEPARATOR_EXPAND_DURATION: ResourceKey = ResourceKey(2125);
 /// `ScrollViewerScrollBarMargin`
-pub const SCROLL_VIEWER_SCROLL_BAR_MARGIN: ResourceKey = ResourceKey(2092);
+pub const SCROLL_VIEWER_SCROLL_BAR_MARGIN: ResourceKey = ResourceKey(2126);
 /// `ScrollViewerScrollBarSeparatorBackground`
-pub const SCROLL_VIEWER_SCROLL_BAR_SEPARATOR_BACKGROUND: ResourceKey = ResourceKey(2093);
+pub const SCROLL_VIEWER_SCROLL_BAR_SEPARATOR_BACKGROUND: ResourceKey = ResourceKey(2127);
 /// `ScrollViewerSeparatorContractBeginTime`
-pub const SCROLL_VIEWER_SEPARATOR_CONTRACT_BEGIN_TIME: ResourceKey = ResourceKey(2094);
+pub const SCROLL_VIEWER_SEPARATOR_CONTRACT_BEGIN_TIME: ResourceKey = ResourceKey(2128);
 /// `ScrollViewerSeparatorContractDelay`
-pub const SCROLL_VIEWER_SEPARATOR_CONTRACT_DELAY: ResourceKey = ResourceKey(2095);
+pub const SCROLL_VIEWER_SEPARATOR_CONTRACT_DELAY: ResourceKey = ResourceKey(2129);
 /// `ScrollViewerSeparatorContractDuration`
-pub const SCROLL_VIEWER_SEPARATOR_CONTRACT_DURATION: ResourceKey = ResourceKey(2096);
+pub const SCROLL_VIEWER_SEPARATOR_CONTRACT_DURATION: ResourceKey = ResourceKey(2130);
 /// `ScrollViewerSeparatorContractFinalKeyframe`
-pub const SCROLL_VIEWER_SEPARATOR_CONTRACT_FINAL_KEYFRAME: ResourceKey = ResourceKey(2097);
+pub const SCROLL_VIEWER_SEPARATOR_CONTRACT_FINAL_KEYFRAME: ResourceKey = ResourceKey(2131);
 /// `ScrollViewerSeparatorExpandBeginTime`
-pub const SCROLL_VIEWER_SEPARATOR_EXPAND_BEGIN_TIME: ResourceKey = ResourceKey(2098);
+pub const SCROLL_VIEWER_SEPARATOR_EXPAND_BEGIN_TIME: ResourceKey = ResourceKey(2132);
 /// `ScrollViewerSeparatorExpandDuration`
-pub const SCROLL_VIEWER_SEPARATOR_EXPAND_DURATION: ResourceKey = ResourceKey(2099);
+pub const SCROLL_VIEWER_SEPARATOR_EXPAND_DURATION: ResourceKey = ResourceKey(2133);
 /// `SelectorBarBackground`
-pub const SELECTOR_BAR_BACKGROUND: ResourceKey = ResourceKey(2100);
+pub const SELECTOR_BAR_BACKGROUND: ResourceKey = ResourceKey(2134);
 /// `SelectorBarBorderThickness`
-pub const SELECTOR_BAR_BORDER_THICKNESS: ResourceKey = ResourceKey(2101);
+pub const SELECTOR_BAR_BORDER_THICKNESS: ResourceKey = ResourceKey(2135);
 /// `SelectorBarItemBackground`
-pub const SELECTOR_BAR_ITEM_BACKGROUND: ResourceKey = ResourceKey(2102);
+pub const SELECTOR_BAR_ITEM_BACKGROUND: ResourceKey = ResourceKey(2136);
 /// `SelectorBarItemBackgroundDisabled`
-pub const SELECTOR_BAR_ITEM_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2103);
+pub const SELECTOR_BAR_ITEM_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2137);
 /// `SelectorBarItemBackgroundPointerOver`
-pub const SELECTOR_BAR_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2104);
+pub const SELECTOR_BAR_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2138);
 /// `SelectorBarItemBackgroundPressed`
-pub const SELECTOR_BAR_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2105);
+pub const SELECTOR_BAR_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2139);
 /// `SelectorBarItemBackgroundSelected`
-pub const SELECTOR_BAR_ITEM_BACKGROUND_SELECTED: ResourceKey = ResourceKey(2106);
+pub const SELECTOR_BAR_ITEM_BACKGROUND_SELECTED: ResourceKey = ResourceKey(2140);
 /// `SelectorBarItemBorderBrush`
-pub const SELECTOR_BAR_ITEM_BORDER_BRUSH: ResourceKey = ResourceKey(2107);
+pub const SELECTOR_BAR_ITEM_BORDER_BRUSH: ResourceKey = ResourceKey(2141);
 /// `SelectorBarItemBorderBrushDisabled`
-pub const SELECTOR_BAR_ITEM_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2108);
+pub const SELECTOR_BAR_ITEM_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2142);
 /// `SelectorBarItemBorderBrushPointerOver`
-pub const SELECTOR_BAR_ITEM_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2109);
+pub const SELECTOR_BAR_ITEM_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2143);
 /// `SelectorBarItemBorderBrushPressed`
-pub const SELECTOR_BAR_ITEM_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2110);
+pub const SELECTOR_BAR_ITEM_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2144);
 /// `SelectorBarItemBorderBrushSelected`
-pub const SELECTOR_BAR_ITEM_BORDER_BRUSH_SELECTED: ResourceKey = ResourceKey(2111);
+pub const SELECTOR_BAR_ITEM_BORDER_BRUSH_SELECTED: ResourceKey = ResourceKey(2145);
 /// `SelectorBarItemBorderThickness`
-pub const SELECTOR_BAR_ITEM_BORDER_THICKNESS: ResourceKey = ResourceKey(2112);
+pub const SELECTOR_BAR_ITEM_BORDER_THICKNESS: ResourceKey = ResourceKey(2146);
 /// `SelectorBarItemDisabledPillFill`
-pub const SELECTOR_BAR_ITEM_DISABLED_PILL_FILL: ResourceKey = ResourceKey(2113);
+pub const SELECTOR_BAR_ITEM_DISABLED_PILL_FILL: ResourceKey = ResourceKey(2147);
 /// `SelectorBarItemFocusVisualMargin`
-pub const SELECTOR_BAR_ITEM_FOCUS_VISUAL_MARGIN: ResourceKey = ResourceKey(2114);
+pub const SELECTOR_BAR_ITEM_FOCUS_VISUAL_MARGIN: ResourceKey = ResourceKey(2148);
 /// `SelectorBarItemForeground`
-pub const SELECTOR_BAR_ITEM_FOREGROUND: ResourceKey = ResourceKey(2115);
+pub const SELECTOR_BAR_ITEM_FOREGROUND: ResourceKey = ResourceKey(2149);
 /// `SelectorBarItemForegroundDisabled`
-pub const SELECTOR_BAR_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2116);
+pub const SELECTOR_BAR_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2150);
 /// `SelectorBarItemForegroundPointerOver`
-pub const SELECTOR_BAR_ITEM_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2117);
+pub const SELECTOR_BAR_ITEM_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2151);
 /// `SelectorBarItemForegroundPressed`
-pub const SELECTOR_BAR_ITEM_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2118);
+pub const SELECTOR_BAR_ITEM_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2152);
 /// `SelectorBarItemForegroundSelected`
-pub const SELECTOR_BAR_ITEM_FOREGROUND_SELECTED: ResourceKey = ResourceKey(2119);
+pub const SELECTOR_BAR_ITEM_FOREGROUND_SELECTED: ResourceKey = ResourceKey(2153);
 /// `SelectorBarItemIconScale`
-pub const SELECTOR_BAR_ITEM_ICON_SCALE: ResourceKey = ResourceKey(2120);
+pub const SELECTOR_BAR_ITEM_ICON_SCALE: ResourceKey = ResourceKey(2154);
 /// `SelectorBarItemIconVisualMargin`
-pub const SELECTOR_BAR_ITEM_ICON_VISUAL_MARGIN: ResourceKey = ResourceKey(2121);
+pub const SELECTOR_BAR_ITEM_ICON_VISUAL_MARGIN: ResourceKey = ResourceKey(2155);
 /// `SelectorBarItemPadding`
-pub const SELECTOR_BAR_ITEM_PADDING: ResourceKey = ResourceKey(2122);
+pub const SELECTOR_BAR_ITEM_PADDING: ResourceKey = ResourceKey(2156);
 /// `SelectorBarItemPillFill`
-pub const SELECTOR_BAR_ITEM_PILL_FILL: ResourceKey = ResourceKey(2123);
+pub const SELECTOR_BAR_ITEM_PILL_FILL: ResourceKey = ResourceKey(2157);
 /// `SelectorBarItemPillHeight`
-pub const SELECTOR_BAR_ITEM_PILL_HEIGHT: ResourceKey = ResourceKey(2124);
+pub const SELECTOR_BAR_ITEM_PILL_HEIGHT: ResourceKey = ResourceKey(2158);
 /// `SelectorBarItemPillWidth`
-pub const SELECTOR_BAR_ITEM_PILL_WIDTH: ResourceKey = ResourceKey(2125);
+pub const SELECTOR_BAR_ITEM_PILL_WIDTH: ResourceKey = ResourceKey(2159);
 /// `SelectorBarItemSelectionVisualMargin`
-pub const SELECTOR_BAR_ITEM_SELECTION_VISUAL_MARGIN: ResourceKey = ResourceKey(2126);
+pub const SELECTOR_BAR_ITEM_SELECTION_VISUAL_MARGIN: ResourceKey = ResourceKey(2160);
 /// `SelectorBarItemSpacing`
-pub const SELECTOR_BAR_ITEM_SPACING: ResourceKey = ResourceKey(2127);
+pub const SELECTOR_BAR_ITEM_SPACING: ResourceKey = ResourceKey(2161);
 /// `SelectorBarItemTextVisualMargin`
-pub const SELECTOR_BAR_ITEM_TEXT_VISUAL_MARGIN: ResourceKey = ResourceKey(2128);
+pub const SELECTOR_BAR_ITEM_TEXT_VISUAL_MARGIN: ResourceKey = ResourceKey(2162);
 /// `SelectorBarPadding`
-pub const SELECTOR_BAR_PADDING: ResourceKey = ResourceKey(2129);
+pub const SELECTOR_BAR_PADDING: ResourceKey = ResourceKey(2163);
 /// `SelectorBarSelectedInnerThickness`
-pub const SELECTOR_BAR_SELECTED_INNER_THICKNESS: ResourceKey = ResourceKey(2130);
+pub const SELECTOR_BAR_SELECTED_INNER_THICKNESS: ResourceKey = ResourceKey(2164);
 /// `SemanticZoomButtonBackgroundThemeBrush`
-pub const SEMANTIC_ZOOM_BUTTON_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2131);
+pub const SEMANTIC_ZOOM_BUTTON_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2165);
 /// `SemanticZoomButtonBorderThemeBrush`
-pub const SEMANTIC_ZOOM_BUTTON_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2132);
+pub const SEMANTIC_ZOOM_BUTTON_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2166);
 /// `SemanticZoomButtonFontSize`
-pub const SEMANTIC_ZOOM_BUTTON_FONT_SIZE: ResourceKey = ResourceKey(2133);
+pub const SEMANTIC_ZOOM_BUTTON_FONT_SIZE: ResourceKey = ResourceKey(2167);
 /// `SemanticZoomButtonForegroundThemeBrush`
-pub const SEMANTIC_ZOOM_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2134);
+pub const SEMANTIC_ZOOM_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2168);
 /// `SemanticZoomButtonPointerOverBackgroundThemeBrush`
-pub const SEMANTIC_ZOOM_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2135);
+pub const SEMANTIC_ZOOM_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2169);
 /// `SemanticZoomButtonPointerOverBorderThemeBrush`
-pub const SEMANTIC_ZOOM_BUTTON_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2136);
+pub const SEMANTIC_ZOOM_BUTTON_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2170);
 /// `SemanticZoomButtonPointerOverForegroundThemeBrush`
-pub const SEMANTIC_ZOOM_BUTTON_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2137);
+pub const SEMANTIC_ZOOM_BUTTON_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2171);
 /// `SemanticZoomButtonPressedBackgroundThemeBrush`
-pub const SEMANTIC_ZOOM_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2138);
+pub const SEMANTIC_ZOOM_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2172);
 /// `SemanticZoomButtonPressedBorderThemeBrush`
-pub const SEMANTIC_ZOOM_BUTTON_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2139);
+pub const SEMANTIC_ZOOM_BUTTON_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2173);
 /// `SemanticZoomButtonPressedForegroundThemeBrush`
-pub const SEMANTIC_ZOOM_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2140);
+pub const SEMANTIC_ZOOM_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2174);
 /// `SliderBorderThemeBrush`
-pub const SLIDER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2141);
+pub const SLIDER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2175);
 /// `SliderBorderThemeThickness`
-pub const SLIDER_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2142);
+pub const SLIDER_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2176);
 /// `SliderContainerBackground`
-pub const SLIDER_CONTAINER_BACKGROUND: ResourceKey = ResourceKey(2143);
+pub const SLIDER_CONTAINER_BACKGROUND: ResourceKey = ResourceKey(2177);
 /// `SliderContainerBackgroundDisabled`
-pub const SLIDER_CONTAINER_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2144);
+pub const SLIDER_CONTAINER_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2178);
 /// `SliderContainerBackgroundPointerOver`
-pub const SLIDER_CONTAINER_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2145);
+pub const SLIDER_CONTAINER_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2179);
 /// `SliderContainerBackgroundPressed`
-pub const SLIDER_CONTAINER_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2146);
+pub const SLIDER_CONTAINER_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2180);
 /// `SliderDisabledBorderThemeBrush`
-pub const SLIDER_DISABLED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2147);
+pub const SLIDER_DISABLED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2181);
 /// `SliderHeaderForeground`
-pub const SLIDER_HEADER_FOREGROUND: ResourceKey = ResourceKey(2148);
+pub const SLIDER_HEADER_FOREGROUND: ResourceKey = ResourceKey(2182);
 /// `SliderHeaderForegroundDisabled`
-pub const SLIDER_HEADER_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2149);
+pub const SLIDER_HEADER_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2183);
 /// `SliderHeaderForegroundThemeBrush`
-pub const SLIDER_HEADER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2150);
+pub const SLIDER_HEADER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2184);
 /// `SliderHeaderThemeFontWeight`
-pub const SLIDER_HEADER_THEME_FONT_WEIGHT: ResourceKey = ResourceKey(2151);
+pub const SLIDER_HEADER_THEME_FONT_WEIGHT: ResourceKey = ResourceKey(2185);
 /// `SliderHeaderThemeMargin`
-pub const SLIDER_HEADER_THEME_MARGIN: ResourceKey = ResourceKey(2152);
+pub const SLIDER_HEADER_THEME_MARGIN: ResourceKey = ResourceKey(2186);
 /// `SliderHorizontalHeight`
-pub const SLIDER_HORIZONTAL_HEIGHT: ResourceKey = ResourceKey(2153);
+pub const SLIDER_HORIZONTAL_HEIGHT: ResourceKey = ResourceKey(2187);
 /// `SliderHorizontalThumbHeight`
-pub const SLIDER_HORIZONTAL_THUMB_HEIGHT: ResourceKey = ResourceKey(2154);
+pub const SLIDER_HORIZONTAL_THUMB_HEIGHT: ResourceKey = ResourceKey(2188);
 /// `SliderHorizontalThumbWidth`
-pub const SLIDER_HORIZONTAL_THUMB_WIDTH: ResourceKey = ResourceKey(2155);
+pub const SLIDER_HORIZONTAL_THUMB_WIDTH: ResourceKey = ResourceKey(2189);
 /// `SliderInlineTickBarFill`
-pub const SLIDER_INLINE_TICK_BAR_FILL: ResourceKey = ResourceKey(2156);
+pub const SLIDER_INLINE_TICK_BAR_FILL: ResourceKey = ResourceKey(2190);
 /// `SliderInnerThumbHeight`
-pub const SLIDER_INNER_THUMB_HEIGHT: ResourceKey = ResourceKey(2157);
+pub const SLIDER_INNER_THUMB_HEIGHT: ResourceKey = ResourceKey(2191);
 /// `SliderInnerThumbWidth`
-pub const SLIDER_INNER_THUMB_WIDTH: ResourceKey = ResourceKey(2158);
+pub const SLIDER_INNER_THUMB_WIDTH: ResourceKey = ResourceKey(2192);
 /// `SliderLeftHeaderMargin`
-pub const SLIDER_LEFT_HEADER_MARGIN: ResourceKey = ResourceKey(2159);
+pub const SLIDER_LEFT_HEADER_MARGIN: ResourceKey = ResourceKey(2193);
 /// `SliderLeftHeaderMaxWidth`
-pub const SLIDER_LEFT_HEADER_MAX_WIDTH: ResourceKey = ResourceKey(2160);
+pub const SLIDER_LEFT_HEADER_MAX_WIDTH: ResourceKey = ResourceKey(2194);
 /// `SliderOuterThumbBackground`
-pub const SLIDER_OUTER_THUMB_BACKGROUND: ResourceKey = ResourceKey(2161);
+pub const SLIDER_OUTER_THUMB_BACKGROUND: ResourceKey = ResourceKey(2195);
 /// `SliderOutsideTickBarThemeHeight`
-pub const SLIDER_OUTSIDE_TICK_BAR_THEME_HEIGHT: ResourceKey = ResourceKey(2162);
+pub const SLIDER_OUTSIDE_TICK_BAR_THEME_HEIGHT: ResourceKey = ResourceKey(2196);
 /// `SliderPostContentMargin`
-pub const SLIDER_POST_CONTENT_MARGIN: ResourceKey = ResourceKey(2163);
+pub const SLIDER_POST_CONTENT_MARGIN: ResourceKey = ResourceKey(2197);
 /// `SliderPreContentMargin`
-pub const SLIDER_PRE_CONTENT_MARGIN: ResourceKey = ResourceKey(2164);
+pub const SLIDER_PRE_CONTENT_MARGIN: ResourceKey = ResourceKey(2198);
 /// `SliderThumbBackground`
-pub const SLIDER_THUMB_BACKGROUND: ResourceKey = ResourceKey(2165);
+pub const SLIDER_THUMB_BACKGROUND: ResourceKey = ResourceKey(2199);
 /// `SliderThumbBackgroundDisabled`
-pub const SLIDER_THUMB_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2166);
+pub const SLIDER_THUMB_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2200);
 /// `SliderThumbBackgroundPointerOver`
-pub const SLIDER_THUMB_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2167);
+pub const SLIDER_THUMB_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2201);
 /// `SliderThumbBackgroundPressed`
-pub const SLIDER_THUMB_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2168);
+pub const SLIDER_THUMB_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2202);
 /// `SliderThumbBackgroundThemeBrush`
-pub const SLIDER_THUMB_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2169);
+pub const SLIDER_THUMB_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2203);
 /// `SliderThumbBorderBrush`
-pub const SLIDER_THUMB_BORDER_BRUSH: ResourceKey = ResourceKey(2170);
+pub const SLIDER_THUMB_BORDER_BRUSH: ResourceKey = ResourceKey(2204);
 /// `SliderThumbBorderThemeBrush`
-pub const SLIDER_THUMB_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2171);
+pub const SLIDER_THUMB_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2205);
 /// `SliderThumbCornerRadius`
-pub const SLIDER_THUMB_CORNER_RADIUS: ResourceKey = ResourceKey(2172);
+pub const SLIDER_THUMB_CORNER_RADIUS: ResourceKey = ResourceKey(2206);
 /// `SliderThumbDisabledBackgroundThemeBrush`
-pub const SLIDER_THUMB_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2173);
+pub const SLIDER_THUMB_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2207);
 /// `SliderThumbPointerOverBackgroundThemeBrush`
-pub const SLIDER_THUMB_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2174);
+pub const SLIDER_THUMB_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2208);
 /// `SliderThumbPointerOverBorderThemeBrush`
-pub const SLIDER_THUMB_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2175);
+pub const SLIDER_THUMB_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2209);
 /// `SliderThumbPressedBackgroundThemeBrush`
-pub const SLIDER_THUMB_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2176);
+pub const SLIDER_THUMB_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2210);
 /// `SliderThumbPressedBorderThemeBrush`
-pub const SLIDER_THUMB_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2177);
+pub const SLIDER_THUMB_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2211);
 /// `SliderTickBarFill`
-pub const SLIDER_TICK_BAR_FILL: ResourceKey = ResourceKey(2178);
+pub const SLIDER_TICK_BAR_FILL: ResourceKey = ResourceKey(2212);
 /// `SliderTickBarFillDisabled`
-pub const SLIDER_TICK_BAR_FILL_DISABLED: ResourceKey = ResourceKey(2179);
+pub const SLIDER_TICK_BAR_FILL_DISABLED: ResourceKey = ResourceKey(2213);
 /// `SliderTickMarkInlineBackgroundThemeBrush`
-pub const SLIDER_TICK_MARK_INLINE_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2180);
+pub const SLIDER_TICK_MARK_INLINE_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2214);
 /// `SliderTickMarkInlineDisabledForegroundThemeBrush`
-pub const SLIDER_TICK_MARK_INLINE_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2181);
+pub const SLIDER_TICK_MARK_INLINE_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2215);
 /// `SliderTickMarkOutsideDisabledForegroundThemeBrush`
-pub const SLIDER_TICK_MARK_OUTSIDE_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2182);
+pub const SLIDER_TICK_MARK_OUTSIDE_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2216);
 /// `SliderTickmarkOutsideBackgroundThemeBrush`
-pub const SLIDER_TICKMARK_OUTSIDE_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2183);
+pub const SLIDER_TICKMARK_OUTSIDE_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2217);
 /// `SliderTopHeaderMargin`
-pub const SLIDER_TOP_HEADER_MARGIN: ResourceKey = ResourceKey(2184);
+pub const SLIDER_TOP_HEADER_MARGIN: ResourceKey = ResourceKey(2218);
 /// `SliderTrackBackgroundThemeBrush`
-pub const SLIDER_TRACK_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2185);
+pub const SLIDER_TRACK_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2219);
 /// `SliderTrackCornerRadius`
-pub const SLIDER_TRACK_CORNER_RADIUS: ResourceKey = ResourceKey(2186);
+pub const SLIDER_TRACK_CORNER_RADIUS: ResourceKey = ResourceKey(2220);
 /// `SliderTrackDecreaseBackgroundThemeBrush`
-pub const SLIDER_TRACK_DECREASE_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2187);
+pub const SLIDER_TRACK_DECREASE_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2221);
 /// `SliderTrackDecreaseDisabledBackgroundThemeBrush`
-pub const SLIDER_TRACK_DECREASE_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2188);
+pub const SLIDER_TRACK_DECREASE_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2222);
 /// `SliderTrackDecreasePointerOverBackgroundThemeBrush`
 pub const SLIDER_TRACK_DECREASE_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey =
-    ResourceKey(2189);
+    ResourceKey(2223);
 /// `SliderTrackDecreasePressedBackgroundThemeBrush`
-pub const SLIDER_TRACK_DECREASE_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2190);
+pub const SLIDER_TRACK_DECREASE_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2224);
 /// `SliderTrackDisabledBackgroundThemeBrush`
-pub const SLIDER_TRACK_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2191);
+pub const SLIDER_TRACK_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2225);
 /// `SliderTrackFill`
-pub const SLIDER_TRACK_FILL: ResourceKey = ResourceKey(2192);
+pub const SLIDER_TRACK_FILL: ResourceKey = ResourceKey(2226);
 /// `SliderTrackFillDisabled`
-pub const SLIDER_TRACK_FILL_DISABLED: ResourceKey = ResourceKey(2193);
+pub const SLIDER_TRACK_FILL_DISABLED: ResourceKey = ResourceKey(2227);
 /// `SliderTrackFillPointerOver`
-pub const SLIDER_TRACK_FILL_POINTER_OVER: ResourceKey = ResourceKey(2194);
+pub const SLIDER_TRACK_FILL_POINTER_OVER: ResourceKey = ResourceKey(2228);
 /// `SliderTrackFillPressed`
-pub const SLIDER_TRACK_FILL_PRESSED: ResourceKey = ResourceKey(2195);
+pub const SLIDER_TRACK_FILL_PRESSED: ResourceKey = ResourceKey(2229);
 /// `SliderTrackPointerOverBackgroundThemeBrush`
-pub const SLIDER_TRACK_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2196);
+pub const SLIDER_TRACK_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2230);
 /// `SliderTrackPressedBackgroundThemeBrush`
-pub const SLIDER_TRACK_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2197);
+pub const SLIDER_TRACK_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2231);
 /// `SliderTrackThemeHeight`
-pub const SLIDER_TRACK_THEME_HEIGHT: ResourceKey = ResourceKey(2198);
+pub const SLIDER_TRACK_THEME_HEIGHT: ResourceKey = ResourceKey(2232);
 /// `SliderTrackValueFill`
-pub const SLIDER_TRACK_VALUE_FILL: ResourceKey = ResourceKey(2199);
+pub const SLIDER_TRACK_VALUE_FILL: ResourceKey = ResourceKey(2233);
 /// `SliderTrackValueFillDisabled`
-pub const SLIDER_TRACK_VALUE_FILL_DISABLED: ResourceKey = ResourceKey(2200);
+pub const SLIDER_TRACK_VALUE_FILL_DISABLED: ResourceKey = ResourceKey(2234);
 /// `SliderTrackValueFillPointerOver`
-pub const SLIDER_TRACK_VALUE_FILL_POINTER_OVER: ResourceKey = ResourceKey(2201);
+pub const SLIDER_TRACK_VALUE_FILL_POINTER_OVER: ResourceKey = ResourceKey(2235);
 /// `SliderTrackValueFillPressed`
-pub const SLIDER_TRACK_VALUE_FILL_PRESSED: ResourceKey = ResourceKey(2202);
+pub const SLIDER_TRACK_VALUE_FILL_PRESSED: ResourceKey = ResourceKey(2236);
 /// `SliderVerticalThumbHeight`
-pub const SLIDER_VERTICAL_THUMB_HEIGHT: ResourceKey = ResourceKey(2203);
+pub const SLIDER_VERTICAL_THUMB_HEIGHT: ResourceKey = ResourceKey(2237);
 /// `SliderVerticalThumbWidth`
-pub const SLIDER_VERTICAL_THUMB_WIDTH: ResourceKey = ResourceKey(2204);
+pub const SLIDER_VERTICAL_THUMB_WIDTH: ResourceKey = ResourceKey(2238);
 /// `SliderVerticalWidth`
-pub const SLIDER_VERTICAL_WIDTH: ResourceKey = ResourceKey(2205);
+pub const SLIDER_VERTICAL_WIDTH: ResourceKey = ResourceKey(2239);
 /// `SmallScrollThumbOffset`
-pub const SMALL_SCROLL_THUMB_OFFSET: ResourceKey = ResourceKey(2206);
+pub const SMALL_SCROLL_THUMB_OFFSET: ResourceKey = ResourceKey(2240);
 /// `SmallScrollThumbScale`
-pub const SMALL_SCROLL_THUMB_SCALE: ResourceKey = ResourceKey(2207);
+pub const SMALL_SCROLL_THUMB_SCALE: ResourceKey = ResourceKey(2241);
 /// `SmokeFillColorDefault`
-pub const SMOKE_FILL_COLOR_DEFAULT: ResourceKey = ResourceKey(2208);
+pub const SMOKE_FILL_COLOR_DEFAULT: ResourceKey = ResourceKey(2242);
 /// `SmokeFillColorDefaultBrush`
-pub const SMOKE_FILL_COLOR_DEFAULT_BRUSH: ResourceKey = ResourceKey(2209);
+pub const SMOKE_FILL_COLOR_DEFAULT_BRUSH: ResourceKey = ResourceKey(2243);
 /// `SolidBackgroundFillColorBase`
-pub const SOLID_BACKGROUND_FILL_COLOR_BASE: ResourceKey = ResourceKey(2210);
+pub const SOLID_BACKGROUND_FILL_COLOR_BASE: ResourceKey = ResourceKey(2244);
 /// `SolidBackgroundFillColorBaseAlt`
-pub const SOLID_BACKGROUND_FILL_COLOR_BASE_ALT: ResourceKey = ResourceKey(2211);
+pub const SOLID_BACKGROUND_FILL_COLOR_BASE_ALT: ResourceKey = ResourceKey(2245);
 /// `SolidBackgroundFillColorBaseAltBrush`
-pub const SOLID_BACKGROUND_FILL_COLOR_BASE_ALT_BRUSH: ResourceKey = ResourceKey(2212);
+pub const SOLID_BACKGROUND_FILL_COLOR_BASE_ALT_BRUSH: ResourceKey = ResourceKey(2246);
 /// `SolidBackgroundFillColorBaseBrush`
-pub const SOLID_BACKGROUND_FILL_COLOR_BASE_BRUSH: ResourceKey = ResourceKey(2213);
+pub const SOLID_BACKGROUND_FILL_COLOR_BASE_BRUSH: ResourceKey = ResourceKey(2247);
 /// `SolidBackgroundFillColorQuarternary`
-pub const SOLID_BACKGROUND_FILL_COLOR_QUARTERNARY: ResourceKey = ResourceKey(2214);
+pub const SOLID_BACKGROUND_FILL_COLOR_QUARTERNARY: ResourceKey = ResourceKey(2248);
 /// `SolidBackgroundFillColorQuarternaryBrush`
-pub const SOLID_BACKGROUND_FILL_COLOR_QUARTERNARY_BRUSH: ResourceKey = ResourceKey(2215);
+pub const SOLID_BACKGROUND_FILL_COLOR_QUARTERNARY_BRUSH: ResourceKey = ResourceKey(2249);
 /// `SolidBackgroundFillColorQuinary`
-pub const SOLID_BACKGROUND_FILL_COLOR_QUINARY: ResourceKey = ResourceKey(2216);
+pub const SOLID_BACKGROUND_FILL_COLOR_QUINARY: ResourceKey = ResourceKey(2250);
 /// `SolidBackgroundFillColorQuinaryBrush`
-pub const SOLID_BACKGROUND_FILL_COLOR_QUINARY_BRUSH: ResourceKey = ResourceKey(2217);
+pub const SOLID_BACKGROUND_FILL_COLOR_QUINARY_BRUSH: ResourceKey = ResourceKey(2251);
 /// `SolidBackgroundFillColorSecondary`
-pub const SOLID_BACKGROUND_FILL_COLOR_SECONDARY: ResourceKey = ResourceKey(2218);
+pub const SOLID_BACKGROUND_FILL_COLOR_SECONDARY: ResourceKey = ResourceKey(2252);
 /// `SolidBackgroundFillColorSecondaryBrush`
-pub const SOLID_BACKGROUND_FILL_COLOR_SECONDARY_BRUSH: ResourceKey = ResourceKey(2219);
+pub const SOLID_BACKGROUND_FILL_COLOR_SECONDARY_BRUSH: ResourceKey = ResourceKey(2253);
 /// `SolidBackgroundFillColorSenary`
-pub const SOLID_BACKGROUND_FILL_COLOR_SENARY: ResourceKey = ResourceKey(2220);
+pub const SOLID_BACKGROUND_FILL_COLOR_SENARY: ResourceKey = ResourceKey(2254);
 /// `SolidBackgroundFillColorSenaryBrush`
-pub const SOLID_BACKGROUND_FILL_COLOR_SENARY_BRUSH: ResourceKey = ResourceKey(2221);
+pub const SOLID_BACKGROUND_FILL_COLOR_SENARY_BRUSH: ResourceKey = ResourceKey(2255);
 /// `SolidBackgroundFillColorTertiary`
-pub const SOLID_BACKGROUND_FILL_COLOR_TERTIARY: ResourceKey = ResourceKey(2222);
+pub const SOLID_BACKGROUND_FILL_COLOR_TERTIARY: ResourceKey = ResourceKey(2256);
 /// `SolidBackgroundFillColorTertiaryBrush`
-pub const SOLID_BACKGROUND_FILL_COLOR_TERTIARY_BRUSH: ResourceKey = ResourceKey(2223);
+pub const SOLID_BACKGROUND_FILL_COLOR_TERTIARY_BRUSH: ResourceKey = ResourceKey(2257);
 /// `SolidBackgroundFillColorTransparent`
-pub const SOLID_BACKGROUND_FILL_COLOR_TRANSPARENT: ResourceKey = ResourceKey(2224);
+pub const SOLID_BACKGROUND_FILL_COLOR_TRANSPARENT: ResourceKey = ResourceKey(2258);
+/// `SortIndicatorForeground`
+pub const SORT_INDICATOR_FOREGROUND: ResourceKey = ResourceKey(2259);
+/// `SortIndicatorGlyphSize`
+pub const SORT_INDICATOR_GLYPH_SIZE: ResourceKey = ResourceKey(2260);
+/// `SortIndicatorSize`
+pub const SORT_INDICATOR_SIZE: ResourceKey = ResourceKey(2261);
 /// `SplitButtonBackground`
-pub const SPLIT_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2225);
+pub const SPLIT_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2262);
 /// `SplitButtonBackgroundChecked`
-pub const SPLIT_BUTTON_BACKGROUND_CHECKED: ResourceKey = ResourceKey(2226);
+pub const SPLIT_BUTTON_BACKGROUND_CHECKED: ResourceKey = ResourceKey(2263);
 /// `SplitButtonBackgroundCheckedDisabled`
-pub const SPLIT_BUTTON_BACKGROUND_CHECKED_DISABLED: ResourceKey = ResourceKey(2227);
+pub const SPLIT_BUTTON_BACKGROUND_CHECKED_DISABLED: ResourceKey = ResourceKey(2264);
 /// `SplitButtonBackgroundCheckedPointerOver`
-pub const SPLIT_BUTTON_BACKGROUND_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(2228);
+pub const SPLIT_BUTTON_BACKGROUND_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(2265);
 /// `SplitButtonBackgroundCheckedPressed`
-pub const SPLIT_BUTTON_BACKGROUND_CHECKED_PRESSED: ResourceKey = ResourceKey(2229);
+pub const SPLIT_BUTTON_BACKGROUND_CHECKED_PRESSED: ResourceKey = ResourceKey(2266);
 /// `SplitButtonBackgroundDisabled`
-pub const SPLIT_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2230);
+pub const SPLIT_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2267);
 /// `SplitButtonBackgroundPointerOver`
-pub const SPLIT_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2231);
+pub const SPLIT_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2268);
 /// `SplitButtonBackgroundPressed`
-pub const SPLIT_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2232);
+pub const SPLIT_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2269);
 /// `SplitButtonBorderBrush`
-pub const SPLIT_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2233);
+pub const SPLIT_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2270);
 /// `SplitButtonBorderBrushChecked`
-pub const SPLIT_BUTTON_BORDER_BRUSH_CHECKED: ResourceKey = ResourceKey(2234);
+pub const SPLIT_BUTTON_BORDER_BRUSH_CHECKED: ResourceKey = ResourceKey(2271);
 /// `SplitButtonBorderBrushCheckedDisabled`
-pub const SPLIT_BUTTON_BORDER_BRUSH_CHECKED_DISABLED: ResourceKey = ResourceKey(2235);
+pub const SPLIT_BUTTON_BORDER_BRUSH_CHECKED_DISABLED: ResourceKey = ResourceKey(2272);
 /// `SplitButtonBorderBrushCheckedDivider`
-pub const SPLIT_BUTTON_BORDER_BRUSH_CHECKED_DIVIDER: ResourceKey = ResourceKey(2236);
+pub const SPLIT_BUTTON_BORDER_BRUSH_CHECKED_DIVIDER: ResourceKey = ResourceKey(2273);
 /// `SplitButtonBorderBrushCheckedPointerOver`
-pub const SPLIT_BUTTON_BORDER_BRUSH_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(2237);
+pub const SPLIT_BUTTON_BORDER_BRUSH_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(2274);
 /// `SplitButtonBorderBrushCheckedPressed`
-pub const SPLIT_BUTTON_BORDER_BRUSH_CHECKED_PRESSED: ResourceKey = ResourceKey(2238);
+pub const SPLIT_BUTTON_BORDER_BRUSH_CHECKED_PRESSED: ResourceKey = ResourceKey(2275);
 /// `SplitButtonBorderBrushDisabled`
-pub const SPLIT_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2239);
+pub const SPLIT_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2276);
 /// `SplitButtonBorderBrushDivider`
-pub const SPLIT_BUTTON_BORDER_BRUSH_DIVIDER: ResourceKey = ResourceKey(2240);
+pub const SPLIT_BUTTON_BORDER_BRUSH_DIVIDER: ResourceKey = ResourceKey(2277);
 /// `SplitButtonBorderBrushPointerOver`
-pub const SPLIT_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2241);
+pub const SPLIT_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2278);
 /// `SplitButtonBorderBrushPressed`
-pub const SPLIT_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2242);
+pub const SPLIT_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2279);
 /// `SplitButtonBorderThemeThickness`
-pub const SPLIT_BUTTON_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2243);
+pub const SPLIT_BUTTON_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2280);
 /// `SplitButtonForeground`
-pub const SPLIT_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2244);
+pub const SPLIT_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2281);
 /// `SplitButtonForegroundChecked`
-pub const SPLIT_BUTTON_FOREGROUND_CHECKED: ResourceKey = ResourceKey(2245);
+pub const SPLIT_BUTTON_FOREGROUND_CHECKED: ResourceKey = ResourceKey(2282);
 /// `SplitButtonForegroundCheckedDisabled`
-pub const SPLIT_BUTTON_FOREGROUND_CHECKED_DISABLED: ResourceKey = ResourceKey(2246);
+pub const SPLIT_BUTTON_FOREGROUND_CHECKED_DISABLED: ResourceKey = ResourceKey(2283);
 /// `SplitButtonForegroundCheckedPointerOver`
-pub const SPLIT_BUTTON_FOREGROUND_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(2247);
+pub const SPLIT_BUTTON_FOREGROUND_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(2284);
 /// `SplitButtonForegroundCheckedPressed`
-pub const SPLIT_BUTTON_FOREGROUND_CHECKED_PRESSED: ResourceKey = ResourceKey(2248);
+pub const SPLIT_BUTTON_FOREGROUND_CHECKED_PRESSED: ResourceKey = ResourceKey(2285);
 /// `SplitButtonForegroundDisabled`
-pub const SPLIT_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2249);
+pub const SPLIT_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2286);
 /// `SplitButtonForegroundPointerOver`
-pub const SPLIT_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2250);
+pub const SPLIT_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2287);
 /// `SplitButtonForegroundPressed`
-pub const SPLIT_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2251);
+pub const SPLIT_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2288);
 /// `SplitButtonForegroundSecondary`
-pub const SPLIT_BUTTON_FOREGROUND_SECONDARY: ResourceKey = ResourceKey(2252);
+pub const SPLIT_BUTTON_FOREGROUND_SECONDARY: ResourceKey = ResourceKey(2289);
 /// `SplitButtonForegroundSecondaryPressed`
-pub const SPLIT_BUTTON_FOREGROUND_SECONDARY_PRESSED: ResourceKey = ResourceKey(2253);
+pub const SPLIT_BUTTON_FOREGROUND_SECONDARY_PRESSED: ResourceKey = ResourceKey(2290);
 /// `SplitButtonInAppBarUnfocusedPointerOver`
-pub const SPLIT_BUTTON_IN_APP_BAR_UNFOCUSED_POINTER_OVER: ResourceKey = ResourceKey(2254);
+pub const SPLIT_BUTTON_IN_APP_BAR_UNFOCUSED_POINTER_OVER: ResourceKey = ResourceKey(2291);
 /// `SplitButtonPadding`
-pub const SPLIT_BUTTON_PADDING: ResourceKey = ResourceKey(2255);
+pub const SPLIT_BUTTON_PADDING: ResourceKey = ResourceKey(2292);
 /// `SplitButtonPrimaryButtonSize`
-pub const SPLIT_BUTTON_PRIMARY_BUTTON_SIZE: ResourceKey = ResourceKey(2256);
+pub const SPLIT_BUTTON_PRIMARY_BUTTON_SIZE: ResourceKey = ResourceKey(2293);
 /// `SplitButtonSecondaryButtonSize`
-pub const SPLIT_BUTTON_SECONDARY_BUTTON_SIZE: ResourceKey = ResourceKey(2257);
+pub const SPLIT_BUTTON_SECONDARY_BUTTON_SIZE: ResourceKey = ResourceKey(2294);
 /// `SplitMenuFlyoutItemButtonDividerBrush`
-pub const SPLIT_MENU_FLYOUT_ITEM_BUTTON_DIVIDER_BRUSH: ResourceKey = ResourceKey(2258);
+pub const SPLIT_MENU_FLYOUT_ITEM_BUTTON_DIVIDER_BRUSH: ResourceKey = ResourceKey(2295);
 /// `SplitMenuFlyoutItemChevronButtonWidth`
-pub const SPLIT_MENU_FLYOUT_ITEM_CHEVRON_BUTTON_WIDTH: ResourceKey = ResourceKey(2259);
+pub const SPLIT_MENU_FLYOUT_ITEM_CHEVRON_BUTTON_WIDTH: ResourceKey = ResourceKey(2296);
 /// `SplitMenuFlyoutItemSeparatorHeight`
-pub const SPLIT_MENU_FLYOUT_ITEM_SEPARATOR_HEIGHT: ResourceKey = ResourceKey(2260);
+pub const SPLIT_MENU_FLYOUT_ITEM_SEPARATOR_HEIGHT: ResourceKey = ResourceKey(2297);
 /// `SplitViewCompactPaneThemeLength`
-pub const SPLIT_VIEW_COMPACT_PANE_THEME_LENGTH: ResourceKey = ResourceKey(2261);
+pub const SPLIT_VIEW_COMPACT_PANE_THEME_LENGTH: ResourceKey = ResourceKey(2298);
 /// `SplitViewLeftBorderThemeThickness`
-pub const SPLIT_VIEW_LEFT_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2262);
+pub const SPLIT_VIEW_LEFT_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2299);
 /// `SplitViewLightDismissOverlayBackground`
-pub const SPLIT_VIEW_LIGHT_DISMISS_OVERLAY_BACKGROUND: ResourceKey = ResourceKey(2263);
+pub const SPLIT_VIEW_LIGHT_DISMISS_OVERLAY_BACKGROUND: ResourceKey = ResourceKey(2300);
 /// `SplitViewOpenPaneThemeLength`
-pub const SPLIT_VIEW_OPEN_PANE_THEME_LENGTH: ResourceKey = ResourceKey(2264);
+pub const SPLIT_VIEW_OPEN_PANE_THEME_LENGTH: ResourceKey = ResourceKey(2301);
 /// `SplitViewPaneAnimationCloseDuration`
-pub const SPLIT_VIEW_PANE_ANIMATION_CLOSE_DURATION: ResourceKey = ResourceKey(2265);
+pub const SPLIT_VIEW_PANE_ANIMATION_CLOSE_DURATION: ResourceKey = ResourceKey(2302);
 /// `SplitViewPaneAnimationOpenDuration`
-pub const SPLIT_VIEW_PANE_ANIMATION_OPEN_DURATION: ResourceKey = ResourceKey(2266);
+pub const SPLIT_VIEW_PANE_ANIMATION_OPEN_DURATION: ResourceKey = ResourceKey(2303);
 /// `SplitViewPaneAnimationOpenPreDuration`
-pub const SPLIT_VIEW_PANE_ANIMATION_OPEN_PRE_DURATION: ResourceKey = ResourceKey(2267);
+pub const SPLIT_VIEW_PANE_ANIMATION_OPEN_PRE_DURATION: ResourceKey = ResourceKey(2304);
 /// `SplitViewPaneRootCornerRadius`
-pub const SPLIT_VIEW_PANE_ROOT_CORNER_RADIUS: ResourceKey = ResourceKey(2268);
+pub const SPLIT_VIEW_PANE_ROOT_CORNER_RADIUS: ResourceKey = ResourceKey(2305);
 /// `SplitViewRightBorderThemeThickness`
-pub const SPLIT_VIEW_RIGHT_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2269);
+pub const SPLIT_VIEW_RIGHT_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2306);
 /// `SubtitleTextBlockFontSize`
-pub const SUBTITLE_TEXT_BLOCK_FONT_SIZE: ResourceKey = ResourceKey(2270);
+pub const SUBTITLE_TEXT_BLOCK_FONT_SIZE: ResourceKey = ResourceKey(2307);
 /// `SubtleButtonBackground`
-pub const SUBTLE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2271);
+pub const SUBTLE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2308);
 /// `SubtleButtonBackgroundDisabled`
-pub const SUBTLE_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2272);
+pub const SUBTLE_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2309);
 /// `SubtleButtonBackgroundPointerOver`
-pub const SUBTLE_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2273);
+pub const SUBTLE_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2310);
 /// `SubtleButtonBackgroundPressed`
-pub const SUBTLE_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2274);
+pub const SUBTLE_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2311);
 /// `SubtleButtonBorderBrush`
-pub const SUBTLE_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2275);
+pub const SUBTLE_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2312);
 /// `SubtleButtonBorderBrushDisabled`
-pub const SUBTLE_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2276);
+pub const SUBTLE_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2313);
 /// `SubtleButtonBorderBrushPointerOver`
-pub const SUBTLE_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2277);
+pub const SUBTLE_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2314);
 /// `SubtleButtonBorderBrushPressed`
-pub const SUBTLE_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2278);
+pub const SUBTLE_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2315);
 /// `SubtleButtonForeground`
-pub const SUBTLE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2279);
+pub const SUBTLE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2316);
 /// `SubtleButtonForegroundDisabled`
-pub const SUBTLE_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2280);
+pub const SUBTLE_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2317);
 /// `SubtleButtonForegroundPointerOver`
-pub const SUBTLE_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2281);
+pub const SUBTLE_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2318);
 /// `SubtleButtonForegroundPressed`
-pub const SUBTLE_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2282);
+pub const SUBTLE_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2319);
 /// `SubtleFillColorDisabled`
-pub const SUBTLE_FILL_COLOR_DISABLED: ResourceKey = ResourceKey(2283);
+pub const SUBTLE_FILL_COLOR_DISABLED: ResourceKey = ResourceKey(2320);
 /// `SubtleFillColorDisabledBrush`
-pub const SUBTLE_FILL_COLOR_DISABLED_BRUSH: ResourceKey = ResourceKey(2284);
+pub const SUBTLE_FILL_COLOR_DISABLED_BRUSH: ResourceKey = ResourceKey(2321);
 /// `SubtleFillColorSecondary`
-pub const SUBTLE_FILL_COLOR_SECONDARY: ResourceKey = ResourceKey(2285);
+pub const SUBTLE_FILL_COLOR_SECONDARY: ResourceKey = ResourceKey(2322);
 /// `SubtleFillColorSecondaryBrush`
-pub const SUBTLE_FILL_COLOR_SECONDARY_BRUSH: ResourceKey = ResourceKey(2286);
+pub const SUBTLE_FILL_COLOR_SECONDARY_BRUSH: ResourceKey = ResourceKey(2323);
 /// `SubtleFillColorTertiary`
-pub const SUBTLE_FILL_COLOR_TERTIARY: ResourceKey = ResourceKey(2287);
+pub const SUBTLE_FILL_COLOR_TERTIARY: ResourceKey = ResourceKey(2324);
 /// `SubtleFillColorTertiaryBrush`
-pub const SUBTLE_FILL_COLOR_TERTIARY_BRUSH: ResourceKey = ResourceKey(2288);
+pub const SUBTLE_FILL_COLOR_TERTIARY_BRUSH: ResourceKey = ResourceKey(2325);
 /// `SubtleFillColorTransparent`
-pub const SUBTLE_FILL_COLOR_TRANSPARENT: ResourceKey = ResourceKey(2289);
+pub const SUBTLE_FILL_COLOR_TRANSPARENT: ResourceKey = ResourceKey(2326);
 /// `SubtleFillColorTransparentBrush`
-pub const SUBTLE_FILL_COLOR_TRANSPARENT_BRUSH: ResourceKey = ResourceKey(2290);
+pub const SUBTLE_FILL_COLOR_TRANSPARENT_BRUSH: ResourceKey = ResourceKey(2327);
 /// `SurfaceStrokeColorDefault`
-pub const SURFACE_STROKE_COLOR_DEFAULT: ResourceKey = ResourceKey(2291);
+pub const SURFACE_STROKE_COLOR_DEFAULT: ResourceKey = ResourceKey(2328);
 /// `SurfaceStrokeColorDefaultBrush`
-pub const SURFACE_STROKE_COLOR_DEFAULT_BRUSH: ResourceKey = ResourceKey(2292);
+pub const SURFACE_STROKE_COLOR_DEFAULT_BRUSH: ResourceKey = ResourceKey(2329);
 /// `SurfaceStrokeColorFlyout`
-pub const SURFACE_STROKE_COLOR_FLYOUT: ResourceKey = ResourceKey(2293);
+pub const SURFACE_STROKE_COLOR_FLYOUT: ResourceKey = ResourceKey(2330);
 /// `SurfaceStrokeColorFlyoutBrush`
-pub const SURFACE_STROKE_COLOR_FLYOUT_BRUSH: ResourceKey = ResourceKey(2294);
+pub const SURFACE_STROKE_COLOR_FLYOUT_BRUSH: ResourceKey = ResourceKey(2331);
 /// `SurfaceStrokeColorInverse`
-pub const SURFACE_STROKE_COLOR_INVERSE: ResourceKey = ResourceKey(2295);
+pub const SURFACE_STROKE_COLOR_INVERSE: ResourceKey = ResourceKey(2332);
 /// `SurfaceStrokeColorInverseBrush`
-pub const SURFACE_STROKE_COLOR_INVERSE_BRUSH: ResourceKey = ResourceKey(2296);
+pub const SURFACE_STROKE_COLOR_INVERSE_BRUSH: ResourceKey = ResourceKey(2333);
 /// `SwipeItemBackground`
-pub const SWIPE_ITEM_BACKGROUND: ResourceKey = ResourceKey(2297);
+pub const SWIPE_ITEM_BACKGROUND: ResourceKey = ResourceKey(2334);
 /// `SwipeItemBackgroundPressed`
-pub const SWIPE_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2298);
+pub const SWIPE_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2335);
 /// `SwipeItemForeground`
-pub const SWIPE_ITEM_FOREGROUND: ResourceKey = ResourceKey(2299);
+pub const SWIPE_ITEM_FOREGROUND: ResourceKey = ResourceKey(2336);
 /// `SwipeItemPostThresholdExecuteBackground`
-pub const SWIPE_ITEM_POST_THRESHOLD_EXECUTE_BACKGROUND: ResourceKey = ResourceKey(2300);
+pub const SWIPE_ITEM_POST_THRESHOLD_EXECUTE_BACKGROUND: ResourceKey = ResourceKey(2337);
 /// `SwipeItemPostThresholdExecuteForeground`
-pub const SWIPE_ITEM_POST_THRESHOLD_EXECUTE_FOREGROUND: ResourceKey = ResourceKey(2301);
+pub const SWIPE_ITEM_POST_THRESHOLD_EXECUTE_FOREGROUND: ResourceKey = ResourceKey(2338);
 /// `SwipeItemPreThresholdExecuteBackground`
-pub const SWIPE_ITEM_PRE_THRESHOLD_EXECUTE_BACKGROUND: ResourceKey = ResourceKey(2302);
+pub const SWIPE_ITEM_PRE_THRESHOLD_EXECUTE_BACKGROUND: ResourceKey = ResourceKey(2339);
 /// `SwipeItemPreThresholdExecuteForeground`
-pub const SWIPE_ITEM_PRE_THRESHOLD_EXECUTE_FOREGROUND: ResourceKey = ResourceKey(2303);
+pub const SWIPE_ITEM_PRE_THRESHOLD_EXECUTE_FOREGROUND: ResourceKey = ResourceKey(2340);
 /// `SymbolThemeFontFamily`
-pub const SYMBOL_THEME_FONT_FAMILY: ResourceKey = ResourceKey(2304);
+pub const SYMBOL_THEME_FONT_FAMILY: ResourceKey = ResourceKey(2341);
 /// `SystemAccentColor`
-pub const SYSTEM_ACCENT_COLOR: ResourceKey = ResourceKey(2305);
+pub const SYSTEM_ACCENT_COLOR: ResourceKey = ResourceKey(2342);
 /// `SystemAccentColorDark1`
-pub const SYSTEM_ACCENT_COLOR_DARK1: ResourceKey = ResourceKey(2306);
+pub const SYSTEM_ACCENT_COLOR_DARK1: ResourceKey = ResourceKey(2343);
 /// `SystemAccentColorDark2`
-pub const SYSTEM_ACCENT_COLOR_DARK2: ResourceKey = ResourceKey(2307);
+pub const SYSTEM_ACCENT_COLOR_DARK2: ResourceKey = ResourceKey(2344);
 /// `SystemAccentColorDark3`
-pub const SYSTEM_ACCENT_COLOR_DARK3: ResourceKey = ResourceKey(2308);
+pub const SYSTEM_ACCENT_COLOR_DARK3: ResourceKey = ResourceKey(2345);
 /// `SystemAccentColorLight1`
-pub const SYSTEM_ACCENT_COLOR_LIGHT1: ResourceKey = ResourceKey(2309);
+pub const SYSTEM_ACCENT_COLOR_LIGHT1: ResourceKey = ResourceKey(2346);
 /// `SystemAccentColorLight2`
-pub const SYSTEM_ACCENT_COLOR_LIGHT2: ResourceKey = ResourceKey(2310);
+pub const SYSTEM_ACCENT_COLOR_LIGHT2: ResourceKey = ResourceKey(2347);
 /// `SystemAccentColorLight3`
-pub const SYSTEM_ACCENT_COLOR_LIGHT3: ResourceKey = ResourceKey(2311);
+pub const SYSTEM_ACCENT_COLOR_LIGHT3: ResourceKey = ResourceKey(2348);
 /// `SystemAltHighColor`
-pub const SYSTEM_ALT_HIGH_COLOR: ResourceKey = ResourceKey(2312);
+pub const SYSTEM_ALT_HIGH_COLOR: ResourceKey = ResourceKey(2349);
 /// `SystemAltLowColor`
-pub const SYSTEM_ALT_LOW_COLOR: ResourceKey = ResourceKey(2313);
+pub const SYSTEM_ALT_LOW_COLOR: ResourceKey = ResourceKey(2350);
 /// `SystemAltMediumColor`
-pub const SYSTEM_ALT_MEDIUM_COLOR: ResourceKey = ResourceKey(2314);
+pub const SYSTEM_ALT_MEDIUM_COLOR: ResourceKey = ResourceKey(2351);
 /// `SystemAltMediumHighColor`
-pub const SYSTEM_ALT_MEDIUM_HIGH_COLOR: ResourceKey = ResourceKey(2315);
+pub const SYSTEM_ALT_MEDIUM_HIGH_COLOR: ResourceKey = ResourceKey(2352);
 /// `SystemAltMediumLowColor`
-pub const SYSTEM_ALT_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2316);
+pub const SYSTEM_ALT_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2353);
 /// `SystemBaseHighColor`
-pub const SYSTEM_BASE_HIGH_COLOR: ResourceKey = ResourceKey(2317);
+pub const SYSTEM_BASE_HIGH_COLOR: ResourceKey = ResourceKey(2354);
 /// `SystemBaseLowColor`
-pub const SYSTEM_BASE_LOW_COLOR: ResourceKey = ResourceKey(2318);
+pub const SYSTEM_BASE_LOW_COLOR: ResourceKey = ResourceKey(2355);
 /// `SystemBaseMediumColor`
-pub const SYSTEM_BASE_MEDIUM_COLOR: ResourceKey = ResourceKey(2319);
+pub const SYSTEM_BASE_MEDIUM_COLOR: ResourceKey = ResourceKey(2356);
 /// `SystemBaseMediumHighColor`
-pub const SYSTEM_BASE_MEDIUM_HIGH_COLOR: ResourceKey = ResourceKey(2320);
+pub const SYSTEM_BASE_MEDIUM_HIGH_COLOR: ResourceKey = ResourceKey(2357);
 /// `SystemBaseMediumLowColor`
-pub const SYSTEM_BASE_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2321);
+pub const SYSTEM_BASE_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2358);
 /// `SystemChromeAltHighColor`
-pub const SYSTEM_CHROME_ALT_HIGH_COLOR: ResourceKey = ResourceKey(2322);
+pub const SYSTEM_CHROME_ALT_HIGH_COLOR: ResourceKey = ResourceKey(2359);
 /// `SystemChromeAltLowColor`
-pub const SYSTEM_CHROME_ALT_LOW_COLOR: ResourceKey = ResourceKey(2323);
+pub const SYSTEM_CHROME_ALT_LOW_COLOR: ResourceKey = ResourceKey(2360);
 /// `SystemChromeAltMediumHighColor`
-pub const SYSTEM_CHROME_ALT_MEDIUM_HIGH_COLOR: ResourceKey = ResourceKey(2324);
+pub const SYSTEM_CHROME_ALT_MEDIUM_HIGH_COLOR: ResourceKey = ResourceKey(2361);
 /// `SystemChromeBlackHighColor`
-pub const SYSTEM_CHROME_BLACK_HIGH_COLOR: ResourceKey = ResourceKey(2325);
+pub const SYSTEM_CHROME_BLACK_HIGH_COLOR: ResourceKey = ResourceKey(2362);
 /// `SystemChromeBlackLowColor`
-pub const SYSTEM_CHROME_BLACK_LOW_COLOR: ResourceKey = ResourceKey(2326);
+pub const SYSTEM_CHROME_BLACK_LOW_COLOR: ResourceKey = ResourceKey(2363);
 /// `SystemChromeBlackMediumColor`
-pub const SYSTEM_CHROME_BLACK_MEDIUM_COLOR: ResourceKey = ResourceKey(2327);
+pub const SYSTEM_CHROME_BLACK_MEDIUM_COLOR: ResourceKey = ResourceKey(2364);
 /// `SystemChromeBlackMediumLowColor`
-pub const SYSTEM_CHROME_BLACK_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2328);
+pub const SYSTEM_CHROME_BLACK_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2365);
 /// `SystemChromeDisabledHighColor`
-pub const SYSTEM_CHROME_DISABLED_HIGH_COLOR: ResourceKey = ResourceKey(2329);
+pub const SYSTEM_CHROME_DISABLED_HIGH_COLOR: ResourceKey = ResourceKey(2366);
 /// `SystemChromeDisabledLowColor`
-pub const SYSTEM_CHROME_DISABLED_LOW_COLOR: ResourceKey = ResourceKey(2330);
+pub const SYSTEM_CHROME_DISABLED_LOW_COLOR: ResourceKey = ResourceKey(2367);
 /// `SystemChromeGrayColor`
-pub const SYSTEM_CHROME_GRAY_COLOR: ResourceKey = ResourceKey(2331);
+pub const SYSTEM_CHROME_GRAY_COLOR: ResourceKey = ResourceKey(2368);
 /// `SystemChromeHighColor`
-pub const SYSTEM_CHROME_HIGH_COLOR: ResourceKey = ResourceKey(2332);
+pub const SYSTEM_CHROME_HIGH_COLOR: ResourceKey = ResourceKey(2369);
 /// `SystemChromeLowColor`
-pub const SYSTEM_CHROME_LOW_COLOR: ResourceKey = ResourceKey(2333);
+pub const SYSTEM_CHROME_LOW_COLOR: ResourceKey = ResourceKey(2370);
 /// `SystemChromeMediumColor`
-pub const SYSTEM_CHROME_MEDIUM_COLOR: ResourceKey = ResourceKey(2334);
+pub const SYSTEM_CHROME_MEDIUM_COLOR: ResourceKey = ResourceKey(2371);
 /// `SystemChromeMediumHighColor`
-pub const SYSTEM_CHROME_MEDIUM_HIGH_COLOR: ResourceKey = ResourceKey(2335);
+pub const SYSTEM_CHROME_MEDIUM_HIGH_COLOR: ResourceKey = ResourceKey(2372);
 /// `SystemChromeMediumLowColor`
-pub const SYSTEM_CHROME_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2336);
+pub const SYSTEM_CHROME_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2373);
 /// `SystemChromeWhiteColor`
-pub const SYSTEM_CHROME_WHITE_COLOR: ResourceKey = ResourceKey(2337);
+pub const SYSTEM_CHROME_WHITE_COLOR: ResourceKey = ResourceKey(2374);
 /// `SystemColorButtonFaceColor`
-pub const SYSTEM_COLOR_BUTTON_FACE_COLOR: ResourceKey = ResourceKey(2338);
+pub const SYSTEM_COLOR_BUTTON_FACE_COLOR: ResourceKey = ResourceKey(2375);
 /// `SystemColorButtonFaceColorBrush`
-pub const SYSTEM_COLOR_BUTTON_FACE_COLOR_BRUSH: ResourceKey = ResourceKey(2339);
+pub const SYSTEM_COLOR_BUTTON_FACE_COLOR_BRUSH: ResourceKey = ResourceKey(2376);
 /// `SystemColorButtonTextColor`
-pub const SYSTEM_COLOR_BUTTON_TEXT_COLOR: ResourceKey = ResourceKey(2340);
+pub const SYSTEM_COLOR_BUTTON_TEXT_COLOR: ResourceKey = ResourceKey(2377);
 /// `SystemColorButtonTextColorBrush`
-pub const SYSTEM_COLOR_BUTTON_TEXT_COLOR_BRUSH: ResourceKey = ResourceKey(2341);
+pub const SYSTEM_COLOR_BUTTON_TEXT_COLOR_BRUSH: ResourceKey = ResourceKey(2378);
 /// `SystemColorGrayTextColor`
-pub const SYSTEM_COLOR_GRAY_TEXT_COLOR: ResourceKey = ResourceKey(2342);
+pub const SYSTEM_COLOR_GRAY_TEXT_COLOR: ResourceKey = ResourceKey(2379);
 /// `SystemColorGrayTextColorBrush`
-pub const SYSTEM_COLOR_GRAY_TEXT_COLOR_BRUSH: ResourceKey = ResourceKey(2343);
+pub const SYSTEM_COLOR_GRAY_TEXT_COLOR_BRUSH: ResourceKey = ResourceKey(2380);
 /// `SystemColorHighlightColor`
-pub const SYSTEM_COLOR_HIGHLIGHT_COLOR: ResourceKey = ResourceKey(2344);
+pub const SYSTEM_COLOR_HIGHLIGHT_COLOR: ResourceKey = ResourceKey(2381);
 /// `SystemColorHighlightColorBrush`
-pub const SYSTEM_COLOR_HIGHLIGHT_COLOR_BRUSH: ResourceKey = ResourceKey(2345);
+pub const SYSTEM_COLOR_HIGHLIGHT_COLOR_BRUSH: ResourceKey = ResourceKey(2382);
 /// `SystemColorHighlightTextColor`
-pub const SYSTEM_COLOR_HIGHLIGHT_TEXT_COLOR: ResourceKey = ResourceKey(2346);
+pub const SYSTEM_COLOR_HIGHLIGHT_TEXT_COLOR: ResourceKey = ResourceKey(2383);
 /// `SystemColorHighlightTextColorBrush`
-pub const SYSTEM_COLOR_HIGHLIGHT_TEXT_COLOR_BRUSH: ResourceKey = ResourceKey(2347);
+pub const SYSTEM_COLOR_HIGHLIGHT_TEXT_COLOR_BRUSH: ResourceKey = ResourceKey(2384);
 /// `SystemColorHotlightColor`
-pub const SYSTEM_COLOR_HOTLIGHT_COLOR: ResourceKey = ResourceKey(2348);
+pub const SYSTEM_COLOR_HOTLIGHT_COLOR: ResourceKey = ResourceKey(2385);
 /// `SystemColorHotlightColorBrush`
-pub const SYSTEM_COLOR_HOTLIGHT_COLOR_BRUSH: ResourceKey = ResourceKey(2349);
+pub const SYSTEM_COLOR_HOTLIGHT_COLOR_BRUSH: ResourceKey = ResourceKey(2386);
 /// `SystemColorWindowColor`
-pub const SYSTEM_COLOR_WINDOW_COLOR: ResourceKey = ResourceKey(2350);
+pub const SYSTEM_COLOR_WINDOW_COLOR: ResourceKey = ResourceKey(2387);
 /// `SystemColorWindowColorBrush`
-pub const SYSTEM_COLOR_WINDOW_COLOR_BRUSH: ResourceKey = ResourceKey(2351);
+pub const SYSTEM_COLOR_WINDOW_COLOR_BRUSH: ResourceKey = ResourceKey(2388);
 /// `SystemColorWindowTextColor`
-pub const SYSTEM_COLOR_WINDOW_TEXT_COLOR: ResourceKey = ResourceKey(2352);
+pub const SYSTEM_COLOR_WINDOW_TEXT_COLOR: ResourceKey = ResourceKey(2389);
 /// `SystemColorWindowTextColorBrush`
-pub const SYSTEM_COLOR_WINDOW_TEXT_COLOR_BRUSH: ResourceKey = ResourceKey(2353);
+pub const SYSTEM_COLOR_WINDOW_TEXT_COLOR_BRUSH: ResourceKey = ResourceKey(2390);
 /// `SystemControlAccentAcrylicElementAccentMediumHighBrush`
 pub const SYSTEM_CONTROL_ACCENT_ACRYLIC_ELEMENT_ACCENT_MEDIUM_HIGH_BRUSH: ResourceKey =
-    ResourceKey(2354);
+    ResourceKey(2391);
 /// `SystemControlAccentAcrylicWindowAccentMediumHighBrush`
 pub const SYSTEM_CONTROL_ACCENT_ACRYLIC_WINDOW_ACCENT_MEDIUM_HIGH_BRUSH: ResourceKey =
-    ResourceKey(2355);
+    ResourceKey(2392);
 /// `SystemControlAccentDark1AcrylicElementAccentDark1Brush`
 pub const SYSTEM_CONTROL_ACCENT_DARK1_ACRYLIC_ELEMENT_ACCENT_DARK1_BRUSH: ResourceKey =
-    ResourceKey(2356);
+    ResourceKey(2393);
 /// `SystemControlAccentDark1AcrylicWindowAccentDark1Brush`
 pub const SYSTEM_CONTROL_ACCENT_DARK1_ACRYLIC_WINDOW_ACCENT_DARK1_BRUSH: ResourceKey =
-    ResourceKey(2357);
+    ResourceKey(2394);
 /// `SystemControlAccentDark2AcrylicElementAccentDark2MediumHighBrush`
 pub const SYSTEM_CONTROL_ACCENT_DARK2_ACRYLIC_ELEMENT_ACCENT_DARK2_MEDIUM_HIGH_BRUSH: ResourceKey =
-    ResourceKey(2358);
+    ResourceKey(2395);
 /// `SystemControlAccentDark2AcrylicWindowAccentDark2MediumHighBrush`
 pub const SYSTEM_CONTROL_ACCENT_DARK2_ACRYLIC_WINDOW_ACCENT_DARK2_MEDIUM_HIGH_BRUSH: ResourceKey =
-    ResourceKey(2359);
+    ResourceKey(2396);
 /// `SystemControlAcrylicElementBrush`
-pub const SYSTEM_CONTROL_ACRYLIC_ELEMENT_BRUSH: ResourceKey = ResourceKey(2360);
+pub const SYSTEM_CONTROL_ACRYLIC_ELEMENT_BRUSH: ResourceKey = ResourceKey(2397);
 /// `SystemControlAcrylicElementMediumHighBrush`
-pub const SYSTEM_CONTROL_ACRYLIC_ELEMENT_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2361);
+pub const SYSTEM_CONTROL_ACRYLIC_ELEMENT_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2398);
 /// `SystemControlAcrylicWindowBrush`
-pub const SYSTEM_CONTROL_ACRYLIC_WINDOW_BRUSH: ResourceKey = ResourceKey(2362);
+pub const SYSTEM_CONTROL_ACRYLIC_WINDOW_BRUSH: ResourceKey = ResourceKey(2399);
 /// `SystemControlAcrylicWindowMediumHighBrush`
-pub const SYSTEM_CONTROL_ACRYLIC_WINDOW_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2363);
+pub const SYSTEM_CONTROL_ACRYLIC_WINDOW_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2400);
 /// `SystemControlAltHighAcrylicElementBrush`
-pub const SYSTEM_CONTROL_ALT_HIGH_ACRYLIC_ELEMENT_BRUSH: ResourceKey = ResourceKey(2364);
+pub const SYSTEM_CONTROL_ALT_HIGH_ACRYLIC_ELEMENT_BRUSH: ResourceKey = ResourceKey(2401);
 /// `SystemControlAltHighAcrylicWindowBrush`
-pub const SYSTEM_CONTROL_ALT_HIGH_ACRYLIC_WINDOW_BRUSH: ResourceKey = ResourceKey(2365);
+pub const SYSTEM_CONTROL_ALT_HIGH_ACRYLIC_WINDOW_BRUSH: ResourceKey = ResourceKey(2402);
 /// `SystemControlAltLowAcrylicElementBrush`
-pub const SYSTEM_CONTROL_ALT_LOW_ACRYLIC_ELEMENT_BRUSH: ResourceKey = ResourceKey(2366);
+pub const SYSTEM_CONTROL_ALT_LOW_ACRYLIC_ELEMENT_BRUSH: ResourceKey = ResourceKey(2403);
 /// `SystemControlAltLowAcrylicWindowBrush`
-pub const SYSTEM_CONTROL_ALT_LOW_ACRYLIC_WINDOW_BRUSH: ResourceKey = ResourceKey(2367);
+pub const SYSTEM_CONTROL_ALT_LOW_ACRYLIC_WINDOW_BRUSH: ResourceKey = ResourceKey(2404);
 /// `SystemControlAltMediumLowAcrylicElementMediumBrush`
 pub const SYSTEM_CONTROL_ALT_MEDIUM_LOW_ACRYLIC_ELEMENT_MEDIUM_BRUSH: ResourceKey =
-    ResourceKey(2368);
+    ResourceKey(2405);
 /// `SystemControlAltMediumLowAcrylicWindowMediumBrush`
 pub const SYSTEM_CONTROL_ALT_MEDIUM_LOW_ACRYLIC_WINDOW_MEDIUM_BRUSH: ResourceKey =
-    ResourceKey(2369);
+    ResourceKey(2406);
 /// `SystemControlBackgroundAccentBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_ACCENT_BRUSH: ResourceKey = ResourceKey(2370);
+pub const SYSTEM_CONTROL_BACKGROUND_ACCENT_BRUSH: ResourceKey = ResourceKey(2407);
 /// `SystemControlBackgroundAccentRevealBorderBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_ACCENT_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2371);
+pub const SYSTEM_CONTROL_BACKGROUND_ACCENT_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2408);
 /// `SystemControlBackgroundAltHighBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_ALT_HIGH_BRUSH: ResourceKey = ResourceKey(2372);
+pub const SYSTEM_CONTROL_BACKGROUND_ALT_HIGH_BRUSH: ResourceKey = ResourceKey(2409);
 /// `SystemControlBackgroundAltHighRevealBackgroundBrush`
 pub const SYSTEM_CONTROL_BACKGROUND_ALT_HIGH_REVEAL_BACKGROUND_BRUSH: ResourceKey =
-    ResourceKey(2373);
+    ResourceKey(2410);
 /// `SystemControlBackgroundAltMediumBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_ALT_MEDIUM_BRUSH: ResourceKey = ResourceKey(2374);
+pub const SYSTEM_CONTROL_BACKGROUND_ALT_MEDIUM_BRUSH: ResourceKey = ResourceKey(2411);
 /// `SystemControlBackgroundAltMediumHighBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_ALT_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2375);
+pub const SYSTEM_CONTROL_BACKGROUND_ALT_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2412);
 /// `SystemControlBackgroundAltMediumLowBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_ALT_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2376);
+pub const SYSTEM_CONTROL_BACKGROUND_ALT_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2413);
 /// `SystemControlBackgroundBaseHighBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_BASE_HIGH_BRUSH: ResourceKey = ResourceKey(2377);
+pub const SYSTEM_CONTROL_BACKGROUND_BASE_HIGH_BRUSH: ResourceKey = ResourceKey(2414);
 /// `SystemControlBackgroundBaseHighRevealBorderBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_BASE_HIGH_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2378);
+pub const SYSTEM_CONTROL_BACKGROUND_BASE_HIGH_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2415);
 /// `SystemControlBackgroundBaseLowBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_BASE_LOW_BRUSH: ResourceKey = ResourceKey(2379);
+pub const SYSTEM_CONTROL_BACKGROUND_BASE_LOW_BRUSH: ResourceKey = ResourceKey(2416);
 /// `SystemControlBackgroundBaseLowRevealBackgroundBrush`
 pub const SYSTEM_CONTROL_BACKGROUND_BASE_LOW_REVEAL_BACKGROUND_BRUSH: ResourceKey =
-    ResourceKey(2380);
+    ResourceKey(2417);
 /// `SystemControlBackgroundBaseLowRevealBorderBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_BASE_LOW_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2381);
+pub const SYSTEM_CONTROL_BACKGROUND_BASE_LOW_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2418);
 /// `SystemControlBackgroundBaseMediumBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_BASE_MEDIUM_BRUSH: ResourceKey = ResourceKey(2382);
+pub const SYSTEM_CONTROL_BACKGROUND_BASE_MEDIUM_BRUSH: ResourceKey = ResourceKey(2419);
 /// `SystemControlBackgroundBaseMediumHighBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_BASE_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2383);
+pub const SYSTEM_CONTROL_BACKGROUND_BASE_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2420);
 /// `SystemControlBackgroundBaseMediumHighRevealBorderBrush`
 pub const SYSTEM_CONTROL_BACKGROUND_BASE_MEDIUM_HIGH_REVEAL_BORDER_BRUSH: ResourceKey =
-    ResourceKey(2384);
+    ResourceKey(2421);
 /// `SystemControlBackgroundBaseMediumLowBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_BASE_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2385);
+pub const SYSTEM_CONTROL_BACKGROUND_BASE_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2422);
 /// `SystemControlBackgroundBaseMediumLowRevealBaseLowBackgroundBrush`
 pub const SYSTEM_CONTROL_BACKGROUND_BASE_MEDIUM_LOW_REVEAL_BASE_LOW_BACKGROUND_BRUSH: ResourceKey =
-    ResourceKey(2386);
+    ResourceKey(2423);
 /// `SystemControlBackgroundBaseMediumLowRevealBorderBrush`
 pub const SYSTEM_CONTROL_BACKGROUND_BASE_MEDIUM_LOW_REVEAL_BORDER_BRUSH: ResourceKey =
-    ResourceKey(2387);
+    ResourceKey(2424);
 /// `SystemControlBackgroundBaseMediumRevealBorderBrush`
 pub const SYSTEM_CONTROL_BACKGROUND_BASE_MEDIUM_REVEAL_BORDER_BRUSH: ResourceKey =
-    ResourceKey(2388);
+    ResourceKey(2425);
 /// `SystemControlBackgroundChromeBlackHighBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_CHROME_BLACK_HIGH_BRUSH: ResourceKey = ResourceKey(2389);
+pub const SYSTEM_CONTROL_BACKGROUND_CHROME_BLACK_HIGH_BRUSH: ResourceKey = ResourceKey(2426);
 /// `SystemControlBackgroundChromeBlackHighRevealBorderBrush`
 pub const SYSTEM_CONTROL_BACKGROUND_CHROME_BLACK_HIGH_REVEAL_BORDER_BRUSH: ResourceKey =
-    ResourceKey(2390);
+    ResourceKey(2427);
 /// `SystemControlBackgroundChromeBlackLowBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_CHROME_BLACK_LOW_BRUSH: ResourceKey = ResourceKey(2391);
+pub const SYSTEM_CONTROL_BACKGROUND_CHROME_BLACK_LOW_BRUSH: ResourceKey = ResourceKey(2428);
 /// `SystemControlBackgroundChromeBlackMediumBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_CHROME_BLACK_MEDIUM_BRUSH: ResourceKey = ResourceKey(2392);
+pub const SYSTEM_CONTROL_BACKGROUND_CHROME_BLACK_MEDIUM_BRUSH: ResourceKey = ResourceKey(2429);
 /// `SystemControlBackgroundChromeBlackMediumLowBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_CHROME_BLACK_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2393);
+pub const SYSTEM_CONTROL_BACKGROUND_CHROME_BLACK_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2430);
 /// `SystemControlBackgroundChromeBlackMediumRevealChromeBorderBrush`
 pub const SYSTEM_CONTROL_BACKGROUND_CHROME_BLACK_MEDIUM_REVEAL_CHROME_BORDER_BRUSH: ResourceKey =
-    ResourceKey(2394);
+    ResourceKey(2431);
 /// `SystemControlBackgroundChromeMediumBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_CHROME_MEDIUM_BRUSH: ResourceKey = ResourceKey(2395);
+pub const SYSTEM_CONTROL_BACKGROUND_CHROME_MEDIUM_BRUSH: ResourceKey = ResourceKey(2432);
 /// `SystemControlBackgroundChromeMediumLowBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_CHROME_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2396);
+pub const SYSTEM_CONTROL_BACKGROUND_CHROME_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2433);
 /// `SystemControlBackgroundChromeMediumLowRevealBorderBrush`
 pub const SYSTEM_CONTROL_BACKGROUND_CHROME_MEDIUM_LOW_REVEAL_BORDER_BRUSH: ResourceKey =
-    ResourceKey(2397);
+    ResourceKey(2434);
 /// `SystemControlBackgroundChromeMediumRevealBorderBrush`
 pub const SYSTEM_CONTROL_BACKGROUND_CHROME_MEDIUM_REVEAL_BORDER_BRUSH: ResourceKey =
-    ResourceKey(2398);
+    ResourceKey(2435);
 /// `SystemControlBackgroundChromeWhiteBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_CHROME_WHITE_BRUSH: ResourceKey = ResourceKey(2399);
+pub const SYSTEM_CONTROL_BACKGROUND_CHROME_WHITE_BRUSH: ResourceKey = ResourceKey(2436);
 /// `SystemControlBackgroundChromeWhiteRevealBorderBrush`
 pub const SYSTEM_CONTROL_BACKGROUND_CHROME_WHITE_REVEAL_BORDER_BRUSH: ResourceKey =
-    ResourceKey(2400);
+    ResourceKey(2437);
 /// `SystemControlBackgroundListLowBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_LIST_LOW_BRUSH: ResourceKey = ResourceKey(2401);
+pub const SYSTEM_CONTROL_BACKGROUND_LIST_LOW_BRUSH: ResourceKey = ResourceKey(2438);
 /// `SystemControlBackgroundListLowRevealBorderBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_LIST_LOW_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2402);
+pub const SYSTEM_CONTROL_BACKGROUND_LIST_LOW_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2439);
 /// `SystemControlBackgroundListMediumBrush`
-pub const SYSTEM_CONTROL_BACKGROUND_LIST_MEDIUM_BRUSH: ResourceKey = ResourceKey(2403);
+pub const SYSTEM_CONTROL_BACKGROUND_LIST_MEDIUM_BRUSH: ResourceKey = ResourceKey(2440);
 /// `SystemControlBackgroundListMediumRevealBorderBrush`
 pub const SYSTEM_CONTROL_BACKGROUND_LIST_MEDIUM_REVEAL_BORDER_BRUSH: ResourceKey =
-    ResourceKey(2404);
+    ResourceKey(2441);
 /// `SystemControlBackgroundTransparentRevealBorderBrush`
 pub const SYSTEM_CONTROL_BACKGROUND_TRANSPARENT_REVEAL_BORDER_BRUSH: ResourceKey =
-    ResourceKey(2405);
+    ResourceKey(2442);
 /// `SystemControlBaseHighAcrylicElementBrush`
-pub const SYSTEM_CONTROL_BASE_HIGH_ACRYLIC_ELEMENT_BRUSH: ResourceKey = ResourceKey(2406);
+pub const SYSTEM_CONTROL_BASE_HIGH_ACRYLIC_ELEMENT_BRUSH: ResourceKey = ResourceKey(2443);
 /// `SystemControlBaseHighAcrylicElementMediumBrush`
-pub const SYSTEM_CONTROL_BASE_HIGH_ACRYLIC_ELEMENT_MEDIUM_BRUSH: ResourceKey = ResourceKey(2407);
+pub const SYSTEM_CONTROL_BASE_HIGH_ACRYLIC_ELEMENT_MEDIUM_BRUSH: ResourceKey = ResourceKey(2444);
 /// `SystemControlBaseHighAcrylicElementMediumHighBrush`
 pub const SYSTEM_CONTROL_BASE_HIGH_ACRYLIC_ELEMENT_MEDIUM_HIGH_BRUSH: ResourceKey =
-    ResourceKey(2408);
+    ResourceKey(2445);
 /// `SystemControlBaseHighAcrylicWindowBrush`
-pub const SYSTEM_CONTROL_BASE_HIGH_ACRYLIC_WINDOW_BRUSH: ResourceKey = ResourceKey(2409);
+pub const SYSTEM_CONTROL_BASE_HIGH_ACRYLIC_WINDOW_BRUSH: ResourceKey = ResourceKey(2446);
 /// `SystemControlBaseHighAcrylicWindowMediumBrush`
-pub const SYSTEM_CONTROL_BASE_HIGH_ACRYLIC_WINDOW_MEDIUM_BRUSH: ResourceKey = ResourceKey(2410);
+pub const SYSTEM_CONTROL_BASE_HIGH_ACRYLIC_WINDOW_MEDIUM_BRUSH: ResourceKey = ResourceKey(2447);
 /// `SystemControlBaseHighAcrylicWindowMediumHighBrush`
 pub const SYSTEM_CONTROL_BASE_HIGH_ACRYLIC_WINDOW_MEDIUM_HIGH_BRUSH: ResourceKey =
-    ResourceKey(2411);
+    ResourceKey(2448);
 /// `SystemControlBaseLowAcrylicElementBrush`
-pub const SYSTEM_CONTROL_BASE_LOW_ACRYLIC_ELEMENT_BRUSH: ResourceKey = ResourceKey(2412);
+pub const SYSTEM_CONTROL_BASE_LOW_ACRYLIC_ELEMENT_BRUSH: ResourceKey = ResourceKey(2449);
 /// `SystemControlBaseLowAcrylicWindowBrush`
-pub const SYSTEM_CONTROL_BASE_LOW_ACRYLIC_WINDOW_BRUSH: ResourceKey = ResourceKey(2413);
+pub const SYSTEM_CONTROL_BASE_LOW_ACRYLIC_WINDOW_BRUSH: ResourceKey = ResourceKey(2450);
 /// `SystemControlBaseMediumLowAcrylicElementMediumBrush`
 pub const SYSTEM_CONTROL_BASE_MEDIUM_LOW_ACRYLIC_ELEMENT_MEDIUM_BRUSH: ResourceKey =
-    ResourceKey(2414);
+    ResourceKey(2451);
 /// `SystemControlBaseMediumLowAcrylicWindowMediumBrush`
 pub const SYSTEM_CONTROL_BASE_MEDIUM_LOW_ACRYLIC_WINDOW_MEDIUM_BRUSH: ResourceKey =
-    ResourceKey(2415);
+    ResourceKey(2452);
 /// `SystemControlChromeHighAcrylicElementMediumBrush`
-pub const SYSTEM_CONTROL_CHROME_HIGH_ACRYLIC_ELEMENT_MEDIUM_BRUSH: ResourceKey = ResourceKey(2416);
+pub const SYSTEM_CONTROL_CHROME_HIGH_ACRYLIC_ELEMENT_MEDIUM_BRUSH: ResourceKey = ResourceKey(2453);
 /// `SystemControlChromeHighAcrylicWindowMediumBrush`
-pub const SYSTEM_CONTROL_CHROME_HIGH_ACRYLIC_WINDOW_MEDIUM_BRUSH: ResourceKey = ResourceKey(2417);
+pub const SYSTEM_CONTROL_CHROME_HIGH_ACRYLIC_WINDOW_MEDIUM_BRUSH: ResourceKey = ResourceKey(2454);
 /// `SystemControlChromeLowAcrylicElementBrush`
-pub const SYSTEM_CONTROL_CHROME_LOW_ACRYLIC_ELEMENT_BRUSH: ResourceKey = ResourceKey(2418);
+pub const SYSTEM_CONTROL_CHROME_LOW_ACRYLIC_ELEMENT_BRUSH: ResourceKey = ResourceKey(2455);
 /// `SystemControlChromeLowAcrylicWindowBrush`
-pub const SYSTEM_CONTROL_CHROME_LOW_ACRYLIC_WINDOW_BRUSH: ResourceKey = ResourceKey(2419);
+pub const SYSTEM_CONTROL_CHROME_LOW_ACRYLIC_WINDOW_BRUSH: ResourceKey = ResourceKey(2456);
 /// `SystemControlChromeMediumAcrylicElementMediumBrush`
 pub const SYSTEM_CONTROL_CHROME_MEDIUM_ACRYLIC_ELEMENT_MEDIUM_BRUSH: ResourceKey =
-    ResourceKey(2420);
+    ResourceKey(2457);
 /// `SystemControlChromeMediumAcrylicWindowMediumBrush`
-pub const SYSTEM_CONTROL_CHROME_MEDIUM_ACRYLIC_WINDOW_MEDIUM_BRUSH: ResourceKey = ResourceKey(2421);
+pub const SYSTEM_CONTROL_CHROME_MEDIUM_ACRYLIC_WINDOW_MEDIUM_BRUSH: ResourceKey = ResourceKey(2458);
 /// `SystemControlChromeMediumLowAcrylicElementMediumBrush`
 pub const SYSTEM_CONTROL_CHROME_MEDIUM_LOW_ACRYLIC_ELEMENT_MEDIUM_BRUSH: ResourceKey =
-    ResourceKey(2422);
+    ResourceKey(2459);
 /// `SystemControlChromeMediumLowAcrylicWindowMediumBrush`
 pub const SYSTEM_CONTROL_CHROME_MEDIUM_LOW_ACRYLIC_WINDOW_MEDIUM_BRUSH: ResourceKey =
-    ResourceKey(2423);
+    ResourceKey(2460);
 /// `SystemControlDescriptionTextForegroundBrush`
-pub const SYSTEM_CONTROL_DESCRIPTION_TEXT_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2424);
+pub const SYSTEM_CONTROL_DESCRIPTION_TEXT_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2461);
 /// `SystemControlDisabledAccentBrush`
-pub const SYSTEM_CONTROL_DISABLED_ACCENT_BRUSH: ResourceKey = ResourceKey(2425);
+pub const SYSTEM_CONTROL_DISABLED_ACCENT_BRUSH: ResourceKey = ResourceKey(2462);
 /// `SystemControlDisabledBaseHighBrush`
-pub const SYSTEM_CONTROL_DISABLED_BASE_HIGH_BRUSH: ResourceKey = ResourceKey(2426);
+pub const SYSTEM_CONTROL_DISABLED_BASE_HIGH_BRUSH: ResourceKey = ResourceKey(2463);
 /// `SystemControlDisabledBaseLowBrush`
-pub const SYSTEM_CONTROL_DISABLED_BASE_LOW_BRUSH: ResourceKey = ResourceKey(2427);
+pub const SYSTEM_CONTROL_DISABLED_BASE_LOW_BRUSH: ResourceKey = ResourceKey(2464);
 /// `SystemControlDisabledBaseMediumLowBrush`
-pub const SYSTEM_CONTROL_DISABLED_BASE_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2428);
+pub const SYSTEM_CONTROL_DISABLED_BASE_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2465);
 /// `SystemControlDisabledChromeDisabledHighBrush`
-pub const SYSTEM_CONTROL_DISABLED_CHROME_DISABLED_HIGH_BRUSH: ResourceKey = ResourceKey(2429);
+pub const SYSTEM_CONTROL_DISABLED_CHROME_DISABLED_HIGH_BRUSH: ResourceKey = ResourceKey(2466);
 /// `SystemControlDisabledChromeDisabledLowBrush`
-pub const SYSTEM_CONTROL_DISABLED_CHROME_DISABLED_LOW_BRUSH: ResourceKey = ResourceKey(2430);
+pub const SYSTEM_CONTROL_DISABLED_CHROME_DISABLED_LOW_BRUSH: ResourceKey = ResourceKey(2467);
 /// `SystemControlDisabledChromeHighBrush`
-pub const SYSTEM_CONTROL_DISABLED_CHROME_HIGH_BRUSH: ResourceKey = ResourceKey(2431);
+pub const SYSTEM_CONTROL_DISABLED_CHROME_HIGH_BRUSH: ResourceKey = ResourceKey(2468);
 /// `SystemControlDisabledChromeMediumLowBrush`
-pub const SYSTEM_CONTROL_DISABLED_CHROME_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2432);
+pub const SYSTEM_CONTROL_DISABLED_CHROME_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2469);
 /// `SystemControlDisabledListMediumBrush`
-pub const SYSTEM_CONTROL_DISABLED_LIST_MEDIUM_BRUSH: ResourceKey = ResourceKey(2433);
+pub const SYSTEM_CONTROL_DISABLED_LIST_MEDIUM_BRUSH: ResourceKey = ResourceKey(2470);
 /// `SystemControlDisabledTransparentBrush`
-pub const SYSTEM_CONTROL_DISABLED_TRANSPARENT_BRUSH: ResourceKey = ResourceKey(2434);
+pub const SYSTEM_CONTROL_DISABLED_TRANSPARENT_BRUSH: ResourceKey = ResourceKey(2471);
 /// `SystemControlErrorBackgroundColor`
-pub const SYSTEM_CONTROL_ERROR_BACKGROUND_COLOR: ResourceKey = ResourceKey(2435);
+pub const SYSTEM_CONTROL_ERROR_BACKGROUND_COLOR: ResourceKey = ResourceKey(2472);
 /// `SystemControlErrorTextForegroundBrush`
-pub const SYSTEM_CONTROL_ERROR_TEXT_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2436);
+pub const SYSTEM_CONTROL_ERROR_TEXT_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2473);
 /// `SystemControlFocusVisualPrimaryBrush`
-pub const SYSTEM_CONTROL_FOCUS_VISUAL_PRIMARY_BRUSH: ResourceKey = ResourceKey(2437);
+pub const SYSTEM_CONTROL_FOCUS_VISUAL_PRIMARY_BRUSH: ResourceKey = ResourceKey(2474);
 /// `SystemControlFocusVisualSecondaryBrush`
-pub const SYSTEM_CONTROL_FOCUS_VISUAL_SECONDARY_BRUSH: ResourceKey = ResourceKey(2438);
+pub const SYSTEM_CONTROL_FOCUS_VISUAL_SECONDARY_BRUSH: ResourceKey = ResourceKey(2475);
 /// `SystemControlForegroundAccentBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_ACCENT_BRUSH: ResourceKey = ResourceKey(2439);
+pub const SYSTEM_CONTROL_FOREGROUND_ACCENT_BRUSH: ResourceKey = ResourceKey(2476);
 /// `SystemControlForegroundAltHighBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_ALT_HIGH_BRUSH: ResourceKey = ResourceKey(2440);
+pub const SYSTEM_CONTROL_FOREGROUND_ALT_HIGH_BRUSH: ResourceKey = ResourceKey(2477);
 /// `SystemControlForegroundAltMediumHighBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_ALT_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2441);
+pub const SYSTEM_CONTROL_FOREGROUND_ALT_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2478);
 /// `SystemControlForegroundBaseHighBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_BASE_HIGH_BRUSH: ResourceKey = ResourceKey(2442);
+pub const SYSTEM_CONTROL_FOREGROUND_BASE_HIGH_BRUSH: ResourceKey = ResourceKey(2479);
 /// `SystemControlForegroundBaseLowBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_BASE_LOW_BRUSH: ResourceKey = ResourceKey(2443);
+pub const SYSTEM_CONTROL_FOREGROUND_BASE_LOW_BRUSH: ResourceKey = ResourceKey(2480);
 /// `SystemControlForegroundBaseMediumBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_BASE_MEDIUM_BRUSH: ResourceKey = ResourceKey(2444);
+pub const SYSTEM_CONTROL_FOREGROUND_BASE_MEDIUM_BRUSH: ResourceKey = ResourceKey(2481);
 /// `SystemControlForegroundBaseMediumHighBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_BASE_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2445);
+pub const SYSTEM_CONTROL_FOREGROUND_BASE_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2482);
 /// `SystemControlForegroundBaseMediumLowBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_BASE_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2446);
+pub const SYSTEM_CONTROL_FOREGROUND_BASE_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2483);
 /// `SystemControlForegroundChromeBlackHighBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_CHROME_BLACK_HIGH_BRUSH: ResourceKey = ResourceKey(2447);
+pub const SYSTEM_CONTROL_FOREGROUND_CHROME_BLACK_HIGH_BRUSH: ResourceKey = ResourceKey(2484);
 /// `SystemControlForegroundChromeBlackMediumBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_CHROME_BLACK_MEDIUM_BRUSH: ResourceKey = ResourceKey(2448);
+pub const SYSTEM_CONTROL_FOREGROUND_CHROME_BLACK_MEDIUM_BRUSH: ResourceKey = ResourceKey(2485);
 /// `SystemControlForegroundChromeBlackMediumLowBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_CHROME_BLACK_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2449);
+pub const SYSTEM_CONTROL_FOREGROUND_CHROME_BLACK_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2486);
 /// `SystemControlForegroundChromeDisabledLowBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_CHROME_DISABLED_LOW_BRUSH: ResourceKey = ResourceKey(2450);
+pub const SYSTEM_CONTROL_FOREGROUND_CHROME_DISABLED_LOW_BRUSH: ResourceKey = ResourceKey(2487);
 /// `SystemControlForegroundChromeGrayBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_CHROME_GRAY_BRUSH: ResourceKey = ResourceKey(2451);
+pub const SYSTEM_CONTROL_FOREGROUND_CHROME_GRAY_BRUSH: ResourceKey = ResourceKey(2488);
 /// `SystemControlForegroundChromeHighBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_CHROME_HIGH_BRUSH: ResourceKey = ResourceKey(2452);
+pub const SYSTEM_CONTROL_FOREGROUND_CHROME_HIGH_BRUSH: ResourceKey = ResourceKey(2489);
 /// `SystemControlForegroundChromeMediumBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_CHROME_MEDIUM_BRUSH: ResourceKey = ResourceKey(2453);
+pub const SYSTEM_CONTROL_FOREGROUND_CHROME_MEDIUM_BRUSH: ResourceKey = ResourceKey(2490);
 /// `SystemControlForegroundChromeWhiteBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_CHROME_WHITE_BRUSH: ResourceKey = ResourceKey(2454);
+pub const SYSTEM_CONTROL_FOREGROUND_CHROME_WHITE_BRUSH: ResourceKey = ResourceKey(2491);
 /// `SystemControlForegroundListLowBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_LIST_LOW_BRUSH: ResourceKey = ResourceKey(2455);
+pub const SYSTEM_CONTROL_FOREGROUND_LIST_LOW_BRUSH: ResourceKey = ResourceKey(2492);
 /// `SystemControlForegroundListMediumBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_LIST_MEDIUM_BRUSH: ResourceKey = ResourceKey(2456);
+pub const SYSTEM_CONTROL_FOREGROUND_LIST_MEDIUM_BRUSH: ResourceKey = ResourceKey(2493);
 /// `SystemControlForegroundRevealTransparentBorderBrush`
 pub const SYSTEM_CONTROL_FOREGROUND_REVEAL_TRANSPARENT_BORDER_BRUSH: ResourceKey =
-    ResourceKey(2457);
+    ResourceKey(2494);
 /// `SystemControlForegroundTransparentBrush`
-pub const SYSTEM_CONTROL_FOREGROUND_TRANSPARENT_BRUSH: ResourceKey = ResourceKey(2458);
+pub const SYSTEM_CONTROL_FOREGROUND_TRANSPARENT_BRUSH: ResourceKey = ResourceKey(2495);
 /// `SystemControlHighlightAccent2RevealBackgroundBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ACCENT2_REVEAL_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2459);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ACCENT2_REVEAL_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2496);
 /// `SystemControlHighlightAccent3RevealAccent2BackgroundBrush`
 pub const SYSTEM_CONTROL_HIGHLIGHT_ACCENT3_REVEAL_ACCENT2_BACKGROUND_BRUSH: ResourceKey =
-    ResourceKey(2460);
+    ResourceKey(2497);
 /// `SystemControlHighlightAccent3RevealBackgroundBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ACCENT3_REVEAL_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2461);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ACCENT3_REVEAL_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2498);
 /// `SystemControlHighlightAccentBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ACCENT_BRUSH: ResourceKey = ResourceKey(2462);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ACCENT_BRUSH: ResourceKey = ResourceKey(2499);
 /// `SystemControlHighlightAccentRevealBackgroundBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ACCENT_REVEAL_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2463);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ACCENT_REVEAL_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2500);
 /// `SystemControlHighlightAccentRevealBorderBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ACCENT_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2464);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ACCENT_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2501);
 /// `SystemControlHighlightAltAccentBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_ACCENT_BRUSH: ResourceKey = ResourceKey(2465);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_ACCENT_BRUSH: ResourceKey = ResourceKey(2502);
 /// `SystemControlHighlightAltAltHighBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_ALT_HIGH_BRUSH: ResourceKey = ResourceKey(2466);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_ALT_HIGH_BRUSH: ResourceKey = ResourceKey(2503);
 /// `SystemControlHighlightAltAltMediumHighBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_ALT_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2467);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_ALT_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2504);
 /// `SystemControlHighlightAltBaseHighBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_BASE_HIGH_BRUSH: ResourceKey = ResourceKey(2468);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_BASE_HIGH_BRUSH: ResourceKey = ResourceKey(2505);
 /// `SystemControlHighlightAltBaseLowBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_BASE_LOW_BRUSH: ResourceKey = ResourceKey(2469);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_BASE_LOW_BRUSH: ResourceKey = ResourceKey(2506);
 /// `SystemControlHighlightAltBaseMediumBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_BASE_MEDIUM_BRUSH: ResourceKey = ResourceKey(2470);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_BASE_MEDIUM_BRUSH: ResourceKey = ResourceKey(2507);
 /// `SystemControlHighlightAltBaseMediumHighBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_BASE_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2471);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_BASE_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2508);
 /// `SystemControlHighlightAltBaseMediumLowBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_BASE_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2472);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_BASE_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2509);
 /// `SystemControlHighlightAltChromeWhiteBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_CHROME_WHITE_BRUSH: ResourceKey = ResourceKey(2473);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_CHROME_WHITE_BRUSH: ResourceKey = ResourceKey(2510);
 /// `SystemControlHighlightAltListAccentHighBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_LIST_ACCENT_HIGH_BRUSH: ResourceKey = ResourceKey(2474);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_LIST_ACCENT_HIGH_BRUSH: ResourceKey = ResourceKey(2511);
 /// `SystemControlHighlightAltListAccentLowBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_LIST_ACCENT_LOW_BRUSH: ResourceKey = ResourceKey(2475);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_LIST_ACCENT_LOW_BRUSH: ResourceKey = ResourceKey(2512);
 /// `SystemControlHighlightAltListAccentMediumBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_LIST_ACCENT_MEDIUM_BRUSH: ResourceKey = ResourceKey(2476);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_LIST_ACCENT_MEDIUM_BRUSH: ResourceKey = ResourceKey(2513);
 /// `SystemControlHighlightAltTransparentBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_TRANSPARENT_BRUSH: ResourceKey = ResourceKey(2477);
+pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_TRANSPARENT_BRUSH: ResourceKey = ResourceKey(2514);
 /// `SystemControlHighlightAltTransparentRevealBorderBrush`
 pub const SYSTEM_CONTROL_HIGHLIGHT_ALT_TRANSPARENT_REVEAL_BORDER_BRUSH: ResourceKey =
-    ResourceKey(2478);
+    ResourceKey(2515);
 /// `SystemControlHighlightBaseHighBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_HIGH_BRUSH: ResourceKey = ResourceKey(2479);
+pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_HIGH_BRUSH: ResourceKey = ResourceKey(2516);
 /// `SystemControlHighlightBaseHighRevealBorderBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_HIGH_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2480);
+pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_HIGH_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2517);
 /// `SystemControlHighlightBaseLowBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_LOW_BRUSH: ResourceKey = ResourceKey(2481);
+pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_LOW_BRUSH: ResourceKey = ResourceKey(2518);
 /// `SystemControlHighlightBaseLowRevealBorderBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_LOW_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2482);
+pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_LOW_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2519);
 /// `SystemControlHighlightBaseMediumBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_MEDIUM_BRUSH: ResourceKey = ResourceKey(2483);
+pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_MEDIUM_BRUSH: ResourceKey = ResourceKey(2520);
 /// `SystemControlHighlightBaseMediumHighBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2484);
+pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2521);
 /// `SystemControlHighlightBaseMediumHighRevealBorderBrush`
 pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_MEDIUM_HIGH_REVEAL_BORDER_BRUSH: ResourceKey =
-    ResourceKey(2485);
+    ResourceKey(2522);
 /// `SystemControlHighlightBaseMediumLowBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2486);
+pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2523);
 /// `SystemControlHighlightBaseMediumLowRevealAccentBackgroundBrush`
 pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_MEDIUM_LOW_REVEAL_ACCENT_BACKGROUND_BRUSH: ResourceKey =
-    ResourceKey(2487);
+    ResourceKey(2524);
 /// `SystemControlHighlightBaseMediumLowRevealBorderBrush`
 pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_MEDIUM_LOW_REVEAL_BORDER_BRUSH: ResourceKey =
-    ResourceKey(2488);
+    ResourceKey(2525);
 /// `SystemControlHighlightBaseMediumRevealBorderBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_MEDIUM_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2489);
+pub const SYSTEM_CONTROL_HIGHLIGHT_BASE_MEDIUM_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2526);
 /// `SystemControlHighlightChromeAltLowBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_CHROME_ALT_LOW_BRUSH: ResourceKey = ResourceKey(2490);
+pub const SYSTEM_CONTROL_HIGHLIGHT_CHROME_ALT_LOW_BRUSH: ResourceKey = ResourceKey(2527);
 /// `SystemControlHighlightChromeHighBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_CHROME_HIGH_BRUSH: ResourceKey = ResourceKey(2491);
+pub const SYSTEM_CONTROL_HIGHLIGHT_CHROME_HIGH_BRUSH: ResourceKey = ResourceKey(2528);
 /// `SystemControlHighlightChromeWhiteBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_CHROME_WHITE_BRUSH: ResourceKey = ResourceKey(2492);
+pub const SYSTEM_CONTROL_HIGHLIGHT_CHROME_WHITE_BRUSH: ResourceKey = ResourceKey(2529);
 /// `SystemControlHighlightListAccentHighBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_ACCENT_HIGH_BRUSH: ResourceKey = ResourceKey(2493);
+pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_ACCENT_HIGH_BRUSH: ResourceKey = ResourceKey(2530);
 /// `SystemControlHighlightListAccentLowBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_ACCENT_LOW_BRUSH: ResourceKey = ResourceKey(2494);
+pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_ACCENT_LOW_BRUSH: ResourceKey = ResourceKey(2531);
 /// `SystemControlHighlightListAccentMediumBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_ACCENT_MEDIUM_BRUSH: ResourceKey = ResourceKey(2495);
+pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_ACCENT_MEDIUM_BRUSH: ResourceKey = ResourceKey(2532);
 /// `SystemControlHighlightListAccentMediumLowBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_ACCENT_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2496);
+pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_ACCENT_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2533);
 /// `SystemControlHighlightListAccentVeryHighBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_ACCENT_VERY_HIGH_BRUSH: ResourceKey = ResourceKey(2497);
+pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_ACCENT_VERY_HIGH_BRUSH: ResourceKey = ResourceKey(2534);
 /// `SystemControlHighlightListLowBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_LOW_BRUSH: ResourceKey = ResourceKey(2498);
+pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_LOW_BRUSH: ResourceKey = ResourceKey(2535);
 /// `SystemControlHighlightListLowRevealBackgroundBrush`
 pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_LOW_REVEAL_BACKGROUND_BRUSH: ResourceKey =
-    ResourceKey(2499);
+    ResourceKey(2536);
 /// `SystemControlHighlightListMediumBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_MEDIUM_BRUSH: ResourceKey = ResourceKey(2500);
+pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_MEDIUM_BRUSH: ResourceKey = ResourceKey(2537);
 /// `SystemControlHighlightListMediumRevealBackgroundBrush`
 pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_MEDIUM_REVEAL_BACKGROUND_BRUSH: ResourceKey =
-    ResourceKey(2501);
+    ResourceKey(2538);
 /// `SystemControlHighlightListMediumRevealListLowBackgroundBrush`
 pub const SYSTEM_CONTROL_HIGHLIGHT_LIST_MEDIUM_REVEAL_LIST_LOW_BACKGROUND_BRUSH: ResourceKey =
-    ResourceKey(2502);
+    ResourceKey(2539);
 /// `SystemControlHighlightTransparentBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_TRANSPARENT_BRUSH: ResourceKey = ResourceKey(2503);
+pub const SYSTEM_CONTROL_HIGHLIGHT_TRANSPARENT_BRUSH: ResourceKey = ResourceKey(2540);
 /// `SystemControlHighlightTransparentRevealBorderBrush`
-pub const SYSTEM_CONTROL_HIGHLIGHT_TRANSPARENT_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2504);
+pub const SYSTEM_CONTROL_HIGHLIGHT_TRANSPARENT_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2541);
 /// `SystemControlHyperlinkBaseHighBrush`
-pub const SYSTEM_CONTROL_HYPERLINK_BASE_HIGH_BRUSH: ResourceKey = ResourceKey(2505);
+pub const SYSTEM_CONTROL_HYPERLINK_BASE_HIGH_BRUSH: ResourceKey = ResourceKey(2542);
 /// `SystemControlHyperlinkBaseMediumBrush`
-pub const SYSTEM_CONTROL_HYPERLINK_BASE_MEDIUM_BRUSH: ResourceKey = ResourceKey(2506);
+pub const SYSTEM_CONTROL_HYPERLINK_BASE_MEDIUM_BRUSH: ResourceKey = ResourceKey(2543);
 /// `SystemControlHyperlinkBaseMediumHighBrush`
-pub const SYSTEM_CONTROL_HYPERLINK_BASE_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2507);
+pub const SYSTEM_CONTROL_HYPERLINK_BASE_MEDIUM_HIGH_BRUSH: ResourceKey = ResourceKey(2544);
 /// `SystemControlHyperlinkTextBrush`
-pub const SYSTEM_CONTROL_HYPERLINK_TEXT_BRUSH: ResourceKey = ResourceKey(2508);
+pub const SYSTEM_CONTROL_HYPERLINK_TEXT_BRUSH: ResourceKey = ResourceKey(2545);
 /// `SystemControlPageBackgroundAltHighBrush`
-pub const SYSTEM_CONTROL_PAGE_BACKGROUND_ALT_HIGH_BRUSH: ResourceKey = ResourceKey(2509);
+pub const SYSTEM_CONTROL_PAGE_BACKGROUND_ALT_HIGH_BRUSH: ResourceKey = ResourceKey(2546);
 /// `SystemControlPageBackgroundAltMediumBrush`
-pub const SYSTEM_CONTROL_PAGE_BACKGROUND_ALT_MEDIUM_BRUSH: ResourceKey = ResourceKey(2510);
+pub const SYSTEM_CONTROL_PAGE_BACKGROUND_ALT_MEDIUM_BRUSH: ResourceKey = ResourceKey(2547);
 /// `SystemControlPageBackgroundBaseLowBrush`
-pub const SYSTEM_CONTROL_PAGE_BACKGROUND_BASE_LOW_BRUSH: ResourceKey = ResourceKey(2511);
+pub const SYSTEM_CONTROL_PAGE_BACKGROUND_BASE_LOW_BRUSH: ResourceKey = ResourceKey(2548);
 /// `SystemControlPageBackgroundBaseMediumBrush`
-pub const SYSTEM_CONTROL_PAGE_BACKGROUND_BASE_MEDIUM_BRUSH: ResourceKey = ResourceKey(2512);
+pub const SYSTEM_CONTROL_PAGE_BACKGROUND_BASE_MEDIUM_BRUSH: ResourceKey = ResourceKey(2549);
 /// `SystemControlPageBackgroundChromeLowBrush`
-pub const SYSTEM_CONTROL_PAGE_BACKGROUND_CHROME_LOW_BRUSH: ResourceKey = ResourceKey(2513);
+pub const SYSTEM_CONTROL_PAGE_BACKGROUND_CHROME_LOW_BRUSH: ResourceKey = ResourceKey(2550);
 /// `SystemControlPageBackgroundChromeMediumLowBrush`
-pub const SYSTEM_CONTROL_PAGE_BACKGROUND_CHROME_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2514);
+pub const SYSTEM_CONTROL_PAGE_BACKGROUND_CHROME_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2551);
 /// `SystemControlPageBackgroundListLowBrush`
-pub const SYSTEM_CONTROL_PAGE_BACKGROUND_LIST_LOW_BRUSH: ResourceKey = ResourceKey(2515);
+pub const SYSTEM_CONTROL_PAGE_BACKGROUND_LIST_LOW_BRUSH: ResourceKey = ResourceKey(2552);
 /// `SystemControlPageBackgroundMediumAltMediumBrush`
-pub const SYSTEM_CONTROL_PAGE_BACKGROUND_MEDIUM_ALT_MEDIUM_BRUSH: ResourceKey = ResourceKey(2516);
+pub const SYSTEM_CONTROL_PAGE_BACKGROUND_MEDIUM_ALT_MEDIUM_BRUSH: ResourceKey = ResourceKey(2553);
 /// `SystemControlPageBackgroundTransparentBrush`
-pub const SYSTEM_CONTROL_PAGE_BACKGROUND_TRANSPARENT_BRUSH: ResourceKey = ResourceKey(2517);
+pub const SYSTEM_CONTROL_PAGE_BACKGROUND_TRANSPARENT_BRUSH: ResourceKey = ResourceKey(2554);
 /// `SystemControlPageTextBaseHighBrush`
-pub const SYSTEM_CONTROL_PAGE_TEXT_BASE_HIGH_BRUSH: ResourceKey = ResourceKey(2518);
+pub const SYSTEM_CONTROL_PAGE_TEXT_BASE_HIGH_BRUSH: ResourceKey = ResourceKey(2555);
 /// `SystemControlPageTextBaseMediumBrush`
-pub const SYSTEM_CONTROL_PAGE_TEXT_BASE_MEDIUM_BRUSH: ResourceKey = ResourceKey(2519);
+pub const SYSTEM_CONTROL_PAGE_TEXT_BASE_MEDIUM_BRUSH: ResourceKey = ResourceKey(2556);
 /// `SystemControlPageTextChromeBlackMediumLowBrush`
-pub const SYSTEM_CONTROL_PAGE_TEXT_CHROME_BLACK_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2520);
+pub const SYSTEM_CONTROL_PAGE_TEXT_CHROME_BLACK_MEDIUM_LOW_BRUSH: ResourceKey = ResourceKey(2557);
 /// `SystemControlRevealFocusVisualBrush`
-pub const SYSTEM_CONTROL_REVEAL_FOCUS_VISUAL_BRUSH: ResourceKey = ResourceKey(2521);
+pub const SYSTEM_CONTROL_REVEAL_FOCUS_VISUAL_BRUSH: ResourceKey = ResourceKey(2558);
 /// `SystemControlTransientBackgroundBrush`
-pub const SYSTEM_CONTROL_TRANSIENT_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2522);
+pub const SYSTEM_CONTROL_TRANSIENT_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2559);
 /// `SystemControlTransientBorderBrush`
-pub const SYSTEM_CONTROL_TRANSIENT_BORDER_BRUSH: ResourceKey = ResourceKey(2523);
+pub const SYSTEM_CONTROL_TRANSIENT_BORDER_BRUSH: ResourceKey = ResourceKey(2560);
 /// `SystemControlTransparentBrush`
-pub const SYSTEM_CONTROL_TRANSPARENT_BRUSH: ResourceKey = ResourceKey(2524);
+pub const SYSTEM_CONTROL_TRANSPARENT_BRUSH: ResourceKey = ResourceKey(2561);
 /// `SystemControlTransparentColor`
-pub const SYSTEM_CONTROL_TRANSPARENT_COLOR: ResourceKey = ResourceKey(2525);
+pub const SYSTEM_CONTROL_TRANSPARENT_COLOR: ResourceKey = ResourceKey(2562);
 /// `SystemControlTransparentRevealBackgroundBrush`
-pub const SYSTEM_CONTROL_TRANSPARENT_REVEAL_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2526);
+pub const SYSTEM_CONTROL_TRANSPARENT_REVEAL_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2563);
 /// `SystemControlTransparentRevealBorderBrush`
-pub const SYSTEM_CONTROL_TRANSPARENT_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2527);
+pub const SYSTEM_CONTROL_TRANSPARENT_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2564);
 /// `SystemControlTransparentRevealListLowBorderBrush`
-pub const SYSTEM_CONTROL_TRANSPARENT_REVEAL_LIST_LOW_BORDER_BRUSH: ResourceKey = ResourceKey(2528);
+pub const SYSTEM_CONTROL_TRANSPARENT_REVEAL_LIST_LOW_BORDER_BRUSH: ResourceKey = ResourceKey(2565);
 /// `SystemErrorTextColor`
-pub const SYSTEM_ERROR_TEXT_COLOR: ResourceKey = ResourceKey(2529);
+pub const SYSTEM_ERROR_TEXT_COLOR: ResourceKey = ResourceKey(2566);
 /// `SystemFillColorAttentionBackground`
-pub const SYSTEM_FILL_COLOR_ATTENTION_BACKGROUND: ResourceKey = ResourceKey(2530);
+pub const SYSTEM_FILL_COLOR_ATTENTION_BACKGROUND: ResourceKey = ResourceKey(2567);
 /// `SystemFillColorAttentionBackgroundBrush`
-pub const SYSTEM_FILL_COLOR_ATTENTION_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2531);
+pub const SYSTEM_FILL_COLOR_ATTENTION_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2568);
 /// `SystemFillColorAttentionBrush`
-pub const SYSTEM_FILL_COLOR_ATTENTION_BRUSH: ResourceKey = ResourceKey(2532);
+pub const SYSTEM_FILL_COLOR_ATTENTION_BRUSH: ResourceKey = ResourceKey(2569);
 /// `SystemFillColorCaution`
-pub const SYSTEM_FILL_COLOR_CAUTION: ResourceKey = ResourceKey(2533);
+pub const SYSTEM_FILL_COLOR_CAUTION: ResourceKey = ResourceKey(2570);
 /// `SystemFillColorCautionBackground`
-pub const SYSTEM_FILL_COLOR_CAUTION_BACKGROUND: ResourceKey = ResourceKey(2534);
+pub const SYSTEM_FILL_COLOR_CAUTION_BACKGROUND: ResourceKey = ResourceKey(2571);
 /// `SystemFillColorCautionBackgroundBrush`
-pub const SYSTEM_FILL_COLOR_CAUTION_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2535);
+pub const SYSTEM_FILL_COLOR_CAUTION_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2572);
 /// `SystemFillColorCautionBrush`
-pub const SYSTEM_FILL_COLOR_CAUTION_BRUSH: ResourceKey = ResourceKey(2536);
+pub const SYSTEM_FILL_COLOR_CAUTION_BRUSH: ResourceKey = ResourceKey(2573);
 /// `SystemFillColorCritical`
-pub const SYSTEM_FILL_COLOR_CRITICAL: ResourceKey = ResourceKey(2537);
+pub const SYSTEM_FILL_COLOR_CRITICAL: ResourceKey = ResourceKey(2574);
 /// `SystemFillColorCriticalBackground`
-pub const SYSTEM_FILL_COLOR_CRITICAL_BACKGROUND: ResourceKey = ResourceKey(2538);
+pub const SYSTEM_FILL_COLOR_CRITICAL_BACKGROUND: ResourceKey = ResourceKey(2575);
 /// `SystemFillColorCriticalBackgroundBrush`
-pub const SYSTEM_FILL_COLOR_CRITICAL_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2539);
+pub const SYSTEM_FILL_COLOR_CRITICAL_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2576);
 /// `SystemFillColorCriticalBrush`
-pub const SYSTEM_FILL_COLOR_CRITICAL_BRUSH: ResourceKey = ResourceKey(2540);
+pub const SYSTEM_FILL_COLOR_CRITICAL_BRUSH: ResourceKey = ResourceKey(2577);
 /// `SystemFillColorNeutral`
-pub const SYSTEM_FILL_COLOR_NEUTRAL: ResourceKey = ResourceKey(2541);
+pub const SYSTEM_FILL_COLOR_NEUTRAL: ResourceKey = ResourceKey(2578);
 /// `SystemFillColorNeutralBackground`
-pub const SYSTEM_FILL_COLOR_NEUTRAL_BACKGROUND: ResourceKey = ResourceKey(2542);
+pub const SYSTEM_FILL_COLOR_NEUTRAL_BACKGROUND: ResourceKey = ResourceKey(2579);
 /// `SystemFillColorNeutralBackgroundBrush`
-pub const SYSTEM_FILL_COLOR_NEUTRAL_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2543);
+pub const SYSTEM_FILL_COLOR_NEUTRAL_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2580);
 /// `SystemFillColorNeutralBrush`
-pub const SYSTEM_FILL_COLOR_NEUTRAL_BRUSH: ResourceKey = ResourceKey(2544);
+pub const SYSTEM_FILL_COLOR_NEUTRAL_BRUSH: ResourceKey = ResourceKey(2581);
 /// `SystemFillColorSolidAttentionBackground`
-pub const SYSTEM_FILL_COLOR_SOLID_ATTENTION_BACKGROUND: ResourceKey = ResourceKey(2545);
+pub const SYSTEM_FILL_COLOR_SOLID_ATTENTION_BACKGROUND: ResourceKey = ResourceKey(2582);
 /// `SystemFillColorSolidAttentionBackgroundBrush`
-pub const SYSTEM_FILL_COLOR_SOLID_ATTENTION_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2546);
+pub const SYSTEM_FILL_COLOR_SOLID_ATTENTION_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2583);
 /// `SystemFillColorSolidNeutral`
-pub const SYSTEM_FILL_COLOR_SOLID_NEUTRAL: ResourceKey = ResourceKey(2547);
+pub const SYSTEM_FILL_COLOR_SOLID_NEUTRAL: ResourceKey = ResourceKey(2584);
 /// `SystemFillColorSolidNeutralBackground`
-pub const SYSTEM_FILL_COLOR_SOLID_NEUTRAL_BACKGROUND: ResourceKey = ResourceKey(2548);
+pub const SYSTEM_FILL_COLOR_SOLID_NEUTRAL_BACKGROUND: ResourceKey = ResourceKey(2585);
 /// `SystemFillColorSolidNeutralBackgroundBrush`
-pub const SYSTEM_FILL_COLOR_SOLID_NEUTRAL_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2549);
+pub const SYSTEM_FILL_COLOR_SOLID_NEUTRAL_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2586);
 /// `SystemFillColorSolidNeutralBrush`
-pub const SYSTEM_FILL_COLOR_SOLID_NEUTRAL_BRUSH: ResourceKey = ResourceKey(2550);
+pub const SYSTEM_FILL_COLOR_SOLID_NEUTRAL_BRUSH: ResourceKey = ResourceKey(2587);
 /// `SystemFillColorSuccess`
-pub const SYSTEM_FILL_COLOR_SUCCESS: ResourceKey = ResourceKey(2551);
+pub const SYSTEM_FILL_COLOR_SUCCESS: ResourceKey = ResourceKey(2588);
 /// `SystemFillColorSuccessBackground`
-pub const SYSTEM_FILL_COLOR_SUCCESS_BACKGROUND: ResourceKey = ResourceKey(2552);
+pub const SYSTEM_FILL_COLOR_SUCCESS_BACKGROUND: ResourceKey = ResourceKey(2589);
 /// `SystemFillColorSuccessBackgroundBrush`
-pub const SYSTEM_FILL_COLOR_SUCCESS_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2553);
+pub const SYSTEM_FILL_COLOR_SUCCESS_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2590);
 /// `SystemFillColorSuccessBrush`
-pub const SYSTEM_FILL_COLOR_SUCCESS_BRUSH: ResourceKey = ResourceKey(2554);
+pub const SYSTEM_FILL_COLOR_SUCCESS_BRUSH: ResourceKey = ResourceKey(2591);
 /// `SystemListLowColor`
-pub const SYSTEM_LIST_LOW_COLOR: ResourceKey = ResourceKey(2555);
+pub const SYSTEM_LIST_LOW_COLOR: ResourceKey = ResourceKey(2592);
 /// `SystemListMediumColor`
-pub const SYSTEM_LIST_MEDIUM_COLOR: ResourceKey = ResourceKey(2556);
+pub const SYSTEM_LIST_MEDIUM_COLOR: ResourceKey = ResourceKey(2593);
 /// `SystemRevealAltHighColor`
-pub const SYSTEM_REVEAL_ALT_HIGH_COLOR: ResourceKey = ResourceKey(2557);
+pub const SYSTEM_REVEAL_ALT_HIGH_COLOR: ResourceKey = ResourceKey(2594);
 /// `SystemRevealAltLowColor`
-pub const SYSTEM_REVEAL_ALT_LOW_COLOR: ResourceKey = ResourceKey(2558);
+pub const SYSTEM_REVEAL_ALT_LOW_COLOR: ResourceKey = ResourceKey(2595);
 /// `SystemRevealAltMediumColor`
-pub const SYSTEM_REVEAL_ALT_MEDIUM_COLOR: ResourceKey = ResourceKey(2559);
+pub const SYSTEM_REVEAL_ALT_MEDIUM_COLOR: ResourceKey = ResourceKey(2596);
 /// `SystemRevealAltMediumHighColor`
-pub const SYSTEM_REVEAL_ALT_MEDIUM_HIGH_COLOR: ResourceKey = ResourceKey(2560);
+pub const SYSTEM_REVEAL_ALT_MEDIUM_HIGH_COLOR: ResourceKey = ResourceKey(2597);
 /// `SystemRevealAltMediumLowColor`
-pub const SYSTEM_REVEAL_ALT_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2561);
+pub const SYSTEM_REVEAL_ALT_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2598);
 /// `SystemRevealBaseHighColor`
-pub const SYSTEM_REVEAL_BASE_HIGH_COLOR: ResourceKey = ResourceKey(2562);
+pub const SYSTEM_REVEAL_BASE_HIGH_COLOR: ResourceKey = ResourceKey(2599);
 /// `SystemRevealBaseLowColor`
-pub const SYSTEM_REVEAL_BASE_LOW_COLOR: ResourceKey = ResourceKey(2563);
+pub const SYSTEM_REVEAL_BASE_LOW_COLOR: ResourceKey = ResourceKey(2600);
 /// `SystemRevealBaseMediumColor`
-pub const SYSTEM_REVEAL_BASE_MEDIUM_COLOR: ResourceKey = ResourceKey(2564);
+pub const SYSTEM_REVEAL_BASE_MEDIUM_COLOR: ResourceKey = ResourceKey(2601);
 /// `SystemRevealBaseMediumHighColor`
-pub const SYSTEM_REVEAL_BASE_MEDIUM_HIGH_COLOR: ResourceKey = ResourceKey(2565);
+pub const SYSTEM_REVEAL_BASE_MEDIUM_HIGH_COLOR: ResourceKey = ResourceKey(2602);
 /// `SystemRevealBaseMediumLowColor`
-pub const SYSTEM_REVEAL_BASE_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2566);
+pub const SYSTEM_REVEAL_BASE_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2603);
 /// `SystemRevealChromeAltLowColor`
-pub const SYSTEM_REVEAL_CHROME_ALT_LOW_COLOR: ResourceKey = ResourceKey(2567);
+pub const SYSTEM_REVEAL_CHROME_ALT_LOW_COLOR: ResourceKey = ResourceKey(2604);
 /// `SystemRevealChromeBlackHighColor`
-pub const SYSTEM_REVEAL_CHROME_BLACK_HIGH_COLOR: ResourceKey = ResourceKey(2568);
+pub const SYSTEM_REVEAL_CHROME_BLACK_HIGH_COLOR: ResourceKey = ResourceKey(2605);
 /// `SystemRevealChromeBlackLowColor`
-pub const SYSTEM_REVEAL_CHROME_BLACK_LOW_COLOR: ResourceKey = ResourceKey(2569);
+pub const SYSTEM_REVEAL_CHROME_BLACK_LOW_COLOR: ResourceKey = ResourceKey(2606);
 /// `SystemRevealChromeBlackMediumColor`
-pub const SYSTEM_REVEAL_CHROME_BLACK_MEDIUM_COLOR: ResourceKey = ResourceKey(2570);
+pub const SYSTEM_REVEAL_CHROME_BLACK_MEDIUM_COLOR: ResourceKey = ResourceKey(2607);
 /// `SystemRevealChromeBlackMediumLowColor`
-pub const SYSTEM_REVEAL_CHROME_BLACK_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2571);
+pub const SYSTEM_REVEAL_CHROME_BLACK_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2608);
 /// `SystemRevealChromeGrayColor`
-pub const SYSTEM_REVEAL_CHROME_GRAY_COLOR: ResourceKey = ResourceKey(2572);
+pub const SYSTEM_REVEAL_CHROME_GRAY_COLOR: ResourceKey = ResourceKey(2609);
 /// `SystemRevealChromeHighColor`
-pub const SYSTEM_REVEAL_CHROME_HIGH_COLOR: ResourceKey = ResourceKey(2573);
+pub const SYSTEM_REVEAL_CHROME_HIGH_COLOR: ResourceKey = ResourceKey(2610);
 /// `SystemRevealChromeLowColor`
-pub const SYSTEM_REVEAL_CHROME_LOW_COLOR: ResourceKey = ResourceKey(2574);
+pub const SYSTEM_REVEAL_CHROME_LOW_COLOR: ResourceKey = ResourceKey(2611);
 /// `SystemRevealChromeMediumColor`
-pub const SYSTEM_REVEAL_CHROME_MEDIUM_COLOR: ResourceKey = ResourceKey(2575);
+pub const SYSTEM_REVEAL_CHROME_MEDIUM_COLOR: ResourceKey = ResourceKey(2612);
 /// `SystemRevealChromeMediumLowColor`
-pub const SYSTEM_REVEAL_CHROME_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2576);
+pub const SYSTEM_REVEAL_CHROME_MEDIUM_LOW_COLOR: ResourceKey = ResourceKey(2613);
 /// `SystemRevealChromeWhiteColor`
-pub const SYSTEM_REVEAL_CHROME_WHITE_COLOR: ResourceKey = ResourceKey(2577);
+pub const SYSTEM_REVEAL_CHROME_WHITE_COLOR: ResourceKey = ResourceKey(2614);
 /// `SystemRevealListLowColor`
-pub const SYSTEM_REVEAL_LIST_LOW_COLOR: ResourceKey = ResourceKey(2578);
+pub const SYSTEM_REVEAL_LIST_LOW_COLOR: ResourceKey = ResourceKey(2615);
 /// `SystemRevealListMediumColor`
-pub const SYSTEM_REVEAL_LIST_MEDIUM_COLOR: ResourceKey = ResourceKey(2579);
+pub const SYSTEM_REVEAL_LIST_MEDIUM_COLOR: ResourceKey = ResourceKey(2616);
 /// `TabViewBackground`
-pub const TAB_VIEW_BACKGROUND: ResourceKey = ResourceKey(2580);
+pub const TAB_VIEW_BACKGROUND: ResourceKey = ResourceKey(2617);
 /// `TabViewBorderBrush`
-pub const TAB_VIEW_BORDER_BRUSH: ResourceKey = ResourceKey(2581);
+pub const TAB_VIEW_BORDER_BRUSH: ResourceKey = ResourceKey(2618);
 /// `TabViewButtonBackground`
-pub const TAB_VIEW_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2582);
+pub const TAB_VIEW_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2619);
 /// `TabViewButtonBackgroundActiveTab`
-pub const TAB_VIEW_BUTTON_BACKGROUND_ACTIVE_TAB: ResourceKey = ResourceKey(2583);
+pub const TAB_VIEW_BUTTON_BACKGROUND_ACTIVE_TAB: ResourceKey = ResourceKey(2620);
 /// `TabViewButtonBackgroundDisabled`
-pub const TAB_VIEW_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2584);
+pub const TAB_VIEW_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2621);
 /// `TabViewButtonBackgroundPointerOver`
-pub const TAB_VIEW_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2585);
+pub const TAB_VIEW_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2622);
 /// `TabViewButtonBackgroundPressed`
-pub const TAB_VIEW_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2586);
+pub const TAB_VIEW_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2623);
 /// `TabViewButtonBorderBrush`
-pub const TAB_VIEW_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2587);
+pub const TAB_VIEW_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2624);
 /// `TabViewButtonBorderBrushDisabled`
-pub const TAB_VIEW_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2588);
+pub const TAB_VIEW_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2625);
 /// `TabViewButtonBorderBrushPointerOver`
-pub const TAB_VIEW_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2589);
+pub const TAB_VIEW_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2626);
 /// `TabViewButtonBorderBrushPressed`
-pub const TAB_VIEW_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2590);
+pub const TAB_VIEW_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2627);
 /// `TabViewButtonBorderThickness`
-pub const TAB_VIEW_BUTTON_BORDER_THICKNESS: ResourceKey = ResourceKey(2591);
+pub const TAB_VIEW_BUTTON_BORDER_THICKNESS: ResourceKey = ResourceKey(2628);
 /// `TabViewButtonForeground`
-pub const TAB_VIEW_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2592);
+pub const TAB_VIEW_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2629);
 /// `TabViewButtonForegroundActiveTab`
-pub const TAB_VIEW_BUTTON_FOREGROUND_ACTIVE_TAB: ResourceKey = ResourceKey(2593);
+pub const TAB_VIEW_BUTTON_FOREGROUND_ACTIVE_TAB: ResourceKey = ResourceKey(2630);
 /// `TabViewButtonForegroundDisabled`
-pub const TAB_VIEW_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2594);
+pub const TAB_VIEW_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2631);
 /// `TabViewButtonForegroundPointerOver`
-pub const TAB_VIEW_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2595);
+pub const TAB_VIEW_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2632);
 /// `TabViewButtonForegroundPressed`
-pub const TAB_VIEW_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2596);
+pub const TAB_VIEW_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2633);
 /// `TabViewHeaderPadding`
-pub const TAB_VIEW_HEADER_PADDING: ResourceKey = ResourceKey(2597);
+pub const TAB_VIEW_HEADER_PADDING: ResourceKey = ResourceKey(2634);
 /// `TabViewItemAddButtonContainerPadding`
-pub const TAB_VIEW_ITEM_ADD_BUTTON_CONTAINER_PADDING: ResourceKey = ResourceKey(2598);
+pub const TAB_VIEW_ITEM_ADD_BUTTON_CONTAINER_PADDING: ResourceKey = ResourceKey(2635);
 /// `TabViewItemAddButtonFontSize`
-pub const TAB_VIEW_ITEM_ADD_BUTTON_FONT_SIZE: ResourceKey = ResourceKey(2599);
+pub const TAB_VIEW_ITEM_ADD_BUTTON_FONT_SIZE: ResourceKey = ResourceKey(2636);
 /// `TabViewItemAddButtonHeight`
-pub const TAB_VIEW_ITEM_ADD_BUTTON_HEIGHT: ResourceKey = ResourceKey(2600);
+pub const TAB_VIEW_ITEM_ADD_BUTTON_HEIGHT: ResourceKey = ResourceKey(2637);
 /// `TabViewItemAddButtonWidth`
-pub const TAB_VIEW_ITEM_ADD_BUTTON_WIDTH: ResourceKey = ResourceKey(2601);
+pub const TAB_VIEW_ITEM_ADD_BUTTON_WIDTH: ResourceKey = ResourceKey(2638);
 /// `TabViewItemBorderBrush`
-pub const TAB_VIEW_ITEM_BORDER_BRUSH: ResourceKey = ResourceKey(2602);
+pub const TAB_VIEW_ITEM_BORDER_BRUSH: ResourceKey = ResourceKey(2639);
 /// `TabViewItemBorderThickness`
-pub const TAB_VIEW_ITEM_BORDER_THICKNESS: ResourceKey = ResourceKey(2603);
+pub const TAB_VIEW_ITEM_BORDER_THICKNESS: ResourceKey = ResourceKey(2640);
 /// `TabViewItemHeaderBackground`
-pub const TAB_VIEW_ITEM_HEADER_BACKGROUND: ResourceKey = ResourceKey(2604);
+pub const TAB_VIEW_ITEM_HEADER_BACKGROUND: ResourceKey = ResourceKey(2641);
 /// `TabViewItemHeaderBackgroundDisabled`
-pub const TAB_VIEW_ITEM_HEADER_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2605);
+pub const TAB_VIEW_ITEM_HEADER_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2642);
 /// `TabViewItemHeaderBackgroundPointerOver`
-pub const TAB_VIEW_ITEM_HEADER_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2606);
+pub const TAB_VIEW_ITEM_HEADER_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2643);
 /// `TabViewItemHeaderBackgroundPressed`
-pub const TAB_VIEW_ITEM_HEADER_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2607);
+pub const TAB_VIEW_ITEM_HEADER_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2644);
 /// `TabViewItemHeaderBackgroundSelected`
-pub const TAB_VIEW_ITEM_HEADER_BACKGROUND_SELECTED: ResourceKey = ResourceKey(2608);
+pub const TAB_VIEW_ITEM_HEADER_BACKGROUND_SELECTED: ResourceKey = ResourceKey(2645);
 /// `TabViewItemHeaderCloseButtonBackground`
-pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2609);
+pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2646);
 /// `TabViewItemHeaderCloseButtonBackgroundPointerOver`
 pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey =
-    ResourceKey(2610);
+    ResourceKey(2647);
 /// `TabViewItemHeaderCloseButtonBackgroundPressed`
-pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2611);
+pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2648);
 /// `TabViewItemHeaderCloseButtonBorderBrush`
-pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2612);
+pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2649);
 /// `TabViewItemHeaderCloseButtonBorderBrushDisabled`
-pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2613);
+pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2650);
 /// `TabViewItemHeaderCloseButtonBorderBrushPointerOver`
 pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey =
-    ResourceKey(2614);
+    ResourceKey(2651);
 /// `TabViewItemHeaderCloseButtonBorderBrushPressed`
-pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2615);
+pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2652);
 /// `TabViewItemHeaderCloseButtonBorderBrushSelected`
-pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BORDER_BRUSH_SELECTED: ResourceKey = ResourceKey(2616);
+pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BORDER_BRUSH_SELECTED: ResourceKey = ResourceKey(2653);
 /// `TabViewItemHeaderCloseButtonBorderThickness`
-pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BORDER_THICKNESS: ResourceKey = ResourceKey(2617);
+pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_BORDER_THICKNESS: ResourceKey = ResourceKey(2654);
 /// `TabViewItemHeaderCloseButtonForeground`
-pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2618);
+pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2655);
 /// `TabViewItemHeaderCloseButtonForegroundPointerOver`
 pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey =
-    ResourceKey(2619);
+    ResourceKey(2656);
 /// `TabViewItemHeaderCloseButtonForegroundPressed`
-pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2620);
+pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2657);
 /// `TabViewItemHeaderCloseButtonHeight`
-pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_HEIGHT: ResourceKey = ResourceKey(2621);
+pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_HEIGHT: ResourceKey = ResourceKey(2658);
 /// `TabViewItemHeaderCloseButtonSize`
-pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_SIZE: ResourceKey = ResourceKey(2622);
+pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_SIZE: ResourceKey = ResourceKey(2659);
 /// `TabViewItemHeaderCloseButtonWidth`
-pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_WIDTH: ResourceKey = ResourceKey(2623);
+pub const TAB_VIEW_ITEM_HEADER_CLOSE_BUTTON_WIDTH: ResourceKey = ResourceKey(2660);
 /// `TabViewItemHeaderCloseFontSize`
-pub const TAB_VIEW_ITEM_HEADER_CLOSE_FONT_SIZE: ResourceKey = ResourceKey(2624);
+pub const TAB_VIEW_ITEM_HEADER_CLOSE_FONT_SIZE: ResourceKey = ResourceKey(2661);
 /// `TabViewItemHeaderCloseMargin`
-pub const TAB_VIEW_ITEM_HEADER_CLOSE_MARGIN: ResourceKey = ResourceKey(2625);
+pub const TAB_VIEW_ITEM_HEADER_CLOSE_MARGIN: ResourceKey = ResourceKey(2662);
 /// `TabViewItemHeaderDisabledCloseButtonBackground`
-pub const TAB_VIEW_ITEM_HEADER_DISABLED_CLOSE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2626);
+pub const TAB_VIEW_ITEM_HEADER_DISABLED_CLOSE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2663);
 /// `TabViewItemHeaderDisabledCloseButtonForeground`
-pub const TAB_VIEW_ITEM_HEADER_DISABLED_CLOSE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2627);
+pub const TAB_VIEW_ITEM_HEADER_DISABLED_CLOSE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2664);
 /// `TabViewItemHeaderDragBackground`
-pub const TAB_VIEW_ITEM_HEADER_DRAG_BACKGROUND: ResourceKey = ResourceKey(2628);
+pub const TAB_VIEW_ITEM_HEADER_DRAG_BACKGROUND: ResourceKey = ResourceKey(2665);
 /// `TabViewItemHeaderFontSize`
-pub const TAB_VIEW_ITEM_HEADER_FONT_SIZE: ResourceKey = ResourceKey(2629);
+pub const TAB_VIEW_ITEM_HEADER_FONT_SIZE: ResourceKey = ResourceKey(2666);
 /// `TabViewItemHeaderForeground`
-pub const TAB_VIEW_ITEM_HEADER_FOREGROUND: ResourceKey = ResourceKey(2630);
+pub const TAB_VIEW_ITEM_HEADER_FOREGROUND: ResourceKey = ResourceKey(2667);
 /// `TabViewItemHeaderForegroundDisabled`
-pub const TAB_VIEW_ITEM_HEADER_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2631);
+pub const TAB_VIEW_ITEM_HEADER_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2668);
 /// `TabViewItemHeaderForegroundPointerOver`
-pub const TAB_VIEW_ITEM_HEADER_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2632);
+pub const TAB_VIEW_ITEM_HEADER_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2669);
 /// `TabViewItemHeaderForegroundPressed`
-pub const TAB_VIEW_ITEM_HEADER_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2633);
+pub const TAB_VIEW_ITEM_HEADER_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2670);
 /// `TabViewItemHeaderForegroundSelected`
-pub const TAB_VIEW_ITEM_HEADER_FOREGROUND_SELECTED: ResourceKey = ResourceKey(2634);
+pub const TAB_VIEW_ITEM_HEADER_FOREGROUND_SELECTED: ResourceKey = ResourceKey(2671);
 /// `TabViewItemHeaderIconMargin`
-pub const TAB_VIEW_ITEM_HEADER_ICON_MARGIN: ResourceKey = ResourceKey(2635);
+pub const TAB_VIEW_ITEM_HEADER_ICON_MARGIN: ResourceKey = ResourceKey(2672);
 /// `TabViewItemHeaderIconSize`
-pub const TAB_VIEW_ITEM_HEADER_ICON_SIZE: ResourceKey = ResourceKey(2636);
+pub const TAB_VIEW_ITEM_HEADER_ICON_SIZE: ResourceKey = ResourceKey(2673);
 /// `TabViewItemHeaderPadding`
-pub const TAB_VIEW_ITEM_HEADER_PADDING: ResourceKey = ResourceKey(2637);
+pub const TAB_VIEW_ITEM_HEADER_PADDING: ResourceKey = ResourceKey(2674);
 /// `TabViewItemHeaderPaddingWithCloseButton`
-pub const TAB_VIEW_ITEM_HEADER_PADDING_WITH_CLOSE_BUTTON: ResourceKey = ResourceKey(2638);
+pub const TAB_VIEW_ITEM_HEADER_PADDING_WITH_CLOSE_BUTTON: ResourceKey = ResourceKey(2675);
 /// `TabViewItemHeaderPaddingWithoutCloseButton`
-pub const TAB_VIEW_ITEM_HEADER_PADDING_WITHOUT_CLOSE_BUTTON: ResourceKey = ResourceKey(2639);
+pub const TAB_VIEW_ITEM_HEADER_PADDING_WITHOUT_CLOSE_BUTTON: ResourceKey = ResourceKey(2676);
 /// `TabViewItemHeaderPointerOverCloseButtonBackground`
 pub const TAB_VIEW_ITEM_HEADER_POINTER_OVER_CLOSE_BUTTON_BACKGROUND: ResourceKey =
-    ResourceKey(2640);
+    ResourceKey(2677);
 /// `TabViewItemHeaderPointerOverCloseButtonForeground`
 pub const TAB_VIEW_ITEM_HEADER_POINTER_OVER_CLOSE_BUTTON_FOREGROUND: ResourceKey =
-    ResourceKey(2641);
+    ResourceKey(2678);
 /// `TabViewItemHeaderPressedCloseButtonBackground`
-pub const TAB_VIEW_ITEM_HEADER_PRESSED_CLOSE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2642);
+pub const TAB_VIEW_ITEM_HEADER_PRESSED_CLOSE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2679);
 /// `TabViewItemHeaderPressedCloseButtonForeground`
-pub const TAB_VIEW_ITEM_HEADER_PRESSED_CLOSE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2643);
+pub const TAB_VIEW_ITEM_HEADER_PRESSED_CLOSE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2680);
 /// `TabViewItemHeaderSelectedCloseButtonBackground`
-pub const TAB_VIEW_ITEM_HEADER_SELECTED_CLOSE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2644);
+pub const TAB_VIEW_ITEM_HEADER_SELECTED_CLOSE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2681);
 /// `TabViewItemHeaderSelectedCloseButtonForeground`
-pub const TAB_VIEW_ITEM_HEADER_SELECTED_CLOSE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2645);
+pub const TAB_VIEW_ITEM_HEADER_SELECTED_CLOSE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2682);
 /// `TabViewItemIconForeground`
-pub const TAB_VIEW_ITEM_ICON_FOREGROUND: ResourceKey = ResourceKey(2646);
+pub const TAB_VIEW_ITEM_ICON_FOREGROUND: ResourceKey = ResourceKey(2683);
 /// `TabViewItemIconForegroundDisabled`
-pub const TAB_VIEW_ITEM_ICON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2647);
+pub const TAB_VIEW_ITEM_ICON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2684);
 /// `TabViewItemIconForegroundPointerOver`
-pub const TAB_VIEW_ITEM_ICON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2648);
+pub const TAB_VIEW_ITEM_ICON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2685);
 /// `TabViewItemIconForegroundPressed`
-pub const TAB_VIEW_ITEM_ICON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2649);
+pub const TAB_VIEW_ITEM_ICON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2686);
 /// `TabViewItemIconForegroundSelected`
-pub const TAB_VIEW_ITEM_ICON_FOREGROUND_SELECTED: ResourceKey = ResourceKey(2650);
+pub const TAB_VIEW_ITEM_ICON_FOREGROUND_SELECTED: ResourceKey = ResourceKey(2687);
 /// `TabViewItemLeftScrollButtonContainerPadding`
-pub const TAB_VIEW_ITEM_LEFT_SCROLL_BUTTON_CONTAINER_PADDING: ResourceKey = ResourceKey(2651);
+pub const TAB_VIEW_ITEM_LEFT_SCROLL_BUTTON_CONTAINER_PADDING: ResourceKey = ResourceKey(2688);
 /// `TabViewItemMaxWidth`
-pub const TAB_VIEW_ITEM_MAX_WIDTH: ResourceKey = ResourceKey(2652);
+pub const TAB_VIEW_ITEM_MAX_WIDTH: ResourceKey = ResourceKey(2689);
 /// `TabViewItemMinHeight`
-pub const TAB_VIEW_ITEM_MIN_HEIGHT: ResourceKey = ResourceKey(2653);
+pub const TAB_VIEW_ITEM_MIN_HEIGHT: ResourceKey = ResourceKey(2690);
 /// `TabViewItemMinWidth`
-pub const TAB_VIEW_ITEM_MIN_WIDTH: ResourceKey = ResourceKey(2654);
+pub const TAB_VIEW_ITEM_MIN_WIDTH: ResourceKey = ResourceKey(2691);
 /// `TabViewItemRightScrollButtonContainerPadding`
-pub const TAB_VIEW_ITEM_RIGHT_SCROLL_BUTTON_CONTAINER_PADDING: ResourceKey = ResourceKey(2655);
+pub const TAB_VIEW_ITEM_RIGHT_SCROLL_BUTTON_CONTAINER_PADDING: ResourceKey = ResourceKey(2692);
 /// `TabViewItemScrollButonFontSize`
-pub const TAB_VIEW_ITEM_SCROLL_BUTON_FONT_SIZE: ResourceKey = ResourceKey(2656);
+pub const TAB_VIEW_ITEM_SCROLL_BUTON_FONT_SIZE: ResourceKey = ResourceKey(2693);
 /// `TabViewItemScrollButtonHeight`
-pub const TAB_VIEW_ITEM_SCROLL_BUTTON_HEIGHT: ResourceKey = ResourceKey(2657);
+pub const TAB_VIEW_ITEM_SCROLL_BUTTON_HEIGHT: ResourceKey = ResourceKey(2694);
 /// `TabViewItemScrollButtonPadding`
-pub const TAB_VIEW_ITEM_SCROLL_BUTTON_PADDING: ResourceKey = ResourceKey(2658);
+pub const TAB_VIEW_ITEM_SCROLL_BUTTON_PADDING: ResourceKey = ResourceKey(2695);
 /// `TabViewItemScrollButtonWidth`
-pub const TAB_VIEW_ITEM_SCROLL_BUTTON_WIDTH: ResourceKey = ResourceKey(2659);
+pub const TAB_VIEW_ITEM_SCROLL_BUTTON_WIDTH: ResourceKey = ResourceKey(2696);
 /// `TabViewItemSeparator`
-pub const TAB_VIEW_ITEM_SEPARATOR: ResourceKey = ResourceKey(2660);
+pub const TAB_VIEW_ITEM_SEPARATOR: ResourceKey = ResourceKey(2697);
 /// `TabViewItemSeparatorMargin`
-pub const TAB_VIEW_ITEM_SEPARATOR_MARGIN: ResourceKey = ResourceKey(2661);
+pub const TAB_VIEW_ITEM_SEPARATOR_MARGIN: ResourceKey = ResourceKey(2698);
 /// `TabViewScrollButtonBackground`
-pub const TAB_VIEW_SCROLL_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2662);
+pub const TAB_VIEW_SCROLL_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2699);
 /// `TabViewScrollButtonBackgroundDisabled`
-pub const TAB_VIEW_SCROLL_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2663);
+pub const TAB_VIEW_SCROLL_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2700);
 /// `TabViewScrollButtonBackgroundPointerOver`
-pub const TAB_VIEW_SCROLL_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2664);
+pub const TAB_VIEW_SCROLL_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2701);
 /// `TabViewScrollButtonBackgroundPressed`
-pub const TAB_VIEW_SCROLL_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2665);
+pub const TAB_VIEW_SCROLL_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2702);
 /// `TabViewScrollButtonBorderBrush`
-pub const TAB_VIEW_SCROLL_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2666);
+pub const TAB_VIEW_SCROLL_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2703);
 /// `TabViewScrollButtonBorderBrushDisabled`
-pub const TAB_VIEW_SCROLL_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2667);
+pub const TAB_VIEW_SCROLL_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2704);
 /// `TabViewScrollButtonBorderBrushPointerOver`
-pub const TAB_VIEW_SCROLL_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2668);
+pub const TAB_VIEW_SCROLL_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2705);
 /// `TabViewScrollButtonBorderBrushPressed`
-pub const TAB_VIEW_SCROLL_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2669);
+pub const TAB_VIEW_SCROLL_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2706);
 /// `TabViewScrollButtonForeground`
-pub const TAB_VIEW_SCROLL_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2670);
+pub const TAB_VIEW_SCROLL_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2707);
 /// `TabViewScrollButtonForegroundDisabled`
-pub const TAB_VIEW_SCROLL_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2671);
+pub const TAB_VIEW_SCROLL_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2708);
 /// `TabViewScrollButtonForegroundPointerOver`
-pub const TAB_VIEW_SCROLL_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2672);
+pub const TAB_VIEW_SCROLL_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2709);
 /// `TabViewScrollButtonForegroundPressed`
-pub const TAB_VIEW_SCROLL_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2673);
+pub const TAB_VIEW_SCROLL_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2710);
 /// `TabViewSelectedItemBorderBrush`
-pub const TAB_VIEW_SELECTED_ITEM_BORDER_BRUSH: ResourceKey = ResourceKey(2674);
+pub const TAB_VIEW_SELECTED_ITEM_BORDER_BRUSH: ResourceKey = ResourceKey(2711);
 /// `TabViewSelectedItemBorderThickness`
-pub const TAB_VIEW_SELECTED_ITEM_BORDER_THICKNESS: ResourceKey = ResourceKey(2675);
+pub const TAB_VIEW_SELECTED_ITEM_BORDER_THICKNESS: ResourceKey = ResourceKey(2712);
 /// `TabViewSelectedItemHeaderMargin`
-pub const TAB_VIEW_SELECTED_ITEM_HEADER_MARGIN: ResourceKey = ResourceKey(2676);
+pub const TAB_VIEW_SELECTED_ITEM_HEADER_MARGIN: ResourceKey = ResourceKey(2713);
 /// `TabViewSelectedItemHeaderPadding`
-pub const TAB_VIEW_SELECTED_ITEM_HEADER_PADDING: ResourceKey = ResourceKey(2677);
+pub const TAB_VIEW_SELECTED_ITEM_HEADER_PADDING: ResourceKey = ResourceKey(2714);
 /// `TabViewShadowDepth`
-pub const TAB_VIEW_SHADOW_DEPTH: ResourceKey = ResourceKey(2678);
+pub const TAB_VIEW_SHADOW_DEPTH: ResourceKey = ResourceKey(2715);
+/// `TableViewCellFontSize`
+pub const TABLE_VIEW_CELL_FONT_SIZE: ResourceKey = ResourceKey(2716);
+/// `TableViewCellPadding`
+pub const TABLE_VIEW_CELL_PADDING: ResourceKey = ResourceKey(2717);
+/// `TableViewCellPaddingComfortable`
+pub const TABLE_VIEW_CELL_PADDING_COMFORTABLE: ResourceKey = ResourceKey(2718);
+/// `TableViewCellPaddingCompact`
+pub const TABLE_VIEW_CELL_PADDING_COMPACT: ResourceKey = ResourceKey(2719);
+/// `TableViewGroupExpanderSize`
+pub const TABLE_VIEW_GROUP_EXPANDER_SIZE: ResourceKey = ResourceKey(2720);
+/// `TableViewGroupHeaderPadding`
+pub const TABLE_VIEW_GROUP_HEADER_PADDING: ResourceKey = ResourceKey(2721);
+/// `TableViewHeaderCellPadding`
+pub const TABLE_VIEW_HEADER_CELL_PADDING: ResourceKey = ResourceKey(2722);
+/// `TableViewHeaderCellPaddingComfortable`
+pub const TABLE_VIEW_HEADER_CELL_PADDING_COMFORTABLE: ResourceKey = ResourceKey(2723);
+/// `TableViewHeaderCellPaddingCompact`
+pub const TABLE_VIEW_HEADER_CELL_PADDING_COMPACT: ResourceKey = ResourceKey(2724);
+/// `TableViewHeaderFontSize`
+pub const TABLE_VIEW_HEADER_FONT_SIZE: ResourceKey = ResourceKey(2725);
+/// `TableViewResizeGripperWidth`
+pub const TABLE_VIEW_RESIZE_GRIPPER_WIDTH: ResourceKey = ResourceKey(2726);
+/// `TableViewRowMinHeight`
+pub const TABLE_VIEW_ROW_MIN_HEIGHT: ResourceKey = ResourceKey(2727);
+/// `TableViewRowMinHeightComfortable`
+pub const TABLE_VIEW_ROW_MIN_HEIGHT_COMFORTABLE: ResourceKey = ResourceKey(2728);
+/// `TableViewRowMinHeightCompact`
+pub const TABLE_VIEW_ROW_MIN_HEIGHT_COMPACT: ResourceKey = ResourceKey(2729);
+/// `TabularSurfaceCellPadding`
+pub const TABULAR_SURFACE_CELL_PADDING: ResourceKey = ResourceKey(2730);
+/// `TabularSurfaceCornerRadius`
+pub const TABULAR_SURFACE_CORNER_RADIUS: ResourceKey = ResourceKey(2731);
+/// `TabularSurfaceFocusBorderBrush`
+pub const TABULAR_SURFACE_FOCUS_BORDER_BRUSH: ResourceKey = ResourceKey(2732);
+/// `TabularSurfaceGridLineBrush`
+pub const TABULAR_SURFACE_GRID_LINE_BRUSH: ResourceKey = ResourceKey(2733);
+/// `TabularSurfaceGridLineThickness`
+pub const TABULAR_SURFACE_GRID_LINE_THICKNESS: ResourceKey = ResourceKey(2734);
+/// `TabularSurfaceGroupHeaderBackgroundBrush`
+pub const TABULAR_SURFACE_GROUP_HEADER_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2735);
+/// `TabularSurfaceGroupHeaderBorderBrush`
+pub const TABULAR_SURFACE_GROUP_HEADER_BORDER_BRUSH: ResourceKey = ResourceKey(2736);
+/// `TabularSurfaceGroupHeaderBorderThickness`
+pub const TABULAR_SURFACE_GROUP_HEADER_BORDER_THICKNESS: ResourceKey = ResourceKey(2737);
+/// `TabularSurfaceGroupHeaderCountForegroundBrush`
+pub const TABULAR_SURFACE_GROUP_HEADER_COUNT_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2738);
+/// `TabularSurfaceGroupHeaderCountOpacity`
+pub const TABULAR_SURFACE_GROUP_HEADER_COUNT_OPACITY: ResourceKey = ResourceKey(2739);
+/// `TabularSurfaceGroupHeaderForegroundBrush`
+pub const TABULAR_SURFACE_GROUP_HEADER_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2740);
+/// `TabularSurfaceHeaderBackgroundBrush`
+pub const TABULAR_SURFACE_HEADER_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2741);
+/// `TabularSurfaceHeaderCellPadding`
+pub const TABULAR_SURFACE_HEADER_CELL_PADDING: ResourceKey = ResourceKey(2742);
+/// `TabularSurfaceHeaderForegroundBrush`
+pub const TABULAR_SURFACE_HEADER_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2743);
+/// `TabularSurfaceHeaderMinHeight`
+pub const TABULAR_SURFACE_HEADER_MIN_HEIGHT: ResourceKey = ResourceKey(2744);
+/// `TabularSurfaceHeaderSeparatorBrush`
+pub const TABULAR_SURFACE_HEADER_SEPARATOR_BRUSH: ResourceKey = ResourceKey(2745);
+/// `TabularSurfaceRowBackgroundAlternatingBrush`
+pub const TABULAR_SURFACE_ROW_BACKGROUND_ALTERNATING_BRUSH: ResourceKey = ResourceKey(2746);
+/// `TabularSurfaceRowBackgroundBrush`
+pub const TABULAR_SURFACE_ROW_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2747);
+/// `TabularSurfaceRowBackgroundDisabledBrush`
+pub const TABULAR_SURFACE_ROW_BACKGROUND_DISABLED_BRUSH: ResourceKey = ResourceKey(2748);
+/// `TabularSurfaceRowBackgroundPointerOverBrush`
+pub const TABULAR_SURFACE_ROW_BACKGROUND_POINTER_OVER_BRUSH: ResourceKey = ResourceKey(2749);
+/// `TabularSurfaceRowBackgroundPressedBrush`
+pub const TABULAR_SURFACE_ROW_BACKGROUND_PRESSED_BRUSH: ResourceKey = ResourceKey(2750);
+/// `TabularSurfaceRowBackgroundSelectedBrush`
+pub const TABULAR_SURFACE_ROW_BACKGROUND_SELECTED_BRUSH: ResourceKey = ResourceKey(2751);
+/// `TabularSurfaceRowBackgroundSelectedPointerOverBrush`
+pub const TABULAR_SURFACE_ROW_BACKGROUND_SELECTED_POINTER_OVER_BRUSH: ResourceKey =
+    ResourceKey(2752);
+/// `TabularSurfaceRowBackgroundSelectedPressedBrush`
+pub const TABULAR_SURFACE_ROW_BACKGROUND_SELECTED_PRESSED_BRUSH: ResourceKey = ResourceKey(2753);
+/// `TabularSurfaceRowForegroundBrush`
+pub const TABULAR_SURFACE_ROW_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2754);
+/// `TabularSurfaceRowForegroundDisabledBrush`
+pub const TABULAR_SURFACE_ROW_FOREGROUND_DISABLED_BRUSH: ResourceKey = ResourceKey(2755);
+/// `TabularSurfaceRowForegroundPointerOverBrush`
+pub const TABULAR_SURFACE_ROW_FOREGROUND_POINTER_OVER_BRUSH: ResourceKey = ResourceKey(2756);
+/// `TabularSurfaceRowForegroundPressedBrush`
+pub const TABULAR_SURFACE_ROW_FOREGROUND_PRESSED_BRUSH: ResourceKey = ResourceKey(2757);
+/// `TabularSurfaceRowForegroundSelectedBrush`
+pub const TABULAR_SURFACE_ROW_FOREGROUND_SELECTED_BRUSH: ResourceKey = ResourceKey(2758);
+/// `TabularSurfaceRowForegroundSelectedPointerOverBrush`
+pub const TABULAR_SURFACE_ROW_FOREGROUND_SELECTED_POINTER_OVER_BRUSH: ResourceKey =
+    ResourceKey(2759);
+/// `TabularSurfaceRowForegroundSelectedPressedBrush`
+pub const TABULAR_SURFACE_ROW_FOREGROUND_SELECTED_PRESSED_BRUSH: ResourceKey = ResourceKey(2760);
+/// `TabularSurfaceRowMinHeight`
+pub const TABULAR_SURFACE_ROW_MIN_HEIGHT: ResourceKey = ResourceKey(2761);
+/// `TabularSurfaceSelectedBorderBrush`
+pub const TABULAR_SURFACE_SELECTED_BORDER_BRUSH: ResourceKey = ResourceKey(2762);
+/// `TabularSurfaceSelectedBorderThickness`
+pub const TABULAR_SURFACE_SELECTED_BORDER_THICKNESS: ResourceKey = ResourceKey(2763);
+/// `TabularSurfaceSelectionIndicatorBrush`
+pub const TABULAR_SURFACE_SELECTION_INDICATOR_BRUSH: ResourceKey = ResourceKey(2764);
+/// `TabularSurfaceSelectionIndicatorDisabledBrush`
+pub const TABULAR_SURFACE_SELECTION_INDICATOR_DISABLED_BRUSH: ResourceKey = ResourceKey(2765);
+/// `TabularSurfaceVerticalGridLineThickness`
+pub const TABULAR_SURFACE_VERTICAL_GRID_LINE_THICKNESS: ResourceKey = ResourceKey(2766);
 /// `TeachingTipAlternateCloseButtonBackground`
-pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2679);
+pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2767);
 /// `TeachingTipAlternateCloseButtonBackgroundDisabled`
-pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2680);
+pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2768);
 /// `TeachingTipAlternateCloseButtonBackgroundPointerOver`
 pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey =
-    ResourceKey(2681);
+    ResourceKey(2769);
 /// `TeachingTipAlternateCloseButtonBackgroundPressed`
-pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2682);
+pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2770);
 /// `TeachingTipAlternateCloseButtonBorderBrush`
-pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2683);
+pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2771);
 /// `TeachingTipAlternateCloseButtonBorderBrushDisabled`
 pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey =
-    ResourceKey(2684);
+    ResourceKey(2772);
 /// `TeachingTipAlternateCloseButtonBorderBrushPointerOver`
 pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey =
-    ResourceKey(2685);
+    ResourceKey(2773);
 /// `TeachingTipAlternateCloseButtonBorderBrushPressed`
-pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2686);
+pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2774);
 /// `TeachingTipAlternateCloseButtonBorderThickness`
-pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BORDER_THICKNESS: ResourceKey = ResourceKey(2687);
+pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_BORDER_THICKNESS: ResourceKey = ResourceKey(2775);
 /// `TeachingTipAlternateCloseButtonForeground`
-pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2688);
+pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2776);
 /// `TeachingTipAlternateCloseButtonForegroundDisabled`
-pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2689);
+pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2777);
 /// `TeachingTipAlternateCloseButtonForegroundPointerOver`
 pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey =
-    ResourceKey(2690);
+    ResourceKey(2778);
 /// `TeachingTipAlternateCloseButtonForegroundPressed`
-pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2691);
+pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2779);
 /// `TeachingTipAlternateCloseButtonGlyphSize`
-pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_GLYPH_SIZE: ResourceKey = ResourceKey(2692);
+pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_GLYPH_SIZE: ResourceKey = ResourceKey(2780);
 /// `TeachingTipAlternateCloseButtonSize`
-pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_SIZE: ResourceKey = ResourceKey(2693);
+pub const TEACHING_TIP_ALTERNATE_CLOSE_BUTTON_SIZE: ResourceKey = ResourceKey(2781);
 /// `TeachingTipBackgroundBrush`
-pub const TEACHING_TIP_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2694);
+pub const TEACHING_TIP_BACKGROUND_BRUSH: ResourceKey = ResourceKey(2782);
 /// `TeachingTipBorderBrush`
-pub const TEACHING_TIP_BORDER_BRUSH: ResourceKey = ResourceKey(2695);
+pub const TEACHING_TIP_BORDER_BRUSH: ResourceKey = ResourceKey(2783);
 /// `TeachingTipBorderThickness`
-pub const TEACHING_TIP_BORDER_THICKNESS: ResourceKey = ResourceKey(2696);
+pub const TEACHING_TIP_BORDER_THICKNESS: ResourceKey = ResourceKey(2784);
 /// `TeachingTipButtonPanelMargin`
-pub const TEACHING_TIP_BUTTON_PANEL_MARGIN: ResourceKey = ResourceKey(2697);
+pub const TEACHING_TIP_BUTTON_PANEL_MARGIN: ResourceKey = ResourceKey(2785);
 /// `TeachingTipContentBorderThicknessBottom`
-pub const TEACHING_TIP_CONTENT_BORDER_THICKNESS_BOTTOM: ResourceKey = ResourceKey(2698);
+pub const TEACHING_TIP_CONTENT_BORDER_THICKNESS_BOTTOM: ResourceKey = ResourceKey(2786);
 /// `TeachingTipContentBorderThicknessLeft`
-pub const TEACHING_TIP_CONTENT_BORDER_THICKNESS_LEFT: ResourceKey = ResourceKey(2699);
+pub const TEACHING_TIP_CONTENT_BORDER_THICKNESS_LEFT: ResourceKey = ResourceKey(2787);
 /// `TeachingTipContentBorderThicknessRight`
-pub const TEACHING_TIP_CONTENT_BORDER_THICKNESS_RIGHT: ResourceKey = ResourceKey(2700);
+pub const TEACHING_TIP_CONTENT_BORDER_THICKNESS_RIGHT: ResourceKey = ResourceKey(2788);
 /// `TeachingTipContentBorderThicknessTop`
-pub const TEACHING_TIP_CONTENT_BORDER_THICKNESS_TOP: ResourceKey = ResourceKey(2701);
+pub const TEACHING_TIP_CONTENT_BORDER_THICKNESS_TOP: ResourceKey = ResourceKey(2789);
 /// `TeachingTipContentBorderThicknessUntargeted`
-pub const TEACHING_TIP_CONTENT_BORDER_THICKNESS_UNTARGETED: ResourceKey = ResourceKey(2702);
+pub const TEACHING_TIP_CONTENT_BORDER_THICKNESS_UNTARGETED: ResourceKey = ResourceKey(2790);
 /// `TeachingTipContentMargin`
-pub const TEACHING_TIP_CONTENT_MARGIN: ResourceKey = ResourceKey(2703);
+pub const TEACHING_TIP_CONTENT_MARGIN: ResourceKey = ResourceKey(2791);
 /// `TeachingTipForegroundBrush`
-pub const TEACHING_TIP_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2704);
+pub const TEACHING_TIP_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2792);
 /// `TeachingTipIconPresenterMarginWithIcon`
-pub const TEACHING_TIP_ICON_PRESENTER_MARGIN_WITH_ICON: ResourceKey = ResourceKey(2705);
+pub const TEACHING_TIP_ICON_PRESENTER_MARGIN_WITH_ICON: ResourceKey = ResourceKey(2793);
 /// `TeachingTipIconPresenterMarginWithoutIcon`
-pub const TEACHING_TIP_ICON_PRESENTER_MARGIN_WITHOUT_ICON: ResourceKey = ResourceKey(2706);
+pub const TEACHING_TIP_ICON_PRESENTER_MARGIN_WITHOUT_ICON: ResourceKey = ResourceKey(2794);
 /// `TeachingTipLeftButtonMargin`
-pub const TEACHING_TIP_LEFT_BUTTON_MARGIN: ResourceKey = ResourceKey(2707);
+pub const TEACHING_TIP_LEFT_BUTTON_MARGIN: ResourceKey = ResourceKey(2795);
 /// `TeachingTipMainContentAbsentMargin`
-pub const TEACHING_TIP_MAIN_CONTENT_ABSENT_MARGIN: ResourceKey = ResourceKey(2708);
+pub const TEACHING_TIP_MAIN_CONTENT_ABSENT_MARGIN: ResourceKey = ResourceKey(2796);
 /// `TeachingTipMainContentPresentMargin`
-pub const TEACHING_TIP_MAIN_CONTENT_PRESENT_MARGIN: ResourceKey = ResourceKey(2709);
+pub const TEACHING_TIP_MAIN_CONTENT_PRESENT_MARGIN: ResourceKey = ResourceKey(2797);
 /// `TeachingTipMaxHeight`
-pub const TEACHING_TIP_MAX_HEIGHT: ResourceKey = ResourceKey(2710);
+pub const TEACHING_TIP_MAX_HEIGHT: ResourceKey = ResourceKey(2798);
 /// `TeachingTipMaxWidth`
-pub const TEACHING_TIP_MAX_WIDTH: ResourceKey = ResourceKey(2711);
+pub const TEACHING_TIP_MAX_WIDTH: ResourceKey = ResourceKey(2799);
 /// `TeachingTipMinHeight`
-pub const TEACHING_TIP_MIN_HEIGHT: ResourceKey = ResourceKey(2712);
+pub const TEACHING_TIP_MIN_HEIGHT: ResourceKey = ResourceKey(2800);
 /// `TeachingTipMinWidth`
-pub const TEACHING_TIP_MIN_WIDTH: ResourceKey = ResourceKey(2713);
+pub const TEACHING_TIP_MIN_WIDTH: ResourceKey = ResourceKey(2801);
 /// `TeachingTipRightButtonMargin`
-pub const TEACHING_TIP_RIGHT_BUTTON_MARGIN: ResourceKey = ResourceKey(2714);
+pub const TEACHING_TIP_RIGHT_BUTTON_MARGIN: ResourceKey = ResourceKey(2802);
 /// `TeachingTipSubtitleForegroundBrush`
-pub const TEACHING_TIP_SUBTITLE_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2715);
+pub const TEACHING_TIP_SUBTITLE_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2803);
 /// `TeachingTipTailPolygonMarginBottom`
-pub const TEACHING_TIP_TAIL_POLYGON_MARGIN_BOTTOM: ResourceKey = ResourceKey(2716);
+pub const TEACHING_TIP_TAIL_POLYGON_MARGIN_BOTTOM: ResourceKey = ResourceKey(2804);
 /// `TeachingTipTailPolygonMarginLeft`
-pub const TEACHING_TIP_TAIL_POLYGON_MARGIN_LEFT: ResourceKey = ResourceKey(2717);
+pub const TEACHING_TIP_TAIL_POLYGON_MARGIN_LEFT: ResourceKey = ResourceKey(2805);
 /// `TeachingTipTailPolygonMarginRight`
-pub const TEACHING_TIP_TAIL_POLYGON_MARGIN_RIGHT: ResourceKey = ResourceKey(2718);
+pub const TEACHING_TIP_TAIL_POLYGON_MARGIN_RIGHT: ResourceKey = ResourceKey(2806);
 /// `TeachingTipTailPolygonMarginTop`
-pub const TEACHING_TIP_TAIL_POLYGON_MARGIN_TOP: ResourceKey = ResourceKey(2719);
+pub const TEACHING_TIP_TAIL_POLYGON_MARGIN_TOP: ResourceKey = ResourceKey(2807);
 /// `TeachingTipTitleForegroundBrush`
-pub const TEACHING_TIP_TITLE_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2720);
+pub const TEACHING_TIP_TITLE_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2808);
 /// `TeachingTipTitleStackPanelMarginWithFooterCloseButton`
 pub const TEACHING_TIP_TITLE_STACK_PANEL_MARGIN_WITH_FOOTER_CLOSE_BUTTON: ResourceKey =
-    ResourceKey(2721);
+    ResourceKey(2809);
 /// `TeachingTipTitleStackPanelMarginWithHeaderCloseButton`
 pub const TEACHING_TIP_TITLE_STACK_PANEL_MARGIN_WITH_HEADER_CLOSE_BUTTON: ResourceKey =
-    ResourceKey(2722);
+    ResourceKey(2810);
 /// `TeachingTipTopHighlightBrush`
-pub const TEACHING_TIP_TOP_HIGHLIGHT_BRUSH: ResourceKey = ResourceKey(2723);
+pub const TEACHING_TIP_TOP_HIGHLIGHT_BRUSH: ResourceKey = ResourceKey(2811);
 /// `TeachingTipTopHighlightHeight`
-pub const TEACHING_TIP_TOP_HIGHLIGHT_HEIGHT: ResourceKey = ResourceKey(2724);
+pub const TEACHING_TIP_TOP_HIGHLIGHT_HEIGHT: ResourceKey = ResourceKey(2812);
 /// `TeachingTipTopHighlightOffsetForBorder`
-pub const TEACHING_TIP_TOP_HIGHLIGHT_OFFSET_FOR_BORDER: ResourceKey = ResourceKey(2725);
+pub const TEACHING_TIP_TOP_HIGHLIGHT_OFFSET_FOR_BORDER: ResourceKey = ResourceKey(2813);
 /// `TeachingTipTransientBackground`
-pub const TEACHING_TIP_TRANSIENT_BACKGROUND: ResourceKey = ResourceKey(2726);
+pub const TEACHING_TIP_TRANSIENT_BACKGROUND: ResourceKey = ResourceKey(2814);
 /// `TemporaryTextFillColorDisabled`
-pub const TEMPORARY_TEXT_FILL_COLOR_DISABLED: ResourceKey = ResourceKey(2727);
+pub const TEMPORARY_TEXT_FILL_COLOR_DISABLED: ResourceKey = ResourceKey(2815);
 /// `TextBoxBackgroundThemeBrush`
-pub const TEXT_BOX_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2728);
+pub const TEXT_BOX_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2816);
 /// `TextBoxBorderThemeBrush`
-pub const TEXT_BOX_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2729);
+pub const TEXT_BOX_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2817);
 /// `TextBoxButtonBackgroundThemeBrush`
-pub const TEXT_BOX_BUTTON_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2730);
+pub const TEXT_BOX_BUTTON_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2818);
 /// `TextBoxButtonBorderThemeBrush`
-pub const TEXT_BOX_BUTTON_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2731);
+pub const TEXT_BOX_BUTTON_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2819);
 /// `TextBoxButtonForegroundThemeBrush`
-pub const TEXT_BOX_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2732);
+pub const TEXT_BOX_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2820);
 /// `TextBoxButtonPointerOverBackgroundThemeBrush`
-pub const TEXT_BOX_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2733);
+pub const TEXT_BOX_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2821);
 /// `TextBoxButtonPointerOverBorderThemeBrush`
-pub const TEXT_BOX_BUTTON_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2734);
+pub const TEXT_BOX_BUTTON_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2822);
 /// `TextBoxButtonPointerOverForegroundThemeBrush`
-pub const TEXT_BOX_BUTTON_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2735);
+pub const TEXT_BOX_BUTTON_POINTER_OVER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2823);
 /// `TextBoxButtonPressedBackgroundThemeBrush`
-pub const TEXT_BOX_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2736);
+pub const TEXT_BOX_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2824);
 /// `TextBoxButtonPressedBorderThemeBrush`
-pub const TEXT_BOX_BUTTON_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2737);
+pub const TEXT_BOX_BUTTON_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2825);
 /// `TextBoxButtonPressedForegroundThemeBrush`
-pub const TEXT_BOX_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2738);
+pub const TEXT_BOX_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2826);
 /// `TextBoxDisabledBackgroundThemeBrush`
-pub const TEXT_BOX_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2739);
+pub const TEXT_BOX_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2827);
 /// `TextBoxDisabledBorderThemeBrush`
-pub const TEXT_BOX_DISABLED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2740);
+pub const TEXT_BOX_DISABLED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2828);
 /// `TextBoxDisabledForegroundThemeBrush`
-pub const TEXT_BOX_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2741);
+pub const TEXT_BOX_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2829);
 /// `TextBoxForegroundHeaderThemeBrush`
-pub const TEXT_BOX_FOREGROUND_HEADER_THEME_BRUSH: ResourceKey = ResourceKey(2742);
+pub const TEXT_BOX_FOREGROUND_HEADER_THEME_BRUSH: ResourceKey = ResourceKey(2830);
 /// `TextBoxForegroundThemeBrush`
-pub const TEXT_BOX_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2743);
+pub const TEXT_BOX_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2831);
 /// `TextBoxIconFontSize`
-pub const TEXT_BOX_ICON_FONT_SIZE: ResourceKey = ResourceKey(2744);
+pub const TEXT_BOX_ICON_FONT_SIZE: ResourceKey = ResourceKey(2832);
 /// `TextBoxInnerButtonMargin`
-pub const TEXT_BOX_INNER_BUTTON_MARGIN: ResourceKey = ResourceKey(2745);
+pub const TEXT_BOX_INNER_BUTTON_MARGIN: ResourceKey = ResourceKey(2833);
 /// `TextBoxLeftHeaderMargin`
-pub const TEXT_BOX_LEFT_HEADER_MARGIN: ResourceKey = ResourceKey(2746);
+pub const TEXT_BOX_LEFT_HEADER_MARGIN: ResourceKey = ResourceKey(2834);
 /// `TextBoxLeftHeaderMaxWidth`
-pub const TEXT_BOX_LEFT_HEADER_MAX_WIDTH: ResourceKey = ResourceKey(2747);
+pub const TEXT_BOX_LEFT_HEADER_MAX_WIDTH: ResourceKey = ResourceKey(2835);
 /// `TextBoxPlaceholderTextThemeBrush`
-pub const TEXT_BOX_PLACEHOLDER_TEXT_THEME_BRUSH: ResourceKey = ResourceKey(2748);
+pub const TEXT_BOX_PLACEHOLDER_TEXT_THEME_BRUSH: ResourceKey = ResourceKey(2836);
 /// `TextBoxTopHeaderMargin`
-pub const TEXT_BOX_TOP_HEADER_MARGIN: ResourceKey = ResourceKey(2749);
+pub const TEXT_BOX_TOP_HEADER_MARGIN: ResourceKey = ResourceKey(2837);
 /// `TextControlBackground`
-pub const TEXT_CONTROL_BACKGROUND: ResourceKey = ResourceKey(2750);
+pub const TEXT_CONTROL_BACKGROUND: ResourceKey = ResourceKey(2838);
 /// `TextControlBackgroundDisabled`
-pub const TEXT_CONTROL_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2751);
+pub const TEXT_CONTROL_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2839);
 /// `TextControlBackgroundFocused`
-pub const TEXT_CONTROL_BACKGROUND_FOCUSED: ResourceKey = ResourceKey(2752);
+pub const TEXT_CONTROL_BACKGROUND_FOCUSED: ResourceKey = ResourceKey(2840);
 /// `TextControlBackgroundFocusedOpacity`
-pub const TEXT_CONTROL_BACKGROUND_FOCUSED_OPACITY: ResourceKey = ResourceKey(2753);
+pub const TEXT_CONTROL_BACKGROUND_FOCUSED_OPACITY: ResourceKey = ResourceKey(2841);
 /// `TextControlBackgroundHoverOpacity`
-pub const TEXT_CONTROL_BACKGROUND_HOVER_OPACITY: ResourceKey = ResourceKey(2754);
+pub const TEXT_CONTROL_BACKGROUND_HOVER_OPACITY: ResourceKey = ResourceKey(2842);
 /// `TextControlBackgroundPointerOver`
-pub const TEXT_CONTROL_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2755);
+pub const TEXT_CONTROL_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2843);
 /// `TextControlBackgroundRestOpacity`
-pub const TEXT_CONTROL_BACKGROUND_REST_OPACITY: ResourceKey = ResourceKey(2756);
+pub const TEXT_CONTROL_BACKGROUND_REST_OPACITY: ResourceKey = ResourceKey(2844);
 /// `TextControlBackgroundThemeOpacity`
-pub const TEXT_CONTROL_BACKGROUND_THEME_OPACITY: ResourceKey = ResourceKey(2757);
+pub const TEXT_CONTROL_BACKGROUND_THEME_OPACITY: ResourceKey = ResourceKey(2845);
 /// `TextControlBorderBrush`
-pub const TEXT_CONTROL_BORDER_BRUSH: ResourceKey = ResourceKey(2758);
+pub const TEXT_CONTROL_BORDER_BRUSH: ResourceKey = ResourceKey(2846);
 /// `TextControlBorderBrushDisabled`
-pub const TEXT_CONTROL_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2759);
+pub const TEXT_CONTROL_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2847);
 /// `TextControlBorderBrushFocused`
-pub const TEXT_CONTROL_BORDER_BRUSH_FOCUSED: ResourceKey = ResourceKey(2760);
+pub const TEXT_CONTROL_BORDER_BRUSH_FOCUSED: ResourceKey = ResourceKey(2848);
 /// `TextControlBorderBrushPointerOver`
-pub const TEXT_CONTROL_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2761);
+pub const TEXT_CONTROL_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2849);
 /// `TextControlBorderThemeBrushOpacity`
-pub const TEXT_CONTROL_BORDER_THEME_BRUSH_OPACITY: ResourceKey = ResourceKey(2762);
+pub const TEXT_CONTROL_BORDER_THEME_BRUSH_OPACITY: ResourceKey = ResourceKey(2850);
 /// `TextControlBorderThemeOpacity`
-pub const TEXT_CONTROL_BORDER_THEME_OPACITY: ResourceKey = ResourceKey(2763);
+pub const TEXT_CONTROL_BORDER_THEME_OPACITY: ResourceKey = ResourceKey(2851);
 /// `TextControlBorderThemeThickness`
-pub const TEXT_CONTROL_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2764);
+pub const TEXT_CONTROL_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2852);
 /// `TextControlBorderThemeThicknessFocused`
-pub const TEXT_CONTROL_BORDER_THEME_THICKNESS_FOCUSED: ResourceKey = ResourceKey(2765);
+pub const TEXT_CONTROL_BORDER_THEME_THICKNESS_FOCUSED: ResourceKey = ResourceKey(2853);
 /// `TextControlButtonBackground`
-pub const TEXT_CONTROL_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2766);
+pub const TEXT_CONTROL_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2854);
 /// `TextControlButtonBackgroundPointerOver`
-pub const TEXT_CONTROL_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2767);
+pub const TEXT_CONTROL_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2855);
 /// `TextControlButtonBackgroundPressed`
-pub const TEXT_CONTROL_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2768);
+pub const TEXT_CONTROL_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2856);
 /// `TextControlButtonBorderBrush`
-pub const TEXT_CONTROL_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2769);
+pub const TEXT_CONTROL_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2857);
 /// `TextControlButtonBorderBrushPointerOver`
-pub const TEXT_CONTROL_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2770);
+pub const TEXT_CONTROL_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2858);
 /// `TextControlButtonBorderBrushPressed`
-pub const TEXT_CONTROL_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2771);
+pub const TEXT_CONTROL_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2859);
 /// `TextControlButtonForeground`
-pub const TEXT_CONTROL_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2772);
+pub const TEXT_CONTROL_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2860);
 /// `TextControlButtonForegroundPointerOver`
-pub const TEXT_CONTROL_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2773);
+pub const TEXT_CONTROL_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2861);
 /// `TextControlButtonForegroundPressed`
-pub const TEXT_CONTROL_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2774);
+pub const TEXT_CONTROL_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2862);
 /// `TextControlElevationBorderBrush`
-pub const TEXT_CONTROL_ELEVATION_BORDER_BRUSH: ResourceKey = ResourceKey(2775);
+pub const TEXT_CONTROL_ELEVATION_BORDER_BRUSH: ResourceKey = ResourceKey(2863);
 /// `TextControlElevationBorderFocusedBrush`
-pub const TEXT_CONTROL_ELEVATION_BORDER_FOCUSED_BRUSH: ResourceKey = ResourceKey(2776);
+pub const TEXT_CONTROL_ELEVATION_BORDER_FOCUSED_BRUSH: ResourceKey = ResourceKey(2864);
 /// `TextControlForeground`
-pub const TEXT_CONTROL_FOREGROUND: ResourceKey = ResourceKey(2777);
+pub const TEXT_CONTROL_FOREGROUND: ResourceKey = ResourceKey(2865);
 /// `TextControlForegroundDisabled`
-pub const TEXT_CONTROL_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2778);
+pub const TEXT_CONTROL_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2866);
 /// `TextControlForegroundFocused`
-pub const TEXT_CONTROL_FOREGROUND_FOCUSED: ResourceKey = ResourceKey(2779);
+pub const TEXT_CONTROL_FOREGROUND_FOCUSED: ResourceKey = ResourceKey(2867);
 /// `TextControlForegroundPointerOver`
-pub const TEXT_CONTROL_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2780);
+pub const TEXT_CONTROL_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2868);
 /// `TextControlHeaderForeground`
-pub const TEXT_CONTROL_HEADER_FOREGROUND: ResourceKey = ResourceKey(2781);
+pub const TEXT_CONTROL_HEADER_FOREGROUND: ResourceKey = ResourceKey(2869);
 /// `TextControlHeaderForegroundDisabled`
-pub const TEXT_CONTROL_HEADER_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2782);
+pub const TEXT_CONTROL_HEADER_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2870);
 /// `TextControlHighlighterBackground`
-pub const TEXT_CONTROL_HIGHLIGHTER_BACKGROUND: ResourceKey = ResourceKey(2783);
+pub const TEXT_CONTROL_HIGHLIGHTER_BACKGROUND: ResourceKey = ResourceKey(2871);
 /// `TextControlHighlighterForeground`
-pub const TEXT_CONTROL_HIGHLIGHTER_FOREGROUND: ResourceKey = ResourceKey(2784);
+pub const TEXT_CONTROL_HIGHLIGHTER_FOREGROUND: ResourceKey = ResourceKey(2872);
 /// `TextControlMarginThemeThickness`
-pub const TEXT_CONTROL_MARGIN_THEME_THICKNESS: ResourceKey = ResourceKey(2785);
+pub const TEXT_CONTROL_MARGIN_THEME_THICKNESS: ResourceKey = ResourceKey(2873);
 /// `TextControlPlaceholderForeground`
-pub const TEXT_CONTROL_PLACEHOLDER_FOREGROUND: ResourceKey = ResourceKey(2786);
+pub const TEXT_CONTROL_PLACEHOLDER_FOREGROUND: ResourceKey = ResourceKey(2874);
 /// `TextControlPlaceholderForegroundDisabled`
-pub const TEXT_CONTROL_PLACEHOLDER_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2787);
+pub const TEXT_CONTROL_PLACEHOLDER_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2875);
 /// `TextControlPlaceholderForegroundFocused`
-pub const TEXT_CONTROL_PLACEHOLDER_FOREGROUND_FOCUSED: ResourceKey = ResourceKey(2788);
+pub const TEXT_CONTROL_PLACEHOLDER_FOREGROUND_FOCUSED: ResourceKey = ResourceKey(2876);
 /// `TextControlPlaceholderForegroundPointerOver`
-pub const TEXT_CONTROL_PLACEHOLDER_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2789);
+pub const TEXT_CONTROL_PLACEHOLDER_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2877);
 /// `TextControlPlaceholderThemePadding`
-pub const TEXT_CONTROL_PLACEHOLDER_THEME_PADDING: ResourceKey = ResourceKey(2790);
+pub const TEXT_CONTROL_PLACEHOLDER_THEME_PADDING: ResourceKey = ResourceKey(2878);
 /// `TextControlPointerOverBackgroundThemeOpacity`
-pub const TEXT_CONTROL_POINTER_OVER_BACKGROUND_THEME_OPACITY: ResourceKey = ResourceKey(2791);
+pub const TEXT_CONTROL_POINTER_OVER_BACKGROUND_THEME_OPACITY: ResourceKey = ResourceKey(2879);
 /// `TextControlPointerOverBorderThemeBrushOpacity`
-pub const TEXT_CONTROL_POINTER_OVER_BORDER_THEME_BRUSH_OPACITY: ResourceKey = ResourceKey(2792);
+pub const TEXT_CONTROL_POINTER_OVER_BORDER_THEME_BRUSH_OPACITY: ResourceKey = ResourceKey(2880);
 /// `TextControlPointerOverBorderThemeOpacity`
-pub const TEXT_CONTROL_POINTER_OVER_BORDER_THEME_OPACITY: ResourceKey = ResourceKey(2793);
+pub const TEXT_CONTROL_POINTER_OVER_BORDER_THEME_OPACITY: ResourceKey = ResourceKey(2881);
 /// `TextControlSelectionHighlightColor`
-pub const TEXT_CONTROL_SELECTION_HIGHLIGHT_COLOR: ResourceKey = ResourceKey(2794);
+pub const TEXT_CONTROL_SELECTION_HIGHLIGHT_COLOR: ResourceKey = ResourceKey(2882);
 /// `TextControlThemeMinHeight`
-pub const TEXT_CONTROL_THEME_MIN_HEIGHT: ResourceKey = ResourceKey(2795);
+pub const TEXT_CONTROL_THEME_MIN_HEIGHT: ResourceKey = ResourceKey(2883);
 /// `TextControlThemeMinWidth`
-pub const TEXT_CONTROL_THEME_MIN_WIDTH: ResourceKey = ResourceKey(2796);
+pub const TEXT_CONTROL_THEME_MIN_WIDTH: ResourceKey = ResourceKey(2884);
 /// `TextControlThemePadding`
-pub const TEXT_CONTROL_THEME_PADDING: ResourceKey = ResourceKey(2797);
+pub const TEXT_CONTROL_THEME_PADDING: ResourceKey = ResourceKey(2885);
 /// `TextFillColorDisabled`
-pub const TEXT_FILL_COLOR_DISABLED: ResourceKey = ResourceKey(2798);
+pub const TEXT_FILL_COLOR_DISABLED: ResourceKey = ResourceKey(2886);
 /// `TextFillColorDisabledBrush`
-pub const TEXT_FILL_COLOR_DISABLED_BRUSH: ResourceKey = ResourceKey(2799);
+pub const TEXT_FILL_COLOR_DISABLED_BRUSH: ResourceKey = ResourceKey(2887);
 /// `TextFillColorInverse`
-pub const TEXT_FILL_COLOR_INVERSE: ResourceKey = ResourceKey(2800);
+pub const TEXT_FILL_COLOR_INVERSE: ResourceKey = ResourceKey(2888);
 /// `TextFillColorInverseBrush`
-pub const TEXT_FILL_COLOR_INVERSE_BRUSH: ResourceKey = ResourceKey(2801);
+pub const TEXT_FILL_COLOR_INVERSE_BRUSH: ResourceKey = ResourceKey(2889);
 /// `TextFillColorPrimary`
-pub const TEXT_FILL_COLOR_PRIMARY: ResourceKey = ResourceKey(2802);
+pub const TEXT_FILL_COLOR_PRIMARY: ResourceKey = ResourceKey(2890);
 /// `TextFillColorPrimaryBrush`
-pub const TEXT_FILL_COLOR_PRIMARY_BRUSH: ResourceKey = ResourceKey(2803);
+pub const TEXT_FILL_COLOR_PRIMARY_BRUSH: ResourceKey = ResourceKey(2891);
 /// `TextFillColorSecondary`
-pub const TEXT_FILL_COLOR_SECONDARY: ResourceKey = ResourceKey(2804);
+pub const TEXT_FILL_COLOR_SECONDARY: ResourceKey = ResourceKey(2892);
 /// `TextFillColorSecondaryBrush`
-pub const TEXT_FILL_COLOR_SECONDARY_BRUSH: ResourceKey = ResourceKey(2805);
+pub const TEXT_FILL_COLOR_SECONDARY_BRUSH: ResourceKey = ResourceKey(2893);
 /// `TextFillColorTertiary`
-pub const TEXT_FILL_COLOR_TERTIARY: ResourceKey = ResourceKey(2806);
+pub const TEXT_FILL_COLOR_TERTIARY: ResourceKey = ResourceKey(2894);
 /// `TextFillColorTertiaryBrush`
-pub const TEXT_FILL_COLOR_TERTIARY_BRUSH: ResourceKey = ResourceKey(2807);
+pub const TEXT_FILL_COLOR_TERTIARY_BRUSH: ResourceKey = ResourceKey(2895);
 /// `TextOnAccentAAFillColorDisabled`
-pub const TEXT_ON_ACCENT_AA_FILL_COLOR_DISABLED: ResourceKey = ResourceKey(2808);
+pub const TEXT_ON_ACCENT_AA_FILL_COLOR_DISABLED: ResourceKey = ResourceKey(2896);
 /// `TextOnAccentAAFillColorDisabledBrush`
-pub const TEXT_ON_ACCENT_AA_FILL_COLOR_DISABLED_BRUSH: ResourceKey = ResourceKey(2809);
+pub const TEXT_ON_ACCENT_AA_FILL_COLOR_DISABLED_BRUSH: ResourceKey = ResourceKey(2897);
 /// `TextOnAccentAAFillColorPrimary`
-pub const TEXT_ON_ACCENT_AA_FILL_COLOR_PRIMARY: ResourceKey = ResourceKey(2810);
+pub const TEXT_ON_ACCENT_AA_FILL_COLOR_PRIMARY: ResourceKey = ResourceKey(2898);
 /// `TextOnAccentAAFillColorPrimaryBrush`
-pub const TEXT_ON_ACCENT_AA_FILL_COLOR_PRIMARY_BRUSH: ResourceKey = ResourceKey(2811);
+pub const TEXT_ON_ACCENT_AA_FILL_COLOR_PRIMARY_BRUSH: ResourceKey = ResourceKey(2899);
 /// `TextOnAccentAAFillColorSecondary`
-pub const TEXT_ON_ACCENT_AA_FILL_COLOR_SECONDARY: ResourceKey = ResourceKey(2812);
+pub const TEXT_ON_ACCENT_AA_FILL_COLOR_SECONDARY: ResourceKey = ResourceKey(2900);
 /// `TextOnAccentAAFillColorSecondaryBrush`
-pub const TEXT_ON_ACCENT_AA_FILL_COLOR_SECONDARY_BRUSH: ResourceKey = ResourceKey(2813);
+pub const TEXT_ON_ACCENT_AA_FILL_COLOR_SECONDARY_BRUSH: ResourceKey = ResourceKey(2901);
 /// `TextOnAccentFillColorDefault`
-pub const TEXT_ON_ACCENT_FILL_COLOR_DEFAULT: ResourceKey = ResourceKey(2814);
+pub const TEXT_ON_ACCENT_FILL_COLOR_DEFAULT: ResourceKey = ResourceKey(2902);
 /// `TextOnAccentFillColorDefaultBrush`
-pub const TEXT_ON_ACCENT_FILL_COLOR_DEFAULT_BRUSH: ResourceKey = ResourceKey(2815);
+pub const TEXT_ON_ACCENT_FILL_COLOR_DEFAULT_BRUSH: ResourceKey = ResourceKey(2903);
 /// `TextOnAccentFillColorDisabled`
-pub const TEXT_ON_ACCENT_FILL_COLOR_DISABLED: ResourceKey = ResourceKey(2816);
+pub const TEXT_ON_ACCENT_FILL_COLOR_DISABLED: ResourceKey = ResourceKey(2904);
 /// `TextOnAccentFillColorDisabledBrush`
-pub const TEXT_ON_ACCENT_FILL_COLOR_DISABLED_BRUSH: ResourceKey = ResourceKey(2817);
+pub const TEXT_ON_ACCENT_FILL_COLOR_DISABLED_BRUSH: ResourceKey = ResourceKey(2905);
 /// `TextOnAccentFillColorPrimary`
-pub const TEXT_ON_ACCENT_FILL_COLOR_PRIMARY: ResourceKey = ResourceKey(2818);
+pub const TEXT_ON_ACCENT_FILL_COLOR_PRIMARY: ResourceKey = ResourceKey(2906);
 /// `TextOnAccentFillColorPrimaryBrush`
-pub const TEXT_ON_ACCENT_FILL_COLOR_PRIMARY_BRUSH: ResourceKey = ResourceKey(2819);
+pub const TEXT_ON_ACCENT_FILL_COLOR_PRIMARY_BRUSH: ResourceKey = ResourceKey(2907);
 /// `TextOnAccentFillColorSecondary`
-pub const TEXT_ON_ACCENT_FILL_COLOR_SECONDARY: ResourceKey = ResourceKey(2820);
+pub const TEXT_ON_ACCENT_FILL_COLOR_SECONDARY: ResourceKey = ResourceKey(2908);
 /// `TextOnAccentFillColorSecondaryBrush`
-pub const TEXT_ON_ACCENT_FILL_COLOR_SECONDARY_BRUSH: ResourceKey = ResourceKey(2821);
+pub const TEXT_ON_ACCENT_FILL_COLOR_SECONDARY_BRUSH: ResourceKey = ResourceKey(2909);
 /// `TextOnAccentFillColorSelectedText`
-pub const TEXT_ON_ACCENT_FILL_COLOR_SELECTED_TEXT: ResourceKey = ResourceKey(2822);
+pub const TEXT_ON_ACCENT_FILL_COLOR_SELECTED_TEXT: ResourceKey = ResourceKey(2910);
 /// `TextOnAccentFillColorSelectedTextBrush`
-pub const TEXT_ON_ACCENT_FILL_COLOR_SELECTED_TEXT_BRUSH: ResourceKey = ResourceKey(2823);
+pub const TEXT_ON_ACCENT_FILL_COLOR_SELECTED_TEXT_BRUSH: ResourceKey = ResourceKey(2911);
 /// `TextSelectionHighlightColorThemeBrush`
-pub const TEXT_SELECTION_HIGHLIGHT_COLOR_THEME_BRUSH: ResourceKey = ResourceKey(2824);
+pub const TEXT_SELECTION_HIGHLIGHT_COLOR_THEME_BRUSH: ResourceKey = ResourceKey(2912);
 /// `TextStyleExtraLargeFontSize`
-pub const TEXT_STYLE_EXTRA_LARGE_FONT_SIZE: ResourceKey = ResourceKey(2825);
+pub const TEXT_STYLE_EXTRA_LARGE_FONT_SIZE: ResourceKey = ResourceKey(2913);
 /// `TextStyleLargeFontSize`
-pub const TEXT_STYLE_LARGE_FONT_SIZE: ResourceKey = ResourceKey(2826);
+pub const TEXT_STYLE_LARGE_FONT_SIZE: ResourceKey = ResourceKey(2914);
 /// `ThemeShadowIsUsingDropShadows`
-pub const THEME_SHADOW_IS_USING_DROP_SHADOWS: ResourceKey = ResourceKey(2827);
+pub const THEME_SHADOW_IS_USING_DROP_SHADOWS: ResourceKey = ResourceKey(2915);
 /// `ThumbBackground`
-pub const THUMB_BACKGROUND: ResourceKey = ResourceKey(2828);
+pub const THUMB_BACKGROUND: ResourceKey = ResourceKey(2916);
 /// `ThumbBackgroundPointerOver`
-pub const THUMB_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2829);
+pub const THUMB_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2917);
 /// `ThumbBackgroundPressed`
-pub const THUMB_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2830);
+pub const THUMB_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2918);
 /// `ThumbBackgroundThemeBrush`
-pub const THUMB_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2831);
+pub const THUMB_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2919);
 /// `ThumbBorderBrush`
-pub const THUMB_BORDER_BRUSH: ResourceKey = ResourceKey(2832);
+pub const THUMB_BORDER_BRUSH: ResourceKey = ResourceKey(2920);
 /// `ThumbBorderBrushPointerOver`
-pub const THUMB_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2833);
+pub const THUMB_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2921);
 /// `ThumbBorderBrushPressed`
-pub const THUMB_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2834);
+pub const THUMB_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2922);
 /// `ThumbBorderThemeBrush`
-pub const THUMB_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2835);
+pub const THUMB_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2923);
 /// `ThumbCornerRadius`
-pub const THUMB_CORNER_RADIUS: ResourceKey = ResourceKey(2836);
+pub const THUMB_CORNER_RADIUS: ResourceKey = ResourceKey(2924);
 /// `ThumbHeight`
-pub const THUMB_HEIGHT: ResourceKey = ResourceKey(2837);
+pub const THUMB_HEIGHT: ResourceKey = ResourceKey(2925);
 /// `ThumbPointerOverBackgroundThemeBrush`
-pub const THUMB_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2838);
+pub const THUMB_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2926);
 /// `ThumbPointerOverBorderThemeBrush`
-pub const THUMB_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2839);
+pub const THUMB_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2927);
 /// `ThumbPressedBackgroundThemeBrush`
-pub const THUMB_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2840);
+pub const THUMB_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2928);
 /// `ThumbPressedBorderThemeBrush`
-pub const THUMB_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2841);
+pub const THUMB_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2929);
 /// `ThumbWidth`
-pub const THUMB_WIDTH: ResourceKey = ResourceKey(2842);
+pub const THUMB_WIDTH: ResourceKey = ResourceKey(2930);
 /// `TimePickerBorderThemeThickness`
-pub const TIME_PICKER_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2843);
+pub const TIME_PICKER_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2931);
 /// `TimePickerButtonBackground`
-pub const TIME_PICKER_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2844);
+pub const TIME_PICKER_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2932);
 /// `TimePickerButtonBackgroundDisabled`
-pub const TIME_PICKER_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2845);
+pub const TIME_PICKER_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2933);
 /// `TimePickerButtonBackgroundFocused`
-pub const TIME_PICKER_BUTTON_BACKGROUND_FOCUSED: ResourceKey = ResourceKey(2846);
+pub const TIME_PICKER_BUTTON_BACKGROUND_FOCUSED: ResourceKey = ResourceKey(2934);
 /// `TimePickerButtonBackgroundPointerOver`
-pub const TIME_PICKER_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2847);
+pub const TIME_PICKER_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2935);
 /// `TimePickerButtonBackgroundPressed`
-pub const TIME_PICKER_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2848);
+pub const TIME_PICKER_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2936);
 /// `TimePickerButtonBorderBrush`
-pub const TIME_PICKER_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2849);
+pub const TIME_PICKER_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2937);
 /// `TimePickerButtonBorderBrushDisabled`
-pub const TIME_PICKER_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2850);
+pub const TIME_PICKER_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2938);
 /// `TimePickerButtonBorderBrushPointerOver`
-pub const TIME_PICKER_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2851);
+pub const TIME_PICKER_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2939);
 /// `TimePickerButtonBorderBrushPressed`
-pub const TIME_PICKER_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2852);
+pub const TIME_PICKER_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2940);
 /// `TimePickerButtonForeground`
-pub const TIME_PICKER_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2853);
+pub const TIME_PICKER_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2941);
 /// `TimePickerButtonForegroundDefault`
-pub const TIME_PICKER_BUTTON_FOREGROUND_DEFAULT: ResourceKey = ResourceKey(2854);
+pub const TIME_PICKER_BUTTON_FOREGROUND_DEFAULT: ResourceKey = ResourceKey(2942);
 /// `TimePickerButtonForegroundDisabled`
-pub const TIME_PICKER_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2855);
+pub const TIME_PICKER_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2943);
 /// `TimePickerButtonForegroundFocused`
-pub const TIME_PICKER_BUTTON_FOREGROUND_FOCUSED: ResourceKey = ResourceKey(2856);
+pub const TIME_PICKER_BUTTON_FOREGROUND_FOCUSED: ResourceKey = ResourceKey(2944);
 /// `TimePickerButtonForegroundPointerOver`
-pub const TIME_PICKER_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2857);
+pub const TIME_PICKER_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2945);
 /// `TimePickerButtonForegroundPressed`
-pub const TIME_PICKER_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2858);
+pub const TIME_PICKER_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2946);
 /// `TimePickerFirstHostThemeMargin`
-pub const TIME_PICKER_FIRST_HOST_THEME_MARGIN: ResourceKey = ResourceKey(2859);
+pub const TIME_PICKER_FIRST_HOST_THEME_MARGIN: ResourceKey = ResourceKey(2947);
 /// `TimePickerFlyoutPresenterAcceptDismissHostGridHeight`
 pub const TIME_PICKER_FLYOUT_PRESENTER_ACCEPT_DISMISS_HOST_GRID_HEIGHT: ResourceKey =
-    ResourceKey(2860);
+    ResourceKey(2948);
 /// `TimePickerFlyoutPresenterBackground`
-pub const TIME_PICKER_FLYOUT_PRESENTER_BACKGROUND: ResourceKey = ResourceKey(2861);
+pub const TIME_PICKER_FLYOUT_PRESENTER_BACKGROUND: ResourceKey = ResourceKey(2949);
 /// `TimePickerFlyoutPresenterBorderBrush`
-pub const TIME_PICKER_FLYOUT_PRESENTER_BORDER_BRUSH: ResourceKey = ResourceKey(2862);
+pub const TIME_PICKER_FLYOUT_PRESENTER_BORDER_BRUSH: ResourceKey = ResourceKey(2950);
 /// `TimePickerFlyoutPresenterHighlightFill`
-pub const TIME_PICKER_FLYOUT_PRESENTER_HIGHLIGHT_FILL: ResourceKey = ResourceKey(2863);
+pub const TIME_PICKER_FLYOUT_PRESENTER_HIGHLIGHT_FILL: ResourceKey = ResourceKey(2951);
 /// `TimePickerFlyoutPresenterHighlightForegroundColor`
-pub const TIME_PICKER_FLYOUT_PRESENTER_HIGHLIGHT_FOREGROUND_COLOR: ResourceKey = ResourceKey(2864);
+pub const TIME_PICKER_FLYOUT_PRESENTER_HIGHLIGHT_FOREGROUND_COLOR: ResourceKey = ResourceKey(2952);
 /// `TimePickerFlyoutPresenterHighlightHeight`
-pub const TIME_PICKER_FLYOUT_PRESENTER_HIGHLIGHT_HEIGHT: ResourceKey = ResourceKey(2865);
+pub const TIME_PICKER_FLYOUT_PRESENTER_HIGHLIGHT_HEIGHT: ResourceKey = ResourceKey(2953);
 /// `TimePickerFlyoutPresenterItemHeight`
-pub const TIME_PICKER_FLYOUT_PRESENTER_ITEM_HEIGHT: ResourceKey = ResourceKey(2866);
+pub const TIME_PICKER_FLYOUT_PRESENTER_ITEM_HEIGHT: ResourceKey = ResourceKey(2954);
 /// `TimePickerFlyoutPresenterItemPadding`
-pub const TIME_PICKER_FLYOUT_PRESENTER_ITEM_PADDING: ResourceKey = ResourceKey(2867);
+pub const TIME_PICKER_FLYOUT_PRESENTER_ITEM_PADDING: ResourceKey = ResourceKey(2955);
 /// `TimePickerFlyoutPresenterSpacerFill`
-pub const TIME_PICKER_FLYOUT_PRESENTER_SPACER_FILL: ResourceKey = ResourceKey(2868);
+pub const TIME_PICKER_FLYOUT_PRESENTER_SPACER_FILL: ResourceKey = ResourceKey(2956);
 /// `TimePickerForegroundThemeBrush`
-pub const TIME_PICKER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2869);
+pub const TIME_PICKER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2957);
 /// `TimePickerHeaderForeground`
-pub const TIME_PICKER_HEADER_FOREGROUND: ResourceKey = ResourceKey(2870);
+pub const TIME_PICKER_HEADER_FOREGROUND: ResourceKey = ResourceKey(2958);
 /// `TimePickerHeaderForegroundDisabled`
-pub const TIME_PICKER_HEADER_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2871);
+pub const TIME_PICKER_HEADER_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2959);
 /// `TimePickerHeaderForegroundThemeBrush`
-pub const TIME_PICKER_HEADER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2872);
+pub const TIME_PICKER_HEADER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2960);
 /// `TimePickerHeaderThemeFontWeight`
-pub const TIME_PICKER_HEADER_THEME_FONT_WEIGHT: ResourceKey = ResourceKey(2873);
+pub const TIME_PICKER_HEADER_THEME_FONT_WEIGHT: ResourceKey = ResourceKey(2961);
 /// `TimePickerHeaderThemeMargin`
-pub const TIME_PICKER_HEADER_THEME_MARGIN: ResourceKey = ResourceKey(2874);
+pub const TIME_PICKER_HEADER_THEME_MARGIN: ResourceKey = ResourceKey(2962);
 /// `TimePickerHostPadding`
-pub const TIME_PICKER_HOST_PADDING: ResourceKey = ResourceKey(2875);
+pub const TIME_PICKER_HOST_PADDING: ResourceKey = ResourceKey(2963);
 /// `TimePickerLeftHeaderMargin`
-pub const TIME_PICKER_LEFT_HEADER_MARGIN: ResourceKey = ResourceKey(2876);
+pub const TIME_PICKER_LEFT_HEADER_MARGIN: ResourceKey = ResourceKey(2964);
 /// `TimePickerLeftHeaderMaxWidth`
-pub const TIME_PICKER_LEFT_HEADER_MAX_WIDTH: ResourceKey = ResourceKey(2877);
+pub const TIME_PICKER_LEFT_HEADER_MAX_WIDTH: ResourceKey = ResourceKey(2965);
 /// `TimePickerLightDismissOverlayBackground`
-pub const TIME_PICKER_LIGHT_DISMISS_OVERLAY_BACKGROUND: ResourceKey = ResourceKey(2878);
+pub const TIME_PICKER_LIGHT_DISMISS_OVERLAY_BACKGROUND: ResourceKey = ResourceKey(2966);
 /// `TimePickerSelectorThemeMinWidth`
-pub const TIME_PICKER_SELECTOR_THEME_MIN_WIDTH: ResourceKey = ResourceKey(2879);
+pub const TIME_PICKER_SELECTOR_THEME_MIN_WIDTH: ResourceKey = ResourceKey(2967);
 /// `TimePickerSpacerFill`
-pub const TIME_PICKER_SPACER_FILL: ResourceKey = ResourceKey(2880);
+pub const TIME_PICKER_SPACER_FILL: ResourceKey = ResourceKey(2968);
 /// `TimePickerSpacerFillDisabled`
-pub const TIME_PICKER_SPACER_FILL_DISABLED: ResourceKey = ResourceKey(2881);
+pub const TIME_PICKER_SPACER_FILL_DISABLED: ResourceKey = ResourceKey(2969);
 /// `TimePickerSpacerThemeWidth`
-pub const TIME_PICKER_SPACER_THEME_WIDTH: ResourceKey = ResourceKey(2882);
+pub const TIME_PICKER_SPACER_THEME_WIDTH: ResourceKey = ResourceKey(2970);
 /// `TimePickerThemeMaxWidth`
-pub const TIME_PICKER_THEME_MAX_WIDTH: ResourceKey = ResourceKey(2883);
+pub const TIME_PICKER_THEME_MAX_WIDTH: ResourceKey = ResourceKey(2971);
 /// `TimePickerThemeMinWidth`
-pub const TIME_PICKER_THEME_MIN_WIDTH: ResourceKey = ResourceKey(2884);
+pub const TIME_PICKER_THEME_MIN_WIDTH: ResourceKey = ResourceKey(2972);
 /// `TimePickerThirdHostThemeMargin`
-pub const TIME_PICKER_THIRD_HOST_THEME_MARGIN: ResourceKey = ResourceKey(2885);
+pub const TIME_PICKER_THIRD_HOST_THEME_MARGIN: ResourceKey = ResourceKey(2973);
 /// `TimePickerTopHeaderMargin`
-pub const TIME_PICKER_TOP_HEADER_MARGIN: ResourceKey = ResourceKey(2886);
+pub const TIME_PICKER_TOP_HEADER_MARGIN: ResourceKey = ResourceKey(2974);
 /// `TitleBarBackButtonBackground`
-pub const TITLE_BAR_BACK_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2887);
+pub const TITLE_BAR_BACK_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2975);
 /// `TitleBarBackButtonBackgroundDisabled`
-pub const TITLE_BAR_BACK_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2888);
+pub const TITLE_BAR_BACK_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2976);
 /// `TitleBarBackButtonBackgroundPointerOver`
-pub const TITLE_BAR_BACK_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2889);
+pub const TITLE_BAR_BACK_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2977);
 /// `TitleBarBackButtonBackgroundPressed`
-pub const TITLE_BAR_BACK_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2890);
+pub const TITLE_BAR_BACK_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2978);
 /// `TitleBarBackButtonForeground`
-pub const TITLE_BAR_BACK_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2891);
+pub const TITLE_BAR_BACK_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2979);
 /// `TitleBarBackButtonForegroundDisabled`
-pub const TITLE_BAR_BACK_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2892);
+pub const TITLE_BAR_BACK_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2980);
 /// `TitleBarBackButtonForegroundPointerOver`
-pub const TITLE_BAR_BACK_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2893);
+pub const TITLE_BAR_BACK_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2981);
 /// `TitleBarBackButtonForegroundPressed`
-pub const TITLE_BAR_BACK_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2894);
+pub const TITLE_BAR_BACK_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2982);
 /// `TitleBarBackButtonWidth`
-pub const TITLE_BAR_BACK_BUTTON_WIDTH: ResourceKey = ResourceKey(2895);
+pub const TITLE_BAR_BACK_BUTTON_WIDTH: ResourceKey = ResourceKey(2983);
 /// `TitleBarCompactContentMargin`
-pub const TITLE_BAR_COMPACT_CONTENT_MARGIN: ResourceKey = ResourceKey(2896);
+pub const TITLE_BAR_COMPACT_CONTENT_MARGIN: ResourceKey = ResourceKey(2984);
 /// `TitleBarCompactHeight`
-pub const TITLE_BAR_COMPACT_HEIGHT: ResourceKey = ResourceKey(2897);
+pub const TITLE_BAR_COMPACT_HEIGHT: ResourceKey = ResourceKey(2985);
 /// `TitleBarDeactivatedForegroundBrush`
-pub const TITLE_BAR_DEACTIVATED_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2898);
+pub const TITLE_BAR_DEACTIVATED_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2986);
 /// `TitleBarDeactivatedOpacity`
-pub const TITLE_BAR_DEACTIVATED_OPACITY: ResourceKey = ResourceKey(2899);
+pub const TITLE_BAR_DEACTIVATED_OPACITY: ResourceKey = ResourceKey(2987);
 /// `TitleBarExpandedHeight`
-pub const TITLE_BAR_EXPANDED_HEIGHT: ResourceKey = ResourceKey(2900);
+pub const TITLE_BAR_EXPANDED_HEIGHT: ResourceKey = ResourceKey(2988);
 /// `TitleBarForegroundBrush`
-pub const TITLE_BAR_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2901);
+pub const TITLE_BAR_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2989);
 /// `TitleBarHeaderNegativeInsetPaddingWidth`
-pub const TITLE_BAR_HEADER_NEGATIVE_INSET_PADDING_WIDTH: ResourceKey = ResourceKey(2902);
+pub const TITLE_BAR_HEADER_NEGATIVE_INSET_PADDING_WIDTH: ResourceKey = ResourceKey(2990);
 /// `TitleBarIconMargin`
-pub const TITLE_BAR_ICON_MARGIN: ResourceKey = ResourceKey(2903);
+pub const TITLE_BAR_ICON_MARGIN: ResourceKey = ResourceKey(2991);
 /// `TitleBarIconMaxHeight`
-pub const TITLE_BAR_ICON_MAX_HEIGHT: ResourceKey = ResourceKey(2904);
+pub const TITLE_BAR_ICON_MAX_HEIGHT: ResourceKey = ResourceKey(2992);
 /// `TitleBarIconMaxWidth`
-pub const TITLE_BAR_ICON_MAX_WIDTH: ResourceKey = ResourceKey(2905);
+pub const TITLE_BAR_ICON_MAX_WIDTH: ResourceKey = ResourceKey(2993);
 /// `TitleBarLeftHeaderPaddingWidth`
-pub const TITLE_BAR_LEFT_HEADER_PADDING_WIDTH: ResourceKey = ResourceKey(2906);
+pub const TITLE_BAR_LEFT_HEADER_PADDING_WIDTH: ResourceKey = ResourceKey(2994);
 /// `TitleBarLeftPaddingWidth`
-pub const TITLE_BAR_LEFT_PADDING_WIDTH: ResourceKey = ResourceKey(2907);
+pub const TITLE_BAR_LEFT_PADDING_WIDTH: ResourceKey = ResourceKey(2995);
 /// `TitleBarMinDragRegionWidth`
-pub const TITLE_BAR_MIN_DRAG_REGION_WIDTH: ResourceKey = ResourceKey(2908);
+pub const TITLE_BAR_MIN_DRAG_REGION_WIDTH: ResourceKey = ResourceKey(2996);
 /// `TitleBarPaneToggleButtonBackground`
-pub const TITLE_BAR_PANE_TOGGLE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2909);
+pub const TITLE_BAR_PANE_TOGGLE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2997);
 /// `TitleBarPaneToggleButtonBackgroundDisabled`
-pub const TITLE_BAR_PANE_TOGGLE_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2910);
+pub const TITLE_BAR_PANE_TOGGLE_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2998);
 /// `TitleBarPaneToggleButtonBackgroundPointerOver`
-pub const TITLE_BAR_PANE_TOGGLE_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2911);
+pub const TITLE_BAR_PANE_TOGGLE_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2999);
 /// `TitleBarPaneToggleButtonBackgroundPressed`
-pub const TITLE_BAR_PANE_TOGGLE_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2912);
+pub const TITLE_BAR_PANE_TOGGLE_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3000);
 /// `TitleBarPaneToggleButtonForeground`
-pub const TITLE_BAR_PANE_TOGGLE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2913);
+pub const TITLE_BAR_PANE_TOGGLE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(3001);
 /// `TitleBarPaneToggleButtonForegroundDisabled`
-pub const TITLE_BAR_PANE_TOGGLE_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2914);
+pub const TITLE_BAR_PANE_TOGGLE_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3002);
 /// `TitleBarPaneToggleButtonForegroundPointerOver`
-pub const TITLE_BAR_PANE_TOGGLE_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2915);
+pub const TITLE_BAR_PANE_TOGGLE_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(3003);
 /// `TitleBarPaneToggleButtonForegroundPressed`
-pub const TITLE_BAR_PANE_TOGGLE_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2916);
+pub const TITLE_BAR_PANE_TOGGLE_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(3004);
 /// `TitleBarPaneToggleButtonWidth`
-pub const TITLE_BAR_PANE_TOGGLE_BUTTON_WIDTH: ResourceKey = ResourceKey(2917);
+pub const TITLE_BAR_PANE_TOGGLE_BUTTON_WIDTH: ResourceKey = ResourceKey(3005);
 /// `TitleBarRightPaddingWidth`
-pub const TITLE_BAR_RIGHT_PADDING_WIDTH: ResourceKey = ResourceKey(2918);
+pub const TITLE_BAR_RIGHT_PADDING_WIDTH: ResourceKey = ResourceKey(3006);
 /// `TitleBarSubtitleDeactivatedForegroundBrush`
-pub const TITLE_BAR_SUBTITLE_DEACTIVATED_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2919);
+pub const TITLE_BAR_SUBTITLE_DEACTIVATED_FOREGROUND_BRUSH: ResourceKey = ResourceKey(3007);
 /// `TitleBarSubtitleForegroundBrush`
-pub const TITLE_BAR_SUBTITLE_FOREGROUND_BRUSH: ResourceKey = ResourceKey(2920);
+pub const TITLE_BAR_SUBTITLE_FOREGROUND_BRUSH: ResourceKey = ResourceKey(3008);
 /// `TitleBarSubtitleMargin`
-pub const TITLE_BAR_SUBTITLE_MARGIN: ResourceKey = ResourceKey(2921);
+pub const TITLE_BAR_SUBTITLE_MARGIN: ResourceKey = ResourceKey(3009);
 /// `TitleBarSubtitleMinWidth`
-pub const TITLE_BAR_SUBTITLE_MIN_WIDTH: ResourceKey = ResourceKey(2922);
+pub const TITLE_BAR_SUBTITLE_MIN_WIDTH: ResourceKey = ResourceKey(3010);
 /// `TitleBarTitleMargin`
-pub const TITLE_BAR_TITLE_MARGIN: ResourceKey = ResourceKey(2923);
+pub const TITLE_BAR_TITLE_MARGIN: ResourceKey = ResourceKey(3011);
 /// `TitleBarTitleMinWidth`
-pub const TITLE_BAR_TITLE_MIN_WIDTH: ResourceKey = ResourceKey(2924);
+pub const TITLE_BAR_TITLE_MIN_WIDTH: ResourceKey = ResourceKey(3012);
 /// `TitleLargeTextBlockFontSize`
-pub const TITLE_LARGE_TEXT_BLOCK_FONT_SIZE: ResourceKey = ResourceKey(2925);
+pub const TITLE_LARGE_TEXT_BLOCK_FONT_SIZE: ResourceKey = ResourceKey(3013);
 /// `TitleTextBlockFontSize`
-pub const TITLE_TEXT_BLOCK_FONT_SIZE: ResourceKey = ResourceKey(2926);
+pub const TITLE_TEXT_BLOCK_FONT_SIZE: ResourceKey = ResourceKey(3014);
 /// `ToggleButtonBackground`
-pub const TOGGLE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(2927);
+pub const TOGGLE_BUTTON_BACKGROUND: ResourceKey = ResourceKey(3015);
 /// `ToggleButtonBackgroundChecked`
-pub const TOGGLE_BUTTON_BACKGROUND_CHECKED: ResourceKey = ResourceKey(2928);
+pub const TOGGLE_BUTTON_BACKGROUND_CHECKED: ResourceKey = ResourceKey(3016);
 /// `ToggleButtonBackgroundCheckedDisabled`
-pub const TOGGLE_BUTTON_BACKGROUND_CHECKED_DISABLED: ResourceKey = ResourceKey(2929);
+pub const TOGGLE_BUTTON_BACKGROUND_CHECKED_DISABLED: ResourceKey = ResourceKey(3017);
 /// `ToggleButtonBackgroundCheckedPointerOver`
-pub const TOGGLE_BUTTON_BACKGROUND_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(2930);
+pub const TOGGLE_BUTTON_BACKGROUND_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(3018);
 /// `ToggleButtonBackgroundCheckedPressed`
-pub const TOGGLE_BUTTON_BACKGROUND_CHECKED_PRESSED: ResourceKey = ResourceKey(2931);
+pub const TOGGLE_BUTTON_BACKGROUND_CHECKED_PRESSED: ResourceKey = ResourceKey(3019);
 /// `ToggleButtonBackgroundDisabled`
-pub const TOGGLE_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2932);
+pub const TOGGLE_BUTTON_BACKGROUND_DISABLED: ResourceKey = ResourceKey(3020);
 /// `ToggleButtonBackgroundIndeterminate`
-pub const TOGGLE_BUTTON_BACKGROUND_INDETERMINATE: ResourceKey = ResourceKey(2933);
+pub const TOGGLE_BUTTON_BACKGROUND_INDETERMINATE: ResourceKey = ResourceKey(3021);
 /// `ToggleButtonBackgroundIndeterminateDisabled`
-pub const TOGGLE_BUTTON_BACKGROUND_INDETERMINATE_DISABLED: ResourceKey = ResourceKey(2934);
+pub const TOGGLE_BUTTON_BACKGROUND_INDETERMINATE_DISABLED: ResourceKey = ResourceKey(3022);
 /// `ToggleButtonBackgroundIndeterminatePointerOver`
-pub const TOGGLE_BUTTON_BACKGROUND_INDETERMINATE_POINTER_OVER: ResourceKey = ResourceKey(2935);
+pub const TOGGLE_BUTTON_BACKGROUND_INDETERMINATE_POINTER_OVER: ResourceKey = ResourceKey(3023);
 /// `ToggleButtonBackgroundIndeterminatePressed`
-pub const TOGGLE_BUTTON_BACKGROUND_INDETERMINATE_PRESSED: ResourceKey = ResourceKey(2936);
+pub const TOGGLE_BUTTON_BACKGROUND_INDETERMINATE_PRESSED: ResourceKey = ResourceKey(3024);
 /// `ToggleButtonBackgroundPointerOver`
-pub const TOGGLE_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2937);
+pub const TOGGLE_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(3025);
 /// `ToggleButtonBackgroundPressed`
-pub const TOGGLE_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2938);
+pub const TOGGLE_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3026);
 /// `ToggleButtonBackgroundThemeBrush`
-pub const TOGGLE_BUTTON_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2939);
+pub const TOGGLE_BUTTON_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3027);
 /// `ToggleButtonBorderBrush`
-pub const TOGGLE_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(2940);
+pub const TOGGLE_BUTTON_BORDER_BRUSH: ResourceKey = ResourceKey(3028);
 /// `ToggleButtonBorderBrushChecked`
-pub const TOGGLE_BUTTON_BORDER_BRUSH_CHECKED: ResourceKey = ResourceKey(2941);
+pub const TOGGLE_BUTTON_BORDER_BRUSH_CHECKED: ResourceKey = ResourceKey(3029);
 /// `ToggleButtonBorderBrushCheckedDisabled`
-pub const TOGGLE_BUTTON_BORDER_BRUSH_CHECKED_DISABLED: ResourceKey = ResourceKey(2942);
+pub const TOGGLE_BUTTON_BORDER_BRUSH_CHECKED_DISABLED: ResourceKey = ResourceKey(3030);
 /// `ToggleButtonBorderBrushCheckedPointerOver`
-pub const TOGGLE_BUTTON_BORDER_BRUSH_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(2943);
+pub const TOGGLE_BUTTON_BORDER_BRUSH_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(3031);
 /// `ToggleButtonBorderBrushCheckedPressed`
-pub const TOGGLE_BUTTON_BORDER_BRUSH_CHECKED_PRESSED: ResourceKey = ResourceKey(2944);
+pub const TOGGLE_BUTTON_BORDER_BRUSH_CHECKED_PRESSED: ResourceKey = ResourceKey(3032);
 /// `ToggleButtonBorderBrushDisabled`
-pub const TOGGLE_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2945);
+pub const TOGGLE_BUTTON_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(3033);
 /// `ToggleButtonBorderBrushIndeterminate`
-pub const TOGGLE_BUTTON_BORDER_BRUSH_INDETERMINATE: ResourceKey = ResourceKey(2946);
+pub const TOGGLE_BUTTON_BORDER_BRUSH_INDETERMINATE: ResourceKey = ResourceKey(3034);
 /// `ToggleButtonBorderBrushIndeterminateDisabled`
-pub const TOGGLE_BUTTON_BORDER_BRUSH_INDETERMINATE_DISABLED: ResourceKey = ResourceKey(2947);
+pub const TOGGLE_BUTTON_BORDER_BRUSH_INDETERMINATE_DISABLED: ResourceKey = ResourceKey(3035);
 /// `ToggleButtonBorderBrushIndeterminatePointerOver`
-pub const TOGGLE_BUTTON_BORDER_BRUSH_INDETERMINATE_POINTER_OVER: ResourceKey = ResourceKey(2948);
+pub const TOGGLE_BUTTON_BORDER_BRUSH_INDETERMINATE_POINTER_OVER: ResourceKey = ResourceKey(3036);
 /// `ToggleButtonBorderBrushIndeterminatePressed`
-pub const TOGGLE_BUTTON_BORDER_BRUSH_INDETERMINATE_PRESSED: ResourceKey = ResourceKey(2949);
+pub const TOGGLE_BUTTON_BORDER_BRUSH_INDETERMINATE_PRESSED: ResourceKey = ResourceKey(3037);
 /// `ToggleButtonBorderBrushPointerOver`
-pub const TOGGLE_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(2950);
+pub const TOGGLE_BUTTON_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(3038);
 /// `ToggleButtonBorderBrushPressed`
-pub const TOGGLE_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(2951);
+pub const TOGGLE_BUTTON_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(3039);
 /// `ToggleButtonBorderThemeBrush`
-pub const TOGGLE_BUTTON_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2952);
+pub const TOGGLE_BUTTON_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3040);
 /// `ToggleButtonBorderThemeThickness`
-pub const TOGGLE_BUTTON_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(2953);
+pub const TOGGLE_BUTTON_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(3041);
 /// `ToggleButtonCheckedBackgroundThemeBrush`
-pub const TOGGLE_BUTTON_CHECKED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2954);
+pub const TOGGLE_BUTTON_CHECKED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3042);
 /// `ToggleButtonCheckedBorderThemeBrush`
-pub const TOGGLE_BUTTON_CHECKED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2955);
+pub const TOGGLE_BUTTON_CHECKED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3043);
 /// `ToggleButtonCheckedDisabledBackgroundThemeBrush`
-pub const TOGGLE_BUTTON_CHECKED_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2956);
+pub const TOGGLE_BUTTON_CHECKED_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3044);
 /// `ToggleButtonCheckedDisabledForegroundThemeBrush`
-pub const TOGGLE_BUTTON_CHECKED_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2957);
+pub const TOGGLE_BUTTON_CHECKED_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3045);
 /// `ToggleButtonCheckedForegroundThemeBrush`
-pub const TOGGLE_BUTTON_CHECKED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2958);
+pub const TOGGLE_BUTTON_CHECKED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3046);
 /// `ToggleButtonCheckedPointerOverBackgroundThemeBrush`
 pub const TOGGLE_BUTTON_CHECKED_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey =
-    ResourceKey(2959);
+    ResourceKey(3047);
 /// `ToggleButtonCheckedPointerOverBorderThemeBrush`
-pub const TOGGLE_BUTTON_CHECKED_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2960);
+pub const TOGGLE_BUTTON_CHECKED_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3048);
 /// `ToggleButtonCheckedPressedBackgroundThemeBrush`
-pub const TOGGLE_BUTTON_CHECKED_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2961);
+pub const TOGGLE_BUTTON_CHECKED_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3049);
 /// `ToggleButtonCheckedPressedBorderThemeBrush`
-pub const TOGGLE_BUTTON_CHECKED_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2962);
+pub const TOGGLE_BUTTON_CHECKED_PRESSED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3050);
 /// `ToggleButtonCheckedPressedForegroundThemeBrush`
-pub const TOGGLE_BUTTON_CHECKED_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2963);
+pub const TOGGLE_BUTTON_CHECKED_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3051);
 /// `ToggleButtonDisabledBorderThemeBrush`
-pub const TOGGLE_BUTTON_DISABLED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(2964);
+pub const TOGGLE_BUTTON_DISABLED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3052);
 /// `ToggleButtonDisabledForegroundThemeBrush`
-pub const TOGGLE_BUTTON_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2965);
+pub const TOGGLE_BUTTON_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3053);
 /// `ToggleButtonForeground`
-pub const TOGGLE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(2966);
+pub const TOGGLE_BUTTON_FOREGROUND: ResourceKey = ResourceKey(3054);
 /// `ToggleButtonForegroundChecked`
-pub const TOGGLE_BUTTON_FOREGROUND_CHECKED: ResourceKey = ResourceKey(2967);
+pub const TOGGLE_BUTTON_FOREGROUND_CHECKED: ResourceKey = ResourceKey(3055);
 /// `ToggleButtonForegroundCheckedDisabled`
-pub const TOGGLE_BUTTON_FOREGROUND_CHECKED_DISABLED: ResourceKey = ResourceKey(2968);
+pub const TOGGLE_BUTTON_FOREGROUND_CHECKED_DISABLED: ResourceKey = ResourceKey(3056);
 /// `ToggleButtonForegroundCheckedPointerOver`
-pub const TOGGLE_BUTTON_FOREGROUND_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(2969);
+pub const TOGGLE_BUTTON_FOREGROUND_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(3057);
 /// `ToggleButtonForegroundCheckedPressed`
-pub const TOGGLE_BUTTON_FOREGROUND_CHECKED_PRESSED: ResourceKey = ResourceKey(2970);
+pub const TOGGLE_BUTTON_FOREGROUND_CHECKED_PRESSED: ResourceKey = ResourceKey(3058);
 /// `ToggleButtonForegroundDisabled`
-pub const TOGGLE_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(2971);
+pub const TOGGLE_BUTTON_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3059);
 /// `ToggleButtonForegroundIndeterminate`
-pub const TOGGLE_BUTTON_FOREGROUND_INDETERMINATE: ResourceKey = ResourceKey(2972);
+pub const TOGGLE_BUTTON_FOREGROUND_INDETERMINATE: ResourceKey = ResourceKey(3060);
 /// `ToggleButtonForegroundIndeterminateDisabled`
-pub const TOGGLE_BUTTON_FOREGROUND_INDETERMINATE_DISABLED: ResourceKey = ResourceKey(2973);
+pub const TOGGLE_BUTTON_FOREGROUND_INDETERMINATE_DISABLED: ResourceKey = ResourceKey(3061);
 /// `ToggleButtonForegroundIndeterminatePointerOver`
-pub const TOGGLE_BUTTON_FOREGROUND_INDETERMINATE_POINTER_OVER: ResourceKey = ResourceKey(2974);
+pub const TOGGLE_BUTTON_FOREGROUND_INDETERMINATE_POINTER_OVER: ResourceKey = ResourceKey(3062);
 /// `ToggleButtonForegroundIndeterminatePressed`
-pub const TOGGLE_BUTTON_FOREGROUND_INDETERMINATE_PRESSED: ResourceKey = ResourceKey(2975);
+pub const TOGGLE_BUTTON_FOREGROUND_INDETERMINATE_PRESSED: ResourceKey = ResourceKey(3063);
 /// `ToggleButtonForegroundPointerOver`
-pub const TOGGLE_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(2976);
+pub const TOGGLE_BUTTON_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(3064);
 /// `ToggleButtonForegroundPressed`
-pub const TOGGLE_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(2977);
+pub const TOGGLE_BUTTON_FOREGROUND_PRESSED: ResourceKey = ResourceKey(3065);
 /// `ToggleButtonForegroundThemeBrush`
-pub const TOGGLE_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2978);
+pub const TOGGLE_BUTTON_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3066);
 /// `ToggleButtonPointerOverBackgroundThemeBrush`
-pub const TOGGLE_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2979);
+pub const TOGGLE_BUTTON_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3067);
 /// `ToggleButtonPressedBackgroundThemeBrush`
-pub const TOGGLE_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2980);
+pub const TOGGLE_BUTTON_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3068);
 /// `ToggleButtonPressedForegroundThemeBrush`
-pub const TOGGLE_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(2981);
+pub const TOGGLE_BUTTON_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3069);
 /// `ToggleButtonRevealBackground`
-pub const TOGGLE_BUTTON_REVEAL_BACKGROUND: ResourceKey = ResourceKey(2982);
+pub const TOGGLE_BUTTON_REVEAL_BACKGROUND: ResourceKey = ResourceKey(3070);
 /// `ToggleButtonRevealBackgroundChecked`
-pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_CHECKED: ResourceKey = ResourceKey(2983);
+pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_CHECKED: ResourceKey = ResourceKey(3071);
 /// `ToggleButtonRevealBackgroundCheckedDisabled`
-pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_CHECKED_DISABLED: ResourceKey = ResourceKey(2984);
+pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_CHECKED_DISABLED: ResourceKey = ResourceKey(3072);
 /// `ToggleButtonRevealBackgroundCheckedPointerOver`
-pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(2985);
+pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(3073);
 /// `ToggleButtonRevealBackgroundCheckedPressed`
-pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_CHECKED_PRESSED: ResourceKey = ResourceKey(2986);
+pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_CHECKED_PRESSED: ResourceKey = ResourceKey(3074);
 /// `ToggleButtonRevealBackgroundDisabled`
-pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_DISABLED: ResourceKey = ResourceKey(2987);
+pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_DISABLED: ResourceKey = ResourceKey(3075);
 /// `ToggleButtonRevealBackgroundIndeterminate`
-pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_INDETERMINATE: ResourceKey = ResourceKey(2988);
+pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_INDETERMINATE: ResourceKey = ResourceKey(3076);
 /// `ToggleButtonRevealBackgroundIndeterminateDisabled`
-pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_INDETERMINATE_DISABLED: ResourceKey = ResourceKey(2989);
+pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_INDETERMINATE_DISABLED: ResourceKey = ResourceKey(3077);
 /// `ToggleButtonRevealBackgroundIndeterminatePointerOver`
 pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_INDETERMINATE_POINTER_OVER: ResourceKey =
-    ResourceKey(2990);
+    ResourceKey(3078);
 /// `ToggleButtonRevealBackgroundIndeterminatePressed`
-pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_INDETERMINATE_PRESSED: ResourceKey = ResourceKey(2991);
+pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_INDETERMINATE_PRESSED: ResourceKey = ResourceKey(3079);
 /// `ToggleButtonRevealBackgroundPointerOver`
-pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(2992);
+pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(3080);
 /// `ToggleButtonRevealBackgroundPressed`
-pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_PRESSED: ResourceKey = ResourceKey(2993);
+pub const TOGGLE_BUTTON_REVEAL_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3081);
 /// `ToggleButtonRevealBorderBrush`
-pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(2994);
+pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(3082);
 /// `ToggleButtonRevealBorderBrushChecked`
-pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_CHECKED: ResourceKey = ResourceKey(2995);
+pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_CHECKED: ResourceKey = ResourceKey(3083);
 /// `ToggleButtonRevealBorderBrushCheckedDisabled`
-pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_CHECKED_DISABLED: ResourceKey = ResourceKey(2996);
+pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_CHECKED_DISABLED: ResourceKey = ResourceKey(3084);
 /// `ToggleButtonRevealBorderBrushCheckedPointerOver`
-pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(2997);
+pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_CHECKED_POINTER_OVER: ResourceKey = ResourceKey(3085);
 /// `ToggleButtonRevealBorderBrushCheckedPressed`
-pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_CHECKED_PRESSED: ResourceKey = ResourceKey(2998);
+pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_CHECKED_PRESSED: ResourceKey = ResourceKey(3086);
 /// `ToggleButtonRevealBorderBrushDisabled`
-pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(2999);
+pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(3087);
 /// `ToggleButtonRevealBorderBrushIndeterminate`
-pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_INDETERMINATE: ResourceKey = ResourceKey(3000);
+pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_INDETERMINATE: ResourceKey = ResourceKey(3088);
 /// `ToggleButtonRevealBorderBrushIndeterminateDisabled`
-pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_INDETERMINATE_DISABLED: ResourceKey = ResourceKey(3001);
+pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_INDETERMINATE_DISABLED: ResourceKey = ResourceKey(3089);
 /// `ToggleButtonRevealBorderBrushIndeterminatePointerOver`
 pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_INDETERMINATE_POINTER_OVER: ResourceKey =
-    ResourceKey(3002);
+    ResourceKey(3090);
 /// `ToggleButtonRevealBorderBrushIndeterminatePressed`
-pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_INDETERMINATE_PRESSED: ResourceKey = ResourceKey(3003);
+pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_INDETERMINATE_PRESSED: ResourceKey = ResourceKey(3091);
 /// `ToggleButtonRevealBorderBrushPointerOver`
-pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(3004);
+pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(3092);
 /// `ToggleButtonRevealBorderBrushPressed`
-pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(3005);
+pub const TOGGLE_BUTTON_REVEAL_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(3093);
 /// `ToggleButtonRevealBorderThemeThickness`
-pub const TOGGLE_BUTTON_REVEAL_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(3006);
+pub const TOGGLE_BUTTON_REVEAL_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(3094);
 /// `ToggleMenuFlyoutItemBackground`
-pub const TOGGLE_MENU_FLYOUT_ITEM_BACKGROUND: ResourceKey = ResourceKey(3007);
+pub const TOGGLE_MENU_FLYOUT_ITEM_BACKGROUND: ResourceKey = ResourceKey(3095);
 /// `ToggleMenuFlyoutItemBackgroundDisabled`
-pub const TOGGLE_MENU_FLYOUT_ITEM_BACKGROUND_DISABLED: ResourceKey = ResourceKey(3008);
+pub const TOGGLE_MENU_FLYOUT_ITEM_BACKGROUND_DISABLED: ResourceKey = ResourceKey(3096);
 /// `ToggleMenuFlyoutItemBackgroundPointerOver`
-pub const TOGGLE_MENU_FLYOUT_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(3009);
+pub const TOGGLE_MENU_FLYOUT_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(3097);
 /// `ToggleMenuFlyoutItemBackgroundPressed`
-pub const TOGGLE_MENU_FLYOUT_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3010);
+pub const TOGGLE_MENU_FLYOUT_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3098);
 /// `ToggleMenuFlyoutItemCheckGlyphForeground`
-pub const TOGGLE_MENU_FLYOUT_ITEM_CHECK_GLYPH_FOREGROUND: ResourceKey = ResourceKey(3011);
+pub const TOGGLE_MENU_FLYOUT_ITEM_CHECK_GLYPH_FOREGROUND: ResourceKey = ResourceKey(3099);
 /// `ToggleMenuFlyoutItemCheckGlyphForegroundDisabled`
-pub const TOGGLE_MENU_FLYOUT_ITEM_CHECK_GLYPH_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3012);
+pub const TOGGLE_MENU_FLYOUT_ITEM_CHECK_GLYPH_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3100);
 /// `ToggleMenuFlyoutItemCheckGlyphForegroundPointerOver`
 pub const TOGGLE_MENU_FLYOUT_ITEM_CHECK_GLYPH_FOREGROUND_POINTER_OVER: ResourceKey =
-    ResourceKey(3013);
+    ResourceKey(3101);
 /// `ToggleMenuFlyoutItemCheckGlyphForegroundPressed`
-pub const TOGGLE_MENU_FLYOUT_ITEM_CHECK_GLYPH_FOREGROUND_PRESSED: ResourceKey = ResourceKey(3014);
+pub const TOGGLE_MENU_FLYOUT_ITEM_CHECK_GLYPH_FOREGROUND_PRESSED: ResourceKey = ResourceKey(3102);
 /// `ToggleMenuFlyoutItemForeground`
-pub const TOGGLE_MENU_FLYOUT_ITEM_FOREGROUND: ResourceKey = ResourceKey(3015);
+pub const TOGGLE_MENU_FLYOUT_ITEM_FOREGROUND: ResourceKey = ResourceKey(3103);
 /// `ToggleMenuFlyoutItemForegroundDisabled`
-pub const TOGGLE_MENU_FLYOUT_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3016);
+pub const TOGGLE_MENU_FLYOUT_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3104);
 /// `ToggleMenuFlyoutItemForegroundPointerOver`
-pub const TOGGLE_MENU_FLYOUT_ITEM_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(3017);
+pub const TOGGLE_MENU_FLYOUT_ITEM_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(3105);
 /// `ToggleMenuFlyoutItemForegroundPressed`
-pub const TOGGLE_MENU_FLYOUT_ITEM_FOREGROUND_PRESSED: ResourceKey = ResourceKey(3018);
+pub const TOGGLE_MENU_FLYOUT_ITEM_FOREGROUND_PRESSED: ResourceKey = ResourceKey(3106);
 /// `ToggleMenuFlyoutItemKeyboardAcceleratorTextForeground`
 pub const TOGGLE_MENU_FLYOUT_ITEM_KEYBOARD_ACCELERATOR_TEXT_FOREGROUND: ResourceKey =
-    ResourceKey(3019);
+    ResourceKey(3107);
 /// `ToggleMenuFlyoutItemKeyboardAcceleratorTextForegroundDisabled`
 pub const TOGGLE_MENU_FLYOUT_ITEM_KEYBOARD_ACCELERATOR_TEXT_FOREGROUND_DISABLED: ResourceKey =
-    ResourceKey(3020);
+    ResourceKey(3108);
 /// `ToggleMenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver`
 pub const TOGGLE_MENU_FLYOUT_ITEM_KEYBOARD_ACCELERATOR_TEXT_FOREGROUND_POINTER_OVER: ResourceKey =
-    ResourceKey(3021);
+    ResourceKey(3109);
 /// `ToggleMenuFlyoutItemKeyboardAcceleratorTextForegroundPressed`
 pub const TOGGLE_MENU_FLYOUT_ITEM_KEYBOARD_ACCELERATOR_TEXT_FOREGROUND_PRESSED: ResourceKey =
-    ResourceKey(3022);
+    ResourceKey(3110);
 /// `ToggleMenuFlyoutItemRevealBackground`
-pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BACKGROUND: ResourceKey = ResourceKey(3023);
+pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BACKGROUND: ResourceKey = ResourceKey(3111);
 /// `ToggleMenuFlyoutItemRevealBackgroundDisabled`
-pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BACKGROUND_DISABLED: ResourceKey = ResourceKey(3024);
+pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BACKGROUND_DISABLED: ResourceKey = ResourceKey(3112);
 /// `ToggleMenuFlyoutItemRevealBackgroundPointerOver`
-pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(3025);
+pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(3113);
 /// `ToggleMenuFlyoutItemRevealBackgroundPressed`
-pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3026);
+pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3114);
 /// `ToggleMenuFlyoutItemRevealBorderBrush`
-pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(3027);
+pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH: ResourceKey = ResourceKey(3115);
 /// `ToggleMenuFlyoutItemRevealBorderBrushDisabled`
-pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(3028);
+pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(3116);
 /// `ToggleMenuFlyoutItemRevealBorderBrushPointerOver`
-pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(3029);
+pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(3117);
 /// `ToggleMenuFlyoutItemRevealBorderBrushPressed`
-pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(3030);
+pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(3118);
 /// `ToggleMenuFlyoutItemRevealBorderThickness`
-pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BORDER_THICKNESS: ResourceKey = ResourceKey(3031);
+pub const TOGGLE_MENU_FLYOUT_ITEM_REVEAL_BORDER_THICKNESS: ResourceKey = ResourceKey(3119);
 /// `ToggleSwitchContainerBackground`
-pub const TOGGLE_SWITCH_CONTAINER_BACKGROUND: ResourceKey = ResourceKey(3032);
+pub const TOGGLE_SWITCH_CONTAINER_BACKGROUND: ResourceKey = ResourceKey(3120);
 /// `ToggleSwitchContainerBackgroundDisabled`
-pub const TOGGLE_SWITCH_CONTAINER_BACKGROUND_DISABLED: ResourceKey = ResourceKey(3033);
+pub const TOGGLE_SWITCH_CONTAINER_BACKGROUND_DISABLED: ResourceKey = ResourceKey(3121);
 /// `ToggleSwitchContainerBackgroundPointerOver`
-pub const TOGGLE_SWITCH_CONTAINER_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(3034);
+pub const TOGGLE_SWITCH_CONTAINER_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(3122);
 /// `ToggleSwitchContainerBackgroundPressed`
-pub const TOGGLE_SWITCH_CONTAINER_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3035);
+pub const TOGGLE_SWITCH_CONTAINER_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3123);
 /// `ToggleSwitchContentForeground`
-pub const TOGGLE_SWITCH_CONTENT_FOREGROUND: ResourceKey = ResourceKey(3036);
+pub const TOGGLE_SWITCH_CONTENT_FOREGROUND: ResourceKey = ResourceKey(3124);
 /// `ToggleSwitchContentForegroundDisabled`
-pub const TOGGLE_SWITCH_CONTENT_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3037);
+pub const TOGGLE_SWITCH_CONTENT_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3125);
 /// `ToggleSwitchCurtainBackgroundThemeBrush`
-pub const TOGGLE_SWITCH_CURTAIN_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3038);
+pub const TOGGLE_SWITCH_CURTAIN_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3126);
 /// `ToggleSwitchCurtainDisabledBackgroundThemeBrush`
-pub const TOGGLE_SWITCH_CURTAIN_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3039);
+pub const TOGGLE_SWITCH_CURTAIN_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3127);
 /// `ToggleSwitchCurtainPointerOverBackgroundThemeBrush`
 pub const TOGGLE_SWITCH_CURTAIN_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey =
-    ResourceKey(3040);
+    ResourceKey(3128);
 /// `ToggleSwitchCurtainPressedBackgroundThemeBrush`
-pub const TOGGLE_SWITCH_CURTAIN_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3041);
+pub const TOGGLE_SWITCH_CURTAIN_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3129);
 /// `ToggleSwitchDisabledForegroundThemeBrush`
-pub const TOGGLE_SWITCH_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3042);
+pub const TOGGLE_SWITCH_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3130);
 /// `ToggleSwitchFillOff`
-pub const TOGGLE_SWITCH_FILL_OFF: ResourceKey = ResourceKey(3043);
+pub const TOGGLE_SWITCH_FILL_OFF: ResourceKey = ResourceKey(3131);
 /// `ToggleSwitchFillOffDisabled`
-pub const TOGGLE_SWITCH_FILL_OFF_DISABLED: ResourceKey = ResourceKey(3044);
+pub const TOGGLE_SWITCH_FILL_OFF_DISABLED: ResourceKey = ResourceKey(3132);
 /// `ToggleSwitchFillOffPointerOver`
-pub const TOGGLE_SWITCH_FILL_OFF_POINTER_OVER: ResourceKey = ResourceKey(3045);
+pub const TOGGLE_SWITCH_FILL_OFF_POINTER_OVER: ResourceKey = ResourceKey(3133);
 /// `ToggleSwitchFillOffPressed`
-pub const TOGGLE_SWITCH_FILL_OFF_PRESSED: ResourceKey = ResourceKey(3046);
+pub const TOGGLE_SWITCH_FILL_OFF_PRESSED: ResourceKey = ResourceKey(3134);
 /// `ToggleSwitchFillOn`
-pub const TOGGLE_SWITCH_FILL_ON: ResourceKey = ResourceKey(3047);
+pub const TOGGLE_SWITCH_FILL_ON: ResourceKey = ResourceKey(3135);
 /// `ToggleSwitchFillOnDisabled`
-pub const TOGGLE_SWITCH_FILL_ON_DISABLED: ResourceKey = ResourceKey(3048);
+pub const TOGGLE_SWITCH_FILL_ON_DISABLED: ResourceKey = ResourceKey(3136);
 /// `ToggleSwitchFillOnPointerOver`
-pub const TOGGLE_SWITCH_FILL_ON_POINTER_OVER: ResourceKey = ResourceKey(3049);
+pub const TOGGLE_SWITCH_FILL_ON_POINTER_OVER: ResourceKey = ResourceKey(3137);
 /// `ToggleSwitchFillOnPressed`
-pub const TOGGLE_SWITCH_FILL_ON_PRESSED: ResourceKey = ResourceKey(3050);
+pub const TOGGLE_SWITCH_FILL_ON_PRESSED: ResourceKey = ResourceKey(3138);
 /// `ToggleSwitchForegroundThemeBrush`
-pub const TOGGLE_SWITCH_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3051);
+pub const TOGGLE_SWITCH_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3139);
 /// `ToggleSwitchHeaderDisabledForegroundThemeBrush`
-pub const TOGGLE_SWITCH_HEADER_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3052);
+pub const TOGGLE_SWITCH_HEADER_DISABLED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3140);
 /// `ToggleSwitchHeaderForeground`
-pub const TOGGLE_SWITCH_HEADER_FOREGROUND: ResourceKey = ResourceKey(3053);
+pub const TOGGLE_SWITCH_HEADER_FOREGROUND: ResourceKey = ResourceKey(3141);
 /// `ToggleSwitchHeaderForegroundDisabled`
-pub const TOGGLE_SWITCH_HEADER_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3054);
+pub const TOGGLE_SWITCH_HEADER_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3142);
 /// `ToggleSwitchHeaderForegroundThemeBrush`
-pub const TOGGLE_SWITCH_HEADER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3055);
+pub const TOGGLE_SWITCH_HEADER_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3143);
 /// `ToggleSwitchHeaderMargin`
-pub const TOGGLE_SWITCH_HEADER_MARGIN: ResourceKey = ResourceKey(3056);
+pub const TOGGLE_SWITCH_HEADER_MARGIN: ResourceKey = ResourceKey(3144);
 /// `ToggleSwitchKnobFillOff`
-pub const TOGGLE_SWITCH_KNOB_FILL_OFF: ResourceKey = ResourceKey(3057);
+pub const TOGGLE_SWITCH_KNOB_FILL_OFF: ResourceKey = ResourceKey(3145);
 /// `ToggleSwitchKnobFillOffDisabled`
-pub const TOGGLE_SWITCH_KNOB_FILL_OFF_DISABLED: ResourceKey = ResourceKey(3058);
+pub const TOGGLE_SWITCH_KNOB_FILL_OFF_DISABLED: ResourceKey = ResourceKey(3146);
 /// `ToggleSwitchKnobFillOffPointerOver`
-pub const TOGGLE_SWITCH_KNOB_FILL_OFF_POINTER_OVER: ResourceKey = ResourceKey(3059);
+pub const TOGGLE_SWITCH_KNOB_FILL_OFF_POINTER_OVER: ResourceKey = ResourceKey(3147);
 /// `ToggleSwitchKnobFillOffPressed`
-pub const TOGGLE_SWITCH_KNOB_FILL_OFF_PRESSED: ResourceKey = ResourceKey(3060);
+pub const TOGGLE_SWITCH_KNOB_FILL_OFF_PRESSED: ResourceKey = ResourceKey(3148);
 /// `ToggleSwitchKnobFillOn`
-pub const TOGGLE_SWITCH_KNOB_FILL_ON: ResourceKey = ResourceKey(3061);
+pub const TOGGLE_SWITCH_KNOB_FILL_ON: ResourceKey = ResourceKey(3149);
 /// `ToggleSwitchKnobFillOnDisabled`
-pub const TOGGLE_SWITCH_KNOB_FILL_ON_DISABLED: ResourceKey = ResourceKey(3062);
+pub const TOGGLE_SWITCH_KNOB_FILL_ON_DISABLED: ResourceKey = ResourceKey(3150);
 /// `ToggleSwitchKnobFillOnPointerOver`
-pub const TOGGLE_SWITCH_KNOB_FILL_ON_POINTER_OVER: ResourceKey = ResourceKey(3063);
+pub const TOGGLE_SWITCH_KNOB_FILL_ON_POINTER_OVER: ResourceKey = ResourceKey(3151);
 /// `ToggleSwitchKnobFillOnPressed`
-pub const TOGGLE_SWITCH_KNOB_FILL_ON_PRESSED: ResourceKey = ResourceKey(3064);
+pub const TOGGLE_SWITCH_KNOB_FILL_ON_PRESSED: ResourceKey = ResourceKey(3152);
 /// `ToggleSwitchKnobStrokeOn`
-pub const TOGGLE_SWITCH_KNOB_STROKE_ON: ResourceKey = ResourceKey(3065);
+pub const TOGGLE_SWITCH_KNOB_STROKE_ON: ResourceKey = ResourceKey(3153);
 /// `ToggleSwitchLeftHeaderMargin`
-pub const TOGGLE_SWITCH_LEFT_HEADER_MARGIN: ResourceKey = ResourceKey(3066);
+pub const TOGGLE_SWITCH_LEFT_HEADER_MARGIN: ResourceKey = ResourceKey(3154);
 /// `ToggleSwitchLeftHeaderMaxWidth`
-pub const TOGGLE_SWITCH_LEFT_HEADER_MAX_WIDTH: ResourceKey = ResourceKey(3067);
+pub const TOGGLE_SWITCH_LEFT_HEADER_MAX_WIDTH: ResourceKey = ResourceKey(3155);
 /// `ToggleSwitchOnStrokeThickness`
-pub const TOGGLE_SWITCH_ON_STROKE_THICKNESS: ResourceKey = ResourceKey(3068);
+pub const TOGGLE_SWITCH_ON_STROKE_THICKNESS: ResourceKey = ResourceKey(3156);
 /// `ToggleSwitchOuterBorderBorderThemeBrush`
-pub const TOGGLE_SWITCH_OUTER_BORDER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3069);
+pub const TOGGLE_SWITCH_OUTER_BORDER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3157);
 /// `ToggleSwitchOuterBorderDisabledBorderThemeBrush`
-pub const TOGGLE_SWITCH_OUTER_BORDER_DISABLED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3070);
+pub const TOGGLE_SWITCH_OUTER_BORDER_DISABLED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3158);
 /// `ToggleSwitchOuterBorderStrokeThickness`
-pub const TOGGLE_SWITCH_OUTER_BORDER_STROKE_THICKNESS: ResourceKey = ResourceKey(3071);
+pub const TOGGLE_SWITCH_OUTER_BORDER_STROKE_THICKNESS: ResourceKey = ResourceKey(3159);
 /// `ToggleSwitchPostContentMargin`
-pub const TOGGLE_SWITCH_POST_CONTENT_MARGIN: ResourceKey = ResourceKey(3072);
+pub const TOGGLE_SWITCH_POST_CONTENT_MARGIN: ResourceKey = ResourceKey(3160);
 /// `ToggleSwitchPreContentMargin`
-pub const TOGGLE_SWITCH_PRE_CONTENT_MARGIN: ResourceKey = ResourceKey(3073);
+pub const TOGGLE_SWITCH_PRE_CONTENT_MARGIN: ResourceKey = ResourceKey(3161);
 /// `ToggleSwitchStrokeOff`
-pub const TOGGLE_SWITCH_STROKE_OFF: ResourceKey = ResourceKey(3074);
+pub const TOGGLE_SWITCH_STROKE_OFF: ResourceKey = ResourceKey(3162);
 /// `ToggleSwitchStrokeOffDisabled`
-pub const TOGGLE_SWITCH_STROKE_OFF_DISABLED: ResourceKey = ResourceKey(3075);
+pub const TOGGLE_SWITCH_STROKE_OFF_DISABLED: ResourceKey = ResourceKey(3163);
 /// `ToggleSwitchStrokeOffPointerOver`
-pub const TOGGLE_SWITCH_STROKE_OFF_POINTER_OVER: ResourceKey = ResourceKey(3076);
+pub const TOGGLE_SWITCH_STROKE_OFF_POINTER_OVER: ResourceKey = ResourceKey(3164);
 /// `ToggleSwitchStrokeOffPressed`
-pub const TOGGLE_SWITCH_STROKE_OFF_PRESSED: ResourceKey = ResourceKey(3077);
+pub const TOGGLE_SWITCH_STROKE_OFF_PRESSED: ResourceKey = ResourceKey(3165);
 /// `ToggleSwitchStrokeOn`
-pub const TOGGLE_SWITCH_STROKE_ON: ResourceKey = ResourceKey(3078);
+pub const TOGGLE_SWITCH_STROKE_ON: ResourceKey = ResourceKey(3166);
 /// `ToggleSwitchStrokeOnDisabled`
-pub const TOGGLE_SWITCH_STROKE_ON_DISABLED: ResourceKey = ResourceKey(3079);
+pub const TOGGLE_SWITCH_STROKE_ON_DISABLED: ResourceKey = ResourceKey(3167);
 /// `ToggleSwitchStrokeOnPointerOver`
-pub const TOGGLE_SWITCH_STROKE_ON_POINTER_OVER: ResourceKey = ResourceKey(3080);
+pub const TOGGLE_SWITCH_STROKE_ON_POINTER_OVER: ResourceKey = ResourceKey(3168);
 /// `ToggleSwitchStrokeOnPressed`
-pub const TOGGLE_SWITCH_STROKE_ON_PRESSED: ResourceKey = ResourceKey(3081);
+pub const TOGGLE_SWITCH_STROKE_ON_PRESSED: ResourceKey = ResourceKey(3169);
 /// `ToggleSwitchThemeMinWidth`
-pub const TOGGLE_SWITCH_THEME_MIN_WIDTH: ResourceKey = ResourceKey(3082);
+pub const TOGGLE_SWITCH_THEME_MIN_WIDTH: ResourceKey = ResourceKey(3170);
 /// `ToggleSwitchThumbBackgroundThemeBrush`
-pub const TOGGLE_SWITCH_THUMB_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3083);
+pub const TOGGLE_SWITCH_THUMB_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3171);
 /// `ToggleSwitchThumbBorderThemeBrush`
-pub const TOGGLE_SWITCH_THUMB_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3084);
+pub const TOGGLE_SWITCH_THUMB_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3172);
 /// `ToggleSwitchThumbDisabledBackgroundThemeBrush`
-pub const TOGGLE_SWITCH_THUMB_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3085);
+pub const TOGGLE_SWITCH_THUMB_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3173);
 /// `ToggleSwitchThumbDisabledBorderThemeBrush`
-pub const TOGGLE_SWITCH_THUMB_DISABLED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3086);
+pub const TOGGLE_SWITCH_THUMB_DISABLED_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3174);
 /// `ToggleSwitchThumbPointerOverBackgroundThemeBrush`
-pub const TOGGLE_SWITCH_THUMB_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3087);
+pub const TOGGLE_SWITCH_THUMB_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3175);
 /// `ToggleSwitchThumbPointerOverBorderThemeBrush`
-pub const TOGGLE_SWITCH_THUMB_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3088);
+pub const TOGGLE_SWITCH_THUMB_POINTER_OVER_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3176);
 /// `ToggleSwitchThumbPressedBackgroundThemeBrush`
-pub const TOGGLE_SWITCH_THUMB_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3089);
+pub const TOGGLE_SWITCH_THUMB_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3177);
 /// `ToggleSwitchThumbPressedForegroundThemeBrush`
-pub const TOGGLE_SWITCH_THUMB_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3090);
+pub const TOGGLE_SWITCH_THUMB_PRESSED_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3178);
 /// `ToggleSwitchTopHeaderMargin`
-pub const TOGGLE_SWITCH_TOP_HEADER_MARGIN: ResourceKey = ResourceKey(3091);
+pub const TOGGLE_SWITCH_TOP_HEADER_MARGIN: ResourceKey = ResourceKey(3179);
 /// `ToggleSwitchTrackBackgroundThemeBrush`
-pub const TOGGLE_SWITCH_TRACK_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3092);
+pub const TOGGLE_SWITCH_TRACK_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3180);
 /// `ToggleSwitchTrackBorderThemeBrush`
-pub const TOGGLE_SWITCH_TRACK_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3093);
+pub const TOGGLE_SWITCH_TRACK_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3181);
 /// `ToggleSwitchTrackDisabledBackgroundThemeBrush`
-pub const TOGGLE_SWITCH_TRACK_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3094);
+pub const TOGGLE_SWITCH_TRACK_DISABLED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3182);
 /// `ToggleSwitchTrackPointerOverBackgroundThemeBrush`
-pub const TOGGLE_SWITCH_TRACK_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3095);
+pub const TOGGLE_SWITCH_TRACK_POINTER_OVER_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3183);
 /// `ToggleSwitchTrackPressedBackgroundThemeBrush`
-pub const TOGGLE_SWITCH_TRACK_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3096);
+pub const TOGGLE_SWITCH_TRACK_PRESSED_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3184);
 /// `ToolTipBackground`
-pub const TOOL_TIP_BACKGROUND: ResourceKey = ResourceKey(3097);
+pub const TOOL_TIP_BACKGROUND: ResourceKey = ResourceKey(3185);
 /// `ToolTipBackgroundBrush`
-pub const TOOL_TIP_BACKGROUND_BRUSH: ResourceKey = ResourceKey(3098);
+pub const TOOL_TIP_BACKGROUND_BRUSH: ResourceKey = ResourceKey(3186);
 /// `ToolTipBackgroundThemeBrush`
-pub const TOOL_TIP_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3099);
+pub const TOOL_TIP_BACKGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3187);
 /// `ToolTipBorderBrush`
-pub const TOOL_TIP_BORDER_BRUSH: ResourceKey = ResourceKey(3100);
+pub const TOOL_TIP_BORDER_BRUSH: ResourceKey = ResourceKey(3188);
 /// `ToolTipBorderPadding`
-pub const TOOL_TIP_BORDER_PADDING: ResourceKey = ResourceKey(3101);
+pub const TOOL_TIP_BORDER_PADDING: ResourceKey = ResourceKey(3189);
 /// `ToolTipBorderThemeBrush`
-pub const TOOL_TIP_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3102);
+pub const TOOL_TIP_BORDER_THEME_BRUSH: ResourceKey = ResourceKey(3190);
 /// `ToolTipBorderThemePadding`
-pub const TOOL_TIP_BORDER_THEME_PADDING: ResourceKey = ResourceKey(3103);
+pub const TOOL_TIP_BORDER_THEME_PADDING: ResourceKey = ResourceKey(3191);
 /// `ToolTipBorderThemeThickness`
-pub const TOOL_TIP_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(3104);
+pub const TOOL_TIP_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(3192);
 /// `ToolTipContentThemeFontSize`
-pub const TOOL_TIP_CONTENT_THEME_FONT_SIZE: ResourceKey = ResourceKey(3105);
+pub const TOOL_TIP_CONTENT_THEME_FONT_SIZE: ResourceKey = ResourceKey(3193);
 /// `ToolTipForeground`
-pub const TOOL_TIP_FOREGROUND: ResourceKey = ResourceKey(3106);
+pub const TOOL_TIP_FOREGROUND: ResourceKey = ResourceKey(3194);
 /// `ToolTipForegroundBrush`
-pub const TOOL_TIP_FOREGROUND_BRUSH: ResourceKey = ResourceKey(3107);
+pub const TOOL_TIP_FOREGROUND_BRUSH: ResourceKey = ResourceKey(3195);
 /// `ToolTipForegroundThemeBrush`
-pub const TOOL_TIP_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3108);
+pub const TOOL_TIP_FOREGROUND_THEME_BRUSH: ResourceKey = ResourceKey(3196);
 /// `ToolTipMaxWidth`
-pub const TOOL_TIP_MAX_WIDTH: ResourceKey = ResourceKey(3109);
+pub const TOOL_TIP_MAX_WIDTH: ResourceKey = ResourceKey(3197);
 /// `TopNavigationViewAutoSuggestBoxMargin`
-pub const TOP_NAVIGATION_VIEW_AUTO_SUGGEST_BOX_MARGIN: ResourceKey = ResourceKey(3110);
+pub const TOP_NAVIGATION_VIEW_AUTO_SUGGEST_BOX_MARGIN: ResourceKey = ResourceKey(3198);
 /// `TopNavigationViewContentGridBorderThickness`
-pub const TOP_NAVIGATION_VIEW_CONTENT_GRID_BORDER_THICKNESS: ResourceKey = ResourceKey(3111);
+pub const TOP_NAVIGATION_VIEW_CONTENT_GRID_BORDER_THICKNESS: ResourceKey = ResourceKey(3199);
 /// `TopNavigationViewContentGridCornerRadius`
-pub const TOP_NAVIGATION_VIEW_CONTENT_GRID_CORNER_RADIUS: ResourceKey = ResourceKey(3112);
+pub const TOP_NAVIGATION_VIEW_CONTENT_GRID_CORNER_RADIUS: ResourceKey = ResourceKey(3200);
 /// `TopNavigationViewContentMargin`
-pub const TOP_NAVIGATION_VIEW_CONTENT_MARGIN: ResourceKey = ResourceKey(3113);
+pub const TOP_NAVIGATION_VIEW_CONTENT_MARGIN: ResourceKey = ResourceKey(3201);
 /// `TopNavigationViewItemBackgroundPointerOver`
-pub const TOP_NAVIGATION_VIEW_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(3114);
+pub const TOP_NAVIGATION_VIEW_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(3202);
 /// `TopNavigationViewItemBackgroundPressed`
-pub const TOP_NAVIGATION_VIEW_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3115);
+pub const TOP_NAVIGATION_VIEW_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3203);
 /// `TopNavigationViewItemBackgroundSelected`
-pub const TOP_NAVIGATION_VIEW_ITEM_BACKGROUND_SELECTED: ResourceKey = ResourceKey(3116);
+pub const TOP_NAVIGATION_VIEW_ITEM_BACKGROUND_SELECTED: ResourceKey = ResourceKey(3204);
 /// `TopNavigationViewItemBackgroundSelectedPointerOver`
 pub const TOP_NAVIGATION_VIEW_ITEM_BACKGROUND_SELECTED_POINTER_OVER: ResourceKey =
-    ResourceKey(3117);
+    ResourceKey(3205);
 /// `TopNavigationViewItemBackgroundSelectedPressed`
-pub const TOP_NAVIGATION_VIEW_ITEM_BACKGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(3118);
+pub const TOP_NAVIGATION_VIEW_ITEM_BACKGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(3206);
 /// `TopNavigationViewItemContentOnlyContentPresenterMargin`
 pub const TOP_NAVIGATION_VIEW_ITEM_CONTENT_ONLY_CONTENT_PRESENTER_MARGIN: ResourceKey =
-    ResourceKey(3119);
+    ResourceKey(3207);
 /// `TopNavigationViewItemContentOnlyExpandChevronMargin`
 pub const TOP_NAVIGATION_VIEW_ITEM_CONTENT_ONLY_EXPAND_CHEVRON_MARGIN: ResourceKey =
-    ResourceKey(3120);
+    ResourceKey(3208);
 /// `TopNavigationViewItemContentPresenterMargin`
-pub const TOP_NAVIGATION_VIEW_ITEM_CONTENT_PRESENTER_MARGIN: ResourceKey = ResourceKey(3121);
+pub const TOP_NAVIGATION_VIEW_ITEM_CONTENT_PRESENTER_MARGIN: ResourceKey = ResourceKey(3209);
 /// `TopNavigationViewItemExpandChevronMargin`
-pub const TOP_NAVIGATION_VIEW_ITEM_EXPAND_CHEVRON_MARGIN: ResourceKey = ResourceKey(3122);
+pub const TOP_NAVIGATION_VIEW_ITEM_EXPAND_CHEVRON_MARGIN: ResourceKey = ResourceKey(3210);
 /// `TopNavigationViewItemForeground`
-pub const TOP_NAVIGATION_VIEW_ITEM_FOREGROUND: ResourceKey = ResourceKey(3123);
+pub const TOP_NAVIGATION_VIEW_ITEM_FOREGROUND: ResourceKey = ResourceKey(3211);
 /// `TopNavigationViewItemForegroundDisabled`
-pub const TOP_NAVIGATION_VIEW_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3124);
+pub const TOP_NAVIGATION_VIEW_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3212);
 /// `TopNavigationViewItemForegroundPointerOver`
-pub const TOP_NAVIGATION_VIEW_ITEM_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(3125);
+pub const TOP_NAVIGATION_VIEW_ITEM_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(3213);
 /// `TopNavigationViewItemForegroundPressed`
-pub const TOP_NAVIGATION_VIEW_ITEM_FOREGROUND_PRESSED: ResourceKey = ResourceKey(3126);
+pub const TOP_NAVIGATION_VIEW_ITEM_FOREGROUND_PRESSED: ResourceKey = ResourceKey(3214);
 /// `TopNavigationViewItemForegroundSelected`
-pub const TOP_NAVIGATION_VIEW_ITEM_FOREGROUND_SELECTED: ResourceKey = ResourceKey(3127);
+pub const TOP_NAVIGATION_VIEW_ITEM_FOREGROUND_SELECTED: ResourceKey = ResourceKey(3215);
 /// `TopNavigationViewItemForegroundSelectedPointerOver`
 pub const TOP_NAVIGATION_VIEW_ITEM_FOREGROUND_SELECTED_POINTER_OVER: ResourceKey =
-    ResourceKey(3128);
+    ResourceKey(3216);
 /// `TopNavigationViewItemForegroundSelectedPressed`
-pub const TOP_NAVIGATION_VIEW_ITEM_FOREGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(3129);
+pub const TOP_NAVIGATION_VIEW_ITEM_FOREGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(3217);
 /// `TopNavigationViewItemIconOnlyExpandChevronMargin`
-pub const TOP_NAVIGATION_VIEW_ITEM_ICON_ONLY_EXPAND_CHEVRON_MARGIN: ResourceKey = ResourceKey(3130);
+pub const TOP_NAVIGATION_VIEW_ITEM_ICON_ONLY_EXPAND_CHEVRON_MARGIN: ResourceKey = ResourceKey(3218);
 /// `TopNavigationViewItemInnerHeaderMargin`
-pub const TOP_NAVIGATION_VIEW_ITEM_INNER_HEADER_MARGIN: ResourceKey = ResourceKey(3131);
+pub const TOP_NAVIGATION_VIEW_ITEM_INNER_HEADER_MARGIN: ResourceKey = ResourceKey(3219);
 /// `TopNavigationViewItemMargin`
-pub const TOP_NAVIGATION_VIEW_ITEM_MARGIN: ResourceKey = ResourceKey(3132);
+pub const TOP_NAVIGATION_VIEW_ITEM_MARGIN: ResourceKey = ResourceKey(3220);
 /// `TopNavigationViewItemOnOverflowContentPresenterMargin`
 pub const TOP_NAVIGATION_VIEW_ITEM_ON_OVERFLOW_CONTENT_PRESENTER_MARGIN: ResourceKey =
-    ResourceKey(3133);
+    ResourceKey(3221);
 /// `TopNavigationViewItemOnOverflowExpandChevronMargin`
 pub const TOP_NAVIGATION_VIEW_ITEM_ON_OVERFLOW_EXPAND_CHEVRON_MARGIN: ResourceKey =
-    ResourceKey(3134);
+    ResourceKey(3222);
 /// `TopNavigationViewItemOnOverflowExpandChevronPadding`
 pub const TOP_NAVIGATION_VIEW_ITEM_ON_OVERFLOW_EXPAND_CHEVRON_PADDING: ResourceKey =
-    ResourceKey(3135);
+    ResourceKey(3223);
 /// `TopNavigationViewItemOnOverflowNoIconContentPresenterMargin`
 pub const TOP_NAVIGATION_VIEW_ITEM_ON_OVERFLOW_NO_ICON_CONTENT_PRESENTER_MARGIN: ResourceKey =
-    ResourceKey(3136);
+    ResourceKey(3224);
 /// `TopNavigationViewItemRevealBackgroundFocused`
-pub const TOP_NAVIGATION_VIEW_ITEM_REVEAL_BACKGROUND_FOCUSED: ResourceKey = ResourceKey(3137);
+pub const TOP_NAVIGATION_VIEW_ITEM_REVEAL_BACKGROUND_FOCUSED: ResourceKey = ResourceKey(3225);
 /// `TopNavigationViewItemRevealContentForegroundFocused`
 pub const TOP_NAVIGATION_VIEW_ITEM_REVEAL_CONTENT_FOREGROUND_FOCUSED: ResourceKey =
-    ResourceKey(3138);
+    ResourceKey(3226);
 /// `TopNavigationViewItemRevealIconForegroundFocused`
-pub const TOP_NAVIGATION_VIEW_ITEM_REVEAL_ICON_FOREGROUND_FOCUSED: ResourceKey = ResourceKey(3139);
+pub const TOP_NAVIGATION_VIEW_ITEM_REVEAL_ICON_FOREGROUND_FOCUSED: ResourceKey = ResourceKey(3227);
 /// `TopNavigationViewItemSeparatorForeground`
-pub const TOP_NAVIGATION_VIEW_ITEM_SEPARATOR_FOREGROUND: ResourceKey = ResourceKey(3140);
+pub const TOP_NAVIGATION_VIEW_ITEM_SEPARATOR_FOREGROUND: ResourceKey = ResourceKey(3228);
 /// `TopNavigationViewItemSeparatorMargin`
-pub const TOP_NAVIGATION_VIEW_ITEM_SEPARATOR_MARGIN: ResourceKey = ResourceKey(3141);
+pub const TOP_NAVIGATION_VIEW_ITEM_SEPARATOR_MARGIN: ResourceKey = ResourceKey(3229);
 /// `TopNavigationViewItemSeparatorWidth`
-pub const TOP_NAVIGATION_VIEW_ITEM_SEPARATOR_WIDTH: ResourceKey = ResourceKey(3142);
+pub const TOP_NAVIGATION_VIEW_ITEM_SEPARATOR_WIDTH: ResourceKey = ResourceKey(3230);
 /// `TopNavigationViewOverflowButtonHeight`
-pub const TOP_NAVIGATION_VIEW_OVERFLOW_BUTTON_HEIGHT: ResourceKey = ResourceKey(3143);
+pub const TOP_NAVIGATION_VIEW_OVERFLOW_BUTTON_HEIGHT: ResourceKey = ResourceKey(3231);
 /// `TopNavigationViewOverflowButtonMargin`
-pub const TOP_NAVIGATION_VIEW_OVERFLOW_BUTTON_MARGIN: ResourceKey = ResourceKey(3144);
+pub const TOP_NAVIGATION_VIEW_OVERFLOW_BUTTON_MARGIN: ResourceKey = ResourceKey(3232);
 /// `TopNavigationViewOverflowButtonWidth`
-pub const TOP_NAVIGATION_VIEW_OVERFLOW_BUTTON_WIDTH: ResourceKey = ResourceKey(3145);
+pub const TOP_NAVIGATION_VIEW_OVERFLOW_BUTTON_WIDTH: ResourceKey = ResourceKey(3233);
 /// `TopNavigationViewOverflowMenuPadding`
-pub const TOP_NAVIGATION_VIEW_OVERFLOW_MENU_PADDING: ResourceKey = ResourceKey(3146);
+pub const TOP_NAVIGATION_VIEW_OVERFLOW_MENU_PADDING: ResourceKey = ResourceKey(3234);
 /// `TopNavigationViewPaneCustomContentMinWidth`
-pub const TOP_NAVIGATION_VIEW_PANE_CUSTOM_CONTENT_MIN_WIDTH: ResourceKey = ResourceKey(3147);
+pub const TOP_NAVIGATION_VIEW_PANE_CUSTOM_CONTENT_MIN_WIDTH: ResourceKey = ResourceKey(3235);
 /// `TopNavigationViewSettingsButtonHeight`
-pub const TOP_NAVIGATION_VIEW_SETTINGS_BUTTON_HEIGHT: ResourceKey = ResourceKey(3148);
+pub const TOP_NAVIGATION_VIEW_SETTINGS_BUTTON_HEIGHT: ResourceKey = ResourceKey(3236);
 /// `TopNavigationViewSettingsButtonWidth`
-pub const TOP_NAVIGATION_VIEW_SETTINGS_BUTTON_WIDTH: ResourceKey = ResourceKey(3149);
+pub const TOP_NAVIGATION_VIEW_SETTINGS_BUTTON_WIDTH: ResourceKey = ResourceKey(3237);
 /// `TopNavigationViewTopNavGridMargin`
-pub const TOP_NAVIGATION_VIEW_TOP_NAV_GRID_MARGIN: ResourceKey = ResourceKey(3150);
+pub const TOP_NAVIGATION_VIEW_TOP_NAV_GRID_MARGIN: ResourceKey = ResourceKey(3238);
 /// `TreeViewItemBackground`
-pub const TREE_VIEW_ITEM_BACKGROUND: ResourceKey = ResourceKey(3151);
+pub const TREE_VIEW_ITEM_BACKGROUND: ResourceKey = ResourceKey(3239);
 /// `TreeViewItemBackgroundDisabled`
-pub const TREE_VIEW_ITEM_BACKGROUND_DISABLED: ResourceKey = ResourceKey(3152);
+pub const TREE_VIEW_ITEM_BACKGROUND_DISABLED: ResourceKey = ResourceKey(3240);
 /// `TreeViewItemBackgroundPointerOver`
-pub const TREE_VIEW_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(3153);
+pub const TREE_VIEW_ITEM_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(3241);
 /// `TreeViewItemBackgroundPressed`
-pub const TREE_VIEW_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3154);
+pub const TREE_VIEW_ITEM_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3242);
 /// `TreeViewItemBackgroundSelected`
-pub const TREE_VIEW_ITEM_BACKGROUND_SELECTED: ResourceKey = ResourceKey(3155);
+pub const TREE_VIEW_ITEM_BACKGROUND_SELECTED: ResourceKey = ResourceKey(3243);
 /// `TreeViewItemBackgroundSelectedDisabled`
-pub const TREE_VIEW_ITEM_BACKGROUND_SELECTED_DISABLED: ResourceKey = ResourceKey(3156);
+pub const TREE_VIEW_ITEM_BACKGROUND_SELECTED_DISABLED: ResourceKey = ResourceKey(3244);
 /// `TreeViewItemBackgroundSelectedPointerOver`
-pub const TREE_VIEW_ITEM_BACKGROUND_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(3157);
+pub const TREE_VIEW_ITEM_BACKGROUND_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(3245);
 /// `TreeViewItemBackgroundSelectedPressed`
-pub const TREE_VIEW_ITEM_BACKGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(3158);
+pub const TREE_VIEW_ITEM_BACKGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(3246);
 /// `TreeViewItemBorderBrush`
-pub const TREE_VIEW_ITEM_BORDER_BRUSH: ResourceKey = ResourceKey(3159);
+pub const TREE_VIEW_ITEM_BORDER_BRUSH: ResourceKey = ResourceKey(3247);
 /// `TreeViewItemBorderBrushDisabled`
-pub const TREE_VIEW_ITEM_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(3160);
+pub const TREE_VIEW_ITEM_BORDER_BRUSH_DISABLED: ResourceKey = ResourceKey(3248);
 /// `TreeViewItemBorderBrushPointerOver`
-pub const TREE_VIEW_ITEM_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(3161);
+pub const TREE_VIEW_ITEM_BORDER_BRUSH_POINTER_OVER: ResourceKey = ResourceKey(3249);
 /// `TreeViewItemBorderBrushPressed`
-pub const TREE_VIEW_ITEM_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(3162);
+pub const TREE_VIEW_ITEM_BORDER_BRUSH_PRESSED: ResourceKey = ResourceKey(3250);
 /// `TreeViewItemBorderBrushSelected`
-pub const TREE_VIEW_ITEM_BORDER_BRUSH_SELECTED: ResourceKey = ResourceKey(3163);
+pub const TREE_VIEW_ITEM_BORDER_BRUSH_SELECTED: ResourceKey = ResourceKey(3251);
 /// `TreeViewItemBorderBrushSelectedDisabled`
-pub const TREE_VIEW_ITEM_BORDER_BRUSH_SELECTED_DISABLED: ResourceKey = ResourceKey(3164);
+pub const TREE_VIEW_ITEM_BORDER_BRUSH_SELECTED_DISABLED: ResourceKey = ResourceKey(3252);
 /// `TreeViewItemBorderBrushSelectedPointerOver`
-pub const TREE_VIEW_ITEM_BORDER_BRUSH_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(3165);
+pub const TREE_VIEW_ITEM_BORDER_BRUSH_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(3253);
 /// `TreeViewItemBorderBrushSelectedPressed`
-pub const TREE_VIEW_ITEM_BORDER_BRUSH_SELECTED_PRESSED: ResourceKey = ResourceKey(3166);
+pub const TREE_VIEW_ITEM_BORDER_BRUSH_SELECTED_PRESSED: ResourceKey = ResourceKey(3254);
 /// `TreeViewItemBorderThemeThickness`
-pub const TREE_VIEW_ITEM_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(3167);
+pub const TREE_VIEW_ITEM_BORDER_THEME_THICKNESS: ResourceKey = ResourceKey(3255);
 /// `TreeViewItemCheckBoxBackgroundSelected`
-pub const TREE_VIEW_ITEM_CHECK_BOX_BACKGROUND_SELECTED: ResourceKey = ResourceKey(3168);
+pub const TREE_VIEW_ITEM_CHECK_BOX_BACKGROUND_SELECTED: ResourceKey = ResourceKey(3256);
 /// `TreeViewItemCheckBoxBorderSelected`
-pub const TREE_VIEW_ITEM_CHECK_BOX_BORDER_SELECTED: ResourceKey = ResourceKey(3169);
+pub const TREE_VIEW_ITEM_CHECK_BOX_BORDER_SELECTED: ResourceKey = ResourceKey(3257);
 /// `TreeViewItemCheckGlyphSelected`
-pub const TREE_VIEW_ITEM_CHECK_GLYPH_SELECTED: ResourceKey = ResourceKey(3170);
+pub const TREE_VIEW_ITEM_CHECK_GLYPH_SELECTED: ResourceKey = ResourceKey(3258);
 /// `TreeViewItemContentHeight`
-pub const TREE_VIEW_ITEM_CONTENT_HEIGHT: ResourceKey = ResourceKey(3171);
+pub const TREE_VIEW_ITEM_CONTENT_HEIGHT: ResourceKey = ResourceKey(3259);
 /// `TreeViewItemForeground`
-pub const TREE_VIEW_ITEM_FOREGROUND: ResourceKey = ResourceKey(3172);
+pub const TREE_VIEW_ITEM_FOREGROUND: ResourceKey = ResourceKey(3260);
 /// `TreeViewItemForegroundDisabled`
-pub const TREE_VIEW_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3173);
+pub const TREE_VIEW_ITEM_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3261);
 /// `TreeViewItemForegroundPointerOver`
-pub const TREE_VIEW_ITEM_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(3174);
+pub const TREE_VIEW_ITEM_FOREGROUND_POINTER_OVER: ResourceKey = ResourceKey(3262);
 /// `TreeViewItemForegroundPressed`
-pub const TREE_VIEW_ITEM_FOREGROUND_PRESSED: ResourceKey = ResourceKey(3175);
+pub const TREE_VIEW_ITEM_FOREGROUND_PRESSED: ResourceKey = ResourceKey(3263);
 /// `TreeViewItemForegroundSelected`
-pub const TREE_VIEW_ITEM_FOREGROUND_SELECTED: ResourceKey = ResourceKey(3176);
+pub const TREE_VIEW_ITEM_FOREGROUND_SELECTED: ResourceKey = ResourceKey(3264);
 /// `TreeViewItemForegroundSelectedDisabled`
-pub const TREE_VIEW_ITEM_FOREGROUND_SELECTED_DISABLED: ResourceKey = ResourceKey(3177);
+pub const TREE_VIEW_ITEM_FOREGROUND_SELECTED_DISABLED: ResourceKey = ResourceKey(3265);
 /// `TreeViewItemForegroundSelectedPointerOver`
-pub const TREE_VIEW_ITEM_FOREGROUND_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(3178);
+pub const TREE_VIEW_ITEM_FOREGROUND_SELECTED_POINTER_OVER: ResourceKey = ResourceKey(3266);
 /// `TreeViewItemForegroundSelectedPressed`
-pub const TREE_VIEW_ITEM_FOREGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(3179);
+pub const TREE_VIEW_ITEM_FOREGROUND_SELECTED_PRESSED: ResourceKey = ResourceKey(3267);
 /// `TreeViewItemMinHeight`
-pub const TREE_VIEW_ITEM_MIN_HEIGHT: ResourceKey = ResourceKey(3180);
+pub const TREE_VIEW_ITEM_MIN_HEIGHT: ResourceKey = ResourceKey(3268);
 /// `TreeViewItemMultiSelectBorderBrushSelected`
-pub const TREE_VIEW_ITEM_MULTI_SELECT_BORDER_BRUSH_SELECTED: ResourceKey = ResourceKey(3181);
+pub const TREE_VIEW_ITEM_MULTI_SELECT_BORDER_BRUSH_SELECTED: ResourceKey = ResourceKey(3269);
 /// `TreeViewItemMultiSelectCheckBoxMinHeight`
-pub const TREE_VIEW_ITEM_MULTI_SELECT_CHECK_BOX_MIN_HEIGHT: ResourceKey = ResourceKey(3182);
+pub const TREE_VIEW_ITEM_MULTI_SELECT_CHECK_BOX_MIN_HEIGHT: ResourceKey = ResourceKey(3270);
 /// `TreeViewItemMultiSelectSelectedItemBorderMargin`
-pub const TREE_VIEW_ITEM_MULTI_SELECT_SELECTED_ITEM_BORDER_MARGIN: ResourceKey = ResourceKey(3183);
+pub const TREE_VIEW_ITEM_MULTI_SELECT_SELECTED_ITEM_BORDER_MARGIN: ResourceKey = ResourceKey(3271);
 /// `TreeViewItemPresenterMargin`
-pub const TREE_VIEW_ITEM_PRESENTER_MARGIN: ResourceKey = ResourceKey(3184);
+pub const TREE_VIEW_ITEM_PRESENTER_MARGIN: ResourceKey = ResourceKey(3272);
 /// `TreeViewItemPresenterPadding`
-pub const TREE_VIEW_ITEM_PRESENTER_PADDING: ResourceKey = ResourceKey(3185);
+pub const TREE_VIEW_ITEM_PRESENTER_PADDING: ResourceKey = ResourceKey(3273);
 /// `TreeViewItemSelectionIndicatorForeground`
-pub const TREE_VIEW_ITEM_SELECTION_INDICATOR_FOREGROUND: ResourceKey = ResourceKey(3186);
+pub const TREE_VIEW_ITEM_SELECTION_INDICATOR_FOREGROUND: ResourceKey = ResourceKey(3274);
 /// `TreeViewItemSelectionIndicatorForegroundDisabled`
-pub const TREE_VIEW_ITEM_SELECTION_INDICATOR_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3187);
+pub const TREE_VIEW_ITEM_SELECTION_INDICATOR_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3275);
 /// `TreeViewItemSelectionIndicatorForegroundPointerOver`
 pub const TREE_VIEW_ITEM_SELECTION_INDICATOR_FOREGROUND_POINTER_OVER: ResourceKey =
-    ResourceKey(3188);
+    ResourceKey(3276);
 /// `TreeViewItemSelectionIndicatorForegroundPressed`
-pub const TREE_VIEW_ITEM_SELECTION_INDICATOR_FOREGROUND_PRESSED: ResourceKey = ResourceKey(3189);
+pub const TREE_VIEW_ITEM_SELECTION_INDICATOR_FOREGROUND_PRESSED: ResourceKey = ResourceKey(3277);
 /// `UseSystemFocusVisuals`
-pub const USE_SYSTEM_FOCUS_VISUALS: ResourceKey = ResourceKey(3190);
+pub const USE_SYSTEM_FOCUS_VISUALS: ResourceKey = ResourceKey(3278);
 /// `ValueInfoBadgeTextMargin`
-pub const VALUE_INFO_BADGE_TEXT_MARGIN: ResourceKey = ResourceKey(3191);
+pub const VALUE_INFO_BADGE_TEXT_MARGIN: ResourceKey = ResourceKey(3279);
 /// `VerticalThumbBrush`
-pub const VERTICAL_THUMB_BRUSH: ResourceKey = ResourceKey(3192);
+pub const VERTICAL_THUMB_BRUSH: ResourceKey = ResourceKey(3280);
 /// `WindowCaptionBackground`
-pub const WINDOW_CAPTION_BACKGROUND: ResourceKey = ResourceKey(3193);
+pub const WINDOW_CAPTION_BACKGROUND: ResourceKey = ResourceKey(3281);
 /// `WindowCaptionBackgroundDisabled`
-pub const WINDOW_CAPTION_BACKGROUND_DISABLED: ResourceKey = ResourceKey(3194);
+pub const WINDOW_CAPTION_BACKGROUND_DISABLED: ResourceKey = ResourceKey(3282);
 /// `WindowCaptionButtonBackground`
-pub const WINDOW_CAPTION_BUTTON_BACKGROUND: ResourceKey = ResourceKey(3195);
+pub const WINDOW_CAPTION_BUTTON_BACKGROUND: ResourceKey = ResourceKey(3283);
 /// `WindowCaptionButtonBackgroundPointerOver`
-pub const WINDOW_CAPTION_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(3196);
+pub const WINDOW_CAPTION_BUTTON_BACKGROUND_POINTER_OVER: ResourceKey = ResourceKey(3284);
 /// `WindowCaptionButtonBackgroundPressed`
-pub const WINDOW_CAPTION_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3197);
+pub const WINDOW_CAPTION_BUTTON_BACKGROUND_PRESSED: ResourceKey = ResourceKey(3285);
 /// `WindowCaptionButtonStroke`
-pub const WINDOW_CAPTION_BUTTON_STROKE: ResourceKey = ResourceKey(3198);
+pub const WINDOW_CAPTION_BUTTON_STROKE: ResourceKey = ResourceKey(3286);
 /// `WindowCaptionButtonStrokePointerOver`
-pub const WINDOW_CAPTION_BUTTON_STROKE_POINTER_OVER: ResourceKey = ResourceKey(3199);
+pub const WINDOW_CAPTION_BUTTON_STROKE_POINTER_OVER: ResourceKey = ResourceKey(3287);
 /// `WindowCaptionButtonStrokePressed`
-pub const WINDOW_CAPTION_BUTTON_STROKE_PRESSED: ResourceKey = ResourceKey(3200);
+pub const WINDOW_CAPTION_BUTTON_STROKE_PRESSED: ResourceKey = ResourceKey(3288);
 /// `WindowCaptionButtonStrokeWidth`
-pub const WINDOW_CAPTION_BUTTON_STROKE_WIDTH: ResourceKey = ResourceKey(3201);
+pub const WINDOW_CAPTION_BUTTON_STROKE_WIDTH: ResourceKey = ResourceKey(3289);
 /// `WindowCaptionForeground`
-pub const WINDOW_CAPTION_FOREGROUND: ResourceKey = ResourceKey(3202);
+pub const WINDOW_CAPTION_FOREGROUND: ResourceKey = ResourceKey(3290);
 /// `WindowCaptionForegroundDisabled`
-pub const WINDOW_CAPTION_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3203);
+pub const WINDOW_CAPTION_FOREGROUND_DISABLED: ResourceKey = ResourceKey(3291);

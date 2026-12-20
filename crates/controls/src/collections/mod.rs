@@ -13,6 +13,7 @@ mod list_view;
 mod list_view_item;
 mod parts;
 mod selection;
+mod table_view;
 mod tree_view;
 
 use crate::common::layouts as layout;
@@ -31,6 +32,11 @@ pub use list_view::{
 pub use list_view_item::{GridViewItem, ItemKind, ListViewBaseItem, ListViewItem};
 pub use parts::{ContentAlignment, IndexHandler, ItemTemplate};
 pub use selection::{Gesture, SelectionChangedEvent, SelectionMode, SelectionState};
+pub use table_view::{
+    SortDirection, TableView, TableViewCellEditEndingEvent, TableViewColumn, TableViewDensity,
+    TableViewEditAction, TableViewFrozenEdge, TableViewGridLinesVisibility, TableViewGroup,
+    TableViewSelectionMode, TableViewSortCycle, TableViewSortedEvent,
+};
 pub use tree_view::{
     TreeNodeSelectionState, TreeView, TreeViewNode, toggle_tree_selection, tree_selection_state,
 };

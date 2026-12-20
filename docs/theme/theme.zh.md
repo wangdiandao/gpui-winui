@@ -11,7 +11,7 @@
 `cargo xtask xaml-import` 读取随仓库存放的 XAML（见[设计来源](../design-sources.zh.md#实现参考)），并写入 `crates/theme/src/generated/`。
 
 - **字典。**每个文件提供其主题字典（`Default`、`Light`、`HighContrast`）及与主题无关的资源。与 WinUI 一致，`Default` 即深色主题。
-- **合并顺序。**导入器复现 WinUI 的构建过程。它读取 `controls/ProjectImports.targets` 及其导入的每个 `.vcxitems` 项目，得到每个页面的类型、`Priority` 与视觉样式，再按优先级从低到高合并四层：框架的 `generic.xaml`、控件库的默认样式、控件库的主题资源（`XamlControlsResources`）以及紧凑密度覆盖。同一层内页面先按优先级、再按导入顺序排列；与上游合并工具一致，同一个键的后续定义会替换先前的定义。
+- **合并顺序。**导入器复现 WinUI 的构建过程。它读取 `controls/ProjectImports.targets`、`controls/Tabular.ProjectImports.targets` 及其导入的每个 `.vcxitems` 项目，得到每个页面的类型、`Priority` 与视觉样式，再按优先级从低到高合并四层：框架的 `generic.xaml`、默认样式、主题资源以及紧凑密度覆盖。同一层内页面先按优先级、再按导入顺序排列；与上游合并工具一致，同一个键的后续定义会替换先前的定义。由于应用在 `XamlControlsResources` 之后合并 `TabularControlsResources`，Tabular 库的页面在各层中排在控件库页面之后。
 - **资源类型。**`Color`、`SolidColorBrush`（颜色与不透明度）、`LinearGradientBrush`（色标、起止点与变换）、`AcrylicBrush`（色调、色调不透明度、明度与回退色）、`StaticResource` 别名、`Thickness`、`CornerRadius`、`x:Double`、`x:Int32`、`x:Boolean`、`x:String`、`FontWeight`、`FontFamily` 以及系统背景对象（`DesktopAcrylicBackdrop`）。其他类型会被跳过并计入导入报告。
 - **样式。**带键与隐式 `Style` 元素连同其 `BasedOn` 链作为 Setter 列表导入，使控件从 WinUI 所用的同一组 Setter 读取 `Padding`、`CornerRadius` 等值。模板不导入，而是手工移植（见[控件](../component.zh.md)）。
 - **密度。**`Compact.xaml` 作为覆盖字典导入，在紧凑密度下替换其定义的键。

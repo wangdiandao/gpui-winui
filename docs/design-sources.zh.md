@@ -24,8 +24,8 @@ GPUI WinUI 只有一个设计来源和两个实现参考。控件的外观与行
 导入器与控件移植所用的文件由 `cargo xtask vendor-xaml <checkout>` 存放到 [`third_party/microsoft-ui-xaml`](../third_party/microsoft-ui-xaml/README.md)：
 
 - `dxaml/xcp/dxaml/themes/generic.xaml`：内置控件的资源与默认样式。
-- WinUI 构建合并进控件库的每个 XAML 页面：主题资源、默认样式与模板，以及紧凑密度覆盖。
-- 定义这些页面及其合并顺序的项目文件（`controls/ProjectImports.targets`、各 `.vcxitems` 项目与控件库项目）。
+- WinUI 构建合并进控件库以及承载 `TableView` 的 Tabular 库的每个 XAML 页面：主题资源、默认样式与模板，以及紧凑密度覆盖。
+- 定义这些页面及其合并顺序的项目文件（`controls/ProjectImports.targets`、`controls/Tabular.ProjectImports.targets`、各 `.vcxitems` 项目与控件库项目）。
 
 `*_perf2026.xaml` 变体不随仓库存放：它们只是把故事板换成 Setter，数值相同。
 
