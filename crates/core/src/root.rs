@@ -8,7 +8,7 @@ use gpui::{
     div,
 };
 use gpui_base::Root;
-use gpui_winui_theme::keys;
+use gpui_winui_theme::{ThemeVariant, keys};
 
 use crate::{paint::hsla, text::TextSpec, theme::theme};
 
@@ -143,6 +143,9 @@ impl WinUiRoot {
 struct WindowFrame {
     content: AnyView,
     backdrop: SystemBackdrop,
+    /// The frame theme last applied to the native window, cleared when the system
+    /// appearance changes because GPUI then resets the native frame to it.
+    frame_dark: Option<bool>,
     _appearance: Subscription,
     _activation: Subscription,
     _release: Subscription,
@@ -155,7 +158,8 @@ impl WindowFrame {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let appearance = cx.observe_window_appearance(window, |_, window, cx| {
+        let appearance = cx.observe_window_appearance(window, |this, window, cx| {
+            this.frame_dark = None;
             crate::theme::sync_system(window, cx);
         });
         // Accent and contrast settings can change while a window is inactive.
@@ -174,6 +178,7 @@ impl WindowFrame {
         Self {
             content,
             backdrop,
+            frame_dark: None,
             _appearance: appearance,
             _activation: activation,
             _release: release,
@@ -184,6 +189,20 @@ impl WindowFrame {
 impl Render for WindowFrame {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = theme(cx);
+        // The backdrop and caption follow the content's theme, as `MicaBackdrop`
+        // follows the `ActualTheme` of the XAML root it backs: a Light app on a
+        // Dark system draws light Mica. High Contrast keeps the system frame.
+        let dark = match theme.variant() {
+            ThemeVariant::Light => Some(false),
+            ThemeVariant::Dark => Some(true),
+            ThemeVariant::HighContrast => None,
+        };
+        if let Some(dark) = dark
+            && self.frame_dark != Some(dark)
+        {
+            set_frame_dark(window, dark);
+            self.frame_dark = Some(dark);
+        }
         let text = TextSpec::ramp(theme, crate::text::TypeRamp::Body);
         let line_height = text.line_height(window);
         let foreground = hsla(theme.color(keys::TEXT_FILL_COLOR_PRIMARY_BRUSH));
@@ -202,6 +221,40 @@ impl Render for WindowFrame {
                 theme.color(keys::SOLID_BACKGROUND_FILL_COLOR_BASE_BRUSH),
             ))
         }
+    }
+}
+
+/// Sets `DWMWA_USE_IMMERSIVE_DARK_MODE`, which selects the light or dark Mica and
+/// caption of a window.
+fn set_frame_dark(window: &Window, dark: bool) {
+    #[cfg(windows)]
+    {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        use windows::Win32::{
+            Foundation::HWND,
+            Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute},
+        };
+        let Ok(handle) = HasWindowHandle::window_handle(window) else {
+            return;
+        };
+        let RawWindowHandle::Win32(handle) = handle.as_raw() else {
+            return;
+        };
+        let value = i32::from(dark);
+        // SAFETY: `hwnd` is the live window of `window`, and `value` is a BOOL that
+        // outlives the call.
+        let _ = unsafe {
+            DwmSetWindowAttribute(
+                HWND(handle.hwnd.get() as *mut _),
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                (&raw const value).cast(),
+                size_of::<i32>() as u32,
+            )
+        };
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, dark);
     }
 }
 

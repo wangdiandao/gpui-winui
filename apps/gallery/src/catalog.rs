@@ -92,6 +92,9 @@ pub struct Item {
     /// Marked "Preview".
     #[serde(default)]
     pub is_preview: bool,
+    /// Uses an experimental Windows App SDK API.
+    #[serde(default)]
+    pub is_experimental: bool,
 }
 
 impl Item {

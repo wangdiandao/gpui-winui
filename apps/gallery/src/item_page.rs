@@ -3,7 +3,7 @@
 
 use gpui::{AnyView, App, Context, IntoElement, ParentElement, Render, Styled, Window, div, px};
 use gpui_winui::{
-    ScrollViewHandle, ScrollViewer, active_theme,
+    InfoBar, InfoBarSeverity, ScrollViewHandle, ScrollViewer, active_theme,
     paint::hsla,
     text::{TextSpec, TypeRamp},
     theme::keys,
@@ -52,11 +52,23 @@ impl Render for ItemPage {
                 .line_height(body.line_height(window))
                 .child(self.item.description.clone())
         });
+        // rootPanel row 0: the InfoBar shown for `Item.IsExperimental`.
+        let experimental = self.item.is_experimental.then(|| {
+            InfoBar::new("ExperimentalInfoBar")
+                .title("Experimental")
+                .message(
+                    "This sample uses an experimental Windows App SDK API that may change before release.",
+                )
+                .severity(InfoBarSeverity::Warning)
+                .closable(false)
+                .is_open(true)
+        });
         div()
             .size_full()
             .flex()
             .flex_col()
             .text_color(hsla(theme.color(keys::TEXT_FILL_COLOR_PRIMARY_BRUSH)))
+            .children(experimental)
             .child(header)
             .child(
                 ScrollViewer::new("svPanel")

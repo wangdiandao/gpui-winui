@@ -42,12 +42,15 @@ impl Render for ButtonPage {
             .flex_col()
             .child(
                 ControlExample::new("button-1", sample_definition!("Button/ButtonSimple.txt"))
+                    // DefaultButtonStyle: VerticalAlignment="Center" in the example area.
                     .example(
-                        Button::new("Button1")
-                            .accessibility_label("Standard XAML")
-                            .content("Standard XAML button")
-                            .disabled(self.disable_button1)
-                            .on_click(clicked("Button1", 1)),
+                        crate::control_example::horizontal_stack().child(
+                            Button::new("Button1")
+                                .accessibility_label("Standard XAML")
+                                .content("Standard XAML button")
+                                .disabled(self.disable_button1)
+                                .on_click(clicked("Button1", 1)),
+                        ),
                     )
                     .output(div().child(self.output1.clone()))
                     .options(

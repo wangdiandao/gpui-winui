@@ -28,8 +28,10 @@ const STYLES: [(&str, InfoBadgeSeverity); 4] = [
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| InfoBadgePage {
         value: 1,
-        // InfoBadgeOpacityProperty's PropertyMetadata default is 0.0.
-        badge_opacity: 0.0,
+        // InfoBadgeOpacityProperty's PropertyMetadata default is 0.0, but loading
+        // `IsOn="True"` raises ToggleInfoBadgeOpacity_Toggled once, which flips it
+        // to 1.0: the WinUI 3 Gallery opens with the Inbox badge visible.
+        badge_opacity: 1.0,
         badge_switch: true,
         display_mode: 0,
         selected: None,

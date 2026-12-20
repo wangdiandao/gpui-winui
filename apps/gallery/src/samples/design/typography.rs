@@ -8,14 +8,17 @@ use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px,
 };
 use gpui_winui::{
-    Button, Canvas, CanvasItem, FontIcon, Image, active_theme,
+    Button, Canvas, CanvasItem, FontIcon, Image, Inline, Paragraph, RichTextBlock, active_theme,
     common::presenter::chrome_layer,
     paint::{BackgroundSizing, Chrome, hsla},
     text::{TextSpec, TypeRamp},
     theme::{Brush, Color, Theme, ThemeVariant, Thickness, keys},
 };
 
-use crate::{catalog::GALLERY_ROOT, control_example::ControlExample, sample_definition};
+use crate::{
+    catalog::GALLERY_ROOT, control_example::ControlExample, copy_button::CopyButton,
+    sample_definition,
+};
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| TypographyPage).into()
@@ -120,7 +123,7 @@ fn info(id: &'static str) -> Button {
         )
 }
 
-fn row(theme: &Theme, window: &Window, row: &Row, shaded: bool) -> impl IntoElement {
+fn row(theme: &Theme, window: &Window, row: &Row, index: usize, shaded: bool) -> impl IntoElement {
     let caption = TextSpec::ramp(theme, TypeRamp::Caption);
     let mono = TextSpec::new("Consolas", f32::from(caption.size), 400.0);
     let cell = |index: usize| {
@@ -156,6 +159,14 @@ fn row(theme: &Theme, window: &Window, row: &Row, shaded: bool) -> impl IntoElem
         .child(cell(1).child(text(&caption, window, row.variable_font)))
         .child(cell(2).child(text(&caption, window, row.size_line_height)))
         .child(cell(3).child(text(&mono, window, row.resource)))
+        // CopyToClipboardButton: Grid.Column="4", Margin="4,2,8,0"; copies ResourceName.
+        .child(
+            div()
+                .ml(px(4.0))
+                .mt(px(2.0))
+                .mr(px(8.0))
+                .child(CopyButton::new(("typography-copy", index), row.resource)),
+        )
 }
 
 impl Render for TypographyPage {
@@ -202,14 +213,28 @@ impl Render for TypographyPage {
             .children(
                 ROWS.iter()
                     .enumerate()
-                    .map(|(index, r)| row(&theme, window, r, index % 2 == 0)),
+                    .map(|(index, r)| row(&theme, window, r, index, index % 2 == 0)),
             );
         div()
             .flex()
             .flex_col()
-            .child(div().mt(px(4.0)).whitespace_normal().child(
-                "Typography helps provide structure and hierarchy to UI. The default font for Windows is Segoe UI Variable. Best practice is to use Regular weight for most text, use Semibold for titles. The minimum values should be 12px Regular, 14px Semibold.",
-            ))
+            // `RichTextBlock Margin="0,4,0,0"` with a Hyperlink to the fonts download page.
+            .child(
+                div().mt(px(4.0)).child(
+                    RichTextBlock::new("TypographyIntro").paragraph(Paragraph::new([
+                        Inline::text(
+                            "Typography helps provide structure and hierarchy to UI. The default font for Windows is ",
+                        ),
+                        Inline::hyperlink(
+                            "Segoe UI Variable",
+                            "https://learn.microsoft.com/windows/apps/design/downloads/#fonts",
+                        ),
+                        Inline::text(
+                            " . Best practice is to use Regular weight for most text, use Semibold for titles. The minimum values should be 12px Regular, 14px Semibold.",
+                        ),
+                    ])),
+                ),
+            )
             .child(
                 ControlExample::new(
                     "typography-1",

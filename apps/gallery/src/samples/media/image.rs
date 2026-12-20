@@ -56,11 +56,15 @@ impl Render for ImagePage {
             )
             .child(
                 ControlExample::new("image-3", sample_definition!("Image/ImageStretching.txt"))
+                    // StretchImage keeps the default `VerticalAlignment="Stretch"`, so its
+                    // fixed 100x100 size is centered in the taller example area.
                     .example(
-                        Image::new(asset("valley.jpg"))
-                            .w(px(100.0))
-                            .h(px(100.0))
-                            .stretch(STRETCHES[self.stretch].1),
+                        crate::control_example::horizontal_stack().child(
+                            Image::new(asset("valley.jpg"))
+                                .w(px(100.0))
+                                .h(px(100.0))
+                                .stretch(STRETCHES[self.stretch].1),
+                        ),
                     )
                     .options(
                         RadioButtons::new("ImageStretch")

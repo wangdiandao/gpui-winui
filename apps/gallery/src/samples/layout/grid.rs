@@ -129,23 +129,27 @@ impl Render for GridPage {
         div().flex().flex_col().child(
             ControlExample::new("grid-1", sample_definition!("Grid/3x3GridControl.txt"))
                 .example(
-                    Grid::new("Control1")
-                        .w(px(240.0))
-                        .h(px(160.0))
-                        .background(named("Gray"))
-                        .columns(GridLength::parse_list("50, 50, 50"))
-                        .rows(GridLength::parse_list("50, 50, 50"))
-                        // ColumnSpacing/RowSpacing are bound to (x:Int32) slider values.
-                        .column_spacing(self.column_spacing as i32 as f32)
-                        .row_spacing(self.row_spacing as i32 as f32)
-                        .item(
-                            GridItem::new(rectangle("Red"))
-                                .row(self.row as usize)
-                                .column(self.column as usize),
-                        )
-                        .item(GridItem::new(rectangle("Blue")).row(1))
-                        .item(GridItem::new(rectangle("Green")).column(1))
-                        .item(GridItem::new(rectangle("Yellow")).row(1).column(1)),
+                    // `Control1` keeps the default `VerticalAlignment="Stretch"`, so its
+                    // fixed `Height="160"` is centered in the taller example area.
+                    div().flex_1().flex().flex_col().justify_center().child(
+                        Grid::new("Control1")
+                            .w(px(240.0))
+                            .h(px(160.0))
+                            .background(named("Gray"))
+                            .columns(GridLength::parse_list("50, 50, 50"))
+                            .rows(GridLength::parse_list("50, 50, 50"))
+                            // ColumnSpacing/RowSpacing are bound to (x:Int32) slider values.
+                            .column_spacing(self.column_spacing as i32 as f32)
+                            .row_spacing(self.row_spacing as i32 as f32)
+                            .item(
+                                GridItem::new(rectangle("Red"))
+                                    .row(self.row as usize)
+                                    .column(self.column as usize),
+                            )
+                            .item(GridItem::new(rectangle("Blue")).row(1))
+                            .item(GridItem::new(rectangle("Green")).column(1))
+                            .item(GridItem::new(rectangle("Yellow")).row(1).column(1)),
+                    ),
                 )
                 .options(options)
                 .source(include_str!("grid.rs")),

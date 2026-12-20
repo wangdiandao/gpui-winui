@@ -7,7 +7,8 @@ use gpui::{
     Render, StatefulInteractiveElement, Styled, Window, div, px,
 };
 use gpui_winui::{
-    Button, ItemsRepeater, Layout, Orientation, StackLayout, UniformGridLayout, active_theme,
+    Button, ItemsRepeater, Layout, Orientation, RadioButtons, StackLayout, UniformGridLayout,
+    active_theme,
     paint::hsla,
     text::{TextSpec, TypeRamp},
     theme::{keys, styles},
@@ -23,9 +24,29 @@ pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
 /// `MaxLength` of the bars.
 const MAX_LENGTH: f32 = 425.0;
 
+/// The `Layout` RadioButtons tags, each with its item template and the repeater's
+/// `MaxWidth` set by `RadioBtn_Click`.
+#[derive(Clone, Copy, PartialEq)]
+enum BarLayout {
+    /// `VerticalStackLayout` with `HorizontalBarTemplate`, `MaxWidth = MaxLength + 12`.
+    VerticalStack,
+    /// `HorizontalStackLayout` with `VerticalBarTemplate`, `MaxWidth = 6000`.
+    HorizontalStack,
+    /// `UniformGridLayout` with `CircularTemplate`, `MaxWidth = 540`.
+    UniformGrid,
+}
+
+const BAR_LAYOUTS: [(&str, BarLayout); 3] = [
+    ("StackLayout - Vertical", BarLayout::VerticalStack),
+    ("StackLayout - Horizontal", BarLayout::HorizontalStack),
+    ("UniformGridLayout", BarLayout::UniformGrid),
+];
+
 struct ItemsRepeaterPage {
     bars: Vec<f32>,
     seed: u32,
+    /// `VStackBtn` has `IsChecked="True"`.
+    layout: usize,
 }
 
 impl ItemsRepeaterPage {
@@ -33,6 +54,7 @@ impl ItemsRepeaterPage {
         Self {
             bars: vec![300.0, 25.0, 175.0],
             seed: 0x1234_5678,
+            layout: 0,
         }
     }
 
@@ -180,27 +202,75 @@ impl Render for ItemsRepeaterPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let entity = cx.entity();
         let bars = Rc::new(self.bars.clone());
+        let bar_layout = BAR_LAYOUTS[self.layout].1;
         let bar_repeater = {
             let bars = bars.clone();
             ItemsRepeater::new("repeater", bars.len(), move |ix, _, cx| {
-                // HorizontalBarTemplate.
                 let theme = active_theme(cx);
-                div()
-                    .w(px(MAX_LENGTH))
-                    .bg(hsla(theme.color(keys::SYSTEM_CHROME_LOW_COLOR)))
-                    .child(
-                        div()
-                            .w(px(bars[ix]))
-                            .h(px(24.0))
-                            .bg(hsla(theme.color(keys::SYSTEM_ACCENT_COLOR))),
-                    )
-                    .into_any_element()
+                let chrome = hsla(theme.color(keys::SYSTEM_CHROME_LOW_COLOR));
+                let accent = hsla(theme.color(keys::SYSTEM_ACCENT_COLOR));
+                // `Bar`: Height = Length / 4, Diameter = Length / 6, and the same for
+                // the maximums.
+                let length = bars[ix];
+                match bar_layout {
+                    // HorizontalBarTemplate.
+                    BarLayout::VerticalStack => div()
+                        .w(px(MAX_LENGTH))
+                        .bg(chrome)
+                        .child(div().w(px(length)).h(px(24.0)).bg(accent)),
+                    // VerticalBarTemplate.
+                    BarLayout::HorizontalStack => div()
+                        .h(px(MAX_LENGTH / 4.0))
+                        .bg(chrome)
+                        .child(div().w(px(48.0)).h(px(length / 4.0)).bg(accent)),
+                    // CircularTemplate: two centered ellipses.
+                    BarLayout::UniformGrid => div()
+                        .size(px(MAX_LENGTH / 6.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            div()
+                                .size(px(MAX_LENGTH / 6.0))
+                                .rounded_full()
+                                .bg(chrome)
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(div().size(px(length / 6.0)).rounded_full().bg(accent)),
+                        ),
+                }
+                .into_any_element()
             })
-            .layout(Layout::Stack(StackLayout {
-                orientation: Orientation::Vertical,
-                spacing: 8.0,
+            .layout(match bar_layout {
+                BarLayout::VerticalStack => Layout::Stack(StackLayout {
+                    orientation: Orientation::Vertical,
+                    spacing: 8.0,
+                }),
+                BarLayout::HorizontalStack => Layout::Stack(StackLayout {
+                    orientation: Orientation::Horizontal,
+                    spacing: 8.0,
+                }),
+                BarLayout::UniformGrid => Layout::UniformGrid(UniformGridLayout {
+                    min_column_spacing: 8.0,
+                    min_row_spacing: 8.0,
+                    ..UniformGridLayout::default()
+                }),
+            })
+            .max_w(px(match bar_layout {
+                BarLayout::VerticalStack => MAX_LENGTH + 12.0,
+                BarLayout::HorizontalStack => 6000.0,
+                BarLayout::UniformGrid => 540.0,
             }))
-            .max_w(px(MAX_LENGTH + 12.0))
+        };
+        let select_layout = {
+            let entity = entity.clone();
+            move |index: usize, _: &mut Window, cx: &mut App| {
+                entity.update(cx, |page, cx| {
+                    page.layout = index;
+                    cx.notify();
+                })
+            }
         };
         let add = {
             let entity = entity.clone();
@@ -271,7 +341,7 @@ impl Render for ItemsRepeaterPage {
                     div()
                         .id("repeater-scroll")
                         .max_h(px(500.0))
-                        .overflow_y_scroll()
+                        .overflow_scroll()
                         .child(bar_repeater),
                 )
                 .options(
@@ -279,8 +349,25 @@ impl Render for ItemsRepeaterPage {
                         .flex()
                         .flex_col()
                         .gap(px(12.0))
-                        .child(Button::new("AddBtn").content("Add Item").on_click(add))
-                        .child(Button::new("DeleteBtn").content("Remove Item").on_click(remove)),
+                        .child(
+                            Button::new("AddBtn")
+                                .content("Add Item")
+                                .min_w(px(150.0))
+                                .on_click(add),
+                        )
+                        .child(
+                            Button::new("DeleteBtn")
+                                .content("Remove Item")
+                                .min_w(px(150.0))
+                                .on_click(remove),
+                        )
+                        .child(
+                            RadioButtons::new("LayoutRadioButtons")
+                                .header("Layout")
+                                .items(BAR_LAYOUTS.map(|(name, _)| name))
+                                .selected_index(Some(self.layout))
+                                .on_change(select_layout),
+                        ),
                 )
                 .source(include_str!("items_repeater.rs")),
             )

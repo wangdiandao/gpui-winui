@@ -831,9 +831,10 @@ impl RenderOnce for ComboBox {
                     .pl(px(padding.left))
                     .pt(px(padding.top))
                     .pb(px(padding.bottom))
+                    // The `ContentPresenter` (and `PlaceholderTextBlock`) set no
+                    // `TextTrimming`: text wider than the box is clipped.
                     .overflow_hidden()
                     .whitespace_nowrap()
-                    .text_ellipsis()
                     .text_color(hsla(text_color))
                     .child(text)
                     .into_any_element()

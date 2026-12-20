@@ -67,3 +67,21 @@
 ## 实现状态
 
 控件按 [#27](https://github.com/wangdiandao/gpui-winui/issues/27) 跟踪的里程碑实现。控件只有在移植完成后才会出现在门面中。
+
+| 特性 | 状态 |
+| --- | --- |
+| `basic-input` | 已移植。 |
+| `text` | 已移植。 |
+| `status-info` | 已移植。 |
+| `dialogs-flyouts` | 已移植。 |
+| `menus-toolbars` | 已移植。 |
+| `collections` | 已移植，TableView 除外（[#63](https://github.com/wangdiandao/gpui-winui/issues/63)）。 |
+| `navigation` | 已移植。 |
+| `scrolling` | 已移植。 |
+| `layout` | 已移植。 |
+| `date-time` | 已移植。 |
+| `media` | 已移植。 |
+| `styles` | 已移植。 |
+| `windowing` | 已移植。 |
+
+Gallery 移植了 WinUI 3 Gallery 外壳（导航窗格、标题栏搜索、主页、全部控件页、分组页、搜索结果页与设置页）、设计、辅助功能、动效与系统页面，以及上述每个控件的条目页。每个已移植页面都已使用 [`cargo xtask parity`](development.zh.md#gallery-对照) 在浅色与深色主题下与 WinUI 3 Gallery 对照；剩余差异记录在 [#27](https://github.com/wangdiandao/gpui-winui/issues/27) 的各个拉取请求中。

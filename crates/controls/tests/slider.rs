@@ -3,7 +3,7 @@
 mod support;
 
 use gpui::{Context, IntoElement, Render, TestAppContext, Window, div, point, prelude::*, px};
-use gpui_winui_controls::basic_input::{RatingControl, Slider};
+use gpui_winui_controls::basic_input::{RatingControl, Slider, TickPlacement};
 use gpui_winui_theme::keys;
 use support::{click, open, press};
 
@@ -146,4 +146,10 @@ fn direction_reversed_puts_the_minimum_at_the_far_end(cx: &mut TestAppContext) {
     // Right steps toward the minimum.
     press(cx, "right");
     assert_eq!(view.read_with(cx, |v, _| v.value), 70.0);
+}
+
+#[test]
+fn tick_placement_defaults_to_inline() {
+    // `Slider.TickPlacement` defaults to `Inline`.
+    assert_eq!(TickPlacement::default(), TickPlacement::Inline);
 }

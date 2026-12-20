@@ -54,11 +54,12 @@ fn inner_thumb_scale(state: CommonState) -> f32 {
     }
 }
 
-/// `Slider.TickPlacement`.
+/// `Slider.TickPlacement`. The property defaults to `Inline` (Microsoft Learn,
+/// `Slider.TickPlacement`): a slider with a `TickFrequency` draws its marks on the
+/// track unless it sets another placement.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TickPlacement {
-    /// `None` (the default).
-    #[default]
+    /// `None`.
     None,
     /// `TopLeft`.
     TopLeft,
@@ -66,7 +67,8 @@ pub enum TickPlacement {
     BottomRight,
     /// `Outside`: both sides.
     Outside,
-    /// `Inline`: on the track.
+    /// `Inline` (the default): on the track.
+    #[default]
     Inline,
 }
 
@@ -165,7 +167,7 @@ impl Slider {
             },
             small_change: 1.0,
             large_change: DEFAULT_LARGE_CHANGE,
-            tick_placement: TickPlacement::None,
+            tick_placement: TickPlacement::Inline,
             vertical: false,
             reversed: false,
             header: None,
