@@ -142,7 +142,8 @@ impl Render for ThemeTransitionPage {
         let theme = active_theme(cx).clone();
 
         // The rectangles stretch vertically, so their 50 px is centered.
-        let mut entrance_panel = div().my_auto().flex();
+        // The example clips the rectangles that do not fit.
+        let mut entrance_panel = div().my_auto().flex().max_w_full().overflow_x_hidden();
         for entrance in &self.entrance {
             entrance_panel = entrance_panel.child(entrance.apply(
                 rectangle(50.0, 50.0, "LightBlue"),

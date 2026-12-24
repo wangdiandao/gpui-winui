@@ -48,6 +48,7 @@ use gpui_winui_theme::{Color, CornerRadius, ResourceKey, Theme, Thickness, keys}
 use super::parts::font_icon;
 use crate::{
     common::{
+        notify_after_draw,
         pointer::{expand_actions, keyboard_focused, pointer_state, track_pointer},
         style::StyleExt,
     },
@@ -2221,7 +2222,7 @@ impl RenderOnce for TableView {
             .children(empty)
             .child(
                 canvas(
-                    move |bounds, _, cx| {
+                    move |bounds, window, cx| {
                         let changed = {
                             let mut inner = probe_scroll.0.borrow_mut();
                             let changed = inner.viewport.size.width != bounds.size.width;
@@ -2229,7 +2230,7 @@ impl RenderOnce for TableView {
                             changed
                         };
                         if changed {
-                            probe_state.update(cx, |_, cx| cx.notify());
+                            notify_after_draw(&probe_state, window, cx);
                         }
                     },
                     move |_, _, window, cx| {

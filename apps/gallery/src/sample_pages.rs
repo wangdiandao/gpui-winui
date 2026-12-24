@@ -2,11 +2,11 @@
 //! `SampleSupport/SamplePages/SamplePage1..6.xaml` and `SampleSettingsPage.xaml`.
 
 use gpui::{
-    AnyElement, App, Div, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement,
-    StatefulInteractiveElement, Styled, Window, div, px, rgb,
+    AnyElement, App, Div, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement, Styled,
+    Window, div, px, rgb,
 };
 use gpui_winui::{
-    active_theme,
+    ScrollBarVisibility, ScrollViewHandle, ScrollViewer, active_theme,
     paint::hsla,
     text::{TextSpec, TypeRamp},
     theme::keys,
@@ -47,6 +47,14 @@ fn tile(color: u32, margin: f32) -> Div {
         .min_h(px(TILE_HEIGHT))
         .m(px(margin))
         .bg(named(color))
+        .debug_selector(|| "sample-tile".into())
+}
+
+/// The text below the tiles.
+fn paragraph() -> Div {
+    div()
+        .child(LOREM)
+        .debug_selector(|| "sample-paragraph".into())
 }
 
 /// An `Ellipse` centered in its cell.
@@ -61,6 +69,27 @@ fn ellipse(color: u32, size: f32) -> Div {
 
 fn row() -> Div {
     div().flex().flex_row()
+}
+
+/// A `ScrollViewer` that keeps its position under `id`.
+pub fn scroll_viewer(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> ScrollViewer {
+    let id = id.into();
+    let scroll = window
+        .use_keyed_state(id.clone(), cx, |_, _| ScrollViewHandle::new())
+        .read(cx)
+        .clone();
+    ScrollViewer::new(id).track_scroll(&scroll)
+}
+
+/// A `ScrollViewer` with `HorizontalScrollBarVisibility="Auto"`, as tall as its content.
+pub fn horizontal_viewer(
+    id: impl Into<ElementId>,
+    window: &mut Window,
+    cx: &mut App,
+) -> ScrollViewer {
+    scroll_viewer(id, window, cx)
+        .horizontal_scroll_bar_visibility(ScrollBarVisibility::Auto)
+        .vertical_scroll_bar_visibility(ScrollBarVisibility::Disabled)
 }
 
 /// `SamplePage1`..`SamplePage6` (by `number`), each in its `ScrollViewer`.
@@ -93,7 +122,7 @@ pub fn sample_page(number: usize, id: ElementId, window: &mut Window, cx: &mut A
                             ),
                     ),
             )
-            .child(div().mx(px(6.0)).my(px(12.0)).child(LOREM)),
+            .child(paragraph().mx(px(6.0)).my(px(12.0))),
         2 => {
             let title = TextSpec::ramp(&theme, TypeRamp::Title);
             row()
@@ -110,7 +139,11 @@ pub fn sample_page(number: usize, id: ElementId, window: &mut Window, cx: &mut A
                 .child(
                     div()
                         .flex_1()
+                        // Lets the text wrap: a flex item is at least as wide as its text.
+                        .min_w_0()
+                        .whitespace_normal()
                         .min_h(px(200.0))
+                        .debug_selector(|| "sample-text".into())
                         .m(px(12.0))
                         .child(
                             div()
@@ -134,25 +167,26 @@ pub fn sample_page(number: usize, id: ElementId, window: &mut Window, cx: &mut A
                         row()
                             .flex_1()
                             .flex_grow(2.0)
+                            // The rows are `Auto`: `flex_1` would shrink the tiles to 0.
                             .child(
                                 div()
                                     .flex_1()
                                     .flex()
                                     .flex_col()
-                                    .child(tile(DARK_GRAY, 5.0))
-                                    .child(tile(GRAY, 5.0)),
+                                    .child(tile(DARK_GRAY, 5.0).flex_none())
+                                    .child(tile(GRAY, 5.0).flex_none()),
                             )
                             .child(
                                 div()
                                     .flex_1()
                                     .flex()
                                     .flex_col()
-                                    .child(tile(LIGHT_GRAY, 5.0))
-                                    .child(tile(DARK_GRAY, 5.0)),
+                                    .child(tile(LIGHT_GRAY, 5.0).flex_none())
+                                    .child(tile(DARK_GRAY, 5.0).flex_none()),
                             ),
                     ),
             )
-            .child(div().m(px(5.0)).child(LOREM)),
+            .child(paragraph().m(px(5.0))),
         4 => div()
             .flex()
             .flex_col()
@@ -170,7 +204,7 @@ pub fn sample_page(number: usize, id: ElementId, window: &mut Window, cx: &mut A
                     .child(tile(DARK_RED, 5.0))
                     .child(tile(INDIAN_RED, 5.0).flex_grow(2.0)),
             )
-            .child(div().m(px(5.0)).child(LOREM)),
+            .child(paragraph().m(px(5.0))),
         5 => div()
             .flex()
             .flex_col()
@@ -186,7 +220,7 @@ pub fn sample_page(number: usize, id: ElementId, window: &mut Window, cx: &mut A
                     .child(ellipse(MEDIUM_SEA_GREEN, 75.0).flex_grow(2.0))
                     .child(tile(DARK_OLIVE_GREEN, 5.0).flex_grow(4.0)),
             )
-            .child(div().m(px(5.0)).child(LOREM)),
+            .child(paragraph().m(px(5.0))),
         _ => div()
             .flex()
             .flex_col()
@@ -202,13 +236,11 @@ pub fn sample_page(number: usize, id: ElementId, window: &mut Window, cx: &mut A
                     .child(ellipse(MEDIUM_TURQUOISE, 20.0))
                     .child(tile(STEEL_BLUE, 5.0).flex_grow(4.0)),
             )
-            .child(div().m(px(5.0)).child(LOREM)),
+            .child(paragraph().m(px(5.0))),
     };
-    div()
-        .id(id)
+    scroll_viewer(id, window, cx)
         .flex_1()
         .min_h_0()
-        .overflow_y_scroll()
         .child(content)
         .into_any_element()
 }
@@ -227,4 +259,49 @@ pub fn settings_page(window: &mut Window, cx: &mut App) -> AnyElement {
         .line_height(title.line_height(window))
         .child("Sample Settings Page")
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Render, TestAppContext, size};
+
+    use super::*;
+
+    struct Host(usize);
+
+    impl Render for Host {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().flex().flex_col().child(sample_page(
+                self.0,
+                "page".into(),
+                window,
+                cx,
+            ))
+        }
+    }
+
+    #[gpui::test]
+    fn the_text_of_page_2_wraps(cx: &mut TestAppContext) {
+        cx.update(gpui_winui::init);
+        let (_, cx) = cx.add_window_view(|_, _| Host(2));
+        cx.simulate_resize(size(px(600.0), px(400.0)));
+        cx.run_until_parked();
+        let text = cx.debug_bounds("sample-text").unwrap();
+        assert!(text.right() <= px(600.0), "{text:?}");
+    }
+
+    #[gpui::test]
+    fn the_paragraph_is_below_the_tiles(cx: &mut TestAppContext) {
+        cx.update(gpui_winui::init);
+        for number in [1, 3, 4, 5, 6] {
+            let (_, cx) = cx.add_window_view(|_, _| Host(number));
+            cx.simulate_resize(size(px(600.0), px(400.0)));
+            cx.run_until_parked();
+            // The last tile is in the last row.
+            let tile = cx.debug_bounds("sample-tile").unwrap();
+            let paragraph = cx.debug_bounds("sample-paragraph").unwrap();
+            assert_eq!(tile.size.height, px(TILE_HEIGHT), "page {number}");
+            assert!(paragraph.top() >= tile.bottom(), "page {number}");
+        }
+    }
 }

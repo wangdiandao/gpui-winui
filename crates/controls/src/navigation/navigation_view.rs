@@ -29,10 +29,11 @@ use std::{
 };
 
 use gpui::{
-    AnyElement, App, AppContext as _, Bounds, ContentMask, ElementId, Entity, FocusHandle,
-    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels, RenderOnce,
-    Role, SharedString, StatefulInteractiveElement, Styled, Window, anchored, canvas, deferred,
-    div, point, prelude::FluentBuilder as _, px, quad, size, transparent_black,
+    Anchor, AnyElement, App, AppContext as _, Bounds, ContentMask, ElementId, Entity, FocusHandle,
+    GlobalElementId, InspectorElementId, InteractiveElement, IntoElement, KeyDownEvent, LayoutId,
+    MouseButton, ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement,
+    Styled, Window, anchored, canvas, deferred, div, point, prelude::FluentBuilder as _, px, quad,
+    size, transparent_black,
 };
 use gpui_base::motion::Easing;
 use gpui_winui_core::{
@@ -48,13 +49,19 @@ use gpui_winui_theme::{
 };
 
 use crate::common::{
+    bring_into_view::{focus_into_view_probes, revealing_offset},
+    notify_after_draw,
     pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
     presenter::Content,
     style::StyleExt,
+    wheel::contain_wheel,
 };
 
 /// The key of the settings item in selection events.
 pub const SETTINGS_ITEM_KEY: &str = "Settings";
+
+/// The key of the overflow button's flyout in [`NavState::flyout`].
+const OVERFLOW_KEY: &str = "\u{0}overflow";
 
 /// `NavigationView.OpenPaneLength` default (`NavigationView.idl`).
 const DEFAULT_OPEN_PANE_LENGTH: f32 = 320.0;
@@ -373,11 +380,23 @@ pub struct NavigationViewItemInvoked {
 
 type SelectionHandler = Rc<dyn Fn(&NavigationViewSelectionChanged, &mut Window, &mut App)>;
 type InvokedHandler = Rc<dyn Fn(&NavigationViewItemInvoked, &mut Window, &mut App)>;
+type ExpandedHandler = Rc<dyn Fn(&SharedString, bool, &mut Window, &mut App)>;
 type BoolHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type ActionHandler = Rc<dyn Fn(&mut Window, &mut App)>;
-/// One focusable item in visual order: key, focus handle, the item if enabled, and whether it is a footer item.
-type FocusEntry = (SharedString, FocusHandle, Option<NavigationViewItem>, bool);
 type DisplayModeHandler = Rc<dyn Fn(NavigationViewDisplayMode, &mut Window, &mut App)>;
+
+/// One focusable item in visual order.
+#[derive(Clone)]
+struct FocusEntry {
+    key: SharedString,
+    focus: FocusHandle,
+    /// The item if it is enabled.
+    item: Option<NavigationViewItem>,
+    /// Whether it is a footer item.
+    footer: bool,
+    /// Whether it is in a flyout.
+    in_flyout: bool,
+}
 
 /// A WinUI `NavigationView`.
 ///
@@ -414,6 +433,7 @@ pub struct NavigationView {
     on_pane_open_change: Option<BoolHandler>,
     on_back_requested: Option<ActionHandler>,
     on_display_mode_changed: Option<DisplayModeHandler>,
+    on_expanded_change: Option<ExpandedHandler>,
 }
 
 impl NavigationView {
@@ -448,6 +468,7 @@ impl NavigationView {
             on_pane_open_change: None,
             on_back_requested: None,
             on_display_mode_changed: None,
+            on_expanded_change: None,
         }
     }
 
@@ -631,6 +652,16 @@ impl NavigationView {
         self.on_display_mode_changed = Some(Rc::new(handler));
         self
     }
+
+    /// Handles `Expanding` and `Collapsed`: receives the key of the item the user
+    /// expanded or collapsed and its new `IsExpanded`.
+    pub fn on_expanded_change(
+        mut self,
+        handler: impl Fn(&SharedString, bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_expanded_change = Some(Rc::new(handler));
+        self
+    }
 }
 
 /// Where items are laid out.
@@ -667,7 +698,19 @@ struct NavState {
     display_mode: Option<NavigationViewDisplayMode>,
     expanded: HashSet<SharedString>,
     declared: HashMap<SharedString, bool>,
+    /// The item whose children flyout is open, or [`OVERFLOW_KEY`].
     flyout: Option<SharedString>,
+    /// The element that opened the flyout; focus returns to it.
+    flyout_owner: Option<FocusHandle>,
+    /// Focus moves to the first item of the flyout when it is rendered.
+    focus_flyout: bool,
+    /// The selection that top navigation keeps out of the overflow flyout. It does not
+    /// change while that flyout is open (`m_moveTopNavOverflowItemOnFlyoutClose`).
+    top_selected: Option<SharedString>,
+    /// Indices of the menu items in the overflow flyout.
+    overflow: Rc<RefCell<Vec<usize>>>,
+    /// The indicator moved to an item that may be scrolled out of the pane.
+    reveal_selected: bool,
     indicator: Option<SharedString>,
     animation: Option<IndicatorAnimation>,
     pane: Animation,
@@ -683,6 +726,11 @@ impl NavState {
             expanded: HashSet::new(),
             declared: HashMap::new(),
             flyout: None,
+            flyout_owner: None,
+            focus_flyout: false,
+            top_selected: None,
+            overflow: Rc::default(),
+            reveal_selected: false,
             indicator: None,
             animation: None,
             pane: Animation {
@@ -693,6 +741,19 @@ impl NavState {
             },
             rects: Rc::default(),
         }
+    }
+
+    fn open_flyout(&mut self, key: SharedString, owner: Option<FocusHandle>) {
+        self.flyout = Some(key);
+        self.flyout_owner = owner;
+        self.focus_flyout = true;
+    }
+
+    /// Closes the flyout and returns the element that opened it.
+    fn close_flyout(&mut self) -> Option<FocusHandle> {
+        self.flyout = None;
+        self.focus_flyout = false;
+        self.flyout_owner.take()
     }
 }
 
@@ -740,6 +801,8 @@ struct Metrics {
     border_thickness: Thickness,
     overlay_radius: f32,
     flyout_padding: Thickness,
+    overflow_button_width: f32,
+    overflow_menu_padding: Thickness,
     inline_open: Duration,
     inline_close: Duration,
 }
@@ -804,6 +867,8 @@ impl Metrics {
             overlay_radius: theme.corner_radius(keys::OVERLAY_CORNER_RADIUS).top_left,
             flyout_padding: theme
                 .thickness(keys::NAVIGATION_VIEW_ITEM_CHILDREN_MENU_FLYOUT_PADDING),
+            overflow_button_width: double(keys::TOP_NAVIGATION_VIEW_OVERFLOW_BUTTON_WIDTH),
+            overflow_menu_padding: theme.thickness(keys::TOP_NAVIGATION_VIEW_OVERFLOW_MENU_PADDING),
             inline_open: time_span(theme, keys::SPLIT_VIEW_PANE_ANIMATION_OPEN_DURATION),
             inline_close: time_span(theme, keys::SPLIT_VIEW_PANE_ANIMATION_CLOSE_DURATION),
         }
@@ -943,10 +1008,14 @@ struct Frame {
     expanded: HashSet<SharedString>,
     flyout: Option<SharedString>,
     overlay_open: bool,
+    top: bool,
+    /// Keys of the top-level menu items, `None` for headers and separators.
+    top_keys: Vec<Option<SharedString>>,
     selection_follows_focus: bool,
     order: Rc<RefCell<Vec<FocusEntry>>>,
     on_selection_changed: Option<SelectionHandler>,
     on_item_invoked: Option<InvokedHandler>,
+    on_expanded_change: Option<ExpandedHandler>,
     set_pane_open: BoolHandler,
 }
 
@@ -977,6 +1046,21 @@ fn style_text(theme: &Theme, key: gpui_winui_theme::StyleKey) -> TextSpec {
         .and_then(|v| v.literal())
         .unwrap_or("XamlAutoFontFamily");
     TextSpec::new(family, size, weight)
+}
+
+/// `NavigationView::ToggleIsExpandedNavigationViewItem`.
+fn toggle_expanded(frame: &Rc<Frame>, key: &SharedString, window: &mut Window, cx: &mut App) {
+    let expanded = frame.state.update(cx, |state, cx| {
+        cx.notify();
+        if state.expanded.remove(key) {
+            false
+        } else {
+            state.expanded.insert(key.clone())
+        }
+    });
+    if let Some(handler) = &frame.on_expanded_change {
+        handler(key, expanded, window, cx);
+    }
 }
 
 /// Invokes an item (`NavigationView::OnNavigationViewItemInvoked`).
@@ -1014,25 +1098,38 @@ fn invoke(
         );
     }
     let has_children = item.has_children();
-    frame.state.update(cx, |state, cx| {
+    let owner = frame
+        .order
+        .borrow()
+        .iter()
+        .find(|entry| entry.key == key && !entry.in_flyout)
+        .map(|entry| entry.focus.clone());
+    let mut toggle = false;
+    let refocus = frame.state.update(cx, |state, cx| {
+        let mut refocus = None;
         if has_children {
             // `ToggleIsExpandedNavigationViewItem`: inline on an open left pane,
             // in the children flyout otherwise.
             if placement == Placement::Left || in_flyout {
-                if !state.expanded.remove(&key) {
-                    state.expanded.insert(key.clone());
-                }
+                toggle = true;
             } else if state.flyout.as_ref() == Some(&key) {
-                state.flyout = None;
+                refocus = state.close_flyout();
             } else {
-                state.flyout = Some(key.clone());
+                state.open_flyout(key.clone(), owner);
             }
-        } else if item.selects_on_invoked {
+        } else if item.selects_on_invoked && state.flyout.is_some() {
             // `CloseFlyoutIfRequired`.
-            state.flyout = None;
+            refocus = state.close_flyout();
         }
         cx.notify();
+        refocus
     });
+    if toggle {
+        toggle_expanded(frame, &key, window, cx);
+    }
+    if let Some(focus) = refocus {
+        focus.focus(window, cx);
+    }
     // `ClosePaneIfNeccessaryAfterItemIsClicked`: a light-dismiss pane closes after a leaf is invoked.
     if frame.overlay_open && !has_children && item.selects_on_invoked {
         (frame.set_pane_open)(false, window, cx);
@@ -1045,39 +1142,65 @@ fn move_focus(
     key: &SharedString,
     event: &KeyDownEvent,
     top: bool,
+    in_flyout: bool,
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
-    let order = frame.order.borrow().clone();
-    let Some(current) = order.iter().position(|(k, ..)| k == key) else {
+    let hidden: HashSet<SharedString> = if frame.top {
+        let overflow = frame.state.read(cx).overflow.clone();
+        let overflow = overflow.borrow();
+        overflow
+            .iter()
+            .filter_map(|index| frame.top_keys.get(*index).cloned().flatten())
+            .collect()
+    } else {
+        HashSet::new()
+    };
+    // Flyout items and the items under the flyout are separate focus scopes, and items
+    // that moved to the overflow flyout are not in the bar.
+    let order: Vec<FocusEntry> = frame
+        .order
+        .borrow()
+        .iter()
+        .filter(|entry| entry.in_flyout == in_flyout && (in_flyout || !hidden.contains(&entry.key)))
+        .cloned()
+        .collect();
+    let Some(current) = order.iter().position(|entry| entry.key == *key) else {
         return false;
     };
-    let footer = order[current].3;
+    let footer = order[current].footer;
     let (prev, next) = if top {
         ("left", "right")
     } else {
         ("up", "down")
     };
     let target = match event.keystroke.key.as_str() {
-        k if k == prev => order[..current].iter().rposition(|entry| entry.2.is_some()),
+        k if k == prev => order[..current]
+            .iter()
+            .rposition(|entry| entry.item.is_some()),
         k if k == next => order[current + 1..]
             .iter()
-            .position(|entry| entry.2.is_some())
+            .position(|entry| entry.item.is_some())
             .map(|i| i + current + 1),
         // `KeyboardFocusFirstItemFromItem`/`KeyboardFocusLastItemFromItem` stay in the root repeater.
         "home" => order
             .iter()
-            .position(|entry| entry.3 == footer && entry.2.is_some()),
+            .position(|entry| entry.footer == footer && entry.item.is_some()),
         "end" => order
             .iter()
-            .rposition(|entry| entry.3 == footer && entry.2.is_some()),
+            .rposition(|entry| entry.footer == footer && entry.item.is_some()),
         _ => return false,
     };
     let Some(target) = target else {
         return true;
     };
-    let (target_key, handle, item, _) = &order[target];
-    handle.focus(window, cx);
+    let FocusEntry {
+        key: target_key,
+        focus,
+        item,
+        ..
+    } = &order[target];
+    focus.focus(window, cx);
     if frame.selection_follows_focus
         && let Some(item) = item
         && item.selects_on_invoked
@@ -1385,20 +1508,25 @@ fn render_item(
     let background = theme.brush(background_key);
     let foreground = hsla(theme.color(foreground_key));
     let has_children = item.has_children();
-    let expanded = frame.expanded.contains(&item.key)
-        || (frame.flyout.as_ref() == Some(&item.key) && !in_flyout);
+    // Items that show their children in a flyout are expanded while it is open.
+    let expanded = if placement == Placement::Left {
+        frame.expanded.contains(&item.key)
+    } else {
+        frame.flyout.as_ref() == Some(&item.key)
+    };
     let text = frame.text();
     let line_height = text.line_height(window);
     let indicator_color = theme.color(keys::NAVIGATION_VIEW_SELECTION_INDICATOR_FOREGROUND);
     let draw_indicator = shows_selection && !frame.animating && !in_flyout;
     let rect_key = (!in_flyout).then(|| item.key.clone());
 
-    frame.order.borrow_mut().push((
-        item.key.clone(),
-        focus.clone(),
-        (!item.disabled).then(|| item.clone()),
+    frame.order.borrow_mut().push(FocusEntry {
+        key: item.key.clone(),
+        focus: focus.clone(),
+        item: (!item.disabled).then(|| item.clone()),
         footer,
-    ));
+        in_flyout,
+    });
 
     let is_settings = item.key.as_ref() == SETTINGS_ITEM_KEY;
     let content_only = item.icon.is_none();
@@ -1607,14 +1735,9 @@ fn render_item(
                         ))
                         // `OnExpandCollapseChevronPointerReleased` toggles without selecting.
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(move |_, _, cx| {
+                        .on_click(move |_, window, cx| {
                             cx.stop_propagation();
-                            frame_for_chevron.state.update(cx, |state, cx| {
-                                if !state.expanded.remove(&key) {
-                                    state.expanded.insert(key.clone());
-                                }
-                                cx.notify();
-                            });
+                            toggle_expanded(&frame_for_chevron, &key, window, cx);
                         }),
                     m.item_chevron_margin,
                 ));
@@ -1649,7 +1772,7 @@ fn render_item(
     let key = item.key.clone();
     let key_frame = frame.clone();
     let button = button.on_key_down(move |event: &KeyDownEvent, window, cx| {
-        if move_focus(&key_frame, &key, event, top, window, cx) {
+        if move_focus(&key_frame, &key, event, top, in_flyout, window, cx) {
             cx.stop_propagation();
         }
     });
@@ -1748,6 +1871,43 @@ fn children_flyout(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let place = if placement == Placement::Top {
+        FlyoutPlace::BottomLeft
+    } else {
+        FlyoutPlace::RightTop
+    };
+    items_flyout(
+        frame,
+        &item.key,
+        &item.children.iter().collect::<Vec<_>>(),
+        place,
+        frame.metrics.flyout_padding,
+        window,
+        cx,
+    )
+}
+
+/// `FlyoutPlacementMode` of the flyouts `NavigationView` opens.
+#[derive(Clone, Copy)]
+enum FlyoutPlace {
+    /// `BottomEdgeAlignedLeft`: a top item's children.
+    BottomLeft,
+    /// `BottomEdgeAlignedRight`: the overflow menu.
+    BottomRight,
+    /// `RightEdgeAlignedTop`: a compact pane item's children.
+    RightTop,
+}
+
+/// A flyout listing `entries` next to the element recorded as `owner`.
+fn items_flyout(
+    frame: &Rc<Frame>,
+    owner: &SharedString,
+    entries: &[&NavigationViewMenuItem],
+    place: FlyoutPlace,
+    padding: Thickness,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
     let theme = &frame.theme;
     let style = theme.control_style("FlyoutPresenter", None);
     let background = style
@@ -1758,12 +1918,14 @@ fn children_flyout(
         .unwrap_or_else(|| theme.brush(keys::FLYOUT_BORDER_THEME_BRUSH));
     let border_thickness = style.thickness("BorderThickness").unwrap_or_default();
     let min_width = style.number("MinWidth").unwrap_or_default() as f32;
+    let max_height = style.number("MaxHeight").map_or(f32::MAX, |h| h as f32);
     let radius = CornerRadius::uniform(frame.metrics.overlay_radius);
+    let first = frame.order.borrow().len();
     let mut rows = Vec::new();
-    for child in &item.children {
+    for entry in entries {
         render_entry(
             frame,
-            child,
+            entry,
             Placement::Left,
             0,
             false,
@@ -1776,21 +1938,43 @@ fn children_flyout(
     let anchor = frame
         .rects
         .borrow()
-        .get(&SharedString::from(format!("{}\u{0}item", item.key)))
+        .get(&SharedString::from(format!("{owner}\u{0}item")))
         .copied();
     let Some(anchor) = anchor else {
         // The anchor is known after the first frame.
         window.request_animation_frame();
         return div().into_any_element();
     };
-    // `BottomEdgeAlignedLeft` on top, `RightEdgeAlignedTop` on the left pane.
-    let position = if placement == Placement::Top {
-        point(anchor.origin.x, anchor.origin.y + anchor.size.height)
-    } else {
-        point(
-            anchor.origin.x + anchor.size.width,
-            anchor.origin.y + px(FLYOUT_TOP_OFFSET),
-        )
+    // `Flyout` moves focus to its first focusable item when it opens.
+    if frame.state.read(cx).focus_flyout {
+        frame
+            .state
+            .update(cx, |state, _| state.focus_flyout = false);
+        let target = frame.order.borrow()[first..]
+            .iter()
+            .find(|entry| entry.item.is_some())
+            .map(|entry| entry.focus.clone());
+        if let Some(focus) = target {
+            window.defer(cx, move |window, cx| focus.focus(window, cx));
+        }
+    }
+    let window_height = f32::from(window.viewport_size().height);
+    let (corner, position, available) = match place {
+        FlyoutPlace::BottomLeft => (
+            Anchor::TopLeft,
+            point(anchor.left(), anchor.bottom()),
+            window_height - f32::from(anchor.bottom()),
+        ),
+        FlyoutPlace::BottomRight => (
+            Anchor::TopRight,
+            point(anchor.right(), anchor.bottom()),
+            window_height - f32::from(anchor.bottom()),
+        ),
+        FlyoutPlace::RightTop => (
+            Anchor::TopLeft,
+            point(anchor.right(), anchor.top() + px(FLYOUT_TOP_OFFSET)),
+            window_height,
+        ),
     };
     let state = frame.state.clone();
     let chrome = Chrome {
@@ -1800,40 +1984,207 @@ fn children_flyout(
         border_thickness,
         corner_radius: radius,
     };
-    let content = padded(
-        div()
-            .id((frame.id.clone(), "children-flyout"))
-            .relative()
-            .min_w(px(min_width))
-            .flex()
-            .flex_col()
-            .occlude()
-            .child(
-                canvas(
-                    |_, _, _| {},
-                    move |bounds, _, window, _| chrome.paint(bounds, window),
-                )
-                .absolute()
-                .inset_0()
-                .size_full(),
-            )
-            .children(rows)
-            .on_mouse_down_out(move |_, _, cx| {
-                state.update(cx, |state, cx| {
-                    state.flyout = None;
-                    cx.notify();
-                })
-            }),
-        frame.metrics.flyout_padding,
+    let scroll = window
+        .use_keyed_state((frame.id.clone(), "flyout-scroll"), cx, |_, _| {
+            gpui::ScrollHandle::new()
+        })
+        .read(cx)
+        .clone();
+    let (before_rows, after_rows) = focus_into_view_probes(
+        (frame.id.clone(), "flyout-bring-into-view"),
+        &scroll,
+        point(false, true),
+        window,
+        cx,
     );
+    let content = div()
+        .id((frame.id.clone(), "children-flyout"))
+        .relative()
+        .min_w(px(min_width))
+        .max_h(px(available.min(max_height)))
+        .flex()
+        .flex_col()
+        .occlude()
+        .child(
+            canvas(
+                |_, _, _| {},
+                move |bounds, _, window, _| chrome.paint(bounds, window),
+            )
+            .absolute()
+            .inset_0()
+            .size_full(),
+        )
+        .child(before_rows)
+        .child(padded(
+            div()
+                .id((frame.id.clone(), "flyout-items"))
+                .flex_initial()
+                .min_h_0()
+                .flex()
+                .flex_col()
+                .overflow_y_scroll()
+                .track_scroll(&scroll)
+                // The rows keep their height and scroll.
+                .child(div().flex_none().flex().flex_col().children(rows)),
+            padding,
+        ))
+        .child(after_rows)
+        .on_mouse_down_out(move |event, _, cx| {
+            // A press on the owner toggles the flyout when it is released.
+            if anchor.contains(&event.position) {
+                return;
+            }
+            state.update(cx, |state, cx| {
+                state.close_flyout();
+                cx.notify();
+            })
+        });
     deferred(
         anchored()
+            .anchor(corner)
             .position(position)
             .snap_to_window()
             .child(content),
     )
     .with_priority(gpui_base::POPUP_PRIORITY)
     .into_any_element()
+}
+
+/// `TopNavMenuItemsHost` followed by `TopNavOverflowButton`: menu items that do not fit
+/// move to the overflow flyout (`NavigationView::ArrangeTopNavItems`).
+struct TopNavItems {
+    items: Vec<AnyElement>,
+    /// `TopNavOverflowButton`, absolutely positioned so that it takes no space while
+    /// everything fits.
+    overflow_button: AnyElement,
+    overflow_button_width: f32,
+    /// The item that stays in the bar: the selected one or the ancestor of it.
+    selected: Option<usize>,
+    state: Entity<NavState>,
+}
+
+/// The items that stay in a bar of `available` width: those before the first that does
+/// not fit, and the selected one (`NavigationView::ShrinkTopNavigationSize`).
+fn primary_items(widths: &[f32], available: f32, selected: Option<usize>) -> Vec<bool> {
+    let mut left = available - selected.map_or(0.0, |index| widths[index]);
+    let mut full = false;
+    let mut primary: Vec<bool> = widths
+        .iter()
+        .enumerate()
+        .map(|(index, width)| {
+            if selected == Some(index) {
+                return true;
+            }
+            full = full || *width > left + 0.5;
+            if !full {
+                left -= width;
+            }
+            !full
+        })
+        .collect();
+    // `KeepAtLeastOneItemInPrimaryList`.
+    if let Some(first) = primary.first_mut()
+        && selected.is_none()
+    {
+        *first = true;
+    }
+    primary
+}
+
+impl gpui::Element for TopNavItems {
+    type RequestLayoutState = Vec<LayoutId>;
+    type PrepaintState = Vec<bool>;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        let items: Vec<LayoutId> = self
+            .items
+            .iter_mut()
+            .map(|item| item.request_layout(window, cx))
+            .collect();
+        let button = self.overflow_button.request_layout(window, cx);
+        let mut style = gpui::Style {
+            display: gpui::Display::Flex,
+            flex_shrink: 1.0,
+            ..Default::default()
+        };
+        style.min_size.width = px(0.0).into();
+        let layout = window.request_layout(style, items.iter().copied().chain([button]), cx);
+        (layout, items)
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        items: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<bool> {
+        let bars: Vec<Bounds<Pixels>> = items.iter().map(|id| window.layout_bounds(*id)).collect();
+        let widths: Vec<f32> = bars.iter().map(|b| f32::from(b.size.width)).collect();
+        let width = f32::from(bounds.size.width);
+        let fits = widths.iter().sum::<f32>() <= width + 0.5;
+        let primary = if fits {
+            vec![true; widths.len()]
+        } else {
+            primary_items(&widths, width - self.overflow_button_width, self.selected)
+        };
+        let mut x = bounds.left();
+        for ((item, bar), shown) in self.items.iter_mut().zip(&bars).zip(&primary) {
+            if *shown {
+                let shift = point(x - bar.left(), px(0.0));
+                window.with_element_offset(shift, |window| item.prepaint(window, cx));
+                x += bar.size.width;
+            }
+        }
+        if !fits {
+            window.with_element_offset(point(x - bounds.left(), px(0.0)), |window| {
+                self.overflow_button.prepaint(window, cx)
+            });
+        }
+        let hidden: Vec<usize> = (0..primary.len()).filter(|i| !primary[*i]).collect();
+        let overflow = self.state.read(cx).overflow.clone();
+        if *overflow.borrow() != hidden {
+            *overflow.borrow_mut() = hidden;
+            notify_after_draw(&self.state, window, cx);
+        }
+        primary
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut Self::RequestLayoutState,
+        primary: &mut Vec<bool>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        for (item, shown) in self.items.iter_mut().zip(&*primary) {
+            if *shown {
+                item.paint(window, cx);
+            }
+        }
+        if primary.contains(&false) {
+            self.overflow_button.paint(window, cx);
+        }
+    }
 }
 
 /// A pane button: `TogglePaneButton` or `NavigationViewBackButton`.
@@ -1920,6 +2271,86 @@ fn pane_button(
         .child(inner)
 }
 
+/// `TopNavOverflowButton` and its flyout.
+fn overflow_button(
+    frame: &Rc<Frame>,
+    entries: &[NavigationViewMenuItem],
+    window: &mut Window,
+    cx: &mut App,
+) -> impl IntoElement + use<> {
+    let m = &frame.metrics;
+    let key = SharedString::new_static(OVERFLOW_KEY);
+    let id: ElementId = (frame.id.clone(), "overflow").into();
+    let focus = retained_focus((id.clone(), "focus"), window, cx);
+    let open = frame.flyout.as_ref() == Some(&key);
+    let state = frame.state.clone();
+    let toggle_key = key.clone();
+    let button = pane_button(
+        id,
+        glyphs::MORE,
+        false,
+        false,
+        m.overflow_button_width,
+        m.overflow_button_width,
+        "More".into(),
+        None,
+        None,
+        Rc::new(move |_, cx| {
+            state.update(cx, |state, cx| {
+                if state.flyout.as_ref() == Some(&toggle_key) {
+                    state.close_flyout();
+                } else {
+                    state.open_flyout(toggle_key.clone(), Some(focus.clone()));
+                }
+                cx.notify();
+            })
+        }),
+        window,
+        cx,
+    )
+    .aria_expanded(open);
+    let flyout = open.then(|| {
+        let overflow = frame.state.read(cx).overflow.clone();
+        let hidden: Vec<&NavigationViewMenuItem> = overflow
+            .borrow()
+            .iter()
+            .filter_map(|index| entries.get(*index))
+            .collect();
+        items_flyout(
+            frame,
+            &key,
+            &hidden,
+            FlyoutPlace::BottomRight,
+            m.overflow_menu_padding,
+            window,
+            cx,
+        )
+    });
+    let rects = frame.rects.clone();
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .h_full()
+        .flex()
+        .items_center()
+        .child(button)
+        .child(
+            canvas(
+                move |bounds, _, _| {
+                    rects
+                        .borrow_mut()
+                        .insert(format!("{OVERFLOW_KEY}\u{0}item").into(), bounds);
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .inset_0()
+            .size_full(),
+        )
+        .children(flyout)
+}
+
 impl RenderOnce for NavigationView {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = theme(cx).clone();
@@ -1968,7 +2399,10 @@ impl RenderOnce for NavigationView {
                 };
                 state.pane.target = state.pane.progress;
                 state.pane.start = None;
-                state.flyout = None;
+                state.close_flyout();
+            }
+            if state.flyout.as_deref() != Some(OVERFLOW_KEY) {
+                state.top_selected = self.selected.clone();
             }
             previous
         });
@@ -2032,7 +2466,7 @@ impl RenderOnce for NavigationView {
                 if !controlled {
                     state.update(cx, |state, cx| {
                         state.pane_open = Some(open);
-                        state.flyout = None;
+                        state.close_flyout();
                         cx.notify();
                     });
                 }
@@ -2060,6 +2494,10 @@ impl RenderOnce for NavigationView {
                 },
             )
         });
+        // Footer items and the settings item do not scroll.
+        let indicator_in_menu = self.selected.as_ref().is_some_and(|selected| {
+            indicator_key(&self.menu_items, selected, &expanded_set, inline_children).is_some()
+        });
         let animation = state.update(cx, |state, _| {
             if state.indicator != indicator {
                 let from = state
@@ -2075,6 +2513,7 @@ impl RenderOnce for NavigationView {
                     _ => None,
                 };
                 state.indicator = indicator.clone();
+                state.reveal_selected = true;
             }
             if state
                 .animation
@@ -2102,10 +2541,20 @@ impl RenderOnce for NavigationView {
             expanded: expanded_set,
             flyout: state.read(cx).flyout.clone(),
             overlay_open,
+            top,
+            top_keys: self
+                .menu_items
+                .iter()
+                .map(|entry| match entry {
+                    NavigationViewMenuItem::Item(item) => Some(item.key.clone()),
+                    _ => None,
+                })
+                .collect(),
             selection_follows_focus: self.selection_follows_focus,
             order: Rc::default(),
             on_selection_changed: self.on_selection_changed.clone(),
             on_item_invoked: self.on_item_invoked.clone(),
+            on_expanded_change: self.on_expanded_change.clone(),
             set_pane_open: set_pane_open.clone(),
         });
         let m = &frame.metrics;
@@ -2132,14 +2581,12 @@ impl RenderOnce for NavigationView {
         // Root: measures the width and hosts the layout.
         let measure_state = state.clone();
         let measure = canvas(
-            move |bounds, _, cx| {
+            move |bounds, window, cx| {
                 let width = f32::from(bounds.size.width);
-                measure_state.update(cx, |state, cx| {
-                    if (state.width - width).abs() > 0.5 {
-                        state.width = width;
-                        cx.notify();
-                    }
-                });
+                if (measure_state.read(cx).width - width).abs() > 0.5 {
+                    measure_state.update(cx, |state, _| state.width = width);
+                    notify_after_draw(&measure_state, window, cx);
+                }
             },
             |_, _, _, _| {},
         )
@@ -2248,12 +2695,27 @@ impl RenderOnce for NavigationView {
             .children(self.content),
         );
 
+        let escape_state = state.clone();
         let mut root = div()
             .id(self.id.clone())
             .relative()
             .size_full()
             .flex()
             .overflow_hidden()
+            .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                // Light dismiss: Escape closes the children and overflow flyouts.
+                if event.keystroke.key != "escape" || escape_state.read(cx).flyout.is_none() {
+                    return;
+                }
+                cx.stop_propagation();
+                let owner = escape_state.update(cx, |state, cx| {
+                    cx.notify();
+                    state.close_flyout()
+                });
+                if let Some(owner) = owner {
+                    owner.focus(window, cx);
+                }
+            })
             .child(measure);
 
         if top {
@@ -2272,6 +2734,18 @@ impl RenderOnce for NavigationView {
                     cx,
                 );
             }
+            let selected = state.read(cx).top_selected.as_ref().and_then(|selected| {
+                self.menu_items.iter().position(|entry| {
+                    indicator_key(
+                        std::slice::from_ref(entry),
+                        selected,
+                        &HashSet::new(),
+                        false,
+                    )
+                    .is_some()
+                })
+            });
+            let overflow_button = overflow_button(&frame, &self.menu_items, window, cx);
             let mut footer = Vec::new();
             for entry in &self.footer_menu_items {
                 render_entry(
@@ -2335,14 +2809,13 @@ impl RenderOnce for NavigationView {
                             .children(back),
                     )
                     .children(self.pane_header)
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .items_stretch()
-                            .flex_none()
-                            .children(primary),
-                    )
+                    .child(TopNavItems {
+                        items: primary,
+                        overflow_button: overflow_button.into_any_element(),
+                        overflow_button_width: m.overflow_button_width,
+                        selected,
+                        state: state.clone(),
+                    })
                     .child(
                         div()
                             .flex_1()
@@ -2445,6 +2918,39 @@ impl RenderOnce for NavigationView {
                     })
                     .read(cx)
                     .clone();
+                let (before_items, after_items) = focus_into_view_probes(
+                    (self.id.clone(), "bring-into-view"),
+                    &scroll,
+                    point(false, true),
+                    window,
+                    cx,
+                );
+                // Scrolls the selected menu item into view when the selection changes.
+                let reveal = state.read(cx).reveal_selected.then(|| {
+                    let state = state.clone();
+                    let scroll = scroll.clone();
+                    let rects = rects.clone();
+                    let target = indicator.clone().filter(|_| indicator_in_menu);
+                    canvas(
+                        move |_, window, cx| {
+                            state.update(cx, |state, _| state.reveal_selected = false);
+                            let bounds = target.and_then(|key| {
+                                let key = SharedString::from(format!("{key}\u{0}item"));
+                                rects.borrow().get(&key).copied()
+                            });
+                            if let Some(bounds) = bounds
+                                && let Some(offset) =
+                                    revealing_offset(scroll.bounds(), bounds, scroll.offset())
+                            {
+                                scroll.set_offset(point(scroll.offset().x, offset.y));
+                                notify_after_draw(&state, window, cx);
+                            }
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .size_0()
+                });
                 // `SeparatorVisible` when the menu items overflow next to footer items.
                 let separator =
                     (!footer_items.is_empty() && scroll.max_offset().y > px(0.0)).then(|| {
@@ -2556,6 +3062,7 @@ impl RenderOnce for NavigationView {
                             .when(!list_compact, |pane| {
                                 pane.children(self.pane_custom_content)
                             })
+                            .child(before_items)
                             .child(
                                 div()
                                     .id((self.id.clone(), "menu-items"))
@@ -2563,9 +3070,12 @@ impl RenderOnce for NavigationView {
                                     .min_h_0()
                                     .overflow_y_scroll()
                                     .track_scroll(&scroll)
+                                    .map(|pane| contain_wheel(pane, &scroll))
                                     .role(Role::List)
                                     .children(items),
                             )
+                            .child(after_items)
+                            .children(reveal)
                             .children(separator)
                             .children(self.pane_footer.map(|footer| {
                                 div().mb(px(PANE_FOOTER_BOTTOM_MARGIN)).child(footer)
@@ -2852,6 +3362,19 @@ mod tests {
     fn indicator_moves_up() {
         let end = indicator_frames(rect(110.0), rect(10.0), false, 1.0);
         assert_eq!(end[0], rect(10.0));
+    }
+
+    #[test]
+    fn top_items_that_do_not_fit_overflow() {
+        let widths = [100.0, 80.0, 60.0, 120.0];
+        let shown = |available, selected| primary_items(&widths, available, selected);
+        assert_eq!(shown(240.0, None), [true, true, true, false]);
+        // Items after the first that does not fit overflow even when they would fit.
+        assert_eq!(shown(170.0, None), [true, false, false, false]);
+        // The selected item stays, at the expense of others.
+        assert_eq!(shown(240.0, Some(3)), [true, false, false, true]);
+        assert_eq!(shown(10.0, None), [true, false, false, false]);
+        assert_eq!(shown(10.0, Some(2)), [false, false, true, false]);
     }
 
     #[test]

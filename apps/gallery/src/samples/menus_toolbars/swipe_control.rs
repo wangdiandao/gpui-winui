@@ -210,6 +210,8 @@ impl Render for SwipeControlPage {
         })
         .item_padding(Thickness::default())
         .w(px(800.0))
+        // XAML clips the list at the edge of the example.
+        .max_w_full()
         .min_w(px(200.0))
         .h(px(300.0))
         .m(px(12.0));

@@ -3,7 +3,8 @@
 use std::path::Path;
 
 use gpui::{
-    AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px,
+    AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, RenderOnce, Styled,
+    Window, div, px,
 };
 use gpui_winui::{
     Image, active_theme,
@@ -13,7 +14,9 @@ use gpui_winui::{
     theme::{Brush, Color, CornerRadius, Theme, ThemeVariant, Thickness, keys},
 };
 
-use crate::{catalog::GALLERY_ROOT, resources};
+use crate::{
+    catalog::GALLERY_ROOT, resources, sample_pages::horizontal_viewer, sample_theme::app_themed,
+};
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| SpacingPage).into()
@@ -103,14 +106,29 @@ fn row(
 
 impl Render for SpacingPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let variant = match active_theme(cx).variant() {
+            ThemeVariant::Light => "light",
+            _ => "dark",
+        };
+        app_themed(SpacingContent { variant }, window, cx)
+    }
+}
+
+/// The page in the app theme, with its illustrations (its `SampleThemeListener`s) in
+/// the theme button's.
+#[derive(IntoElement)]
+struct SpacingContent {
+    /// The suffix of the illustrations' files.
+    variant: &'static str,
+}
+
+impl RenderOnce for SpacingContent {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let variant = self.variant;
         let theme = active_theme(cx).clone();
         let caption = TextSpec::ramp(&theme, TypeRamp::Caption);
         let subtitle = TextSpec::ramp(&theme, TypeRamp::Subtitle);
         let secondary = hsla(theme.color(keys::TEXT_FILL_COLOR_SECONDARY_BRUSH));
-        let variant = match theme.variant() {
-            ThemeVariant::Light => "light",
-            _ => "dark",
-        };
         let illustration = |title: &'static str, image: &str| {
             div()
                 .flex()
@@ -129,6 +147,17 @@ impl Render for SpacingPage {
                     Path::new(GALLERY_ROOT).join(format!("Assets/Design/{image}.{variant}.png")),
                 ))
         };
+        let illustrations = div()
+            .flex()
+            .items_start()
+            .gap(px(36.0))
+            .child(illustration("Page with cards layout", "Cards"))
+            .child(illustration("Form layout", "Dialog"));
+        // Upstream clips the second illustration in a narrow window.
+        let illustrations = horizontal_viewer("spacing-illustrations", window, cx)
+            .mt(px(24.0))
+            .mb(px(16.0))
+            .child(illustrations);
         let overlay = theme.corner_radius(keys::OVERLAY_CORNER_RADIUS).top_left;
         let header = |text: &'static str| {
             div()
@@ -147,16 +176,7 @@ impl Render for SpacingPage {
                     .child("The use of consistently sized spacing and gutters semantically groups an experience into separate components. These values map to our rounded corner logic and together help create a cohesive and usable layout. A best practice in design is to use a 4px grid. This means that any spacing or sizing should be a multiple of 4. This helps to create a consistent and harmonious layout and these values are easy to scale.")
                     .child(div().child("Below, you can find a few examples of common layout types with highlighted spacing values (in epx).")),
             )
-            .child(
-                div()
-                    .mt(px(24.0))
-                    .mb(px(16.0))
-                    .flex()
-                    .items_start()
-                    .gap(px(36.0))
-                    .child(illustration("Page with cards layout", "Cards"))
-                    .child(illustration("Form layout", "Dialog")),
-            )
+            .child(illustrations)
             .child(
                 // GalleryTileGridStyle.
                 div()

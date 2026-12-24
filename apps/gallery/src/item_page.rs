@@ -58,6 +58,7 @@ impl Render for ItemPage {
                 .message("The WinUI API this sample is ported from is experimental and may change.")
                 .severity(InfoBarSeverity::Warning)
                 .closable(false)
+                .w_full()
                 .is_open(true)
         });
         div()

@@ -136,7 +136,7 @@ impl Render for SampleWindow {
             .p(px(20.0))
             .text_size(px(16.0))
             .text_center()
-            .child(text);
+            .child(div().min_w_0().child(text));
         let root = div().size_full().relative().flex().flex_col();
         if extends {
             root.child(content)

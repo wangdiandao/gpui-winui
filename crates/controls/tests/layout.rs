@@ -81,6 +81,43 @@ fn grid_places_children_in_tracks(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn grid_rows_fit_wrapped_and_spanning_children(cx: &mut TestAppContext) {
+    const TEXT: &str = "A sentence that does not fit into the width of the grid";
+    let cx = layout(cx, || {
+        let text = |id: &'static str| {
+            div()
+                .debug_selector(move || id.into())
+                .child(div().min_w_0().child(TEXT))
+        };
+        div()
+            .debug_selector(|| "narrow".into())
+            .w(px(120.0))
+            .flex()
+            .flex_col()
+            .child(
+                Grid::new("grid")
+                    .columns(GridLength::parse_list("Auto, *"))
+                    .rows(GridLength::parse_list("Auto, Auto, Auto"))
+                    .item(GridItem::new(marker("cell", 20.0)))
+                    .item(GridItem::new(text("star")).column(1))
+                    .item(GridItem::new(text("span")).row(1).column_span(2))
+                    .item(GridItem::new(marker("last", 20.0)).row(2)),
+            )
+            .into_any_element()
+    });
+    let narrow = bounds(cx, "narrow");
+    let star = bounds(cx, "star");
+    let span = bounds(cx, "span");
+    let last = bounds(cx, "last");
+    assert_eq!(star.size.width, px(100.0));
+    assert_eq!(span.size.width, px(120.0));
+    assert!(star.size.height > px(40.0), "the text wraps: {star:?}");
+    assert_eq!(span.origin.y, star.bottom());
+    assert_eq!(last.origin.y, span.bottom());
+    assert_eq!(last.bottom(), narrow.bottom());
+}
+
+#[gpui::test]
 fn stack_panel_spaces_children(cx: &mut TestAppContext) {
     let cx = layout(cx, || {
         StackPanel::new()
