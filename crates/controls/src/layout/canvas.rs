@@ -39,7 +39,7 @@ impl CanvasItem {
     }
 }
 
-/// A XAML `Canvas`.
+/// A XAML `Canvas`: children at explicit offsets.
 #[derive(IntoElement)]
 pub struct Canvas {
     style: StyleRefinement,

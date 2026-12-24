@@ -275,6 +275,7 @@ impl RenderOnce for SelectorBar {
             let handles = handles.clone();
             let enabled = enabled.clone();
             let on_change = self.on_selection_changed.clone();
+            let selected = self.selected;
             bar = bar.on_key_down(move |event: &KeyDownEvent, window, cx| {
                 let step: isize = match event.keystroke.key.as_str() {
                     "left" => -1,
@@ -296,6 +297,7 @@ impl RenderOnce for SelectorBar {
                 handles[next].focus(window, cx);
                 // Selection follows focus unless Ctrl is held.
                 if !event.keystroke.modifiers.control
+                    && selected != Some(next)
                     && let Some(on_change) = &on_change
                 {
                     on_change(next, window, cx);

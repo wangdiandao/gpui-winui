@@ -15,7 +15,7 @@ use crate::common::presenter::chrome_layer;
 
 pub use crate::common::Orientation;
 
-/// A XAML `StackPanel`.
+/// A XAML `StackPanel`: children in one row or column.
 #[derive(IntoElement)]
 pub struct StackPanel {
     style: StyleRefinement,

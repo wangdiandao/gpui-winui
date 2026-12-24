@@ -185,6 +185,20 @@ type RecordWidth = Box<dyn Fn(f32, &mut Window, &mut App)>;
 /// [`TabView::on_tab_close_requested`] and choose the next selection with
 /// [`TabView::selected_index_after_removal`]. The view sizes like any element
 /// (`VerticalAlignment="Top"`); give it a width for equal-width tabs to fill.
+///
+/// # Examples
+///
+/// ```
+/// use gpui_winui_controls::navigation::{TabView, TabViewItem};
+///
+/// fn documents(selected: usize) -> TabView {
+///     TabView::new("documents")
+///         .item(TabViewItem::new("a").header("Document A").content("Text of A"))
+///         .item(TabViewItem::new("b").header("Document B").content("Text of B"))
+///         .selected_index(Some(selected))
+///         .on_selection_changed(|index, _window, _cx| println!("tab {index}"))
+/// }
+/// ```
 #[derive(IntoElement)]
 pub struct TabView {
     id: ElementId,
@@ -449,9 +463,13 @@ impl RenderOnce for TabView {
             close_visible.push(visible);
         }
         let add_focus = retained_focus((id.clone(), "add-focus"), window, cx);
-        // ListView `TabNavigation="Once"`: only the selected tab is a tab stop.
+        // ListView `TabNavigation="Once"`: only the selected tab is a tab stop, or the
+        // first enabled one if that is disabled or nothing is selected.
+        let tab_stop = selected
+            .filter(|index| !infos[*index].disabled)
+            .or_else(|| infos.iter().position(|info| !info.disabled));
         for (index, info) in infos.iter().enumerate() {
-            let stop = selected.map_or(index == 0, |s| s == index) && !info.disabled;
+            let stop = tab_stop == Some(index);
             let _ = info.focus.clone().tab_stop(stop);
             if let Some(close) = &info.close_focus {
                 // `CloseButton` `IsTabStop="False"`.
@@ -807,18 +825,6 @@ impl RenderOnce for TabView {
                     };
                     window.focus(&focus_order[next], cx);
                     cx.stop_propagation();
-                }
-                "enter" | "space" if !modifiers.modified() => {
-                    // `ListViewItem` selects the focused item.
-                    if let Some(index) = tab_focus.iter().position(|(h, _, _)| h.is_focused(window))
-                    {
-                        if selected != Some(index)
-                            && let Some(on_select) = &on_select
-                        {
-                            on_select(index, window, cx);
-                        }
-                        cx.stop_propagation();
-                    }
                 }
                 _ => {}
             }

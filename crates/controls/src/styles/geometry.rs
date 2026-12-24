@@ -93,9 +93,9 @@ impl Geometry {
     pub fn rectangle(origin: [f32; 2], size: [f32; 2], radius: [f32; 2]) -> Self {
         let [x, y] = origin;
         let [w, h] = size;
-        let rx = radius[0].clamp(0.0, w / 2.0);
-        let ry = radius[1].clamp(0.0, h / 2.0);
-        if rx <= 0.0 || ry <= 0.0 {
+        let rx = radius[0].clamp(0.0, (w / 2.0).max(0.0));
+        let ry = radius[1].clamp(0.0, (h / 2.0).max(0.0));
+        if !(rx > 0.0 && ry > 0.0) {
             return Self::polyline(&[[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true);
         }
         let arc = |to| Segment::Arc {
