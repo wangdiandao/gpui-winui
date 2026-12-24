@@ -4,7 +4,10 @@
 //! `IsPressed`. GPUI reports hover and mouse buttons as events, so each control
 //! keeps a small retained [`PointerState`] keyed by its element id.
 
-use gpui::{App, ElementId, Entity, MouseButton, StatefulInteractiveElement, Window};
+use gpui::{
+    App, DispatchPhase, ElementId, Entity, IntoElement, MouseButton, MouseMoveEvent, ParentElement,
+    StatefulInteractiveElement, Styled, Window, canvas,
+};
 use gpui_winui_core::visual_state::CommonState;
 
 /// Whether the pointer is over a control and whether the left button is held on it.
@@ -38,67 +41,75 @@ pub fn pointer_state(
 }
 
 /// Wires hover and left-button events of `element` into `state`.
-pub fn track_pointer<E: StatefulInteractiveElement>(element: E, state: &Entity<PointerState>) -> E {
-    let hover = state.clone();
-    let down = state.clone();
-    let up = state.clone();
-    let out = state.clone();
-    let set = |state: &Entity<PointerState>, cx: &mut App, f: &dyn Fn(&mut PointerState)| {
-        state.update(cx, |state, cx| {
-            let before = *state;
-            f(state);
-            if *state != before {
-                cx.notify();
-            }
-        });
-    };
-    element
-        .on_hover(move |hovered, _, cx| set(&hover, cx, &|s| s.hovered = *hovered))
-        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-            set(&down, cx, &|s| s.captured = true)
-        })
-        .on_mouse_up(MouseButton::Left, move |_, _, cx| {
-            set(&up, cx, &|s| s.captured = false)
-        })
-        .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
-            set(&out, cx, &|s| s.captured = false)
-        })
+pub fn track_pointer<E: StatefulInteractiveElement + ParentElement>(
+    element: E,
+    state: &Entity<PointerState>,
+) -> E {
+    track_pointer_with_hover(element, state, |_, _, _| {})
 }
 
 /// [`track_pointer`] that also reports hover changes to `on_hover`, for
 /// elements that need their own hover handling (GPUI allows one hover listener).
-pub fn track_pointer_with_hover<E: StatefulInteractiveElement>(
+pub fn track_pointer_with_hover<E: StatefulInteractiveElement + ParentElement>(
     element: E,
     state: &Entity<PointerState>,
-    on_hover: impl Fn(bool, &mut gpui::Window, &mut App) + 'static,
+    on_hover: impl Fn(bool, &mut Window, &mut App) + 'static,
 ) -> E {
     let hover = state.clone();
     let down = state.clone();
     let up = state.clone();
     let out = state.clone();
-    let set = |state: &Entity<PointerState>, cx: &mut App, f: &dyn Fn(&mut PointerState)| {
-        state.update(cx, |state, cx| {
-            let before = *state;
-            f(state);
-            if *state != before {
-                cx.notify();
-            }
-        });
-    };
     element
         .on_hover(move |hovered, window, cx| {
-            set(&hover, cx, &|s| s.hovered = *hovered);
+            // GPUI reports the first move of a pressed pointer as leaving the
+            // element, wherever it is: `capture_probe` tracks a captured pointer.
+            if *hovered || !hover.read(cx).captured {
+                set(&hover, cx, |s| s.hovered = *hovered);
+            }
             on_hover(*hovered, window, cx);
         })
         .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-            set(&down, cx, &|s| s.captured = true)
+            set(&down, cx, |s| s.captured = true)
         })
         .on_mouse_up(MouseButton::Left, move |_, _, cx| {
-            set(&up, cx, &|s| s.captured = false)
+            set(&up, cx, |s| s.captured = false)
         })
         .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
-            set(&out, cx, &|s| s.captured = false)
+            // `on_hover` may have skipped the leave while captured.
+            set(&out, cx, |s| *s = PointerState::default())
         })
+        .child(capture_probe(state))
+}
+
+fn set(state: &Entity<PointerState>, cx: &mut App, f: impl FnOnce(&mut PointerState)) {
+    state.update(cx, |state, cx| {
+        let before = *state;
+        f(state);
+        if *state != before {
+            cx.notify();
+        }
+    });
+}
+
+/// While the pointer is captured, keeps `hovered` to whether it is over the element.
+fn capture_probe(state: &Entity<PointerState>) -> impl IntoElement {
+    let state = state.clone();
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, cx| {
+            if !state.read(cx).captured {
+                return;
+            }
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                if phase == DispatchPhase::Capture && state.read(cx).captured {
+                    let over = bounds.contains(&event.position);
+                    set(&state, cx, |s| s.hovered = over);
+                }
+            });
+        },
+    )
+    .absolute()
+    .inset_0()
 }
 
 /// Creates a focus handle retained across frames for the element `id`.
