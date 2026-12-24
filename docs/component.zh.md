@@ -75,7 +75,7 @@
 | `status-info` | 已移植。 |
 | `dialogs-flyouts` | 已移植。 |
 | `menus-toolbars` | 已移植。 |
-| `collections` | 已移植，TableView 除外（[#63](https://github.com/wangdiandao/gpui-winui/issues/63)）。 |
+| `collections` | Ported. |
 | `navigation` | 已移植。 |
 | `scrolling` | 已移植。 |
 | `layout` | 已移植。 |

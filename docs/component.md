@@ -75,7 +75,7 @@ Controls are implemented in milestones tracked by [#27](https://github.com/wangd
 | `status-info` | Ported. |
 | `dialogs-flyouts` | Ported. |
 | `menus-toolbars` | Ported. |
-| `collections` | Ported, except TableView ([#63](https://github.com/wangdiandao/gpui-winui/issues/63)). |
+| `collections` | Ported. |
 | `navigation` | Ported. |
 | `scrolling` | Ported. |
 | `layout` | Ported. |

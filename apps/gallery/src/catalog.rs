@@ -95,6 +95,10 @@ pub struct Item {
     /// Uses an experimental Windows App SDK API.
     #[serde(default)]
     pub is_experimental: bool,
+    /// Path of the control's source in the WinUI repository, relative to
+    /// `controls/dev` (`PageHeader.SetControlSourceLink`).
+    #[serde(default)]
+    pub source_path: String,
 }
 
 impl Item {

@@ -41,6 +41,9 @@ pub struct CopyButton {
     tooltip: SharedString,
     foreground: Option<Color>,
     transparent: bool,
+    padding: Thickness,
+    height: Option<f32>,
+    content: Option<SharedString>,
 }
 
 impl CopyButton {
@@ -55,7 +58,29 @@ impl CopyButton {
             tooltip: "Copy to clipboard".into(),
             foreground: None,
             transparent: false,
+            padding: Thickness::uniform(PADDING),
+            height: None,
+            content: None,
         }
+    }
+
+    /// `Content`: the glyph shown before the success check mark (`PageHeader`'s
+    /// `CopyLinkButton` uses `&#xE71B;`).
+    pub fn content(mut self, glyph: impl Into<SharedString>) -> Self {
+        self.content = Some(glyph.into());
+        self
+    }
+
+    /// `Padding`, replacing the style's.
+    pub fn padding(mut self, padding: Thickness) -> Self {
+        self.padding = padding;
+        self
+    }
+
+    /// `Height`; the button sizes to its content by default.
+    pub fn height(mut self, height: f32) -> Self {
+        self.height = Some(height);
+        self
     }
 
     /// `AutomationProperties.Name`.
@@ -131,7 +156,7 @@ impl RenderOnce for CopyButton {
             &self.id,
             &button_keys,
             false,
-            Some(Thickness::uniform(PADDING)),
+            Some(self.padding),
             window,
             cx,
         );
@@ -173,14 +198,20 @@ impl RenderOnce for CopyButton {
                 });
             });
         let button = track_pointer(button, &chrome.pointer);
-        chrome
-            .presenter
-            .apply(button, &theme, window)
-            .flex_none()
+        let button = chrome.presenter.apply(button, &theme, window).flex_none();
+        let button = match self.height {
+            Some(height) => button.h(px(height)),
+            None => button,
+        };
+        button
             .child(
                 div()
                     .relative()
-                    .child(div().opacity(content_opacity).child(COPY_GLYPH))
+                    .child(
+                        div()
+                            .opacity(content_opacity)
+                            .child(self.content.unwrap_or_else(|| COPY_GLYPH.into())),
+                    )
                     .child(
                         div()
                             .absolute()
