@@ -97,7 +97,7 @@ impl Samples {
         ToggleSplitButton::new("list")
             .content("Bulleted list")
             .checked(self.list_enabled)
-            .on_checked_change(cx.processor(|this, checked, _, cx| {
+            .on_change(cx.processor(|this, checked, _, cx| {
                 this.list_enabled = checked;
                 cx.notify();
             }))
@@ -118,7 +118,7 @@ impl Samples {
             .placeholder("Pick a font")
             .items(["Arial", "Georgia", "Segoe UI"])
             .selected_index(self.font_index)
-            .on_selection_change(cx.processor(|this, index, _, cx| {
+            .on_selection_changed(cx.processor(|this, index, _, cx| {
                 this.font_index = index;
                 cx.notify();
             }))
@@ -904,7 +904,7 @@ impl Samples {
         SelectorBar::new("views")
             .item(SelectorBarItem::new("Recent").icon(glyphs::CLOCK))
             .item(SelectorBarItem::new("Shared").icon(glyphs::SHARE))
-            .selected(Some(self.view))
+            .selected_index(Some(self.view))
             .on_selection_changed(cx.processor(|this, index, _, cx| {
                 this.view = index;
                 cx.notify();
@@ -1060,7 +1060,7 @@ impl Samples {
             .title("You are offline")
             .message("Changes are saved on this device.")
             .action(InfoBarAction::button("Retry", |_, _| println!("Retry")))
-            .is_open(self.offline)
+            .open(self.offline)
             .on_close(move |_, cx| {
                 view.update(cx, |this, cx| {
                     this.offline = false;
