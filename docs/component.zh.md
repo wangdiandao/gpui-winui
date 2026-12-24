@@ -41,7 +41,7 @@
 
 ## 日期与时间值
 
-`date-time` 控件以公历（WinUI 的默认日历）交换 `Date`（年、月、日）与 `Time`（时、分）值。与其他控件一样，它们是受控控件：`CalendarView` 报告 `SelectedDatesChanged`，`CalendarDatePicker` 报告 `DateChanged`，`DatePicker` 报告 `SelectedDateChanged`，`TimePicker` 报告 `SelectedTimeChanged`。文本使用上游控件传给 `DateTimeFormatter` 的模式格式化（例如 `{month.full}`、`{day.integer}`、`{hour.integer(1)}` 与 `shortdate`）。“今天”与当前时间在 Windows 上读取本地时钟，在其他平台上使用 UTC。
+`date-time` 控件以公历（WinUI 的默认日历）交换 `Date`（年、月、日）与 `Time`（时、分）值。与其他控件一样，它们是受控控件：`CalendarView` 报告 `SelectedDatesChanged`，`CalendarDatePicker` 报告 `DateChanged`，`DatePicker` 报告 `SelectedDateChanged`，`TimePicker` 报告 `SelectedTimeChanged`。文本使用上游控件传给 `DateTimeFormatter` 的模式格式化（例如 `{month.full}`、`{day.integer}`、`{hour.integer(1)}` 与 `shortdate`）。“今天”与当前时间读取本地时钟。
 
 - **`CalendarView`** 提供月、年、十年视图，标题、导航按钮与键盘处理与上游一致：方向键按项移动，Home 与 End 转到当前范围的第一项与最后一项，Page Up 与 Page Down 切换范围，Ctrl+Up 与 Ctrl+Down 切换视图。`SelectionMode` 为 `None`、`Single` 或 `Multiple`；禁用日期来自回调，对应应用在 `CalendarViewDayItemChanging` 中设置 `IsBlackout`。
 - **`CalendarDatePicker`** 在自身下方的浮出控件中打开 `CalendarView`，选取日期后关闭。
