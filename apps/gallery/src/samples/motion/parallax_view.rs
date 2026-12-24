@@ -178,7 +178,7 @@ impl Render for ParallaxViewPage {
         })
         .item_label({
             let items = self.items.clone();
-            move |ix| items[ix].clone().into()
+            move |ix| items[ix].clone()
         })
         .header(move |window, cx| {
             div()

@@ -297,7 +297,7 @@ impl Render for GridViewPage {
             })
             .item_label({
                 let items = self.items.clone();
-                move |ix| items[ix].title.clone().into()
+                move |ix| items[ix].title.clone()
             })
             .item_margin(Thickness::new(column, row, column, row))
             .maximum_columns(self.wrap_item_count as usize)
