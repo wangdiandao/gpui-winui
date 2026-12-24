@@ -450,7 +450,7 @@ impl Render for Shell {
         let top = crate::settings::get(cx).navigation_top;
         let title_bar = TitleBar::new("titleBar")
             .window_title_bar(true)
-            .title("WinUI Gallery")
+            .title(crate::project::APP_TITLE_NAME)
             .icon(
                 img(std::path::Path::new(GALLERY_ROOT).join("Assets/Tiles/GalleryIcon.ico"))
                     .size_full(),

@@ -97,3 +97,5 @@ Controls are implemented in milestones tracked by [#27](https://github.com/wangd
 | `windowing` | Ported. |
 
 The Gallery ports the WinUI 3 Gallery shell (navigation pane, title bar search, Home, All controls, section, search results, and Settings pages), the Design, Accessibility, Motion, and System pages, and the item page of every control above. Every ported page was compared with the WinUI 3 Gallery in Light and Dark with [`cargo xtask parity`](development.md#gallery-parity); the remaining differences are listed in the pull requests of [#27](https://github.com/wangdiandao/gpui-winui/issues/27).
+
+The Gallery is this project's own app, "GPUI WinUI Gallery". Unlike the WinUI 3 Gallery, its Home header has one tile, for this repository; the Source menu and Copy link of an item page point to the Rust files of the control and the sample page; and Settings > About shows this project's version, repository, dependencies, and license. The linked files are derived from the page registration in `apps/gallery/src/project.rs`, which holds the exceptions to the file naming.

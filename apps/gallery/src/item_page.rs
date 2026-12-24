@@ -25,12 +25,9 @@ pub struct ItemPage {
 impl ItemPage {
     pub fn new(item: &'static Item, window: &mut Window, cx: &mut App) -> Self {
         let content = samples::page(&item.unique_id).map(|page| page(window, cx));
-        // `pageName = $"{item.UniqueId}/{pageType.Name}"`: the Gallery page type
-        // is `<UniqueId>Page`.
-        let page_name = format!("{}Page", item.unique_id);
         Self {
             item,
-            header: cx.new(|_| PageHeader::new(item, page_name)),
+            header: cx.new(|_| PageHeader::new(item)),
             content,
             scroll: ScrollViewHandle::new(),
         }
@@ -58,9 +55,7 @@ impl Render for ItemPage {
         let experimental = self.item.is_experimental.then(|| {
             InfoBar::new("ExperimentalInfoBar")
                 .title("Experimental")
-                .message(
-                    "This sample uses an experimental Windows App SDK API that may change before release.",
-                )
+                .message("The WinUI API this sample is ported from is experimental and may change.")
                 .severity(InfoBarSeverity::Warning)
                 .closable(false)
                 .is_open(true)
