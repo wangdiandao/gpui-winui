@@ -17,7 +17,9 @@ use std::{rc::Rc, time::Instant};
 use gpui::{
     AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, canvas, deferred,
-    div, point, px,
+    div, point,
+    prelude::FluentBuilder as _,
+    px,
 };
 use gpui_base::{FocusTrapElement, Positioner};
 use gpui_winui_core::{
@@ -26,7 +28,7 @@ use gpui_winui_core::{
     text::TextSpec,
     theme,
 };
-use gpui_winui_theme::{Brush, ResourceValue, Thickness, keys, styles};
+use gpui_winui_theme::{Brush, CornerRadius, ResourceValue, Thickness, keys, styles};
 
 use crate::{
     basic_input::{Button, ButtonStyle},
@@ -325,7 +327,8 @@ impl RenderOnce for ContentDialog {
             background_sizing: BackgroundSizing::InnerBorderEdge,
             border_brush: theme.brush(keys::CONTENT_DIALOG_SEPARATOR_BORDER_BRUSH),
             border_thickness: separator,
-            corner_radius: Default::default(),
+            // `BackgroundElement` clips its children to its rounded inner edge.
+            corner_radius: top_radius(radius, border, commands.is_empty()),
         };
         let mut top = div()
             .relative()
@@ -421,7 +424,7 @@ impl RenderOnce for ContentDialog {
             background_sizing: BackgroundSizing::InnerBorderEdge,
             border_brush: Brush::Solid(Default::default()),
             border_thickness: Thickness::default(),
-            corner_radius: gpui_winui_theme::CornerRadius::new(
+            corner_radius: CornerRadius::new(
                 0.0,
                 0.0,
                 (radius.bottom_right - border.bottom).max(0.0),
@@ -515,7 +518,18 @@ impl RenderOnce for ContentDialog {
     }
 }
 
-use gpui::prelude::FluentBuilder as _;
+/// The corners of the top area inside the dialog's `border`; without buttons it also
+/// has the bottom ones.
+fn top_radius(radius: CornerRadius, border: Thickness, bottom: bool) -> CornerRadius {
+    let inner = |radius: f32, border: f32| (radius - border).max(0.0);
+    let bottom = |radius: f32| if bottom { inner(radius, border.bottom) } else { 0.0 };
+    CornerRadius::new(
+        inner(radius.top_left, border.top),
+        inner(radius.top_right, border.top),
+        bottom(radius.bottom_right),
+        bottom(radius.bottom_left),
+    )
+}
 
 fn chrome_layer(chrome: Chrome) -> impl IntoElement {
     canvas(
@@ -525,4 +539,23 @@ fn chrome_layer(chrome: Chrome) -> impl IntoElement {
     .absolute()
     .inset_0()
     .size_full()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_top_area_has_the_corners_of_the_dialog() {
+        let radius = CornerRadius::uniform(8.0);
+        let border = Thickness::uniform(1.0);
+        assert_eq!(
+            top_radius(radius, border, false),
+            CornerRadius::new(7.0, 7.0, 0.0, 0.0)
+        );
+        assert_eq!(
+            top_radius(radius, border, true),
+            CornerRadius::uniform(7.0)
+        );
+    }
 }
