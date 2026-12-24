@@ -52,7 +52,7 @@ impl SystemBackdropElement {
             SystemBackdrop::Mica => Some(keys::SOLID_BACKGROUND_FILL_COLOR_BASE_BRUSH),
             SystemBackdrop::MicaAlt => Some(keys::SOLID_BACKGROUND_FILL_COLOR_BASE_ALT_BRUSH),
             SystemBackdrop::DesktopAcrylic => Some(keys::ACRYLIC_BACKGROUND_FILL_COLOR_BASE_BRUSH),
-            SystemBackdrop::None => None,
+            _ => None,
         }
     }
 }

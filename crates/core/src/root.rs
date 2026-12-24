@@ -14,6 +14,7 @@ use crate::{paint::hsla, text::TextSpec, theme::theme};
 
 /// The system backdrop of a window (`Window.SystemBackdrop`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum SystemBackdrop {
     /// `MicaBackdrop` (`Kind="Base"`).
     #[default]

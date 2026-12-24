@@ -5,7 +5,7 @@ use gpui::{
     IntoElement, LayoutId, Pixels, Window, WindowAppearance,
 };
 use gpui_base::ThemeAppearance;
-use gpui_winui_theme::{Density, SystemInputs, Theme, ThemeVariant, keys};
+use gpui_winui_theme::{AccentColors, Density, SystemInputs, Theme, ThemeVariant, keys};
 
 use crate::system::{high_contrast_enabled, read_system_inputs};
 
@@ -33,6 +33,7 @@ pub struct WinUiTheme {
     requested: RequestedTheme,
     density: Density,
     system_dark: bool,
+    accent: Option<AccentColors>,
 }
 
 impl Global for WinUiTheme {}
@@ -63,7 +64,10 @@ impl WinUiTheme {
     }
 
     /// Resolves the theme again if one of its inputs changed.
-    fn rebuild(&mut self, inputs: SystemInputs) -> bool {
+    fn rebuild(&mut self, mut inputs: SystemInputs) -> bool {
+        if let Some(accent) = self.accent {
+            inputs.accent = accent;
+        }
         let variant = Self::variant(self.requested, self.system_dark);
         let theme = &self.theme;
         if variant == theme.variant()
@@ -92,6 +96,7 @@ pub(crate) fn install(cx: &mut App) {
         requested,
         density,
         system_dark,
+        accent: None,
     });
     cx.set_global(ScopeState::default());
     project_base_theme(cx);
@@ -183,6 +188,27 @@ pub fn set_density(density: Density, cx: &mut App) {
     update(cx, |state| state.density = density);
 }
 
+/// The accent colors the application set with [`set_accent_colors`], or `None` while
+/// the theme follows the system accent.
+///
+/// # Panics
+///
+/// Panics if [`crate::init`] has not been called.
+pub fn accent_colors(cx: &App) -> Option<AccentColors> {
+    cx.global::<WinUiTheme>().accent
+}
+
+/// Replaces the system accent colors, as redefining `SystemAccentColor` and its shades
+/// in a WinUI application's resources does. `None` follows the system again. Contrast
+/// themes keep their own colors.
+///
+/// # Panics
+///
+/// Panics if [`crate::init`] has not been called.
+pub fn set_accent_colors(accent: Option<AccentColors>, cx: &mut App) {
+    update(cx, |state| state.accent = accent);
+}
+
 /// Re-reads the system appearance, accent colors, and contrast theme. The window
 /// root calls this when a window's appearance changes or it is activated.
 ///
@@ -199,14 +225,19 @@ pub fn sync_system(window: &Window, cx: &mut App) {
 fn update(cx: &mut App, change: impl FnOnce(&mut WinUiTheme)) {
     let inputs = read_system_inputs();
     let previous = cx.global::<WinUiTheme>();
-    let (requested, density, system_dark) =
-        (previous.requested, previous.density, previous.system_dark);
+    let inputs_of = |state: &WinUiTheme| {
+        (
+            state.requested,
+            state.density,
+            state.system_dark,
+            state.accent,
+        )
+    };
+    let before = inputs_of(previous);
     let mut state = previous.clone();
     change(&mut state);
     let rebuilt = state.rebuild(inputs);
-    if (state.requested, state.density, state.system_dark) != (requested, density, system_dark)
-        || rebuilt
-    {
+    if inputs_of(&state) != before || rebuilt {
         cx.set_global(state);
     }
     if rebuilt {
