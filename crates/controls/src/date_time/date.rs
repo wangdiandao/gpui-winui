@@ -94,6 +94,10 @@ impl DayOfWeek {
     }
 }
 
+/// The days from 1970-01-01 to the limits of [`Date`], a little short of the years an
+/// `i32` holds.
+const MAX_DAYS: i64 = 784_000_000_000;
+
 /// A date in the Gregorian calendar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Date {
@@ -167,9 +171,10 @@ impl Date {
         era * 146_097 + doe - 719_468
     }
 
-    /// The date `days` after 1970-01-01 (`civil_from_days`).
+    /// The date `days` after 1970-01-01 (`civil_from_days`), within the years an `i32`
+    /// holds.
     pub fn from_days(days: i64) -> Self {
-        let z = days + 719_468;
+        let z = days.clamp(-MAX_DAYS, MAX_DAYS) + 719_468;
         let era = z.div_euclid(146_097);
         let doe = z.rem_euclid(146_097);
         let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
@@ -189,20 +194,22 @@ impl Date {
 
     /// `Calendar.AddDays`.
     pub fn add_days(self, days: i64) -> Self {
-        Self::from_days(self.to_days() + days)
+        Self::from_days(self.to_days().saturating_add(days))
     }
 
     /// `Calendar.AddMonths`: the day is clamped to the length of the new month.
     pub fn add_months(self, months: i64) -> Self {
-        let index = i64::from(self.year) * 12 + i64::from(self.month) - 1 + months;
-        let year = index.div_euclid(12) as i32;
+        let index = self.month_index().saturating_add(months);
+        let year = index
+            .div_euclid(12)
+            .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
         let month = index.rem_euclid(12) as u32 + 1;
         Self::clamped(year, month, self.day)
     }
 
     /// `Calendar.AddYears`: February 29 becomes February 28 in a common year.
     pub fn add_years(self, years: i32) -> Self {
-        Self::clamped(self.year + years, self.month, self.day)
+        Self::clamped(self.year.saturating_add(years), self.month, self.day)
     }
 
     /// The first day of the month.
@@ -392,6 +399,10 @@ mod tests {
         let leap = Date::new(2024, 2, 29).unwrap();
         assert_eq!(leap.add_years(1), Date::new(2025, 2, 28).unwrap());
         assert_eq!(date.add_days(1), Date::new(2024, 2, 1).unwrap());
+        // Far steps stop at the limits.
+        assert_eq!(date.add_years(i32::MAX).year(), i32::MAX);
+        assert_eq!(date.add_months(i64::MIN).year(), i32::MIN);
+        assert!(date.add_days(i64::MAX) > date && date.add_days(i64::MIN) < date);
     }
 
     #[test]

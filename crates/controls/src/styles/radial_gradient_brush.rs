@@ -51,7 +51,7 @@ pub struct GradientStop {
     pub offset: f32,
 }
 
-/// A `RadialGradientBrush`.
+/// A `RadialGradientBrush`: colors that spread from an origin to an ellipse.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RadialGradientBrush {
     /// `Center` of the ellipse.

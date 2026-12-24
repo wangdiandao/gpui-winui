@@ -16,7 +16,7 @@ use gpui::{
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement, StyleRefinement,
     Styled, Window, canvas, div, prelude::FluentBuilder, px,
 };
-use gpui_base::TestSupportExt;
+use gpui_base::{A11yDisabledExt, TestSupportExt};
 use gpui_winui_core::{focus::paint_focus_visual, text::TextSpec, theme};
 use gpui_winui_theme::{ResourceKey, Theme, Thickness, keys};
 
@@ -280,6 +280,7 @@ impl RenderOnce for ItemContainer {
                 .size_full(),
             )
         })
+        .a11y_disabled(disabled)
     }
 }
 

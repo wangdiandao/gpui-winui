@@ -137,7 +137,7 @@ impl Symbol {
     }
 }
 
-/// A `SymbolIcon`.
+/// A `SymbolIcon`: a glyph of the symbol theme font.
 #[derive(IntoElement)]
 pub struct SymbolIcon {
     icon: FontIcon,

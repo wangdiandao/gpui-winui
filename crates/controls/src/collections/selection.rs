@@ -176,9 +176,12 @@ impl SelectionState {
         changed
     }
 
-    /// Keeps only the indices below `count`, and at most one in `Single` mode.
+    /// Keeps only the indices (and range anchor) below `count`, and at most one selected
+    /// index in `Single` mode.
     pub fn coerce(&mut self, mode: SelectionMode, count: usize) {
         self.selected.retain(|&index| index < count);
+        // A range must not start at an item that no longer exists.
+        self.anchor = self.anchor.filter(|&anchor| anchor < count);
         match mode {
             SelectionMode::None => self.selected.clear(),
             SelectionMode::Single => self.selected.truncate(1),
@@ -261,6 +264,15 @@ mod tests {
         assert_eq!(state.selected, vec![1]);
         state.navigate(SelectionMode::Extended, 3, false, true);
         assert_eq!(state.selected, vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn a_range_does_not_start_at_a_removed_item() {
+        let mut state = SelectionState::default();
+        state.activate(SelectionMode::Extended, 9, Gesture::Primary, false);
+        state.coerce(SelectionMode::Extended, 5);
+        state.activate(SelectionMode::Extended, 2, Gesture::Primary, true);
+        assert_eq!(state.selected, vec![2]);
     }
 
     #[test]

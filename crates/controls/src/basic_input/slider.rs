@@ -13,12 +13,14 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, DispatchPhase, ElementId, Entity, InteractiveElement, IntoElement, KeyDownEvent,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point,
-    RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window,
+    AccessibleAction, App, Bounds, DispatchPhase, ElementId, Entity, InteractiveElement,
+    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ParentElement, Pixels, Point, RenderOnce, SharedString, StatefulInteractiveElement,
+    StyleRefinement, Styled, Window,
+    accesskit::{ActionData, Orientation},
     anchored, canvas, deferred, div, point, px, size,
 };
-use gpui_base::StyledExt as _;
+use gpui_base::{A11yDisabledExt as _, StyledExt as _, TestSupportExt as _};
 use gpui_winui_core::{
     focus::paint_focus_visual,
     paint::{BackgroundSizing, Chrome, hsla},
@@ -28,6 +30,7 @@ use gpui_winui_core::{
 };
 use gpui_winui_theme::{Brush, CornerRadius, Thickness, keys};
 
+use super::accessible_name;
 use crate::common::{
     pointer::{keyboard_focused, retained_focus},
     presenter::{Content, chrome_layer_with_focus},
@@ -93,6 +96,44 @@ struct Range {
 }
 
 impl Range {
+    /// The range with a finite minimum and a finite maximum that is not below it. XAML
+    /// refuses NaN and infinite values (`ERROR_INVALID_DOUBLE_VALUE`) and raises
+    /// `Maximum` to `Minimum`; here a limit that is not a number falls back to its default.
+    fn coerced(mut self) -> Self {
+        if !self.minimum.is_finite() {
+            self.minimum = 0.0;
+        }
+        if !self.maximum.is_finite() {
+            self.maximum = 100.0;
+        }
+        self.maximum = self.maximum.max(self.minimum);
+        self
+    }
+
+    /// `RangeBase::CoerceValue`: `value` inside the range.
+    fn coerce(&self, value: f64) -> f64 {
+        if value.is_nan() {
+            self.minimum
+        } else {
+            value.clamp(self.minimum, self.maximum)
+        }
+    }
+
+    /// How many `TickFrequency` steps fit in the range and how many of them to skip
+    /// between two marks, so a small frequency never draws marks closer than 1px
+    /// (`TickBar`'s `ratioOfLogicalToVisibleTickMarks`).
+    fn ticks(&self, track_length: f32) -> (usize, usize) {
+        let count = self.span() / self.tick_frequency;
+        if !(self.tick_frequency > 0.0 && count.is_finite()) {
+            return (0, 1);
+        }
+        let visible = f64::from(track_length.max(1.0));
+        (
+            (count + 1e-9) as usize,
+            (count / visible).ceil().max(1.0) as usize,
+        )
+    }
+
     fn span(&self) -> f64 {
         (self.maximum - self.minimum).max(0.0)
     }
@@ -130,7 +171,7 @@ impl Range {
             (_, false) => large,
         };
         let maximum = self.maximum.max(self.minimum);
-        if delta <= 0.0 {
+        if delta <= 0.0 || !delta.is_finite() {
             return value;
         }
         let steps = value / delta;
@@ -175,7 +216,31 @@ struct SliderState {
 
 type ChangeHandler = Rc<dyn Fn(f64, &mut Window, &mut App) + 'static>;
 
-/// A WinUI `Slider`.
+/// A WinUI `Slider`: picks a number from a range by dragging a thumb along a track.
+///
+/// The slider is controlled: pass the current [`value`](Self::value) and store the value
+/// that [`on_change`](Self::on_change) receives.
+///
+/// ```
+/// # use gpui::{Context, Window, prelude::*};
+/// use gpui_winui_controls::basic_input::Slider;
+///
+/// struct Volume(f64);
+///
+/// impl Render for Volume {
+///     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+///         Slider::new("volume")
+///             .header("Volume")
+///             .range(0.0, 100.0)
+///             .step_frequency(5.0)
+///             .value(self.0)
+///             .on_change(cx.processor(|volume, value, _, cx| {
+///                 volume.0 = value;
+///                 cx.notify();
+///             }))
+///     }
+/// }
+/// ```
 #[derive(IntoElement)]
 pub struct Slider {
     id: ElementId,
@@ -221,13 +286,13 @@ impl Slider {
         }
     }
 
-    /// Sets `Value`.
+    /// Sets `Value`. A value outside the range shows as the nearest limit.
     pub fn value(mut self, value: f64) -> Self {
         self.value = value;
         self
     }
 
-    /// Sets `Minimum` and `Maximum`.
+    /// Sets `Minimum` and `Maximum`. A maximum below the minimum counts as the minimum.
     pub fn range(mut self, minimum: f64, maximum: f64) -> Self {
         self.range.minimum = minimum;
         self.range.maximum = maximum;
@@ -357,6 +422,10 @@ impl RenderOnce for Slider {
                 SliderState::default()
             });
         let focus = retained_focus((self.id.clone(), "focus"), window, cx);
+        if self.disabled && state.read(cx).dragging {
+            // `Slider::OnIsEnabledChanged` ends the drag.
+            state.update(cx, |state, _| state.dragging = false);
+        }
         let (hovered, thumb_hovered, dragging) = {
             let state = state.read(cx);
             (state.hovered, state.thumb_hovered, state.dragging)
@@ -416,8 +485,8 @@ impl RenderOnce for Slider {
             cx,
         );
 
-        let range = self.range;
-        let value = self.value;
+        let range = self.range.coerced();
+        let value = range.coerce(self.value);
         let reversed = self.reversed;
         // The thumb position along the track, 0 at the bottom (vertical) or left.
         let along = move |fraction: f32| if reversed { 1.0 - fraction } else { fraction };
@@ -519,9 +588,14 @@ impl RenderOnce for Slider {
 
                 // TickBars: one 1px mark per TickFrequency, centered on each value.
                 if range.tick_frequency > 0.0 && tick_placement != TickPlacement::None {
-                    let count = (range.span() / range.tick_frequency).floor() as usize;
-                    let mut marks = Vec::with_capacity(count + 1);
-                    for index in 0..=count {
+                    let length = if vertical {
+                        track.size.height
+                    } else {
+                        track.size.width
+                    };
+                    let (count, stride) = range.ticks(f32::from(length));
+                    let mut marks = Vec::with_capacity(count / stride + 1);
+                    for index in (0..=count).step_by(stride) {
                         let value = range.minimum + index as f64 * range.tick_frequency;
                         marks.push(along(range.fraction(value)));
                     }
@@ -603,28 +677,25 @@ impl RenderOnce for Slider {
                 );
 
                 // Pointer capture while dragging: follow the pointer anywhere.
-                let (dragging, Some(on_change)) =
-                    (paint_state.read(cx).dragging, on_change.clone())
-                else {
-                    return;
-                };
-                if !dragging || disabled {
+                if !paint_state.read(cx).dragging || disabled {
                     return;
                 }
-                let moved = on_change.clone();
-                window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
-                    if phase == DispatchPhase::Bubble
-                        && event.pressed_button == Some(MouseButton::Left)
-                    {
-                        let next = range.at(along(fraction_at(track, event.position, vertical)));
-                        if next != value {
-                            moved(next, window, cx);
+                if let Some(moved) = on_change.clone() {
+                    window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                        if phase == DispatchPhase::Bubble
+                            && event.pressed_button == Some(MouseButton::Left)
+                        {
+                            let next =
+                                range.at(along(fraction_at(track, event.position, vertical)));
+                            if next != value {
+                                moved(next, window, cx);
+                            }
                         }
-                    }
-                });
+                    });
+                }
                 let released = paint_state.clone();
-                window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-                    if phase == DispatchPhase::Bubble {
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Bubble && event.button == MouseButton::Left {
                         released.update(cx, |state, cx| {
                             state.dragging = false;
                             cx.notify();
@@ -777,9 +848,16 @@ impl RenderOnce for Slider {
         let mut root = div()
             .id(self.id.clone())
             .role(gpui::Role::Slider)
+            .test_support()
             .aria_numeric_value(value)
             .aria_min_numeric_value(range.minimum)
             .aria_max_numeric_value(range.maximum)
+            .aria_numeric_value_step(small)
+            .aria_orientation(if vertical {
+                Orientation::Vertical
+            } else {
+                Orientation::Horizontal
+            })
             .track_focus(&focus.tab_stop(!self.disabled))
             .flex()
             .flex_col()
@@ -787,8 +865,29 @@ impl RenderOnce for Slider {
             .font(text.font())
             .text_size(text.size)
             .line_height(text.line_height(window));
-        if let Some(label) = self.accessibility_label {
+        if let Some(label) = accessible_name(self.accessibility_label, self.header.as_ref()) {
             root = root.aria_label(label);
+        }
+        if let (Some(on_change), false) = (self.on_change, self.disabled) {
+            // `RangeBaseAutomationPeer::SetValue`, and the steps of the arrow keys.
+            let request = Rc::new(move |next: f64, window: &mut Window, cx: &mut App| {
+                if next != value {
+                    on_change(next, window, cx);
+                }
+            });
+            let (up, down) = (request.clone(), request.clone());
+            root = root
+                .on_a11y_action(AccessibleAction::Increment, move |_, window, cx| {
+                    up(range.step(value, small, large, true, true), window, cx)
+                })
+                .on_a11y_action(AccessibleAction::Decrement, move |_, window, cx| {
+                    down(range.step(value, small, large, true, false), window, cx)
+                })
+                .on_a11y_action(AccessibleAction::SetValue, move |data, window, cx| {
+                    if let Some(ActionData::NumericValue(next)) = data {
+                        request(range.coerce(*next), window, cx);
+                    }
+                });
         }
         if !self.disabled {
             root = root.on_key_down(move |event: &KeyDownEvent, window, cx| {
@@ -823,6 +922,7 @@ impl RenderOnce for Slider {
         .child(container)
         .children(tooltip)
         .refine_style(&self.style)
+        .a11y_disabled(disabled)
     }
 }
 
@@ -844,6 +944,39 @@ mod tests {
         range.snaps_to = SnapsTo::Ticks;
         assert_eq!(range.snap(14.0), 20.0);
         assert_eq!(range.snap(140.0), 100.0);
+    }
+
+    #[test]
+    fn odd_ranges_neither_panic_nor_draw_endless_ticks() {
+        let range = |minimum, maximum, tick_frequency| {
+            Range {
+                minimum,
+                maximum,
+                step_frequency: 1.0,
+                tick_frequency,
+                snaps_to: SnapsTo::StepValues,
+            }
+            .coerced()
+        };
+        for (minimum, maximum) in [
+            (f64::NAN, f64::NAN),
+            (f64::NEG_INFINITY, f64::INFINITY),
+            (10.0, 5.0),
+        ] {
+            let range = range(minimum, maximum, 1.0);
+            assert!(range.at(0.5).is_finite());
+            assert!(range.coerce(f64::NAN).is_finite());
+            assert_eq!(range.fraction(range.coerce(f64::NAN)), 0.0);
+        }
+        assert_eq!(range(0.0, 100.0, 1.0).coerce(140.0), 100.0);
+        // One mark per value while they fit, then one mark per pixel at most.
+        assert_eq!(range(0.0, 100.0, 10.0).ticks(200.0), (10, 1));
+        let (count, stride) = range(0.0, 1.0e9, 1.0e-3).ticks(200.0);
+        assert!(count / stride <= 200);
+        assert_eq!(
+            range(0.0, 1.0, f64::MIN_POSITIVE / 1.0e10).ticks(200.0).0,
+            0
+        );
     }
 
     #[test]

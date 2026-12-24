@@ -9,13 +9,14 @@
 //! `ToggleButtonCheckedStateBackgroundSizing`.
 
 use gpui::{
-    App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled,
-    Window,
+    App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
+    StatefulInteractiveElement, StyleRefinement, Styled, Window,
 };
 use gpui_base::StyledExt as _;
 use gpui_winui_core::paint::BackgroundSizing;
 use gpui_winui_theme::Thickness;
 
+use super::accessible_name;
 use crate::common::{
     button_base::{ButtonChrome, ButtonKeys},
     pointer::track_pointer,
@@ -105,6 +106,18 @@ fn keys(state: ToggleState) -> ButtonKeys {
 type ChangeHandler = Box<dyn Fn(ToggleState, &mut Window, &mut App) + 'static>;
 
 /// A WinUI `ToggleButton`: a button that holds a checked state.
+///
+/// The button is controlled: pass the current state to [`checked`](Self::checked) and
+/// store the state that [`on_change`](Self::on_change) receives.
+///
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// use gpui_winui_controls::basic_input::{ToggleButton, ToggleState};
+///
+/// # fn view(bold: bool, set: impl Fn(ToggleState, &mut Window, &mut App) + 'static) -> impl IntoElement {
+/// ToggleButton::new("bold").content("Bold").checked(bold).on_change(set)
+/// # }
+/// ```
 #[derive(IntoElement)]
 pub struct ToggleButton {
     id: ElementId,
@@ -200,15 +213,16 @@ impl RenderOnce for ToggleButton {
             ButtonChrome::resolve(&self.id, &keys, self.disabled, self.padding, window, cx);
 
         let next = self.state.toggled(self.three_state);
-        let mut toggle = gpui_base::Toggle::new(self.id.clone())
-            .pressed(self.state.is_checked())
+        // Not `gpui_base::Toggle`, which cannot report the indeterminate state.
+        let mut toggle = gpui_base::Button::new(self.id.clone())
+            .aria_toggled(self.state.toggled_a11y())
             .track_focus(&chrome.focus)
             .disabled(self.disabled);
-        if let Some(label) = self.accessibility_label {
+        if let Some(label) = accessible_name(self.accessibility_label, self.content.as_ref()) {
             toggle = toggle.accessibility_label(label);
         }
         if let Some(on_change) = self.on_change {
-            toggle = toggle.on_change(move |_, _, window, cx| on_change(next, window, cx));
+            toggle = toggle.on_click(move |_, window, cx| on_change(next, window, cx));
         }
         let toggle = track_pointer(toggle, &chrome.pointer);
         chrome

@@ -82,7 +82,17 @@ const TIME_PICKER_KEYS: PickerKeys = PickerKeys {
 
 type TimeHandler = Rc<dyn Fn(Option<Time>, &mut Window, &mut App)>;
 
-/// A WinUI `TimePicker`.
+/// A WinUI `TimePicker`: picks a time of day in a flyout.
+///
+/// ```
+/// use gpui_winui_controls::date_time::{Time, TimePicker};
+///
+/// let alarm = TimePicker::new("alarm")
+///     .header("Alarm")
+///     .selected_time(Time::new(7, 30))
+///     .minute_increment(15)
+///     .on_selected_time_changed(|time, _, _| println!("{time:?}"));
+/// ```
 #[derive(IntoElement)]
 pub struct TimePicker {
     id: ElementId,
@@ -337,6 +347,14 @@ impl RenderOnce for TimePicker {
             id: self.id,
             keys: TIME_PICKER_KEYS,
             accessibility_label: self.header.clone().unwrap_or_else(|| "TimePicker".into()),
+            value_text: value.map(|time| {
+                let period = match clock {
+                    ClockIdentifier::TwelveHour => format!(" {PERIOD_FORMAT}"),
+                    ClockIdentifier::TwentyFourHour => String::new(),
+                };
+                time.format(&format!("{HOUR_FORMAT}:{MINUTE_FORMAT}{period}"), clock)
+                    .into()
+            }),
             header: self.header,
             disabled: self.disabled,
             has_value: value.is_some(),

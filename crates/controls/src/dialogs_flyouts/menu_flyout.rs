@@ -44,7 +44,7 @@ use crate::common::{
         FlyoutHandle, FlyoutHost, FlyoutPlacementMode, FlyoutShowMode, HostPresenter,
         OverlayMotion, OverlaySurface, PresenterChrome,
     },
-    pointer::{pointer_state, track_pointer_with_hover},
+    pointer::{expand_actions, pointer_state, track_pointer_with_hover},
     style::StyleExt,
 };
 
@@ -947,7 +947,21 @@ fn render_row(
         });
     }
     if matches!(item, MenuFlyoutItemBase::SubItem(_)) {
-        button = button.aria_expanded(sub_open);
+        let expand_ctx = ctx.clone();
+        button = expand_actions(button.aria_expanded(sub_open), move |expanded, _, cx| {
+            if expanded {
+                open_sub(&expand_ctx.state, &expand_ctx.items, level, index, true, cx);
+            } else {
+                expand_ctx.state.update(cx, |state, cx| {
+                    state.close_from(level);
+                    cx.notify();
+                });
+            }
+        });
+    }
+    // The presenter keeps the keyboard focus; the row is announced as its active item.
+    if keyboard_focused {
+        button = button.aria_active_descendant();
     }
     let click_ctx = ctx.clone();
     let click_item = item.clone();
@@ -1097,6 +1111,22 @@ fn render_level(
 /// `Button.Flyout` equivalent: the target opens it through the handle), or
 /// to an element that opens it at the pointer on right-click with
 /// [`MenuFlyout::context_target`] (`ContextFlyout`).
+///
+/// # Examples
+///
+/// ```
+/// use gpui_winui_controls::dialogs_flyouts::{
+///     MenuFlyout, MenuFlyoutItem, MenuFlyoutSeparator,
+/// };
+///
+/// fn sort_menu() -> MenuFlyout {
+///     MenuFlyout::new("sort")
+///         .item(MenuFlyoutItem::new("Name").on_click(|_window, _cx| println!("by name")))
+///         .item(MenuFlyoutSeparator)
+///         .item(MenuFlyoutItem::new("Date").on_click(|_window, _cx| println!("by date")))
+///         .context_target("Right-click to sort")
+/// }
+/// ```
 #[derive(IntoElement)]
 pub struct MenuFlyout {
     id: ElementId,

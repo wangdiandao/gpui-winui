@@ -82,7 +82,7 @@ impl RelativeItem {
     }
 }
 
-/// A XAML `RelativePanel`.
+/// A XAML `RelativePanel`: children placed relative to each other and to the panel.
 pub struct RelativePanel {
     id: ElementId,
     style: StyleRefinement,

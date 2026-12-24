@@ -28,7 +28,8 @@ use gpui_winui_icons::Glyph;
 use gpui_winui_theme::{Brush, Color, ResourceKey, Theme, Thickness, keys, styles};
 
 use crate::common::{
-    pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
+    overlay::FlyoutHandle,
+    pointer::{flyout_actions, keyboard_focused, pointer_state, retained_focus, track_pointer},
     style::StyleExt,
 };
 
@@ -153,6 +154,10 @@ pub(crate) struct ItemSpec {
     pub disabled: bool,
     /// `Some(IsChecked)` for a toggle button.
     pub checked: Option<bool>,
+    /// `IsChecked` is null.
+    pub indeterminate: bool,
+    /// The flyout that a click opens.
+    pub flyout: Option<FlyoutHandle>,
     /// The `FlyoutStates` `HasFlyout` chevron is shown.
     pub flyout_chevron: bool,
     pub focus: Option<FocusHandle>,
@@ -586,11 +591,19 @@ pub(crate) fn render_item(spec: ItemSpec, window: &mut Window, cx: &mut App) -> 
         button = button.role(gpui::Role::MenuItem);
     }
     if let Some(checked) = spec.checked {
-        button = button.aria_toggled(if checked {
+        button = button.aria_toggled(if spec.indeterminate {
+            Toggled::Mixed
+        } else if checked {
             Toggled::True
         } else {
             Toggled::False
         });
+    }
+    if let Some(handle) = spec.flyout.clone() {
+        button = button.aria_expanded(handle.is_open(cx));
+        if !spec.disabled {
+            button = flyout_actions(button, handle);
+        }
     }
     if let Some(on_click) = spec.on_click.clone() {
         button = button.on_click(move |event, window, cx| on_click(event, window, cx));

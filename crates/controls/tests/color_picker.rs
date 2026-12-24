@@ -114,3 +114,24 @@ fn the_spectrum_takes_arrow_keys(cx: &mut TestAppContext) {
     let color = view.read_with(cx, |view, _| view.color);
     assert_eq!(color, Color::from_argb(0xFFFF_FF00));
 }
+
+/// Dragging over the spectrum raises `ColorChanged` once for each move.
+#[gpui::test]
+fn a_spectrum_drag_changes_the_color_once_per_move(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 0xFFFF_0000);
+    let start = gpui::point(px(100.0), px(100.0));
+    let left = gpui::MouseButton::Left;
+    cx.simulate_mouse_down(start, left, Modifiers::none());
+    redraw(cx);
+    let pressed = view.read_with(cx, |view, _| view.changes);
+    assert_eq!(pressed, 1);
+    let next = gpui::point(px(150.0), px(140.0));
+    cx.simulate_mouse_move(next, Some(left), Modifiers::none());
+    redraw(cx);
+    assert_eq!(view.read_with(cx, |view, _| view.changes), pressed + 1);
+    cx.simulate_mouse_up(next, left, Modifiers::none());
+    redraw(cx);
+    cx.simulate_mouse_move(start, None, Modifiers::none());
+    redraw(cx);
+    assert_eq!(view.read_with(cx, |view, _| view.changes), pressed + 1);
+}

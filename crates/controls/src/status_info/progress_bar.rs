@@ -63,7 +63,7 @@ fn indeterminate_positions(progress: f32) -> (f32, f32) {
     (first, second)
 }
 
-/// A WinUI `ProgressBar`.
+/// A WinUI `ProgressBar`: a line that shows how far an operation is, or that it runs.
 #[derive(IntoElement)]
 pub struct ProgressBar {
     id: ElementId,
@@ -160,8 +160,23 @@ fn fill(bounds: Bounds<Pixels>, radius: CornerRadius, color: Color, window: &mut
     ));
 }
 
+/// The accessible name with the status before it.
+pub(super) fn status_name(
+    status: Option<&'static str>,
+    name: Option<SharedString>,
+) -> Option<SharedString> {
+    match (status, name) {
+        (Some(status), Some(name)) => Some(format!("{status} {name}").into()),
+        (Some(status), None) => Some(status.into()),
+        (None, name) => name,
+    }
+}
+
 impl RenderOnce for ProgressBar {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        if self.value.is_nan() {
+            self.value = self.minimum;
+        }
         let theme = theme(cx).clone();
         let style = theme.control_style("ProgressBar", None);
         let state = self.state();
@@ -210,8 +225,16 @@ impl RenderOnce for ProgressBar {
             .flex_none()
             .h(px(min_height))
             .min_h(px(min_height));
-        if let Some(label) = self.accessibility_label {
-            root = root.aria_label(label);
+        // `ProgressBarAutomationPeer::GetNameCore`.
+        let status = if self.show_error {
+            Some("Error")
+        } else if self.show_paused {
+            Some("Paused")
+        } else {
+            self.indeterminate.then_some("Busy")
+        };
+        if let Some(name) = status_name(status, self.accessibility_label) {
+            root = root.aria_label(name);
         }
         if !self.indeterminate {
             root = root

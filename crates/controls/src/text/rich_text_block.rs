@@ -53,7 +53,16 @@ pub struct TextHighlighter {
     pub ranges: Vec<Range<usize>>,
 }
 
-/// A WinUI `RichTextBlock`.
+/// A WinUI `RichTextBlock`: read-only text in paragraphs, with links and highlighted
+/// ranges.
+///
+/// ```
+/// use gpui_winui_controls::text::{Paragraph, RichTextBlock};
+///
+/// let about = RichTextBlock::new("about")
+///     .paragraph(Paragraph::new(["The first paragraph."]))
+///     .paragraph(Paragraph::new(["The second paragraph."]));
+/// ```
 #[derive(IntoElement)]
 pub struct RichTextBlock {
     id: ElementId,

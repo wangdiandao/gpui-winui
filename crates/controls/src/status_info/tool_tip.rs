@@ -6,16 +6,18 @@
 //! with the acrylic `ToolTipBackgroundBrush`, `ToolTipBorderBrush`, `ToolTipBorderPadding`,
 //! `ToolTipMaxWidth`, and wrapping text at `ToolTipContentThemeFontSize`.
 //! [`ToolTipService`] attaches one to an element: it opens after the pointer rests on
-//! the element and closes when the pointer leaves. The show delay is
+//! the element or the element gets keyboard focus, and closes when the pointer leaves or
+//! focus moves on. The show delay is
 //! `gpui_base::TooltipDefaults` (GPUI cannot read the system mouse hover time that
 //! XAML uses).
 
 use std::time::Duration;
 
 use gpui::{
-    Anchor, AnyElement, App, Bounds, ElementId, Entity, InteractiveElement, IntoElement,
-    MouseMoveEvent, ParentElement, Pixels, Point, RenderOnce, SharedString,
-    StatefulInteractiveElement, Styled, Task, Window, anchored, canvas, deferred, div, point, px,
+    Anchor, AnyElement, App, Bounds, Context, Element, ElementId, Entity, FocusHandle,
+    GlobalElementId, InspectorElementId, InteractiveElement, IntoElement, LayoutId, MouseMoveEvent,
+    ParentElement, Pixels, Point, RenderOnce, SharedString, StatefulInteractiveElement, Styled,
+    Subscription, Task, Window, anchored, canvas, deferred, div, point, px,
 };
 use gpui_base::TestSupportExt as _;
 use gpui_winui_core::{
@@ -29,6 +31,10 @@ use crate::common::{presenter::chrome_layer_with_focus, style::StyleExt};
 
 /// The draw priority of tooltip popups (above `gpui_base::POPUP_PRIORITY`).
 const TOOLTIP_PRIORITY: usize = 200;
+
+/// `DEFAULT_KEYBOARD_OFFSET`: the gap between the owner and a tooltip that keyboard focus
+/// opens.
+const KEYBOARD_OFFSET: f32 = 12.0;
 
 /// `ToolTip.Placement`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -128,12 +134,114 @@ impl ToolTip {
     }
 }
 
-#[derive(Default)]
 struct ServiceState {
     open: bool,
     pointer: Point<Pixels>,
     bounds: Option<Bounds<Pixels>>,
     pending: Option<Task<()>>,
+    /// Contains the owner; nothing focuses the handle itself.
+    scope: FocusHandle,
+    /// The element whose keyboard focus opens the tooltip, unless the pointer does.
+    focused: Option<FocusHandle>,
+    _focus: [Subscription; 2],
+}
+
+impl ServiceState {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let scope = cx.focus_handle();
+        let (entered, left) = (cx.weak_entity(), cx.weak_entity());
+        Self {
+            open: false,
+            pointer: Point::default(),
+            bounds: None,
+            pending: None,
+            _focus: [
+                // `ToolTipService::OnOwnerGotFocus`: only keyboard focus opens it.
+                window.on_focus_in(&scope, cx, move |window, cx| {
+                    if let Some(state) = entered.upgrade()
+                        && window.last_input_was_keyboard()
+                        && !state.read(cx).open
+                    {
+                        let focused = window.focused(cx);
+                        show_after_delay(&state, focused, window, cx);
+                    }
+                }),
+                // `ToolTipService::OnOwnerLostFocus`.
+                window.on_focus_out(&scope, cx, move |_, _, cx| {
+                    if let Some(state) = left.upgrade() {
+                        cancel(&state, cx);
+                    }
+                }),
+            ],
+            scope,
+            focused: None,
+        }
+    }
+}
+
+/// `ToolTipService::CancelAutomaticToolTip`.
+fn cancel(state: &Entity<ServiceState>, cx: &mut App) {
+    state.update(cx, |state, cx| {
+        state.pending = None;
+        state.open = false;
+        cx.notify();
+    });
+}
+
+/// Lays out as `child`, which is in the focus scope of `focus`. Unlike an element that
+/// tracks the handle, it does not take focus when it is clicked.
+struct FocusScope {
+    focus: FocusHandle,
+    child: AnyElement,
+}
+
+impl Element for FocusScope {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        window.set_focus_handle(&self.focus, cx);
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
 }
 
 /// `ToolTipService.ToolTip`: shows a [`ToolTip`] for an element.
@@ -155,7 +263,12 @@ impl ToolTipService {
     }
 }
 
-fn show_after_delay(state: &Entity<ServiceState>, window: &mut Window, cx: &mut App) {
+fn show_after_delay(
+    state: &Entity<ServiceState>,
+    focused: Option<FocusHandle>,
+    window: &mut Window,
+    cx: &mut App,
+) {
     let delay: Duration = gpui_base::TooltipDefaults::global(cx).show_delay();
     let handle = state.clone();
     let task = window.spawn(cx, async move |cx| {
@@ -167,19 +280,34 @@ fn show_after_delay(state: &Entity<ServiceState>, window: &mut Window, cx: &mut 
             })
         });
     });
-    state.update(cx, |state, _| state.pending = Some(task));
+    state.update(cx, |state, _| {
+        state.pending = Some(task);
+        state.focused = focused;
+    });
 }
 
 impl RenderOnce for ToolTipService {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let state = window.use_keyed_state(self.id.clone(), cx, |_, _| ServiceState::default());
+        let state = window.use_keyed_state(self.id.clone(), cx, ServiceState::new);
         let hover = state.clone();
         let moved = state.clone();
         let measured = state.clone();
-        let (open, pointer, bounds) = {
+        let (open, pointer, bounds, focused, scope) = {
             let state = state.read(cx);
-            (state.open, state.pointer, state.bounds)
+            (
+                state.open,
+                state.pointer,
+                state.bounds,
+                state.focused.clone(),
+                state.scope.clone(),
+            )
         };
+        // Focus may move on within the owner, such as into a flyout it opens.
+        let moved_on = focused.is_some() && focused != window.focused(cx);
+        if open && moved_on {
+            state.update(cx, |state, _| state.open = false);
+        }
+        let open = open && !moved_on;
 
         let popup = (open && bounds.is_some()).then(|| {
             let bounds = bounds.unwrap_or_default();
@@ -211,6 +339,26 @@ impl RenderOnce for ToolTipService {
                             Anchor::BottomLeft,
                         ),
                     }
+                }
+                // Opened by keyboard: next to the owner, centered on the other axis.
+                None if focused.is_some() => {
+                    let gap = px(KEYBOARD_OFFSET);
+                    let center = bounds.center();
+                    let (x, y, corner) = match tooltip.placement {
+                        ToolTipPlacement::Top => {
+                            (center.x, bounds.top() - gap, Anchor::BottomCenter)
+                        }
+                        ToolTipPlacement::Bottom => {
+                            (center.x, bounds.bottom() + gap, Anchor::TopCenter)
+                        }
+                        ToolTipPlacement::Left => {
+                            (bounds.left() - gap, center.y, Anchor::RightCenter)
+                        }
+                        ToolTipPlacement::Right => {
+                            (bounds.right() + gap, center.y, Anchor::LeftCenter)
+                        }
+                    };
+                    (point(x + horizontal, y + vertical), corner)
                 }
                 None => match tooltip.placement {
                     ToolTipPlacement::Top => (
@@ -248,13 +396,12 @@ impl RenderOnce for ToolTipService {
             .flex_none()
             .on_hover(move |hovered, window, cx| {
                 if *hovered {
-                    show_after_delay(&hover, window, cx);
+                    // Pointing at an owner whose tooltip is open leaves it there.
+                    if !hover.read(cx).open {
+                        show_after_delay(&hover, None, window, cx);
+                    }
                 } else {
-                    hover.update(cx, |state, cx| {
-                        state.pending = None;
-                        state.open = false;
-                        cx.notify();
-                    });
+                    cancel(&hover, cx);
                 }
             })
             .on_mouse_move(move |event: &MouseMoveEvent, _, cx| {
@@ -275,7 +422,10 @@ impl RenderOnce for ToolTipService {
                 .inset_0()
                 .size_full(),
             )
-            .child(self.child)
+            .child(FocusScope {
+                focus: scope,
+                child: self.child,
+            })
             .children(popup)
     }
 }

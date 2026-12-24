@@ -24,6 +24,7 @@ use gpui_winui_core::{
 };
 use gpui_winui_theme::{Brush, Thickness, keys, styles};
 
+use super::accessible_name;
 use crate::{
     common::{
         animated_visual::{icon, state_name},
@@ -70,7 +71,20 @@ const CHEVRON: StateKeys = StateKeys {
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
-/// A WinUI `DropDownButton`: a button that opens its flyout.
+/// A WinUI `DropDownButton`: a button with a chevron that opens its flyout.
+///
+/// ```
+/// use gpui_winui_controls::{
+///     basic_input::DropDownButton,
+///     dialogs_flyouts::{MenuFlyout, MenuFlyoutItem},
+/// };
+///
+/// let button = DropDownButton::new("email").content("Email").flyout(
+///     MenuFlyout::new("email-menu")
+///         .item(MenuFlyoutItem::new("Send"))
+///         .item(MenuFlyoutItem::new("Reply")),
+/// );
+/// ```
 #[derive(IntoElement)]
 pub struct DropDownButton {
     id: ElementId,
@@ -207,7 +221,7 @@ fn render_button(
         .track_focus(&focus)
         .disabled(parts.disabled)
         .aria_expanded(open);
-    if let Some(label) = parts.accessibility_label {
+    if let Some(label) = accessible_name(parts.accessibility_label, parts.content.as_ref()) {
         button = button.accessibility_label(label);
     }
     if let Some(handle) = handle.filter(|_| !parts.disabled) {

@@ -45,7 +45,7 @@ use crate::common::{
     overlay::{
         FlyoutHandle, FlyoutHost, FlyoutPlacementMode, FlyoutShowMode, HostPresenter, OverlayMotion,
     },
-    pointer::{keyboard_focused, pointer_state, track_pointer},
+    pointer::{expand_actions, keyboard_focused, pointer_state, track_pointer},
     style::StyleExt,
 };
 
@@ -117,7 +117,30 @@ type OpenChange = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type CommandHandler = Rc<dyn Fn(TextCommand, &mut Window, &mut App)>;
 type TargetBuilder = Box<dyn FnOnce(&CommandBarFlyoutHandle, &mut Window, &mut App) -> AnyElement>;
 
-/// A WinUI `CommandBarFlyout`.
+/// A WinUI `CommandBarFlyout`: a flyout with a small toolbar and a menu below it, for
+/// commands on a selection or an object.
+///
+/// # Examples
+///
+/// ```
+/// use gpui_winui_controls::{
+///     basic_input::Button,
+///     dialogs_flyouts::FlyoutShowMode,
+///     menus_toolbars::{AppBarButton, CommandBarFlyout},
+/// };
+///
+/// fn commands() -> CommandBarFlyout {
+///     CommandBarFlyout::new("photo-commands")
+///         .primary(AppBarButton::new("share").label("Share"))
+///         .secondary(AppBarButton::new("resize").label("Resize"))
+///         .target(|flyout, _window, _cx| {
+///             let flyout = flyout.clone();
+///             Button::new("photo")
+///                 .content("Photo")
+///                 .on_click(move |_, window, cx| flyout.show(FlyoutShowMode::Standard, window, cx))
+///         })
+/// }
+/// ```
 #[derive(IntoElement)]
 pub struct CommandBarFlyout {
     id: ElementId,
@@ -194,7 +217,7 @@ fn more_button(
     id: ElementId,
     focus: &FocusHandle,
     expanded: bool,
-    on_click: impl Fn(&mut Window, &mut App) + 'static,
+    set_expanded: impl Fn(bool, &mut Window, &mut App) + 'static,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
@@ -236,12 +259,17 @@ fn more_button(
     let radius = chrome.corner_radius;
     let focus_theme = theme.clone();
     let symbol = TextSpec::symbol(&theme, ELLIPSIS_FONT_SIZE);
+    let set_expanded = Rc::new(set_expanded);
+    let on_click = set_expanded.clone();
     let button = gpui_base::Button::new(id)
         .track_focus(focus)
         .tab_stop(false)
         .accessibility_label("See more")
         .aria_expanded(expanded)
-        .on_click(move |_, window, cx| on_click(window, cx));
+        .on_click(move |_, window, cx| on_click(!expanded, window, cx));
+    let button = expand_actions(button, move |expanded, window, cx| {
+        set_expanded(expanded, window, cx)
+    });
     track_pointer(button, &pointer)
         .relative()
         .flex_none()
@@ -281,19 +309,16 @@ fn chrome_layer(chrome: Chrome) -> impl IntoElement {
     .size_full()
 }
 
-fn move_focus(stops: &[FocusHandle], forward: bool, window: &mut Window, cx: &mut App) -> bool {
-    if stops.is_empty() {
-        return false;
+/// The stop that an arrow key moves to from `current`, or none at an end without `wrap`.
+fn next_stop(count: usize, current: Option<usize>, forward: bool, wrap: bool) -> Option<usize> {
+    let last = count.checked_sub(1)?;
+    match current {
+        None => Some(if forward { 0 } else { last }),
+        Some(i) if forward && i < last => Some(i + 1),
+        Some(i) if !forward && i > 0 => Some(i - 1),
+        Some(_) if wrap => Some(if forward { 0 } else { last }),
+        Some(_) => None,
     }
-    let last = stops.len() - 1;
-    let next = match stops.iter().position(|f| f.is_focused(window)) {
-        Some(i) if forward => (i + 1).min(last),
-        Some(i) => i.saturating_sub(1),
-        None if forward => 0,
-        None => last,
-    };
-    stops[next].focus(window, cx);
-    true
 }
 
 impl RenderOnce for CommandBarFlyout {
@@ -312,6 +337,8 @@ impl RenderOnce for CommandBarFlyout {
         let primary_count = self.primary.len();
         let secondary_count = self.secondary.len();
         state.update(cx, |state, cx| {
+            state.primary_focus.truncate(primary_count);
+            state.overflow_focus.truncate(secondary_count);
             while state.primary_focus.len() < primary_count {
                 state.primary_focus.push(cx.focus_handle());
             }
@@ -353,6 +380,12 @@ impl RenderOnce for CommandBarFlyout {
             let s = state.read(cx);
             (s.open, s.mode, s.expanded || self.always_expanded)
         };
+        if open
+            && !flyout.is_open(cx)
+            && let Some(callback) = self.on_open_change.clone()
+        {
+            window.defer(cx, move |window, cx| callback(true, window, cx));
+        }
         // `OpeningOpacityStoryboard`/`ClosingOpacityStoryboard`: a linear fade
         // over `ControlFasterAnimationDuration`.
         let fade = gpui_winui_core::visual_state::duration(
@@ -377,6 +410,23 @@ impl RenderOnce for CommandBarFlyout {
         let primary = self.primary;
         let secondary = self.secondary;
         let key_state = state.clone();
+        // The commands that keyboard focus can move to.
+        let (primary_stops, overflow_stops) = {
+            let state = state.read(cx);
+            let stops = |commands: &[CommandBarElement], focus: &[FocusHandle]| {
+                commands
+                    .iter()
+                    .zip(focus)
+                    .filter(|(command, _)| command.is_focusable())
+                    .map(|(_, focus)| focus.clone())
+                    .collect::<Vec<_>>()
+            };
+            (
+                stops(&primary, &state.primary_focus),
+                stops(&secondary, &state.overflow_focus),
+            )
+        };
+        let shows_more = !primary.is_empty() && !secondary.is_empty() && !always_expanded;
         FlyoutHost::new(self.id.clone())
             .handle(flyout.clone())
             .target(move |_, window, cx| match target {
@@ -404,28 +454,37 @@ impl RenderOnce for CommandBarFlyout {
                 if event.keystroke.modifiers.modified() {
                     return false;
                 }
-                let s = key_state.read(cx);
-                let (primary, overflow, more) = (
-                    s.primary_focus.clone(),
-                    s.overflow_focus.clone(),
-                    s.more_focus.clone(),
-                );
-                let in_overflow = overflow.iter().any(|f| f.is_focused(window));
-                match event.keystroke.key.as_str() {
-                    "left" | "right" if !in_overflow => {
-                        let mut stops = primary;
-                        stops.push(more);
-                        move_focus(&stops, event.keystroke.key == "right", window, cx)
-                    }
-                    "down" | "up" if in_overflow => {
-                        move_focus(&overflow, event.keystroke.key == "down", window, cx)
-                    }
-                    "down" if !overflow.is_empty() => {
-                        overflow[0].focus(window, cx);
-                        true
-                    }
-                    _ => false,
+                // `CommandBarFlyoutCommandBar::OnKeyDown`: Left and Right move along the
+                // bar, Up and Down through every command, expanding the bar when needed.
+                let mut stops = primary_stops.clone();
+                if shows_more {
+                    stops.push(key_state.read(cx).more_focus.clone());
                 }
+                let in_overflow = overflow_stops.iter().any(|f| f.is_focused(window));
+                let (forward, wrap) = match event.keystroke.key.as_str() {
+                    "left" | "right" if in_overflow => return false,
+                    "left" => (false, false),
+                    "right" => (true, false),
+                    "up" => (false, true),
+                    "down" => (true, true),
+                    _ => return false,
+                };
+                let bar_count = stops.len();
+                if wrap {
+                    stops.extend(overflow_stops.iter().cloned());
+                }
+                let current = stops.iter().position(|f| f.is_focused(window));
+                let Some(next) = next_stop(stops.len(), current, forward, wrap) else {
+                    return !stops.is_empty();
+                };
+                if next >= bar_count && !key_state.read(cx).expanded {
+                    key_state.update(cx, |state, cx| {
+                        state.expanded = true;
+                        cx.notify();
+                    });
+                }
+                stops[next].focus(window, cx);
+                true
             })
             .content(move |host, window, cx| {
                 let theme = gpui_winui_core::theme(cx).clone();
@@ -494,6 +553,7 @@ impl RenderOnce for CommandBarFlyout {
                             SeparatorState::FullSize,
                             primary_focus.get(index),
                             Some(hide_for_items.clone()),
+                            host,
                         ));
                     }
                     let mut row = div()
@@ -519,9 +579,9 @@ impl RenderOnce for CommandBarFlyout {
                             "MoreButton".into(),
                             &more_focus,
                             expanded,
-                            move |_, cx| {
+                            move |expanded, _, cx| {
                                 toggle_state.update(cx, |state, cx| {
-                                    state.expanded = !state.expanded;
+                                    state.expanded = expanded;
                                     cx.notify();
                                 })
                             },
@@ -573,6 +633,7 @@ impl RenderOnce for CommandBarFlyout {
                             SeparatorState::Overflow,
                             overflow_focus.get(index),
                             Some(hide_for_items.clone()),
+                            host,
                         )
                     }))
                 });

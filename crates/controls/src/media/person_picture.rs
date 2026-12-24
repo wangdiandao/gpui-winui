@@ -26,7 +26,7 @@ const PEOPLE_GLYPH: char = '\u{E716}';
 /// `OnSizeChanged`: the initials are 42% of the control.
 const FONT_SIZE_RATIO: f32 = 0.42;
 
-/// A WinUI `PersonPicture`.
+/// A WinUI `PersonPicture`: a round avatar with a photo, initials, or a placeholder.
 #[derive(IntoElement)]
 pub struct PersonPicture {
     id: gpui::ElementId,

@@ -275,7 +275,15 @@ impl Panel {
 type DatesHandler = Rc<dyn Fn(&[Date], &mut Window, &mut App)>;
 type BlackoutFn = Rc<dyn Fn(Date) -> bool>;
 
-/// A WinUI `CalendarView`.
+/// A WinUI `CalendarView`: a calendar to browse and select dates in.
+///
+/// ```
+/// use gpui_winui_controls::date_time::{CalendarView, CalendarViewSelectionMode};
+///
+/// let calendar = CalendarView::new("calendar")
+///     .selection_mode(CalendarViewSelectionMode::Multiple)
+///     .on_selected_dates_changed(|dates, _, _| println!("{} dates", dates.len()));
+/// ```
 #[derive(IntoElement)]
 pub struct CalendarView {
     id: ElementId,
@@ -977,6 +985,8 @@ impl RenderOnce for CalendarView {
                     })
                     .on_scroll(move |event: &ScrollEvent, _, cx| {
                         let steps = match event.delta {
+                            // A horizontal wheel does not scroll (`0.0.signum()` is 1).
+                            ScrollDelta::Lines(lines) if lines.y == 0.0 => 0,
                             ScrollDelta::Lines(lines) => -lines.y.signum() as i64,
                             ScrollDelta::Pixels(pixels) => {
                                 let mut steps = 0;
@@ -1583,10 +1593,16 @@ impl Item {
         let actions_click = actions.clone();
         let date = self.date;
         let mode = self.mode;
+        // `CalendarViewDayItem::GetAutomationName`.
+        let name = if flags.today && mode == CalendarViewDisplayMode::Month {
+            format!("{}, today", self.text).into()
+        } else {
+            self.text.clone()
+        };
         let button = gpui_base::Button::new(ElementId::Name(self.key.clone()))
             .focusable(false)
             .role(Role::GridCell)
-            .accessibility_label(self.text.clone())
+            .accessibility_label(name)
             .aria_selected(flags.selected)
             .disabled(flags.disabled)
             .on_click(move |_, window, cx| {

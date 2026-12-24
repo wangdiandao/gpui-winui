@@ -13,6 +13,7 @@ use gpui::{
 use gpui_base::StyledExt as _;
 use gpui_winui_theme::{CornerRadius, Thickness, keys, styles};
 
+use super::accessible_name;
 use crate::common::{
     button_base::{ButtonChrome, ButtonKeys},
     pointer::track_pointer,
@@ -110,7 +111,19 @@ impl ButtonStyle {
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
-/// A WinUI `Button`.
+/// A WinUI `Button`: raises an action when clicked, or with Enter or Space.
+///
+/// Its text content is its accessible name; give a button whose content is an icon an
+/// [`accessibility_label`](Self::accessibility_label).
+///
+/// ```
+/// use gpui_winui_controls::basic_input::{Button, ButtonStyle};
+///
+/// let save = Button::new("save")
+///     .content("Save")
+///     .style(ButtonStyle::Accent)
+///     .on_click(|_, _, _| { /* save */ });
+/// ```
 #[derive(IntoElement)]
 pub struct Button {
     id: ElementId,
@@ -277,7 +290,7 @@ impl RenderOnce for Button {
         if let Some((position, size)) = self.position_in_set {
             button = button.aria_position_in_set(position).aria_size_of_set(size);
         }
-        if let Some(label) = self.accessibility_label {
+        if let Some(label) = accessible_name(self.accessibility_label, self.content.as_ref()) {
             button = button.accessibility_label(label);
         }
         if let Some(description) = self.accessibility_description {

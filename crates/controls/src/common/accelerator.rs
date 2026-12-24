@@ -64,8 +64,8 @@ impl KeyboardAccelerator {
         text.into()
     }
 
-    /// The GPUI key name of `Key` (`VirtualKey` names lowercased, with the
-    /// numeric keypad operators mapped to their characters).
+    /// The GPUI key name of `Key` (`VirtualKey` names lowercased, with `Number0` to
+    /// `Number9` and the numeric keypad mapped to their characters).
     pub fn gpui_key(&self) -> String {
         match self.key.as_ref() {
             "Add" => "+".into(),
@@ -74,7 +74,11 @@ impl KeyboardAccelerator {
             "Divide" => "/".into(),
             "Decimal" => ".".into(),
             "Back" => "backspace".into(),
-            key => key.to_lowercase(),
+            key => ["NumberPad", "Number"]
+                .iter()
+                .filter_map(|prefix| key.strip_prefix(prefix))
+                .find(|digit| matches!(digit.as_bytes(), [b'0'..=b'9']))
+                .map_or_else(|| key.to_lowercase(), Into::into),
         }
     }
 
@@ -180,6 +184,20 @@ pub fn register(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn virtual_key_names_map_to_gpui_keys() {
+        for (name, key) in [
+            ("Number1", "1"),
+            ("NumberPad0", "0"),
+            ("NumberKeyLock", "numberkeylock"),
+            ("Add", "+"),
+            ("F5", "f5"),
+        ] {
+            let accelerator = KeyboardAccelerator::new(name, Modifiers::default());
+            assert_eq!(accelerator.gpui_key(), key);
+        }
+    }
 
     #[test]
     fn text_matches_xaml() {
