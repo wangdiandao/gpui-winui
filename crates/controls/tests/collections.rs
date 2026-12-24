@@ -269,6 +269,33 @@ fn flip_view_flips_with_arrow_keys(cx: &mut TestAppContext) {
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
     assert_eq!(*index.borrow(), 1);
+    // `Selector`: Home and End go to the first and last items.
+    for (key, expected) in [("end", 2), ("home", 0)] {
+        cx.simulate_keystrokes(key);
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        assert_eq!(*index.borrow(), expected);
+    }
+}
+
+#[gpui::test]
+fn flip_view_flips_once_per_wheel_gesture(cx: &mut TestAppContext) {
+    cx.update(gpui_winui_core::init);
+    let index = Rc::new(RefCell::new(0));
+    let view_index = index.clone();
+    let (_root, cx) = cx.add_window_view(move |window, cx| {
+        let view = cx.new(|_| FlipHost { index: view_index });
+        Root::new(view, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for (lines, expected) in [(-3.0, 1), (-3.0, 1), (3.0, 0)] {
+        cx.simulate_event(gpui::ScrollEvent {
+            position: gpui::point(px(100.0), px(50.0)),
+            delta: gpui::ScrollDelta::Lines(gpui::point(0.0, lines)),
+            ..Default::default()
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        assert_eq!(*index.borrow(), expected);
+    }
 }
 
 struct TreeHost {
