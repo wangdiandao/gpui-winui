@@ -1,0 +1,2 @@
+// GPUI loads resource 1 of the executable as the icon of every window.
+1 ICON "../../assets/icon/gpui-winui.ico"

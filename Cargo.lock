@@ -2678,6 +2678,7 @@ dependencies = [
 name = "gpui-winui-gallery"
 version = "0.1.0"
 dependencies = [
+ "embed-resource",
  "gpui-base",
  "gpui-pre",
  "gpui-pre-platform",
