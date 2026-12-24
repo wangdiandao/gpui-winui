@@ -136,11 +136,18 @@ jobs:
       - name: Build native Gallery
         run: cargo build --locked -p gpui-winui-gallery
 
+  website:
+    name: Website
+    uses: ./.github/workflows/website-build.yml
+    permissions:
+      contents: read
+      pages: read
+
   required:
     name: CI required
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    needs: [repo-checks, native]
+    needs: [repo-checks, website, native]
     if: ${{ always() }}
     steps:
       - name: Require every check to pass

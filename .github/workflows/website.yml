@@ -1,0 +1,47 @@
+name: Deploy website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - 'docs/**'
+      - 'assets/icon/**'
+      - 'apps/gallery/tests/website_samples.rs'
+      - 'crates/winui/examples/hello.rs'
+      - 'Cargo.toml'
+      - '.github/workflows/website*.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Website
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/website-build.yml
+    with:
+      publish: true
+    permissions:
+      contents: read
+      pages: read
+
+  deploy:
+    name: Deploy GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

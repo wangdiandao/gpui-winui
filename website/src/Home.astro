@@ -1,0 +1,73 @@
+---
+import { Code } from 'astro:components';
+import Shot from './Shot.astro';
+import helloExample from '../../crates/winui/examples/hello.rs?raw';
+import { components, controlImage, copy, gpuiVersion, groups, packageVersion, pagePath, rustVersion } from './site.mjs';
+const { lang, codeThemes } = Astro.props;
+const t = copy[lang];
+const zh = lang === 'zh';
+const install = `gpui-winui = "${packageVersion}"`;
+const facts = zh ? [
+  ['源自 WinUI 资源', '颜色、画刷、尺寸、圆角与动画时长均由 microsoft-ui-xaml 的资源字典生成，并按浅色、深色与高对比度解析。', 'docs/theme/theme'],
+  ['跟随系统', '主题跟随系统的明暗设置、强调色与 Windows 对比度主题；窗口在支持的系统上使用 Mica。', 'docs/integration'],
+  ['状态归应用所有', '控件显示应用传入的值，并通过回调报告变更；文本输入、焦点与滚动由 gpui-base 处理。', 'docs/architecture'],
+] : [
+  ['Built from WinUI resources', 'Colors, brushes, sizes, corner radii, and timings are generated from the microsoft-ui-xaml dictionaries and resolved for Light, Dark, and High Contrast.', 'docs/theme/theme'],
+  ['Follows the system', 'The theme follows the light or dark setting, the accent color, and Windows contrast themes. Windows use Mica where the system supports it.', 'docs/integration'],
+  ['Your app owns its state', 'Controls show the values you pass and report changes through callbacks. gpui-base handles text input, focus, and scrolling.', 'docs/architecture'],
+];
+const deps = `[dependencies]
+gpui = { package = "gpui-pre", version = "${gpuiVersion}" }
+gpui_platform = { package = "gpui-pre-platform", version = "${gpuiVersion}", features = ["font-kit", "x11", "wayland", "runtime_shaders"] }
+${install}`;
+const main = helloExample.replace(/\r/g, '').replace(/^(?:\/\/!.*\n)+\n/, '').trimEnd();
+
+---
+<main id="main" class="home layer" data-pagefind-body>
+  <section class="hero">
+    <div>
+      <h1>{t.headline}</h1>
+      <p class="lead">{t.introduction}</p>
+      <p class="actions">
+        <a class="button accent" href={pagePath('docs/integration', lang)}>{t.setup}</a>
+        <a class="button" href={pagePath('controls', lang)}>{zh ? '浏览控件' : 'Browse controls'}</a>
+      </p>
+      <button type="button" class="install" data-copy-text={install} aria-label={`${t.copyCode}: ${install}`}>
+        <code>{install}</code><span class="copy-state">{t.copyCode}</span>
+      </button>
+      <p class="caption">Windows, macOS, Linux. Rust {rustVersion}+. Apache-2.0.</p>
+    </div>
+    <Shot name="home" eager alt={zh ? 'GPUI WinUI Gallery 的首页' : 'Home page of the GPUI WinUI Gallery'} />
+  </section>
+
+  <section>
+    <h2>{t.controls}</h2>
+    <p class="lead">{t.catalogIntro}</p>
+    <div class="cards">
+      {Object.entries(groups).map(([group, title]) => {
+        const items = components.filter((item) => item.group === group);
+        return (
+          <a class="card group" href={pagePath('controls', lang) + `#${group}`}>
+            <span class="icons" aria-hidden="true">{items.slice(0, 4).map((item) => controlImage(item.id) && <img src={controlImage(item.id)} width="28" height="28" alt="" loading="lazy" />)}</span>
+            <strong>{title[lang]}</strong>
+            <span>{items.slice(0, 4).map((item) => item.title).join(zh ? '、' : ', ')}{items.length > 4 && (zh ? ` 等 ${items.length} 个` : `, and ${items.length - 4} more`)}</span>
+          </a>
+        );
+      })}
+    </div>
+  </section>
+
+  <section class="facts">
+    {facts.map(([title, text, route]) => (
+      <div><h2><a href={pagePath(route, lang)}>{title}</a></h2><p>{text}</p></div>
+    ))}
+  </section>
+
+  <section>
+    <h2>{zh ? '第一个窗口' : 'Your first window'}</h2>
+    <p class="lead">{zh ? '添加依赖。应用与 GPUI WinUI 必须使用同一个 GPUI 版本。' : 'Add the dependencies. Your app and GPUI WinUI must use the same GPUI version.'}</p>
+    <Code code={deps} lang="toml" themes={codeThemes} />
+    <p class="lead">{zh ? '初始化主题并打开窗口：' : 'Install the theme and open a window:'}</p>
+    <Code code={main} lang="rust" themes={codeThemes} />
+  </section>
+</main>

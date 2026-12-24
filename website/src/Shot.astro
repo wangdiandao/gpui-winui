@@ -1,0 +1,15 @@
+---
+// A Gallery capture in the page's theme.
+const { name, alt, eager = false, class: className } = Astro.props;
+import { existsSync } from 'node:fs';
+import { sitePath } from './markdown.mjs';
+const url = (theme) => `${sitePath(import.meta.env.BASE_URL)}gallery/${name}-${theme}.webp`;
+const size = { width: name === 'home' ? 1400 : 950, height: name === 'home' ? 900 : 640 };
+const loading = eager ? 'eager' : 'lazy';
+---
+{existsSync(`public/gallery/${name}-light.webp`) && (
+  <div class:list={['shot', className]}>
+    <img class="light-only" src={url('light')} {alt} {...size} {loading} decoding="async" />
+    <img class="dark-only" src={url('dark')} {alt} {...size} {loading} decoding="async" />
+  </div>
+)}

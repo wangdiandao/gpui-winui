@@ -1,0 +1,124 @@
+---
+import { Code } from 'astro:components';
+import Layout from '../Layout.astro';
+import Home from '../Home.astro';
+import NavigationList from '../NavigationList.astro';
+import Shot from '../Shot.astro';
+import { api, components, controlImage, controlsNav, copy, docPager, docsNav, groups, guides, packageVersion, pagePath, samples } from '../site.mjs';
+import { repository } from '../markdown.mjs';
+
+export function getStaticPaths() {
+  const pages = ['', 'controls', ...components.map((item) => `controls/${item.slug}`)];
+  return [
+    ...guides.map((guide) => ({ params: { path: guide.route }, props: { guide } })),
+    ...pages.flatMap((route) => [
+      { params: { path: route || undefined } },
+      { params: { path: ['zh-CN', route].filter(Boolean).join('/') } },
+    ]),
+  ];
+}
+
+const path = Astro.params.path ?? '';
+const lang = /^zh-CN(?:\/|$)/.test(path) ? 'zh' : 'en';
+const route = path.replace(/^zh-CN(?:\/|$)/, '');
+const t = copy[lang];
+const { guide } = Astro.props;
+const control = components.find((item) => route === `controls/${item.slug}`);
+const isCatalog = route === 'controls';
+const headings = guide ? await guide.module.getHeadings() : [];
+const Content = guide?.module.Content;
+const title = control?.title ?? headings[0]?.text ?? (isCatalog ? t.allControls : '');
+const toc = isCatalog
+  ? Object.entries(groups).map(([slug, name]) => ({ slug, text: name[lang] }))
+  : headings.filter((heading) => heading.depth === 2);
+const codeThemes = { light: 'light-plus', dark: 'dark-plus' };
+const pager = guide ? docPager(lang, route) : {};
+const nav = guide ? docsNav(lang) : controlsNav(lang);
+if (control && !samples[control.id]) throw new Error(`No sample for ${control.id}`);
+---
+<Layout {lang} {route} {title} description={control?.description[lang]}>
+  {route === '' ? <Home {lang} {codeThemes} /> : (
+    <div class="shell">
+      <aside class="pane" data-pagefind-ignore><NavigationList label={guide ? t.docs : t.controls} sections={nav} {route} {lang} /></aside>
+      <main id="main" class="layer" data-pagefind-body>
+        <div class="columns">
+          <article class:list={{ prose: Content }}>
+            {Content && <Content />}
+            {(pager.prev || pager.next) && (
+              <nav class="pager" aria-label={lang === 'zh' ? '翻页' : 'Pages'} data-pagefind-ignore>
+                {pager.prev && <a class="card" rel="prev" href={pagePath(pager.prev.route, lang)}><span>{t.previous}</span><strong>{pager.prev.label}</strong></a>}
+                {pager.next && <a class="card next" rel="next" href={pagePath(pager.next.route, lang)}><span>{t.next}</span><strong>{pager.next.label}</strong></a>}
+              </nav>
+            )}
+
+            {isCatalog && (
+              <>
+                <h1>{t.allControls}</h1>
+                <p class="lead">{t.catalogIntro}</p>
+                <input type="search" id="filter" placeholder={t.filter} aria-label={t.filter} autocomplete="off" data-pagefind-ignore />
+                <p id="no-match" role="status" hidden>{t.noMatch}</p>
+                {Object.entries(groups).map(([group, name]) => (
+                  <section class="family">
+                    <h2 id={group}>{name[lang]}</h2>
+                    <div class="cards">
+                      {components.filter((item) => item.group === group).map((item) => (
+                        <a class="card control" href={pagePath(`controls/${item.slug}`, lang)} data-search={`${item.title} ${item.group} ${item.description[lang]}`.toLowerCase()}>
+                          {controlImage(item.id) && <img src={controlImage(item.id)} width="48" height="48" alt="" loading="lazy" />}
+                          <span><strong>{item.title}</strong><span>{item.description[lang]}</span></span>
+                        </a>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </>
+            )}
+
+            {control && (
+              <>
+                <h1>{control.title}</h1>
+                <p class="lead">{control.description[lang]}</p>
+                <p class="links">
+                  <a href={new URL(control.api, api).href}>{t.api}</a>
+                  <a href={`${repository}/blob/main/${control.source}`}>{t.source}</a>
+                  <a href={control.docs}>{t.guidance}</a>
+                </p>
+                <Shot name={control.slug} eager alt={lang === 'zh' ? `Gallery 中的 ${control.title} 页面` : `The ${control.title} page in the Gallery`} />
+                <h2 id="usage">{t.usage}</h2>
+                <p>{control.usage[lang].split('`').map((part, index) => index % 2 ? <code>{part}</code> : part)}</p>
+                <Code code={samples[control.id]} lang="rust" themes={codeThemes} />
+                <h2 id="feature">{t.feature}</h2>
+                <p>{lang === 'zh' ? '默认启用。若只需要部分控件，请关闭默认 feature 并启用此组：' : 'Enabled by default. To build only some controls, turn off the default features and enable this group:'}</p>
+                <Code code={`gpui-winui = { version = "${packageVersion}", default-features = false, features = ["${control.group}"] }`} lang="toml" themes={codeThemes} />
+              </>
+            )}
+          </article>
+          {toc.length > 1 && (
+            <aside class="toc" data-pagefind-ignore>
+              <p class="nav-title" id="toc-title">{t.onThisPage}</p>
+              <nav aria-labelledby="toc-title">{toc.map(({ slug, text }) => <a href={`#${slug}`}>{text}</a>)}</nav>
+            </aside>
+          )}
+        </div>
+      </main>
+    </div>
+  )}
+</Layout>
+
+<script>
+  const filter = document.querySelector<HTMLInputElement>('#filter');
+  filter?.addEventListener('input', () => {
+    const words = filter.value.trim().toLowerCase().split(/\s+/);
+    let any = false;
+    for (const family of document.querySelectorAll<HTMLElement>('.family')) {
+      let visible = false;
+      for (const card of family.querySelectorAll<HTMLElement>('[data-search]')) {
+        card.hidden = !words.every((word) => card.dataset.search!.includes(word));
+        visible ||= !card.hidden;
+      }
+      family.hidden = !visible;
+      any ||= visible;
+    }
+    document.querySelector<HTMLElement>('#no-match')!.hidden = any;
+  });
+  document.querySelector('.pane [aria-current]')?.scrollIntoView({ block: 'center' });
+</script>
