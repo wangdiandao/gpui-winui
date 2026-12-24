@@ -123,6 +123,13 @@ impl CornerRadius {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct FontWeight(pub u16);
 
+impl Default for FontWeight {
+    /// [`FontWeight::NORMAL`].
+    fn default() -> Self {
+        Self::NORMAL
+    }
+}
+
 impl FontWeight {
     /// `Normal` (400).
     pub const NORMAL: Self = Self(400);
@@ -246,6 +253,7 @@ impl Brush {
 
 /// A fully resolved resource value.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum ResourceValue {
     /// `Color`.
     Color(Color),
