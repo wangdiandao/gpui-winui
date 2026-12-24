@@ -2,4 +2,5 @@
 
 mod basic_input;
 mod collections;
+mod status_info;
 mod support;

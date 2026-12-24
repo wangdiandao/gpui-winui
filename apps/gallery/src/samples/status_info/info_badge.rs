@@ -34,6 +34,7 @@ pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
         badge_opacity: 1.0,
         badge_switch: true,
         display_mode: 0,
+        pane_open: true,
         selected: None,
         style: 0,
     })
@@ -47,6 +48,8 @@ struct InfoBadgePage {
     badge_switch: bool,
     /// `NavigationViewDisplayMode` (`SelectedValue="LeftExpanded"`).
     display_mode: usize,
+    /// `nvSample1.IsPaneOpen`.
+    pane_open: bool,
     selected: Option<SharedString>,
     /// `InfoBadgeStyleComboBox` (`SelectedValue="Attention"`).
     style: usize,
@@ -60,17 +63,22 @@ impl Render for InfoBadgePage {
         let entity = cx.entity();
         let severity = STYLES[self.style].1;
 
-        // nvSample1: NavigationViewDisplayMode_SelectionChanged sets PaneDisplayMode
-        // and IsPaneOpen.
-        let (mode, pane_open) = match self.display_mode {
-            1 => (NavigationViewPaneDisplayMode::LeftCompact, false),
-            2 => (NavigationViewPaneDisplayMode::Top, true),
-            _ => (NavigationViewPaneDisplayMode::Left, true),
+        let mode = match self.display_mode {
+            1 => NavigationViewPaneDisplayMode::LeftCompact,
+            2 => NavigationViewPaneDisplayMode::Top,
+            _ => NavigationViewPaneDisplayMode::Left,
         };
+        let pane = entity.clone();
         let selection = entity.clone();
         let navigation = NavigationView::new("nvSample1")
             .pane_display_mode(mode)
-            .pane_open(pane_open)
+            .pane_open(self.pane_open)
+            .on_pane_open_change(move |open, _, cx| {
+                pane.update(cx, |page, cx| {
+                    page.pane_open = open;
+                    cx.notify();
+                })
+            })
             .menu_items([
                 NavigationViewMenuItem::from(
                     NavigationViewItem::new("Home", "Home").icon(symbols::Home),
@@ -136,7 +144,10 @@ impl Render for InfoBadgePage {
                                 .on_selection_change(move |index, _, cx| {
                                     if let Some(index) = index {
                                         display.update(cx, |page, cx| {
+                                            // NavigationViewDisplayMode_SelectionChanged sets
+                                            // PaneDisplayMode and IsPaneOpen.
                                             page.display_mode = index;
+                                            page.pane_open = index != 1;
                                             cx.notify();
                                         })
                                     }
