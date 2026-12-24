@@ -15,11 +15,11 @@
 use std::{rc::Rc, time::Instant};
 
 use gpui::{
-    AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement, ParentElement,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, canvas, deferred,
-    div, point, prelude::FluentBuilder as _, px,
+    AnyElement, App, ElementId, Entity, FocusHandle, InteractiveElement, IntoElement,
+    ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window,
+    canvas, deferred, div, point, prelude::FluentBuilder as _, px,
 };
-use gpui_base::{FocusTrapElement, Positioner};
+use gpui_base::{FocusTrapElement, Positioner, TestSupportExt as _};
 use gpui_winui_core::{
     paint::{BackgroundSizing, Chrome, hsla},
     shadow::{CONTENT_DIALOG_DEPTH, paint_theme_shadow},
@@ -79,6 +79,25 @@ struct DialogState {
 
 /// A WinUI `ContentDialog`. The app controls `open` and closes the dialog from
 /// [`ContentDialog::on_result`].
+///
+/// # Examples
+///
+/// ```
+/// use gpui_winui_controls::dialogs_flyouts::{
+///     ContentDialog, ContentDialogButton, ContentDialogResult,
+/// };
+///
+/// fn confirm(open: bool, on_result: impl Fn(bool) + 'static) -> ContentDialog {
+///     ContentDialog::new("confirm")
+///         .open(open)
+///         .title("Delete this file?")
+///         .primary_button_text("Delete")
+///         .close_button_text("Cancel")
+///         .default_button(ContentDialogButton::Primary)
+///         // Set the `open` state to false here.
+///         .on_result(move |result, _window, _cx| on_result(result == ContentDialogResult::Primary))
+/// }
+/// ```
 #[derive(IntoElement)]
 pub struct ContentDialog {
     id: ElementId,
@@ -244,38 +263,46 @@ impl RenderOnce for ContentDialog {
         // Show and hide transitions, with focus moved in and restored.
         let shown = state.read(cx).shown;
         if self.open != shown {
-            let previous = window.focused(cx);
             let reduce = cx.reduce_motion();
-            let (restore, initial) = state.update(cx, |state, _| {
+            state.update(cx, |state, _| {
                 state.shown = self.open;
                 state.changed_at = (!reduce).then_some(now);
-                if self.open {
-                    state.previous_focus = previous;
-                    // `SetInitialFocusElement`: the default button, else the first command button.
-                    let initial = default
-                        .or_else(|| {
-                            commands
-                                .iter()
-                                .find(|(_, _, enabled)| *enabled)
-                                .map(|(command, _, _)| *command)
-                        })
-                        .map(|command| state.buttons[command.index()].clone())
-                        .unwrap_or_else(|| state.container.clone());
-                    (None, Some(initial))
-                } else {
-                    (Some(state.previous_focus.take()), None)
-                }
             });
-            window.defer(cx, move |window, cx| {
-                if let Some(initial) = initial {
-                    initial.focus(window, cx);
-                }
-                match restore {
-                    Some(Some(previous)) => previous.focus(window, cx),
-                    Some(None) => window.blur(cx),
-                    None => {}
-                }
-            });
+            if self.open {
+                let initial = default
+                    .or_else(|| {
+                        commands
+                            .iter()
+                            .find(|(_, _, enabled)| *enabled)
+                            .map(|(command, _, _)| *command)
+                    })
+                    .map(|command| state.read(cx).buttons[command.index()].clone());
+                let state = state.clone();
+                // Deferred twice: a dialog that closes in the same frame restores focus first.
+                window.defer(cx, move |window, cx| {
+                    window.defer(cx, move |window, cx| {
+                        set_initial_focus(&state, initial, window, cx)
+                    });
+                });
+            } else {
+                let previous = state.update(cx, |state, _| state.previous_focus.take());
+                let focused = window.focused(cx);
+                let inside = state
+                    .read(cx)
+                    .container
+                    .clone()
+                    .contains_focused(window, cx);
+                window.defer(cx, move |window, cx| {
+                    // Focus that the application has moved elsewhere stays there.
+                    let current = window.focused(cx);
+                    if current.is_none() || (inside && current == focused) {
+                        match previous {
+                            Some(previous) => previous.focus(window, cx),
+                            None => window.blur(cx),
+                        }
+                    }
+                });
+            }
         }
         let changed_at = state.read(cx).changed_at;
         let t = changed_at.map_or(1.0, |start| {
@@ -312,7 +339,8 @@ impl RenderOnce for ContentDialog {
         // `ContentDialogButtonSpacing` is a `GridLength`, which the resource import skips.
         let spacing = CONTENT_DIALOG_BUTTON_SPACING;
 
-        let on_result = self.on_result.clone();
+        // The buttons stay on screen while the dialog fades out, but it has its result.
+        let on_result = self.on_result.clone().filter(|_| self.open);
         let finish = move |command: Command, window: &mut Window, cx: &mut App| {
             if let Some(on_result) = &on_result {
                 on_result(command.result(), window, cx);
@@ -401,7 +429,6 @@ impl RenderOnce for ContentDialog {
                 ),
             );
         }
-        let commands_for_keys = commands.clone();
 
         let min_width = theme.double(keys::CONTENT_DIALOG_MIN_WIDTH) as f32;
         let max_width = theme.double(keys::CONTENT_DIALOG_MAX_WIDTH) as f32;
@@ -433,7 +460,9 @@ impl RenderOnce for ContentDialog {
         let key_finish = finish.clone();
         let dialog = div()
             .id((self.id.clone(), "BackgroundElement"))
+            .test_support()
             .role(Role::Dialog)
+            .when_some(self.title.clone(), |dialog, title| dialog.aria_label(title))
             .relative()
             .flex()
             .flex_col()
@@ -454,10 +483,9 @@ impl RenderOnce for ContentDialog {
                         cx.stop_propagation();
                     }
                     "enter" => {
+                        // A focused command button handles the key itself.
                         if let Some(command) = default
-                            && commands_for_keys
-                                .iter()
-                                .any(|(c, _, enabled)| *c == command && *enabled)
+                            && !buttons.iter().any(|button| button.is_focused(window))
                         {
                             key_finish(command, window, cx);
                             cx.stop_propagation();
@@ -513,6 +541,30 @@ impl RenderOnce for ContentDialog {
         )
         .with_priority(DIALOG_PRIORITY)
         .into_any_element()
+    }
+}
+
+/// `ContentDialog::SetInitialFocusElement`: the first focusable element of the
+/// content, else `button`, else the dialog itself. The focus it replaces is
+/// restored when the dialog closes.
+fn set_initial_focus(
+    state: &Entity<DialogState>,
+    button: Option<FocusHandle>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let previous = window.focused(cx);
+    let (container, buttons) = state.update(cx, |state, _| {
+        state.previous_focus = previous;
+        (state.container.clone(), state.buttons.clone())
+    });
+    container.focus(window, cx);
+    window.focus_next(cx);
+    let in_content = container.contains_focused(window, cx)
+        && !container.is_focused(window)
+        && !buttons.iter().any(|button| button.is_focused(window));
+    if !in_content {
+        button.unwrap_or(container).focus(window, cx);
     }
 }
 

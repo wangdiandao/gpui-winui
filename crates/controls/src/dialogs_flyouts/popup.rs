@@ -11,7 +11,7 @@ use crate::common::overlay::{FlyoutHost, FlyoutShowMode, OverlayMotion};
 
 type ClosedHandler = Box<dyn Fn(&mut Window, &mut App)>;
 
-/// A WinUI `Popup`.
+/// A WinUI `Popup`: content above the rest of the window, without a presenter's chrome.
 #[derive(IntoElement)]
 pub struct Popup {
     id: ElementId,

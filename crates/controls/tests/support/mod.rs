@@ -3,8 +3,9 @@
 #![allow(dead_code)]
 
 use gpui::{
-    AppContext, Bounds, ElementId, Entity, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Pixels,
-    Point, Render, TestAppContext, VisualTestContext,
+    AnyElement, App, AppContext, Bounds, Context, ElementId, Entity, IntoElement, KeyDownEvent,
+    KeyUpEvent, Keystroke, Modifiers, Pixels, Point, Render, TestAppContext, VisualTestContext,
+    Window,
 };
 use gpui_base::Root;
 
@@ -27,6 +28,51 @@ pub fn open<V: Render + 'static>(
     });
     let view = slot.borrow_mut().take().expect("view created");
     (view, cx)
+}
+
+type RenderElement = Box<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
+/// A view that renders a closure.
+pub struct RenderFn(RenderElement);
+
+impl Render for RenderFn {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        (self.0)(window, cx)
+    }
+}
+
+/// Opens a window that renders `element` with reduced motion.
+pub fn open_element<E: IntoElement>(
+    cx: &mut TestAppContext,
+    element: impl Fn(&mut Window, &mut App) -> E + 'static,
+) -> &mut VisualTestContext {
+    let (_, cx) = open(cx, move || {
+        RenderFn(Box::new(move |window, cx| {
+            element(window, cx).into_any_element()
+        }))
+    });
+    cx.update(|window, cx| {
+        gpui_base::set_reduce_motion_preference(gpui_base::ReduceMotionPreference::Reduce, cx);
+        window.refresh();
+    });
+    settle(cx);
+    cx
+}
+
+/// Redraws until deferred work and the redraws it asks for are done.
+pub fn settle(cx: &mut VisualTestContext) {
+    for _ in 0..3 {
+        redraw(cx);
+    }
+}
+
+/// The snapshot of the observed element `id`, if it is rendered.
+pub fn try_snapshot(
+    cx: &mut VisualTestContext,
+    id: impl Into<ElementId>,
+) -> Option<gpui_base::test_support::ElementSnapshot> {
+    let id = id.into();
+    cx.update(|window, _| gpui_base::test_support::find(window, &[], &id))
 }
 
 /// Redraws the window.
