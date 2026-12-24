@@ -5,19 +5,23 @@
 //! Community Toolkit `SettingsCard` used by the Settings page.
 
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, Window, canvas, div, img, point,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, ClickEvent, ElementId, FocusHandle, InteractiveElement, IntoElement,
+    KeyDownEvent, ParentElement, Role, SharedString, StatefulInteractiveElement, Styled, Window,
+    canvas, div, img, point, prelude::FluentBuilder as _, px,
 };
+use gpui_base::TestSupportExt as _;
 pub use gpui_winui::common::presenter::chrome_layer;
 use gpui_winui::{
     FontIcon, Geometry, GeometryPaint, GridView, ScrollBarVisibility, ScrollMode, ScrollViewHandle,
     ScrollViewer, SelectionMode, active_theme,
-    common::pointer::{pointer_state, track_pointer},
+    common::{
+        pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
+        presenter::chrome_layer_with_focus,
+    },
     icons::Glyph,
     paint::{BackgroundSizing, Chrome, hsla},
     text::{TextSpec, TypeRamp},
-    theme::{Color, CornerRadius, Theme, Thickness, keys},
+    theme::{Brush, Color, CornerRadius, Theme, Thickness, keys},
     visual_state::CommonState,
 };
 
@@ -36,6 +40,39 @@ pub fn ramp_text(
         .text_size(spec.size)
         .line_height(spec.line_height(window))
         .child(text.into())
+}
+
+/// `FocusVisualMargin` of the `Button` and `HyperlinkButton` styles.
+const FOCUS_VISUAL_MARGIN: Thickness = Thickness::uniform(-3.0);
+
+/// Gives a clickable element what its XAML control has besides the template: a tab stop
+/// that Enter and Space click, a focus visual, and an accessible role and name.
+pub fn focusable<E: StatefulInteractiveElement + ParentElement + IntoElement>(
+    element: E,
+    focus: &FocusHandle,
+    role: Role,
+    label: impl Into<SharedString>,
+    corner_radius: CornerRadius,
+    window: &Window,
+    cx: &App,
+) -> E {
+    element
+        .track_focus(&focus.clone().tab_index(0).tab_stop(true))
+        .role(role)
+        .aria_label(label)
+        .when(keyboard_focused(focus, window), |element| {
+            element.child(chrome_layer_with_focus(
+                Chrome {
+                    background: Brush::Solid(Color::TRANSPARENT),
+                    background_sizing: BackgroundSizing::InnerBorderEdge,
+                    border_brush: Brush::Solid(Color::TRANSPARENT),
+                    border_thickness: Thickness::default(),
+                    corner_radius,
+                },
+                Some(FOCUS_VISUAL_MARGIN),
+                active_theme(cx),
+            ))
+        })
 }
 
 /// `ControlItemTemplate`: a 300 x 96 card with the control image, title, and subtitle.
@@ -117,9 +154,11 @@ pub fn tile_grid(
     on_click: impl Fn(&'static Item, &mut Window, &mut App) + 'static,
 ) -> gpui_winui::ListViewBase {
     let template_items = items.clone();
+    let labels = items.clone();
     GridView::new(id, items.len(), move |index, window, cx| {
         control_tile(template_items[index], window, cx)
     })
+    .item_label(move |index| SharedString::from(labels[index].title.clone()))
     .selection_mode(SelectionMode::None)
     .item_click_enabled(true)
     .on_item_click(move |index, window, cx| on_click(items[index], window, cx))
@@ -176,9 +215,12 @@ fn scroll_button(
         keys::FLIP_VIEW_NEXT_PREVIOUS_ARROW_FOREGROUND_PRESSED,
         keys::BUTTON_FOREGROUND_DISABLED,
     ]);
-    let id_for_tooltip = id.clone();
+    let tooltip_id = named(&id, "tooltip");
+    let focus = retained_focus(named(&id, "focus"), window, cx);
+    let radius = theme.corner_radius(keys::CONTROL_CORNER_RADIUS);
     let button = div()
         .id(id)
+        .test_support()
         .relative()
         .w(px(16.0))
         .h(px(38.0))
@@ -191,7 +233,7 @@ fn scroll_button(
             background_sizing: BackgroundSizing::InnerBorderEdge,
             border_brush: theme.brush(border.get(state)),
             border_thickness: Thickness::uniform(1.0),
-            corner_radius: theme.corner_radius(keys::CONTROL_CORNER_RADIUS),
+            corner_radius: radius,
         }))
         .child(
             FontIcon::new(glyph)
@@ -199,7 +241,7 @@ fn scroll_button(
                 .foreground(theme.color(foreground.get(state))),
         )
         .on_click(on_click);
-    let tooltip_id = named(&id_for_tooltip, "tooltip");
+    let button = focusable(button, &focus, Role::Button, label, radius, window, cx);
     gpui_winui::ToolTipService::new(
         tooltip_id,
         gpui_winui::ToolTip::new(label),
@@ -356,8 +398,10 @@ pub fn home_tile(
     ]);
     let secondary = hsla(theme.color(keys::TEXT_FILL_COLOR_SECONDARY_BRUSH));
     let primary = hsla(theme.color(keys::TEXT_FILL_COLOR_PRIMARY_BRUSH));
+    let focus = retained_focus(named(&id.into(), "focus"), window, cx);
     let button = div()
         .id(id)
+        .test_support()
         .relative()
         .size_full()
         .cursor_pointer()
@@ -400,6 +444,7 @@ pub fn home_tile(
             ),
         )
         .on_click(move |_, _, cx| cx.open_url(link));
+    let button = focusable(button, &focus, Role::Link, title, overlay, window, cx);
     // Width="232" Height="172", AcrylicBackgroundFillColorDefaultBrush, CornerRadius="8".
     div()
         .relative()
@@ -435,8 +480,41 @@ pub fn token_selector_bar(
     let text_margin = theme.thickness(keys::SELECTOR_BAR_ITEM_TEXT_VISUAL_MARGIN);
     let text = TextSpec::control(&theme);
     let on_select = std::rc::Rc::new(on_select);
+    let item_ids: Vec<ElementId> = (0..items.len())
+        .map(|index| named(&id.into(), &format!("item-{index}")))
+        .collect();
+    let handles: Vec<FocusHandle> = item_ids
+        .iter()
+        .map(|id| retained_focus(named(id, "focus"), window, cx))
+        .collect();
+    // As in `SelectorBar`: Left and Right move the focus, and the selection follows it
+    // unless Ctrl is held.
+    let arrows = {
+        let handles = handles.clone();
+        let on_select = on_select.clone();
+        move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
+            let Some(current) = handles.iter().position(|focus| focus.is_focused(window)) else {
+                return;
+            };
+            let next = match event.keystroke.key.as_str() {
+                "left" => current.checked_sub(1),
+                "right" => Some(current + 1).filter(|next| *next < handles.len()),
+                _ => return,
+            };
+            let Some(next) = next else {
+                return;
+            };
+            cx.stop_propagation();
+            handles[next].focus(window, cx);
+            if !event.keystroke.modifiers.control {
+                on_select(next, window, cx);
+            }
+        }
+    };
     let mut bar = div()
         .id(id)
+        .role(Role::List)
+        .on_key_down(arrows)
         .flex()
         .flex_row()
         .gap(px(8.0))
@@ -445,15 +523,17 @@ pub fn token_selector_bar(
         .pr(px(padding.right))
         .pb(px(padding.bottom));
     for (index, (glyph, label)) in items.iter().enumerate() {
-        let item_id = named(&id.into(), &format!("item-{index}"));
+        let item_id = item_ids[index].clone();
         let pointer = pointer_state(named(&item_id, "pointer"), window, cx);
         let state = pointer.read(cx).common_state(false);
         let is_selected = index == selected;
         let (background, border, foreground) = token_keys(is_selected, state);
         let foreground = theme.color(foreground);
         let on_select = on_select.clone();
+        let radius = CornerRadius::uniform(16.0);
         let item = div()
             .id(item_id)
+            .test_support()
             .relative()
             .flex_none()
             .cursor_pointer()
@@ -462,7 +542,7 @@ pub fn token_selector_bar(
                 background_sizing: BackgroundSizing::OuterBorderEdge,
                 border_brush: theme.brush(border),
                 border_thickness: Thickness::uniform(1.0),
-                corner_radius: CornerRadius::new(16.0, 16.0, 16.0, 16.0),
+                corner_radius: radius,
             }))
             // Padding="23,5,23,6" on the StackPanel, inside the 1 px border.
             .child(
@@ -500,7 +580,12 @@ pub fn token_selector_bar(
                             .child(*label),
                     ),
             )
+            .aria_selected(is_selected)
             .on_click(move |_, window, cx| on_select(index, window, cx));
+        let focus = &handles[index];
+        // `TabNavigation="Once"`: only the selected item is a tab stop.
+        let item = focusable(item, focus, Role::ListItem, *label, radius, window, cx)
+            .track_focus(&focus.clone().tab_index(0).tab_stop(is_selected));
         bar = bar.child(track_pointer(item, &pointer));
     }
     bar.into_any_element()
@@ -662,6 +747,7 @@ impl SettingsCard {
             }));
         let mut card = div()
             .id(self.id.clone())
+            .test_support()
             .relative()
             .w_full()
             .min_w(px(148.0))
@@ -700,6 +786,9 @@ impl SettingsCard {
                 .cursor_pointer()
                 .on_click(move |_, window, cx| on_click(window, cx));
             card = track_pointer(card, &pointer);
+            let focus = retained_focus(named(&self.id, "focus"), window, cx);
+            let radius = theme.corner_radius(keys::CONTROL_CORNER_RADIUS);
+            card = focusable(card, &focus, Role::Button, self.header, radius, window, cx);
         }
         card.into_any_element()
     }
