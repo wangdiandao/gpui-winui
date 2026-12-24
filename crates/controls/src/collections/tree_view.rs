@@ -65,6 +65,12 @@ pub struct TreeViewNode {
 }
 
 impl TreeViewNode {
+    fn has_descendant(&self, key: &SharedString) -> bool {
+        self.children
+            .iter()
+            .any(|child| child.key == *key || child.has_descendant(key))
+    }
+
     /// A node identified by `key` that shows `text`.
     pub fn new(key: impl Into<SharedString>, text: impl Into<SharedString>) -> Self {
         let text = text.into();
@@ -347,6 +353,19 @@ impl Shared {
         self.state.update(cx, |state, _| {
             state.expanded.insert(node.key.clone(), expanded);
         });
+        // Collapsing hides the focused descendant: the focus moves to the node.
+        let state = self.state.read(cx);
+        let hides_focus = !expanded
+            && state.current.as_ref().is_some_and(|key| {
+                node.has_descendant(key)
+                    && state
+                        .focus
+                        .get(key)
+                        .is_some_and(|focus| focus.is_focused(window))
+            });
+        if hides_focus {
+            self.focus(&node.key, window, cx);
+        }
         let handler = if expanded {
             &self.on_expanding
         } else {
@@ -388,7 +407,11 @@ impl Shared {
         if let Some(handler) = &self.on_item_invoked {
             handler(key, window, cx);
         }
-        self.select(key, window, cx);
+        // With `SelectionMode="Multiple"` the inner list selects nothing: only the check
+        // boxes and Space change the selection.
+        if self.mode != SelectionMode::Multiple {
+            self.select(key, window, cx);
+        }
     }
 
     fn key_down(&self, key: &str, rows: &[Row], window: &mut Window, cx: &mut App) -> bool {
@@ -416,6 +439,10 @@ impl Shared {
                 return true;
             }
             "right" if expanded => Some(current + 1),
+            "space" if self.mode == SelectionMode::Multiple => {
+                self.select(&row.node.key.clone(), window, cx);
+                return true;
+            }
             _ => return false,
         };
         if let Some(target) = target {
