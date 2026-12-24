@@ -1,8 +1,16 @@
 //! Window root, theme, and rendering primitives for GPUI WinUI.
 //!
-//! Applications call [`init`] once and open windows with [`WinUiRoot::open_window`].
-//! Controls read the active [`theme`] and paint with the helpers in [`paint`],
-//! [`focus`], and [`visual_state`].
+//! Applications normally use this crate through the `gpui-winui` facade.
+//!
+//! - **Windows.** Call [`init`] once and open windows with
+//!   [`WinUiRoot::open_window`], which sets the [`SystemBackdrop`], the default text
+//!   style, and the native frame theme. [`AppWindow`] adds native window operations
+//!   that GPUI does not expose; they act on Windows only.
+//! - **Theme.** [`theme()`] returns the active theme, which follows the system.
+//!   [`set_requested_theme`] and [`set_density`] override it for the application, and
+//!   [`ThemeScope`] for a part of a window.
+//! - **Drawing.** Controls paint with the helpers in [`paint`], [`text`], [`shadow`],
+//!   [`focus`], and [`visual_state`].
 
 #![deny(missing_docs)]
 
@@ -17,6 +25,7 @@ mod theme;
 pub mod visual_state;
 
 pub use app_window::{AppWindow, PixelRect};
+pub use gpui_base::Root;
 pub use gpui_winui_icons as icons;
 pub use gpui_winui_theme as resources;
 pub use root::{SystemBackdrop, WinUiRoot, mica_supported};

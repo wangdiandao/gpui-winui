@@ -97,11 +97,13 @@ fn rtl_build() -> u32 {
 }
 
 /// Opens WinUI windows.
+#[derive(Clone, Copy, Debug)]
 pub struct WinUiRoot;
 
 impl WinUiRoot {
     /// Opens a window whose content is `build`'s view, inside a `gpui-base` root
-    /// that hosts popups and dialogs, with the given system backdrop.
+    /// that hosts popups and dialogs, with the given system backdrop. The backdrop
+    /// replaces `options.window_background`. Call [`crate::init`] first.
     pub fn open_window<V: Render>(
         mut options: WindowOptions,
         backdrop: SystemBackdrop,
@@ -161,6 +163,9 @@ impl WindowFrame {
         let appearance = cx.observe_window_appearance(window, |this, window, cx| {
             this.frame_dark = None;
             crate::theme::sync_system(window, cx);
+            // The theme does not change when the application requests one, but the
+            // native frame still has to be set again.
+            cx.notify();
         });
         // Accent and contrast settings can change while a window is inactive.
         let activation = cx.observe_window_activation(window, |_, window, cx| {
@@ -206,7 +211,9 @@ impl Render for WindowFrame {
         let text = TextSpec::ramp(theme, crate::text::TypeRamp::Body);
         let line_height = text.line_height(window);
         let foreground = hsla(theme.color(keys::TEXT_FILL_COLOR_PRIMARY_BRUSH));
-        let mica = window_uses_mica(WinUiRoot::backdrop(window, cx).unwrap_or(self.backdrop));
+        // A contrast theme draws no Mica; `MicaController` uses a solid color then.
+        let mica = theme.variant() != ThemeVariant::HighContrast
+            && window_uses_mica(WinUiRoot::backdrop(window, cx).unwrap_or(self.backdrop));
         let base = div()
             .size_full()
             .font(text.font())
