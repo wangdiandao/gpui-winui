@@ -24,6 +24,7 @@ pub struct PixelRect {
 }
 
 /// `AppWindow` and `OverlappedPresenter` operations on a GPUI window.
+#[derive(Clone, Copy, Debug)]
 pub struct AppWindow;
 
 impl AppWindow {
@@ -80,16 +81,16 @@ impl AppWindow {
 
     /// `OverlappedPresenter.IsResizable`.
     pub fn set_resizable(window: &Window, resizable: bool) {
-        imp::set_style(window, imp::THICK_FRAME, resizable);
+        imp::set_resizable(window, resizable);
     }
 
-    /// `OverlappedPresenter.SetBorderAndTitleBar`. A title bar needs a border.
+    /// `OverlappedPresenter.SetBorderAndTitleBar`. A title bar needs a border. A
+    /// window without a border cannot be resized with the pointer; adding the border
+    /// again restores that.
     pub fn set_border_and_title_bar(window: &Window, has_border: bool, has_title_bar: bool) {
         imp::set_style(window, imp::DIALOG_FRAME, has_title_bar);
         imp::set_style(window, imp::BORDER, has_border || has_title_bar);
-        if !has_border {
-            imp::set_style(window, imp::THICK_FRAME, false);
-        }
+        imp::set_sizing_border(window, has_border);
     }
 
     /// `OverlappedPresenter.PreferredMinimumWidth` and `PreferredMinimumHeight`.
@@ -102,7 +103,8 @@ impl AppWindow {
         imp::set_limits(window, |limits| limits.max = size);
     }
 
-    /// `AppWindow.SetIcon`: the title bar and taskbar icon, from an `.ico` file.
+    /// `AppWindow.SetIcon`: the title bar and taskbar icon, from an `.ico` file. Does
+    /// nothing if the file cannot be loaded.
     pub fn set_icon(window: &Window, path: &std::path::Path) {
         imp::set_icon(window, path);
     }
@@ -120,7 +122,7 @@ struct Limits {
 mod imp {
     use std::{
         collections::HashMap,
-        sync::{LazyLock, Mutex},
+        sync::{LazyLock, Mutex, OnceLock},
     };
 
     use gpui::Window;
@@ -132,24 +134,25 @@ mod imp {
                 GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
             },
             UI::WindowsAndMessaging::{
-                CallWindowProcW, GWL_STYLE, GWLP_WNDPROC, GetClientRect, GetSystemMetrics,
-                GetWindowLongPtrW, GetWindowRect, HICON, HWND_NOTOPMOST, HWND_TOPMOST, ICON_BIG,
-                ICON_SMALL, IMAGE_ICON, LR_LOADFROMFILE, LoadImageW, MINMAXINFO, SM_CXICON,
-                SM_CXSMICON, SM_CYICON, SM_CYSMICON, SW_HIDE, SW_RESTORE, SW_SHOW,
-                SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-                SendMessageW, SetWindowLongPtrW, SetWindowPos, ShowWindow, WM_GETMINMAXINFO,
-                WM_NCDESTROY, WM_SETICON, WNDPROC, WS_BORDER, WS_DLGFRAME, WS_MAXIMIZEBOX,
-                WS_MINIMIZEBOX, WS_THICKFRAME,
+                CallWindowProcW, DefWindowProcW, DestroyIcon, GWL_STYLE, GWLP_WNDPROC,
+                GetClientRect, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, HICON,
+                HWND_NOTOPMOST, HWND_TOPMOST, ICON_BIG, ICON_SMALL, IMAGE_ICON, IsIconic, IsZoomed,
+                LR_LOADFROMFILE, LoadImageW, MINMAXINFO, PostMessageW, RegisterWindowMessageW,
+                SIZE_MAXIMIZED, SIZE_RESTORED, SM_CXICON, SM_CXSMICON, SM_CYICON, SM_CYSMICON,
+                SW_HIDE, SW_RESTORE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+                SWP_NOSIZE, SWP_NOZORDER, SendMessageW, SetWindowLongPtrW, SetWindowPos,
+                ShowWindow, WM_GETMINMAXINFO, WM_NCDESTROY, WM_SETICON, WM_SIZE, WNDPROC,
+                WS_BORDER, WS_DLGFRAME, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_THICKFRAME,
             },
         },
-        core::HSTRING,
+        core::{HSTRING, w},
     };
 
     use super::{Limits, PixelRect};
 
     pub(super) const MAXIMIZE_BOX: u32 = WS_MAXIMIZEBOX.0;
     pub(super) const MINIMIZE_BOX: u32 = WS_MINIMIZEBOX.0;
-    pub(super) const THICK_FRAME: u32 = WS_THICKFRAME.0;
+    const THICK_FRAME: u32 = WS_THICKFRAME.0;
     pub(super) const DIALOG_FRAME: u32 = WS_DLGFRAME.0;
     pub(super) const BORDER: u32 = WS_BORDER.0;
 
@@ -174,6 +177,7 @@ mod imp {
                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
                 )
             };
+            report_bounds(hwnd);
         }
     }
 
@@ -191,6 +195,7 @@ mod imp {
                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
                 )
             };
+            report_bounds(hwnd);
         }
     }
 
@@ -253,6 +258,7 @@ mod imp {
         if let Some(hwnd) = hwnd(window) {
             // SAFETY: as above.
             let _ = unsafe { ShowWindow(hwnd, SW_RESTORE) };
+            report_bounds(hwnd);
         }
     }
 
@@ -294,49 +300,157 @@ mod imp {
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
             );
         }
+        report_bounds(hwnd);
     }
 
-    /// The window procedure each limited window had, and its limits.
-    static LIMITED: LazyLock<Mutex<HashMap<isize, (isize, Limits)>>> =
-        LazyLock::new(Default::default);
+    pub(super) fn set_resizable(window: &Window, resizable: bool) {
+        if let Some(hwnd) = hwnd(window) {
+            with_state(hwnd, |state| state.restore_sizing_border = false);
+        }
+        set_style(window, THICK_FRAME, resizable);
+    }
 
-    pub(super) fn set_limits(window: &Window, update: impl FnOnce(&mut Limits)) {
+    /// Takes the sizing border away with the border, and gives it back with it.
+    pub(super) fn set_sizing_border(window: &Window, has_border: bool) {
         let Some(hwnd) = hwnd(window) else {
             return;
         };
-        let mut limited = LIMITED.lock().unwrap_or_else(|e| e.into_inner());
-        let key = hwnd.0 as isize;
-        let entry = limited.entry(key).or_insert_with(|| {
-            // SAFETY: installs `limits_proc` in front of the window's procedure;
-            // `limits_proc` forwards every message to it.
-            let previous =
-                unsafe { SetWindowLongPtrW(hwnd, GWLP_WNDPROC, limits_proc as *const () as isize) };
-            (previous, Limits::default())
-        });
-        update(&mut entry.1);
+        if has_border {
+            let restore = with_state(hwnd, |state| {
+                std::mem::take(&mut state.restore_sizing_border)
+            });
+            if restore == Some(true) {
+                set_style(window, THICK_FRAME, true);
+            }
+        } else {
+            // SAFETY: as above.
+            let style = unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) } as u32;
+            if style & THICK_FRAME != 0 {
+                with_state(hwnd, |state| state.restore_sizing_border = true);
+                set_style(window, THICK_FRAME, false);
+            }
+        }
     }
 
-    unsafe extern "system" fn limits_proc(
+    /// What this module keeps for a window it has changed.
+    struct WindowState {
+        /// The window procedure `window_proc` was installed in front of.
+        previous: isize,
+        limits: Limits,
+        /// The large and small icon loaded for the window, or 0.
+        icons: [isize; 2],
+        /// Whether `set_sizing_border` took the sizing border away.
+        restore_sizing_border: bool,
+    }
+
+    /// The state of each window `window_proc` is installed on. Never locked while a
+    /// message is sent, because `window_proc` locks it.
+    static WINDOWS: LazyLock<Mutex<HashMap<isize, WindowState>>> = LazyLock::new(Default::default);
+
+    /// Runs `f` with the state of `hwnd`, installing `window_proc` the first time.
+    fn with_state<R>(hwnd: HWND, f: impl FnOnce(&mut WindowState) -> R) -> Option<R> {
+        use std::collections::hash_map::Entry;
+
+        let mut windows = WINDOWS.lock().unwrap_or_else(|e| e.into_inner());
+        let state = match windows.entry(hwnd.0 as isize) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => {
+                // SAFETY: installs `window_proc` in front of the window's procedure;
+                // `window_proc` forwards every message to it.
+                let previous = unsafe {
+                    SetWindowLongPtrW(hwnd, GWLP_WNDPROC, window_proc as *const () as isize)
+                };
+                if previous == 0 {
+                    return None;
+                }
+                entry.insert(WindowState {
+                    previous,
+                    limits: Limits::default(),
+                    icons: [0; 2],
+                    restore_sizing_border: false,
+                })
+            }
+        };
+        Some(f(state))
+    }
+
+    pub(super) fn set_limits(window: &Window, update: impl FnOnce(&mut Limits)) {
+        if let Some(hwnd) = hwnd(window) {
+            with_state(hwnd, |state| update(&mut state.limits));
+        }
+    }
+
+    /// The message `report_bounds` posts, or 0 if it could not be registered.
+    fn report_bounds_message() -> u32 {
+        static MESSAGE: OnceLock<u32> = OnceLock::new();
+        // SAFETY: registers a constant string.
+        *MESSAGE.get_or_init(|| unsafe { RegisterWindowMessageW(w!("gpui-winui.report-bounds")) })
+    }
+
+    /// Reports the bounds to GPUI again once the message loop runs.
+    ///
+    /// Windows sends `WM_SIZE` while the call that changes the bounds is running. The
+    /// caller usually runs inside a GPUI update, where GPUI cannot handle a new size:
+    /// it would drop it and keep laying the content out for the old one.
+    fn report_bounds(hwnd: HWND) {
+        let message = report_bounds_message();
+        if message != 0 && with_state(hwnd, |_| ()).is_some() {
+            // SAFETY: posts a message without pointers to the live window.
+            let _ = unsafe { PostMessageW(Some(hwnd), message, WPARAM(0), LPARAM(0)) };
+        }
+    }
+
+    unsafe extern "system" fn window_proc(
         hwnd: HWND,
         message: u32,
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
         let key = hwnd.0 as isize;
-        let entry = {
-            let mut limited = LIMITED.lock().unwrap_or_else(|e| e.into_inner());
+        let (previous, limits, icons) = {
+            let mut windows = WINDOWS.lock().unwrap_or_else(|e| e.into_inner());
             if message == WM_NCDESTROY {
-                limited.remove(&key)
+                match windows.remove(&key) {
+                    Some(state) => (state.previous, state.limits, state.icons),
+                    None => (0, Limits::default(), [0; 2]),
+                }
             } else {
-                limited.get(&key).copied()
+                windows
+                    .get(&key)
+                    .map_or((0, Limits::default(), [0; 2]), |state| {
+                        (state.previous, state.limits, [0; 2])
+                    })
             }
         };
-        let Some((previous, limits)) = entry else {
-            return LRESULT(0);
-        };
-        // SAFETY: `previous` is the procedure this window had before.
+        if previous == 0 {
+            // SAFETY: forwards the message unchanged.
+            return unsafe { DefWindowProcW(hwnd, message, wparam, lparam) };
+        }
+        // SAFETY: `previous` is the procedure this window had before, and not null.
         let previous: WNDPROC = unsafe { std::mem::transmute(previous) };
+        if message != 0 && message == report_bounds_message() {
+            let mut client = RECT::default();
+            // SAFETY: `client` outlives the call, and the forwarded `WM_SIZE` describes
+            // the current client area.
+            unsafe {
+                if !IsIconic(hwnd).as_bool() && GetClientRect(hwnd, &mut client).is_ok() {
+                    let kind = if IsZoomed(hwnd).as_bool() {
+                        SIZE_MAXIMIZED
+                    } else {
+                        SIZE_RESTORED
+                    };
+                    let size = (client.right & 0xFFFF) | ((client.bottom & 0xFFFF) << 16);
+                    let (kind, size) = (WPARAM(kind as usize), LPARAM(size as isize));
+                    CallWindowProcW(previous, hwnd, WM_SIZE, kind, size);
+                }
+            }
+            return LRESULT(0);
+        }
+        // SAFETY: forwards the message to the procedure it was meant for.
         let result = unsafe { CallWindowProcW(previous, hwnd, message, wparam, lparam) };
+        for icon in icons {
+            destroy_icon(icon);
+        }
         if message == WM_GETMINMAXINFO {
             // SAFETY: `lparam` points to the MINMAXINFO of this message.
             let info = unsafe { &mut *(lparam.0 as *mut MINMAXINFO) };
@@ -353,34 +467,53 @@ mod imp {
         result
     }
 
+    /// Destroys an icon `set_icon` loaded that no window uses anymore.
+    fn destroy_icon(icon: isize) {
+        if icon != 0 {
+            // SAFETY: `icon` came from `LoadImageW` without `LR_SHARED`.
+            let _ = unsafe { DestroyIcon(HICON(icon as *mut _)) };
+        }
+    }
+
     pub(super) fn set_icon(window: &Window, path: &std::path::Path) {
         let Some(hwnd) = hwnd(window) else {
             return;
         };
         let path = HSTRING::from(path.as_os_str());
-        for (kind, cx, cy) in [
+        for (slot, (kind, cx, cy)) in [
             (ICON_BIG, SM_CXICON, SM_CYICON),
             (ICON_SMALL, SM_CXSMICON, SM_CYSMICON),
-        ] {
-            // SAFETY: loads an icon from a file path and hands it to the window.
-            unsafe {
-                let Ok(icon) = LoadImageW(
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            // SAFETY: loads an icon from a file path.
+            let Ok(icon) = (unsafe {
+                LoadImageW(
                     None,
                     &path,
                     IMAGE_ICON,
                     GetSystemMetrics(cx),
                     GetSystemMetrics(cy),
                     LR_LOADFROMFILE,
-                ) else {
-                    continue;
-                };
-                SendMessageW(
-                    hwnd,
-                    WM_SETICON,
-                    Some(WPARAM(kind as usize)),
-                    Some(LPARAM(HICON(icon.0).0 as isize)),
-                );
+                )
+            }) else {
+                continue;
+            };
+            let icon = icon.0 as isize;
+            // The window does not own its icons, so the state keeps them to free them.
+            let Some(replaced) = with_state(hwnd, |state| {
+                std::mem::replace(&mut state.icons[slot], icon)
+            }) else {
+                destroy_icon(icon);
+                return;
+            };
+            // SAFETY: hands a live icon to the live window.
+            unsafe {
+                let (kind, icon) = (WPARAM(kind as usize), LPARAM(icon));
+                SendMessageW(hwnd, WM_SETICON, Some(kind), Some(icon));
             }
+            destroy_icon(replaced);
         }
     }
 }
@@ -393,7 +526,6 @@ mod imp {
 
     pub(super) const MAXIMIZE_BOX: u32 = 0;
     pub(super) const MINIMIZE_BOX: u32 = 0;
-    pub(super) const THICK_FRAME: u32 = 0;
     pub(super) const DIALOG_FRAME: u32 = 0;
     pub(super) const BORDER: u32 = 0;
 
@@ -412,6 +544,8 @@ mod imp {
     pub(super) fn restore(_: &Window) {}
     pub(super) fn set_always_on_top(_: &Window, _: bool) {}
     pub(super) fn set_style(_: &Window, _: u32, _: bool) {}
+    pub(super) fn set_resizable(_: &Window, _: bool) {}
+    pub(super) fn set_sizing_border(_: &Window, _: bool) {}
     pub(super) fn set_limits(_: &Window, _: impl FnOnce(&mut Limits)) {}
     pub(super) fn set_icon(_: &Window, _: &std::path::Path) {}
 }

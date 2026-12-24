@@ -95,6 +95,7 @@ impl StyleKey {
 
 /// A resolved style setter value.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum SetterValue {
     /// A `{ThemeResource}` or `{StaticResource}` reference, resolved.
     Resource(ResourceKey, ResourceValue),
@@ -187,6 +188,13 @@ impl Style {
 /// Resolved resources and styles for one variant, density, and set of system inputs.
 ///
 /// Cloning is cheap; resolution happens once in [`Theme::with_options`].
+///
+/// [`resolve`](Self::resolve) returns any kind of value. The typed accessors
+/// ([`color`](Self::color), [`brush`](Self::brush), [`thickness`](Self::thickness),
+/// [`corner_radius`](Self::corner_radius), [`double`](Self::double), and
+/// [`font_weight`](Self::font_weight)) are for keys whose type is known: for a key of
+/// another type, or one without a value in this variant, they panic in builds with
+/// debug assertions and otherwise return a transparent, zero, or normal value.
 #[derive(Clone, Debug)]
 pub struct Theme {
     variant: ThemeVariant,

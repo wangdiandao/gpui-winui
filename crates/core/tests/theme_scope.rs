@@ -1,6 +1,9 @@
 //! `ThemeScope`: a subtree with its own requested theme and density.
 
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use gpui::{
     App, AppContext, Context, IntoElement, ParentElement, Render, RenderOnce, Styled,
@@ -8,7 +11,7 @@ use gpui::{
 };
 use gpui_base::Root;
 use gpui_winui_core::{
-    RequestedTheme, ThemeScope,
+    RequestedTheme, ThemeScope, WinUiTheme,
     resources::{Density, ThemeVariant},
     set_requested_theme, theme,
 };
@@ -94,4 +97,29 @@ fn scope_overrides_the_theme_for_its_subtree_only(cx: &mut TestAppContext) {
         assert_eq!(theme(cx).variant(), ThemeVariant::Light);
         assert_eq!(theme(cx).density(), Density::Standard);
     });
+}
+
+#[gpui::test]
+fn observers_of_the_theme_hear_changes_but_not_scopes(cx: &mut TestAppContext) {
+    cx.update(gpui_winui_core::init);
+    cx.update(|cx| set_requested_theme(RequestedTheme::Light, cx));
+    let changes = Rc::new(Cell::new(0));
+    let count = changes.clone();
+    cx.update(|cx| {
+        cx.observe_global::<WinUiTheme>(move |_| count.set(count.get() + 1))
+            .detach();
+    });
+    let (_root, cx) = cx.add_window_view(move |window, cx| {
+        let view = cx.new(|_| View {
+            seen: Seen::default(),
+            outside: Seen::default(),
+        });
+        Root::new(view, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(changes.get(), 0);
+    cx.update(|_, cx| set_requested_theme(RequestedTheme::Light, cx));
+    assert_eq!(changes.get(), 0);
+    cx.update(|_, cx| set_requested_theme(RequestedTheme::Dark, cx));
+    assert_eq!(changes.get(), 1);
 }
