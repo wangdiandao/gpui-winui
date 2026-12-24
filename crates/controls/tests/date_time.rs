@@ -353,3 +353,76 @@ fn calendar_date_picker_picks_and_closes(cx: &mut TestAppContext) {
     assert_eq!(&*picked.borrow(), &[Some(first)]);
     assert!(find(cx, day).is_none());
 }
+
+/// Enter on the Dismiss button dismisses; it does not accept the picked date.
+#[gpui::test]
+fn enter_on_the_dismiss_button_keeps_the_value(cx: &mut TestAppContext) {
+    let ((dates, _, _), cx) = open_pickers(cx);
+    tap(cx, face("dp"));
+    redraw(cx);
+    press(cx, "down");
+    let dismiss = ElementId::from((ElementId::from("dp"), "dismiss"));
+    for _ in 0..8 {
+        if snapshot(cx, dismiss.clone()).focused() == Some(true) {
+            break;
+        }
+        press(cx, "tab");
+    }
+    assert_eq!(snapshot(cx, dismiss).focused(), Some(true));
+    press(cx, "enter");
+    redraw(cx);
+    assert!(dates.borrow().is_empty());
+    assert_eq!(snapshot(cx, face("dp")).expanded(), Some(false));
+}
+
+struct SetPickers;
+
+impl Render for SetPickers {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let date = Date::clamped(2026, 7, 4);
+        div()
+            .child(DatePicker::new("dp").selected_date(Some(date)))
+            .child(TimePicker::new("tp").selected_time(Time::new(9, 5)))
+            .child(CalendarDatePicker::new("cdp").date(Some(date)))
+            .child(DatePicker::new("empty"))
+    }
+}
+
+/// The automation peers of the pickers report the selected date or time.
+#[gpui::test]
+fn picker_faces_report_their_value(cx: &mut TestAppContext) {
+    reduce_motion(cx);
+    let (_, cx) = support::open(cx, || SetPickers);
+    let value = |cx: &mut VisualTestContext, id: &str| {
+        snapshot(cx, face(id))
+            .value()
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let date = value(cx, "dp");
+    assert!(date.contains("July") && date.contains("2026"), "{date}");
+    let time = value(cx, "tp");
+    assert!(time.contains('9') && time.contains("05"), "{time}");
+    assert!(value(cx, "cdp").contains("2026"));
+    assert_eq!(value(cx, "empty"), "");
+}
+
+/// `CalendarViewDayItemAutomationPeer` says which day is today, and a horizontal wheel
+/// does not scroll the months.
+#[gpui::test]
+fn today_is_named_and_a_horizontal_wheel_is_ignored(cx: &mut TestAppContext) {
+    let (_, cx) = open_calendar(cx, CalendarViewSelectionMode::Single, None);
+    let today = Date::today();
+    let day = snapshot(cx, day_id("cal", today));
+    assert!(day.label().is_some_and(|label| label.ends_with("today")));
+    let header = ElementId::from((ElementId::from("cal"), "header"));
+    let month = snapshot(cx, header.clone()).label().map(str::to_owned);
+    cx.simulate_event(gpui::ScrollEvent {
+        position: day.bounds().center(),
+        delta: gpui::ScrollDelta::Pixels(gpui::point(px(-500.0), px(0.0))),
+        ..Default::default()
+    });
+    redraw(cx);
+    redraw(cx);
+    assert_eq!(snapshot(cx, header).label().map(str::to_owned), month);
+}
