@@ -33,6 +33,7 @@ use gpui_winui_core::{
 use gpui_winui_theme::{CornerRadius, ResourceKey, ResourceValue, Theme, Thickness, keys};
 
 use crate::common::{
+    notify_after_draw,
     pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
     style::StyleExt,
 };
@@ -481,14 +482,12 @@ impl RenderOnce for BreadcrumbBar {
             .line_height(px(ITEM_LINE_HEIGHT))
             .child(
                 canvas(
-                    move |bounds: Bounds<Pixels>, _, cx| {
+                    move |bounds: Bounds<Pixels>, window, cx| {
                         let width = f32::from(bounds.size.width);
-                        measured.update(cx, |available, cx| {
-                            if *available != Some(width) {
-                                *available = Some(width);
-                                cx.notify();
-                            }
-                        });
+                        if *measured.read(cx) != Some(width) {
+                            measured.update(cx, |available, _| *available = Some(width));
+                            notify_after_draw(&measured, window, cx);
+                        }
                     },
                     |_, _, _, _| {},
                 )

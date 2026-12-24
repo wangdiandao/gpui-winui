@@ -39,7 +39,10 @@ use super::field::{
     content_width, editor_focus, sync_flags,
 };
 use super::text_box::DELETE_GLYPH;
-use crate::common::pointer::{pointer_state, track_pointer};
+use crate::common::{
+    accelerator::{self, KeyboardAccelerator},
+    pointer::{pointer_state, track_pointer},
+};
 
 /// `DeleteButton` and `QueryButton` `Width="32"`.
 const HELPER_WIDTH: f32 = 32.0;
@@ -257,6 +260,7 @@ pub struct AutoSuggestBox {
     width: Option<f32>,
     max_width: Option<f32>,
     accessibility_label: Option<SharedString>,
+    keyboard_accelerators: Vec<KeyboardAccelerator>,
     on_text_changed: Option<TextChanged>,
     on_suggestion_chosen: Option<SuggestionChosen>,
     on_query_submitted: Option<QueryHandler>,
@@ -278,6 +282,7 @@ impl AutoSuggestBox {
             width: None,
             max_width: None,
             accessibility_label: None,
+            keyboard_accelerators: Vec::new(),
             on_text_changed: None,
             on_suggestion_chosen: None,
             on_query_submitted: None,
@@ -351,6 +356,12 @@ impl AutoSuggestBox {
     /// Sets the accessible name (`AutomationProperties.Name`).
     pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
         self.accessibility_label = Some(label.into());
+        self
+    }
+
+    /// Adds a `KeyboardAccelerator` that moves focus to the box.
+    pub fn keyboard_accelerator(mut self, accelerator: KeyboardAccelerator) -> Self {
+        self.keyboard_accelerators.push(accelerator);
         self
     }
 
@@ -435,6 +446,15 @@ impl RenderOnce for AutoSuggestBox {
 
         let value = editor.read(cx).value();
         let focus = editor_focus(&editor, cx);
+        let accelerator_focus = focus.clone();
+        accelerator::register(
+            (self.id.clone(), "accelerators"),
+            &self.keyboard_accelerators,
+            !self.disabled,
+            move |window, cx| accelerator_focus.focus(window, cx),
+            window,
+            cx,
+        );
         let focused = focus.is_focused(window);
         let open = focused && model.read(cx).open && !self.suggestions.is_empty() && !self.disabled;
         let style = FieldStyle::new(

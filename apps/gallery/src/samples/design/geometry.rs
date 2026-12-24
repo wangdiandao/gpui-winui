@@ -19,7 +19,7 @@ use gpui_winui::{
 
 use crate::{
     catalog::GALLERY_ROOT, control_example::ControlExample, copy_button::CopyButton,
-    sample_definition,
+    sample_definition, sample_pages::horizontal_viewer,
 };
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
@@ -289,12 +289,10 @@ impl Render for GeometryPage {
                             .flex()
                             .flex_col()
                             .child(
-                                div()
-                                    .id("geometry-illustration")
-                                    .overflow_x_scroll()
+                                horizontal_viewer("geometry-illustration", window, cx)
                                     .child(illustration),
                             )
-                            .child(div().id("geometry-table").overflow_x_scroll().child(table)),
+                            .child(div().id("geometry-table").overflow_x_scroll().restrict_scroll_to_axis().child(table)),
                     )
                     .source(include_str!("geometry.rs")),
             )

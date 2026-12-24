@@ -642,7 +642,10 @@ impl RenderOnce for TeachingTip {
         };
 
         let opacity = if measured.is_none() {
-            window.request_animation_frame();
+            // A closed tip is not measured; drawing on would never end.
+            if self.open {
+                window.request_animation_frame();
+            }
             0.0
         } else {
             let t = progress(

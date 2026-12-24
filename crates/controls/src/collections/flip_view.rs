@@ -30,6 +30,7 @@ use super::{
     parts::{ItemTemplate, color, font_icon, measured_width, width_probe},
 };
 use crate::common::{
+    notify_after_draw,
     pointer::{PointerState, keyboard_focused, pointer_state, retained_focus, track_pointer},
     style::StyleExt,
 };
@@ -291,13 +292,11 @@ impl RenderOnce for FlipView {
             .child({
                 let height_state = height_state.clone();
                 gpui::canvas(
-                    move |bounds, _, cx| {
-                        height_state.update(cx, |height, cx| {
-                            if *height != Some(bounds.size.height) {
-                                *height = Some(bounds.size.height);
-                                cx.notify();
-                            }
-                        })
+                    move |bounds, window, cx| {
+                        if *height_state.read(cx) != Some(bounds.size.height) {
+                            height_state.update(cx, |height, _| *height = Some(bounds.size.height));
+                            notify_after_draw(&height_state, window, cx);
+                        }
                     },
                     |_, _, _, _| {},
                 )

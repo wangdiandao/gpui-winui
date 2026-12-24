@@ -227,6 +227,15 @@ fn app_bar_button_geometry_click_and_accelerator(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn escape_closes_a_transient_command_bar_flyout(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx);
+    click(cx, "cbf-target");
+    assert!(bounds(cx, "cbf-share").is_some());
+    key(cx, "escape");
+    assert!(bounds(cx, "cbf-share").is_none());
+}
+
+#[gpui::test]
 fn three_state_toggle_cycles(cx: &mut TestAppContext) {
     let (log, cx) = open(cx);
     click(cx, "shuffle");

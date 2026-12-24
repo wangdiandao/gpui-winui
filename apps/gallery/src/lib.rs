@@ -14,6 +14,7 @@ pub mod pages;
 pub mod project;
 pub mod resources;
 pub mod sample_pages;
+pub mod sample_theme;
 pub mod samples;
 pub mod settings;
 pub mod shell;
@@ -75,6 +76,8 @@ pub fn run() {
         WinUiRoot::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
+                // `MainWindow.SetWindowProperties`: MinWidth, MinHeight.
+                window_min_size: Some(size(px(640.0), px(500.0))),
                 // `ExtendsContentIntoTitleBar = true`: the TitleBar control draws the caption.
                 titlebar: Some(TitlebarOptions {
                     title: Some(project::APP_TITLE_NAME.into()),

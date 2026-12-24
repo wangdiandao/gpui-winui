@@ -101,11 +101,13 @@ impl Render for TeachingTipPage {
                         .subtitle("And this is the subtitle")
                         .preferred_placement(TeachingTipPlacementMode::Bottom)
                         .hero_content(
-                            img(std::path::Path::new(GALLERY_ROOT)
-                                .join("Assets/SampleMedia/sunset.jpg"))
-                            .w_full()
-                            // The image's own aspect ratio (400 x 266).
-                            .aspect_ratio(400.0 / 266.0),
+                            // The image's own aspect ratio (400 x 266). `img` would take
+                            // the image's height whatever the tip's width.
+                            div().w_full().aspect_ratio(400.0 / 266.0).child(
+                                img(std::path::Path::new(GALLERY_ROOT)
+                                    .join("Assets/SampleMedia/sunset.jpg"))
+                                .size_full(),
+                            ),
                         )
                         .content(
                             div()

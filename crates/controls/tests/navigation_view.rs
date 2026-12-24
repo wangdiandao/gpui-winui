@@ -3,8 +3,8 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    AppContext, Context, ElementId, IntoElement, Render, SharedString, TestAppContext,
-    VisualTestContext, Window, div, prelude::*, px,
+    AppContext, Context, ElementId, Entity, IntoElement, Render, SharedString, TestAppContext,
+    VisualTestContext, Window, div, point, prelude::*, px, size,
 };
 use gpui_base::Root;
 use gpui_winui_controls::navigation::{
@@ -270,4 +270,185 @@ fn item_info_badge_follows_the_pane_layout(_cx: &mut TestAppContext) {
             assert!(badge.center().y < item.center().y);
         }
     }
+}
+
+/// A long menu whose selection and mode the test controls.
+struct Menu {
+    mode: NavigationViewPaneDisplayMode,
+    selected: SharedString,
+    expanded: Rc<RefCell<Vec<String>>>,
+}
+
+impl Render for Menu {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        let expanded = self.expanded.clone();
+        NavigationView::new("nav")
+            .pane_display_mode(self.mode)
+            .menu_items((0..30).map(|index| {
+                let item =
+                    NavigationViewItem::new(format!("item-{index}"), format!("Item {index}"));
+                if index == 12 {
+                    item.children([NavigationViewItem::new("child", "Child").into()])
+                } else {
+                    item
+                }
+            }))
+            .selected(Some(self.selected.clone()))
+            .on_selection_changed(move |event, _, cx| {
+                let key = event.selected_key.clone();
+                entity.update(cx, |view, cx| {
+                    view.selected = key;
+                    cx.notify();
+                })
+            })
+            .on_expanded_change(move |key, value, _, _| {
+                expanded.borrow_mut().push(format!("{key}:{value}"))
+            })
+            .content(div().child("Content"))
+    }
+}
+
+fn open_menu(
+    cx: &mut TestAppContext,
+    mode: NavigationViewPaneDisplayMode,
+) -> (Entity<Menu>, &mut VisualTestContext) {
+    cx.update(gpui_winui_core::init);
+    let mut menu = None;
+    let (_root, cx) = cx.add_window_view(|window, cx| {
+        let view = cx.new(|_| Menu {
+            mode,
+            selected: "item-0".into(),
+            expanded: Rc::default(),
+        });
+        menu = Some(view.clone());
+        Root::new(view, window, cx)
+    });
+    cx.update(|window, cx| {
+        window.activate_window();
+        window.draw(cx).clear(cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_resize(size(px(900.0), px(600.0)));
+    cx.run_until_parked();
+    (menu.expect("menu"), cx)
+}
+
+fn flyout_id(key: &str) -> ElementId {
+    item_id(&format!("flyout:{key}"))
+}
+
+fn focused(cx: &mut VisualTestContext, id: &ElementId) -> bool {
+    find(cx, id).and_then(|s| s.focused()) == Some(true)
+}
+
+#[gpui::test]
+fn auto_mode_follows_a_resize_without_further_input(cx: &mut TestAppContext) {
+    let (_menu, cx) = open_menu(cx, NavigationViewPaneDisplayMode::Auto);
+    let width = |cx: &mut VisualTestContext| {
+        f32::from(
+            find(cx, &item_id("item-0"))
+                .expect("item")
+                .bounds()
+                .size
+                .width,
+        )
+    };
+    assert!(width(cx) < 48.0, "compact pane");
+    // Maximizing sends one resize and nothing else.
+    cx.simulate_resize(size(px(1600.0), px(600.0)));
+    cx.run_until_parked();
+    assert!(width(cx) > 300.0, "expanded pane");
+    cx.simulate_resize(size(px(900.0), px(600.0)));
+    cx.run_until_parked();
+    assert!(width(cx) < 48.0, "compact pane");
+}
+
+#[gpui::test]
+fn children_flyout_toggles_and_closes_with_escape(cx: &mut TestAppContext) {
+    let (_log, cx) = open(cx, NavigationViewPaneDisplayMode::LeftCompact, false);
+    click(cx, &item_id("account"));
+    // The flyout takes focus, and arrow keys stay in it.
+    assert!(focused(cx, &flyout_id("mail")));
+    key(cx, "down");
+    assert!(focused(cx, &flyout_id("calendar")));
+    key(cx, "down");
+    assert!(focused(cx, &flyout_id("calendar")));
+    key(cx, "escape");
+    assert!(find(cx, &flyout_id("mail")).is_none());
+    assert!(focused(cx, &item_id("account")));
+
+    // Clicking the item again closes its flyout.
+    click(cx, &item_id("account"));
+    assert!(find(cx, &flyout_id("mail")).is_some());
+    click(cx, &item_id("account"));
+    assert!(find(cx, &flyout_id("mail")).is_none());
+}
+
+#[gpui::test]
+fn top_items_that_do_not_fit_move_to_the_overflow_flyout(cx: &mut TestAppContext) {
+    let (_menu, cx) = open_menu(cx, NavigationViewPaneDisplayMode::Top);
+    let overflow: ElementId = (ElementId::from("nav"), "overflow").into();
+    let settings = find(cx, &item_id(SETTINGS_ITEM_KEY)).expect("settings");
+    assert!(settings.bounds().right() <= px(900.0));
+    assert!(find(cx, &item_id("item-1")).is_some());
+    assert!(find(cx, &item_id("item-29")).is_none());
+
+    click(cx, &overflow);
+    assert!(find(cx, &flyout_id("item-1")).is_none());
+    // Children expand inline in the flyout.
+    click(cx, &flyout_id("item-12"));
+    assert!(find(cx, &flyout_id("child")).is_some());
+    click(cx, &flyout_id("item-15"));
+    // The selected item moves to the bar.
+    assert!(find(cx, &flyout_id("item-15")).is_none());
+    let selected = find(cx, &item_id("item-15")).expect("selected item");
+    assert_eq!(selected.selected(), Some(true));
+    assert!(selected.bounds().right() <= settings.bounds().left());
+
+    // Everything fits in a wide window.
+    cx.simulate_resize(size(px(6000.0), px(600.0)));
+    cx.run_until_parked();
+    assert!(find(cx, &overflow).is_none());
+    assert!(find(cx, &item_id("item-29")).is_some());
+}
+
+#[gpui::test]
+fn focused_and_selected_items_scroll_into_view(cx: &mut TestAppContext) {
+    let (menu, cx) = open_menu(cx, NavigationViewPaneDisplayMode::Left);
+    let visible = |cx: &mut VisualTestContext, key: &str| {
+        let settings = find(cx, &item_id(SETTINGS_ITEM_KEY)).expect("settings");
+        let item = find(cx, &item_id(key)).expect("item").bounds();
+        item.top() >= px(0.0) && item.bottom() <= settings.bounds().top()
+    };
+    assert!(!visible(cx, "item-29"));
+    click(cx, &item_id("item-1"));
+    key(cx, "end");
+    assert!(focused(cx, &item_id("item-29")));
+    assert!(visible(cx, "item-29"));
+    key(cx, "home");
+    assert!(visible(cx, "item-0"));
+
+    // `SelectedItem` set by the application.
+    menu.update(cx, |menu, cx| {
+        menu.selected = "item-25".into();
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(visible(cx, "item-25"));
+}
+
+#[gpui::test]
+fn expanding_and_collapsing_is_reported(cx: &mut TestAppContext) {
+    let (menu, cx) = open_menu(cx, NavigationViewPaneDisplayMode::Left);
+    cx.simulate_resize(size(px(900.0), px(900.0)));
+    cx.run_until_parked();
+    for _ in 0..2 {
+        let item = find(cx, &item_id("item-12")).expect("item").bounds();
+        let chevron = point(item.right() - px(30.0), item.center().y);
+        cx.simulate_click(chevron, gpui::Modifiers::none());
+        cx.run_until_parked();
+    }
+    let log = menu.read_with(cx, |menu, _| menu.expanded.borrow().clone());
+    assert_eq!(log, ["item-12:true", "item-12:false"]);
 }

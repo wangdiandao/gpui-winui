@@ -8,10 +8,11 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ElementId, Font, Hsla, IntoElement, ParentElement, Pixels, RenderOnce,
-    SharedString, StatefulInteractiveElement, Styled, TextAlign, TextRun, Window, WindowAppearance,
-    div, point, prelude::FluentBuilder as _, px,
+    AnyElement, App, ElementId, Font, Hsla, InteractiveElement as _, IntoElement, ParentElement,
+    Pixels, RenderOnce, SharedString, StatefulInteractiveElement, Styled, TextAlign, TextRun,
+    Window, WindowAppearance, div, point, prelude::FluentBuilder as _, px,
 };
+use gpui_base::TestSupportExt as _;
 use gpui_winui::{
     InfoBar, InfoBarSeverity, RequestedTheme, ScrollBarVisibility, ScrollViewHandle, ScrollViewer,
     ThemeScope, active_theme,
@@ -32,6 +33,10 @@ use crate::{
     highlight::{HighlightedSource, Line},
     resources,
 };
+
+/// `MinWindowWidth` of `IntermediateLayout`: narrower windows show the options below
+/// the example.
+const OPTIONS_BESIDE_MIN_WIDTH: f32 = 740.0;
 
 /// A sample with its heading, options, output, and source.
 #[derive(IntoElement)]
@@ -289,13 +294,19 @@ impl RenderOnce for ControlExample {
         };
         let border = resources::control_example_display_border(&theme);
         // Grid lays its children out inside its 1px border.
-        let mut row = div()
+        // PhoneLayout: the options move to a second row.
+        let narrow = window.viewport_size().width < px(OPTIONS_BESIDE_MIN_WIDTH);
+        let container = div()
             .relative()
             .flex()
-            .flex_row()
+            .when(narrow, |container| container.flex_col())
             .p(px(1.0))
             .text_color(hsla(theme.color(keys::TEXT_FILL_COLOR_PRIMARY_BRUSH)))
             .child(chrome_layer(tile));
+        let mut row = div().min_w_0().flex().flex_row();
+        if !narrow {
+            row = row.flex_1();
+        }
         // ControlPresenter: Padding="12", ControlExampleDisplayBrush, CornerRadius="8,8,0,0".
         row = row.child(
             div()
@@ -338,21 +349,43 @@ impl RenderOnce for ControlExample {
                     .child(output),
             );
         }
-        // Options: Padding="16", CardBackgroundFillColorDefaultBrush, left divider, CornerRadius="0,8,0,0".
+        // Options: Padding="16", CardBackgroundFillColorDefaultBrush, CornerRadius="0,8,0,0", and a
+        // left divider; in PhoneLayout Margin="0,24,0,0" and a top divider.
+        let mut container = container.child(row);
         if let Some(options) = self.options {
-            row = row.child(
+            container = container.child(
                 div()
                     .relative()
                     .flex_none()
-                    .when(!self.wide_options, |pane| pane.max_w(px(320.0)))
+                    .id((self.id.clone(), "options"))
+                    .test_support()
                     .p(px(16.0))
-                    .pl(px(16.0 + 1.0))
+                    .map(|pane| {
+                        if narrow {
+                            pane.mt(px(24.0))
+                                .pt(px(16.0 + 1.0))
+                                .flex()
+                                .flex_col()
+                                .items_start()
+                        } else {
+                            pane.when(!self.wide_options, |pane| pane.max_w(px(320.0)))
+                                .pl(px(16.0 + 1.0))
+                        }
+                    })
                     .child(chrome_layer(Chrome {
                         background: theme.brush(keys::CARD_BACKGROUND_FILL_COLOR_DEFAULT_BRUSH),
                         background_sizing: BackgroundSizing::InnerBorderEdge,
                         border_brush: theme.brush(keys::DIVIDER_STROKE_COLOR_DEFAULT_BRUSH),
-                        border_thickness: Thickness::new(1.0, 0.0, 0.0, 0.0),
-                        corner_radius: CornerRadius::new(0.0, overlay, bottom, 0.0),
+                        border_thickness: if narrow {
+                            Thickness::new(0.0, 1.0, 0.0, 0.0)
+                        } else {
+                            Thickness::new(1.0, 0.0, 0.0, 0.0)
+                        },
+                        corner_radius: if narrow {
+                            CornerRadius::new(0.0, 0.0, bottom, bottom)
+                        } else {
+                            CornerRadius::new(0.0, overlay, bottom, 0.0)
+                        },
                     }))
                     .child(options),
             );
@@ -377,7 +410,7 @@ impl RenderOnce for ControlExample {
                     .relative()
                     .flex()
                     .flex_col()
-                    .child(row)
+                    .child(container)
                     .children(self.source.map(|source| {
                         ThemeScope::new(SourceExpander {
                             id: self.id,
@@ -615,8 +648,12 @@ mod tests {
                 },
                 |_, _, _, _| {},
             );
-            ThemeScope::new(ControlExample::new("sample", self.definition.clone()).example(example))
-                .requested_theme(RequestedTheme::Dark)
+            ThemeScope::new(
+                ControlExample::new("sample", self.definition.clone())
+                    .example(example)
+                    .options(div().w(px(200.0)).h(px(50.0))),
+            )
+            .requested_theme(RequestedTheme::Dark)
         }
     }
 
@@ -679,6 +716,22 @@ mod tests {
         cx.simulate_click(header.bounds().center(), gpui::Modifiers::none());
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert_eq!(find(cx, "source-header").unwrap().expanded(), Some(true));
+    }
+
+    #[gpui::test]
+    fn options_move_below_the_example_in_narrow_windows(cx: &mut TestAppContext) {
+        let (_, cx) = open(cx, crate::sample_definition!("Button/ButtonSimple.txt"));
+        let mut options = |width: f32| {
+            cx.simulate_resize(gpui::size(px(width), px(600.0)));
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+            find(cx, "options").expect("options").bounds()
+        };
+        let beside = options(740.0);
+        assert_eq!(beside.right(), px(740.0 - 1.0));
+        let below = options(739.0);
+        assert_eq!(below.left(), px(1.0));
+        assert_eq!(below.right(), px(739.0 - 1.0));
+        assert!(below.top() > beside.top());
     }
 
     #[gpui::test]

@@ -31,7 +31,8 @@ use super::support::{
     BoundsProbe, Curve, ENTRANCE_OFFSET, Entrance, accent, sample_page_1, sample_page_2, text,
 };
 use crate::{
-    control_example::ControlExample, sample_definition, samples::collections::data::DataObject,
+    control_example::ControlExample, sample_definition, sample_pages::scroll_viewer,
+    samples::collections::data::DataObject,
 };
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
@@ -242,13 +243,16 @@ fn detailed_info_page(
     let subheader = style_spec(theme, styles::SUBHEADER_TEXT_BLOCK_STYLE);
     let height = 400.0_f32;
     let width = height * item.aspect_ratio();
+    // The frame clips a page that is wider or taller than it is.
     div()
         .size_full()
+        .overflow_hidden()
         .flex()
         .flex_col()
         .child(
             div()
                 .relative()
+                .flex_none()
                 .child(
                     div().absolute().top_0().left_0().child(
                         Button::new("GoBackButton")
@@ -320,9 +324,8 @@ fn detailed_info_page(
         )
         .child(
             text(TypeRamp::Subtitle, item.description.clone(), window, cx)
-                .m(px(10.0))
-                .whitespace_nowrap()
-                .overflow_hidden(),
+                .flex_none()
+                .m(px(10.0)),
         )
 }
 
@@ -762,10 +765,8 @@ impl ConnectedAnimationPage {
             .min_w(px(500.0))
             .w_full()
             .child(
-                div()
-                    .id("simple-scroll")
+                scroll_viewer("simple-scroll", window, cx)
                     .size_full()
-                    .overflow_y_scroll()
                     .child(content),
             )
             .child(self.simple.frame.layer())
@@ -809,10 +810,8 @@ impl ConnectedAnimationPage {
                     .as_ref()
                     .map(|flight| flight.to.clone());
                 let entity = entity.clone();
-                div()
-                    .id("repeater-scroll")
+                scroll_viewer("repeater-scroll", window, cx)
                     .size_full()
-                    .overflow_y_scroll()
                     .child(
                         ItemsRepeater::new("repeater", objects.len(), move |ix, _, cx| {
                             let probe = &probes[ix];

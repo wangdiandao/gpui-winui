@@ -5,12 +5,12 @@
 //! `FontIcon` and `SymbolIcon` default to a 20 px glyph (`FontIcon.FontSize` and
 //! `SymbolIcon`'s fixed size in microsoft-ui-xaml `FontIcon.cpp`/`SymbolIcon.cpp`).
 
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
 
 use gpui::{
-    App, Bounds, Hsla, ImageSource, IntoElement, ObjectFit, ParentElement, Pixels, Refineable as _,
-    RenderOnce, SharedString, StyleRefinement, Styled, StyledImage as _, Window, canvas, div, img,
-    px,
+    App, Asset, Bounds, Hsla, ImageCacheError, ImageSource, IntoElement, ObjectFit, ParentElement,
+    Pixels, Refineable as _, RenderImage, RenderOnce, Rgba, SharedString, StyleRefinement, Styled,
+    StyledImage as _, Window, canvas, div, img, px,
 };
 use gpui_winui_core::{paint::hsla, text::TextSpec, theme};
 use gpui_winui_icons::Glyph;
@@ -228,7 +228,7 @@ impl RenderOnce for PathIcon {
 
 /// A `BitmapIcon` or `ImageIcon`: an image scaled uniformly into the icon.
 ///
-/// `BitmapIcon.ShowAsMonochrome` is not supported; the image keeps its colors.
+/// The image keeps its colors unless it is made with [`ImageIcon::monochrome`].
 #[derive(IntoElement)]
 pub struct ImageIcon {
     style: StyleRefinement,
@@ -244,12 +244,57 @@ impl ImageIcon {
         Self::source(ImageSource::from(path.into()))
     }
 
+    /// `BitmapIcon` with `ShowAsMonochrome` (the WinUI default): the opaque part of the
+    /// image file at `path` in the inherited foreground.
+    pub fn monochrome(path: impl Into<PathBuf>) -> Self {
+        let path = path.into();
+        Self::source(ImageSource::from(
+            move |window: &mut Window, cx: &mut App| {
+                let color = Rgba::from(window.text_style().color);
+                let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+                let color = [color.r, color.g, color.b, color.a].map(channel);
+                window.use_asset::<MonochromeImage>(&(path.clone(), color), cx)
+            },
+        ))
+    }
+
     /// An icon showing any GPUI image source.
     pub fn source(source: ImageSource) -> Self {
         Self {
             style: StyleRefinement::default(),
             source,
         }
+    }
+}
+
+/// An image file filled with a color (RGBA), which keeps the image's alpha.
+struct MonochromeImage;
+
+impl Asset for MonochromeImage {
+    type Source = (PathBuf, [u8; 4]);
+    type Output = Result<Arc<RenderImage>, ImageCacheError>;
+
+    fn load(
+        source: Self::Source,
+        _: &mut App,
+    ) -> impl Future<Output = Self::Output> + Send + 'static {
+        load_monochrome(source)
+    }
+}
+
+async fn load_monochrome(
+    (path, color): (PathBuf, [u8; 4]),
+) -> Result<Arc<RenderImage>, ImageCacheError> {
+    let mut pixels = image::load_from_memory(&std::fs::read(path)?)?.into_rgba8();
+    fill(&mut pixels, color);
+    Ok(Arc::new(RenderImage::new(vec![image::Frame::new(pixels)])))
+}
+
+/// Replaces the color of every pixel; [`RenderImage`] pixels are BGRA.
+fn fill(pixels: &mut image::RgbaImage, [r, g, b, a]: [u8; 4]) {
+    for pixel in pixels.pixels_mut() {
+        let alpha = u16::from(pixel.0[3]) * u16::from(a) / 255;
+        pixel.0 = [b, g, r, alpha as u8];
     }
 }
 
@@ -264,5 +309,18 @@ impl RenderOnce for ImageIcon {
         let mut image = img(self.source).object_fit(ObjectFit::Contain).flex_none();
         image.style().refine(&self.style);
         image
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn monochrome_icons_keep_only_the_alpha_of_the_image() {
+        let mut pixels =
+            image::RgbaImage::from_raw(2, 1, vec![9, 9, 9, 255, 0, 0, 0, 100]).unwrap();
+        fill(&mut pixels, [250, 200, 100, 255]);
+        assert_eq!(pixels.into_raw(), [100, 200, 250, 255, 100, 200, 250, 100]);
     }
 }

@@ -26,6 +26,7 @@ use crate::{
     basic_input::{Button, HyperlinkButton},
     common::{
         button_base::{ButtonChrome, ButtonKeys},
+        notify_after_draw,
         pointer::track_pointer,
         presenter::chrome_layer_with_focus,
         style::{StateKeys, StyleExt, string},
@@ -603,13 +604,11 @@ impl RenderOnce for InfoBar {
             .flex()
             .child(
                 canvas(
-                    move |bounds: Bounds<Pixels>, _, cx| {
-                        measure.update(cx, |width, cx| {
-                            if *width != Some(bounds.size.width) {
-                                *width = Some(bounds.size.width);
-                                cx.notify();
-                            }
-                        });
+                    move |bounds: Bounds<Pixels>, window, cx| {
+                        if *measure.read(cx) != Some(bounds.size.width) {
+                            measure.update(cx, |width, _| *width = Some(bounds.size.width));
+                            notify_after_draw(&measure, window, cx);
+                        }
                     },
                     |_, _, _, _| {},
                 )

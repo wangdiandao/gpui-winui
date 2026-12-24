@@ -27,6 +27,7 @@ use crate::{
     copy_button::CopyButton,
     page_frame::{NavigationTransition, PageFrame, SlideEffect},
     resources,
+    sample_theme::app_themed,
 };
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
@@ -682,6 +683,7 @@ impl ColorPage {
             .child(
                 div()
                     .mt(px(8.0))
+                    .text_color(hsla(theme.color(keys::TEXT_FILL_COLOR_PRIMARY_BRUSH)))
                     .flex()
                     .justify_center()
                     .children(self.example(title, theme, window)),
@@ -918,7 +920,7 @@ impl Render for ColorPage {
                     .child("<TextBlock Text=\"...\" Foreground=\"{ThemeResource TextFillColorPrimaryBrush}\" />"),
             )
             .child(
-                div().ml(px(-12.0)).child(
+                div().ml(px(-12.0)).child(app_themed(
                     SelectorBar::new("PageSelector")
                         .items(SECTIONS.iter().map(|(name, _)| SelectorBarItem::new(*name)))
                         .selected(Some(self.selected))
@@ -930,7 +932,9 @@ impl Render for ColorPage {
                                 cx.notify();
                             })
                         }),
-                ),
+                    window,
+                    cx,
+                )),
             )
             .child(div().pb(px(36.0)).child(frame))
     }

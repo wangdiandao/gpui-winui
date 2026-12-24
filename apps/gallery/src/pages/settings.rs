@@ -327,12 +327,19 @@ impl Render for SettingsPage {
             .size_full()
             .flex()
             .flex_col()
-            // PageHeader: MaxWidth="1064" Margin="36,24,36,0", TitleTextBlockStyle.
+            // PageHeader: MaxWidth="1064" Margin="36,24,36,0", TitleTextBlockStyle, centered
+            // like the cards when the page is wider.
             .child(
                 div()
                     .mx(px(36.0))
                     .mt(px(24.0))
-                    .child(ramp_text(TypeRamp::Title, "Settings", window, cx).max_w(px(1064.0))),
+                    .flex()
+                    .justify_center()
+                    .child(
+                        ramp_text(TypeRamp::Title, "Settings", window, cx)
+                            .w_full()
+                            .max_w(px(1064.0)),
+                    ),
             )
             // ScrollView Padding="36,0,36,0".
             .child(
