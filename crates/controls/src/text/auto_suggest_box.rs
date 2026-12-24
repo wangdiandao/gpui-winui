@@ -245,7 +245,16 @@ impl Controller {
     }
 }
 
-/// A WinUI `AutoSuggestBox`.
+/// A WinUI `AutoSuggestBox`: a text box that shows suggestions while the user types.
+///
+/// ```
+/// use gpui_winui_controls::text::AutoSuggestBox;
+///
+/// let search = AutoSuggestBox::new("search")
+///     .placeholder("Search")
+///     .suggestions(["Button", "CheckBox"])
+///     .on_query_submitted(|query, _, _| println!("{query:?}"));
+/// ```
 #[derive(IntoElement)]
 pub struct AutoSuggestBox {
     id: ElementId,
@@ -710,6 +719,7 @@ impl AutoSuggestBox {
             theme.corner_radius(keys::LIST_VIEW_ITEM_SELECTION_INDICATOR_CORNER_RADIUS);
         let mut list = div()
             .id((self.id.clone(), "SuggestionsList"))
+            .role(gpui::Role::ListBox)
             .flex()
             .flex_col()
             .max_h(px((theme.double(keys::AUTO_SUGGEST_LIST_MAX_HEIGHT)
@@ -776,6 +786,11 @@ impl AutoSuggestBox {
             let choose = controller.clone();
             let item = div()
                 .id(item_id)
+                .role(gpui::Role::ListBoxOption)
+                .aria_label(text.clone())
+                .aria_selected(is_selected)
+                .aria_position_in_set(index + 1)
+                .aria_size_of_set(self.suggestions.len())
                 .relative()
                 .flex_none()
                 .flex()

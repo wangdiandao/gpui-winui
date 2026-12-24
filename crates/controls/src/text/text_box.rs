@@ -32,7 +32,17 @@ pub(crate) const DELETE_GLYPH: Glyph = Glyph::new('\u{E894}');
 /// `DeleteButton` `Width="30"` in `DefaultTextBoxStyle`.
 const DELETE_BUTTON_WIDTH: f32 = 30.0;
 
-/// A WinUI `TextBox`.
+/// A WinUI `TextBox`: edits plain text on one line, or on several with
+/// [`accepts_return`](Self::accepts_return).
+///
+/// ```
+/// use gpui_winui_controls::text::TextBox;
+///
+/// let name = TextBox::new("name")
+///     .header("Name")
+///     .placeholder("Your name")
+///     .on_text_changed(|text, _, _| println!("{text}"));
+/// ```
 #[derive(IntoElement)]
 pub struct TextBox {
     id: ElementId,

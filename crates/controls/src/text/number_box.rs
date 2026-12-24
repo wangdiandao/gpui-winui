@@ -12,7 +12,7 @@
 //! step by `SmallChange`, PageUp/PageDown by `LargeChange`, and so does the mouse
 //! wheel while focused. Escape restores the text of the current value.
 
-use std::{cell::RefCell, rc::Rc, time::Duration};
+use std::{rc::Rc, time::Duration};
 
 use gpui::{
     App, Bounds, ElementId, Entity, InteractiveElement, IntoElement, ParentElement, Pixels,
@@ -32,7 +32,7 @@ use gpui_winui_theme::{Thickness, keys, styles};
 
 use super::field::{
     EditorHandlers, EditorHost, Field, FieldFont, FieldStyle, HelperButton, HelperColors,
-    content_width, editor_focus, sync_flags,
+    PressHandler, content_width, editor_focus, sync_flags,
 };
 use crate::common::pointer::pointer_state;
 
@@ -169,7 +169,7 @@ fn round_significant(value: f64, digits: usize) -> f64 {
 
 /// `NumberBoxParser::Compute`: evaluates `+ - * / ^` and parentheses. Returns `None`
 /// for a malformed expression and NaN for division by zero.
-pub fn evaluate_expression(expression: &str, parser: &DecimalFormatter) -> Option<f64> {
+fn evaluate_expression(expression: &str, parser: &DecimalFormatter) -> Option<f64> {
     #[derive(Clone, Copy, PartialEq)]
     enum Token {
         Number(f64),
@@ -298,6 +298,21 @@ struct Options {
     formatter: DecimalFormatter,
 }
 
+impl Options {
+    /// `CoerceValue`.
+    fn coerce(&self, value: f64) -> f64 {
+        if self.validation != ValidationMode::InvalidInputOverwritten {
+            value
+        } else if value > self.maximum {
+            self.maximum
+        } else if value < self.minimum {
+            self.minimum
+        } else {
+            value
+        }
+    }
+}
+
 type ValueHandler = Rc<dyn Fn(f64, &mut Window, &mut App)>;
 
 /// Retained `Value` and the last value supplied by the application.
@@ -340,18 +355,7 @@ impl Controller {
 
     /// `Value` setter with `CoerceValue` and `ValueChanged`.
     fn set_value(&self, value: f64, window: &mut Window, cx: &mut App) {
-        let options = self.options(cx);
-        let mut value = value;
-        if !value.is_nan()
-            && options.validation == ValidationMode::InvalidInputOverwritten
-            && !(options.minimum..=options.maximum).contains(&value)
-        {
-            value = if value > options.maximum {
-                options.maximum
-            } else {
-                options.minimum
-            };
-        }
+        let value = self.options(cx).coerce(value);
         let (old, handler) = self.model.update(cx, |model, cx| {
             let old = model.value;
             model.value = value;
@@ -428,20 +432,31 @@ impl Controller {
         (model.value < options.maximum, model.value > options.minimum)
     }
 
-    /// A `RepeatButton` press: step now, then repeatedly while held.
-    fn start_repeat(&self, change: f64, window: &mut Window, cx: &mut App) {
+    /// Steps, and tells whether the spin button for `change` is still enabled.
+    fn repeat_step(&self, change: f64, window: &mut Window, cx: &mut App) -> bool {
         self.step(change, window, cx);
+        let (up, down) = self.spin_enabled(cx);
+        if change > 0.0 { up } else { down }
+    }
+
+    /// A `RepeatButton` press: step now, then repeatedly while held and enabled.
+    fn start_repeat(&self, change: f64, window: &mut Window, cx: &mut App) {
+        if !self.repeat_step(change, window, cx) {
+            self.stop_repeat(cx);
+            return;
+        }
         let this = self.clone();
         let task = window.spawn(cx, async move |cx| {
-            cx.background_executor().timer(REPEAT_DELAY).await;
+            let mut wait = REPEAT_DELAY;
             loop {
-                if cx
-                    .update(|window, cx| this.step(change, window, cx))
-                    .is_err()
+                cx.background_executor().timer(wait).await;
+                wait = REPEAT_INTERVAL;
+                if !cx
+                    .update(|window, cx| this.repeat_step(change, window, cx))
+                    .unwrap_or(false)
                 {
                     break;
                 }
-                cx.background_executor().timer(REPEAT_INTERVAL).await;
             }
         });
         self.model.update(cx, |model, _| model.repeat = Some(task));
@@ -450,9 +465,34 @@ impl Controller {
     fn stop_repeat(&self, cx: &mut App) {
         self.model.update(cx, |model, _| model.repeat = None);
     }
+
+    /// The name of a spin button (`NumberBoxUpSpinButtonName` and
+    /// `NumberBoxDownSpinButtonName`) and its step for assistive technology.
+    fn accessible_spin_button(&self, change: f64, up: bool) -> (SharedString, PressHandler) {
+        let controller = self.clone();
+        (
+            if up { "Increase" } else { "Decrease" }.into(),
+            Rc::new(move |window, cx| controller.step(change, window, cx)),
+        )
+    }
 }
 
-/// A WinUI `NumberBox`.
+/// A WinUI `NumberBox`: a text box for a number, with optional spin buttons.
+///
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// use gpui_winui_controls::text::{NumberBox, SpinButtonPlacement};
+///
+/// # fn view(copies: f64, set: impl Fn(f64, &mut Window, &mut App) + 'static) -> impl IntoElement {
+/// NumberBox::new("copies")
+///     .header("Copies")
+///     .minimum(1.0)
+///     .maximum(99.0)
+///     .spin_button_placement(SpinButtonPlacement::Inline)
+///     .value(copies)
+///     .on_value_changed(set)
+/// # }
+/// ```
 #[derive(IntoElement)]
 pub struct NumberBox {
     id: ElementId,
@@ -497,7 +537,8 @@ impl NumberBox {
     }
 
     /// Sets `Value` (NaN for no value). The box adopts a value when it differs
-    /// from the one supplied on the previous render.
+    /// from the one supplied on the previous render. A value outside the range becomes
+    /// the nearest limit, which [`on_value_changed`](Self::on_value_changed) receives.
     pub fn value(mut self, value: f64) -> Self {
         self.value = Some(value);
         self
@@ -622,22 +663,43 @@ impl RenderOnce for NumberBox {
             model: model.clone(),
             editor: editor.clone(),
         };
-        let options_changed = model.read(cx).options != self.options;
+        let previous = model.read(cx).options;
+        let options_changed = previous != self.options;
         model.update(cx, |model, _| {
             model.options = self.options;
             model.on_changed = self.on_value_changed.clone();
         });
-        if let Some(value) = self.value {
+        let adopted = self.value.filter(|value| {
             let external = model.read(cx).external;
-            if external.is_none_or(|external| !same(external, value)) {
-                model.update(cx, |model, _| {
-                    model.external = Some(value);
-                    model.value = value;
-                });
+            external.is_none_or(|external| !same(external, *value))
+        });
+        if adopted.is_some() || options_changed {
+            // OnValuePropertyChanged, OnMinimumPropertyChanged, and
+            // OnMaximumPropertyChanged coerce the value.
+            let (requested, coerced) = model.update(cx, |model, _| {
+                if adopted.is_some() {
+                    model.external = adopted;
+                }
+                let requested = adopted.unwrap_or(model.value);
+                model.value = self.options.coerce(requested);
+                (requested, model.value)
+            });
+            if adopted.is_some()
+                || !same(requested, coerced)
+                || previous.formatter != self.options.formatter
+            {
                 controller.update_text(window, cx);
             }
-        } else if options_changed {
-            controller.update_text(window, cx);
+            if let Some(handler) = self
+                .on_value_changed
+                .clone()
+                .filter(|_| !same(requested, coerced))
+            {
+                window.defer(cx, move |window, cx| handler(coerced, window, cx));
+            }
+        }
+        if self.disabled {
+            controller.stop_repeat(cx);
         }
         sync_flags(&editor, self.disabled, false, cx);
 
@@ -682,7 +744,7 @@ impl RenderOnce for NumberBox {
             &theme,
         );
         let font = FieldFont::new(&theme, None, None, false);
-        let mut measured = if self.width.is_none() {
+        let measured = if self.width.is_none() {
             content_width(&font, &value, self.placeholder.as_ref(), window)
         } else {
             px(0.0)
@@ -691,6 +753,7 @@ impl RenderOnce for NumberBox {
         let small = self.options.small_change;
         let spin_button =
             |id: &'static str, glyph: Glyph, margin: Thickness, change: f64, enabled: bool| {
+                let up = glyph == UP_GLYPH;
                 let mut button =
                     HelperButton::new((self.id.clone(), id), glyph.char(), SPIN_BUTTON_FONT_SIZE);
                 button.colors = HelperColors::spin_button();
@@ -707,6 +770,7 @@ impl RenderOnce for NumberBox {
                     press.start_repeat(change, window, cx)
                 }));
                 button.on_release = Some(Rc::new(move |_, cx| release.stop_repeat(cx)));
+                button.accessible = Some(controller.accessible_spin_button(change, up));
                 button
             };
 
@@ -751,7 +815,6 @@ impl RenderOnce for NumberBox {
                 let indicator_width =
                     f32::from(font_measure_glyph(&symbol, POPUP_INDICATOR_GLYPH, window));
                 reserve_right = indicator_width + margin.left + margin.right;
-                measured += px(0.0);
                 overlays.push(
                     div()
                         .absolute()
@@ -903,6 +966,7 @@ impl NumberBox {
         let control_radius = theme.corner_radius(keys::CONTROL_CORNER_RADIUS);
         let button =
             |id: &'static str, glyph: Glyph, change: f64, enabled: bool, margin: Thickness| {
+                let up = glyph == UP_GLYPH;
                 let mut button =
                     HelperButton::new((self.id.clone(), id), glyph.char(), POPUP_SPIN_FONT_SIZE);
                 button.colors = HelperColors::spin_button();
@@ -921,6 +985,7 @@ impl NumberBox {
                     press.start_repeat(change, window, cx)
                 }));
                 button.on_release = Some(Rc::new(move |_, cx| release.stop_repeat(cx)));
+                button.accessible = Some(controller.accessible_spin_button(change, up));
                 button
             };
         let offset_x = theme.double(keys::NUMBER_BOX_POPUP_HORIZONAL_OFFSET) as f32;
@@ -958,7 +1023,6 @@ impl NumberBox {
                 down_enabled,
                 Thickness::default(),
             ));
-        let _ = RefCell::<()>::new(());
         div()
             .absolute()
             .top_0()

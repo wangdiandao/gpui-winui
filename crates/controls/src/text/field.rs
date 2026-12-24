@@ -15,12 +15,13 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    AnyElement, App, AppContext, Context, ElementId, Entity, FocusHandle, Focusable,
-    InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, RenderOnce, SharedString,
-    StatefulInteractiveElement, Styled, Subscription, TextRun, Window, canvas, div, px,
+    AccessibleAction, AnyElement, App, AppContext, Context, ElementId, Entity, FocusHandle,
+    Focusable, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, RenderOnce,
+    SharedString, StatefulInteractiveElement, Styled, Subscription, TextRun, Window, canvas, div,
+    prelude::FluentBuilder as _, px,
 };
 use gpui_base::{
-    RoleOverride,
+    A11yDisabledExt as _, RoleOverride, TestSupportExt as _,
     input::{InputBase, InputBaseState, InputEditorStyle, InputEvent, InputModeKind},
 };
 use gpui_winui_core::{
@@ -594,7 +595,7 @@ impl HelperColors {
     }
 }
 
-type PressHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+pub(crate) type PressHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// A helper button inside a text control: `DeleteButton`, `RevealButton`,
 /// `QueryButton`, and the `NumberBox` spin buttons. Helper buttons are not tab
@@ -620,6 +621,9 @@ pub(crate) struct HelperButton {
     pub on_press: Option<PressHandler>,
     pub on_release: Option<PressHandler>,
     pub on_click: Option<PressHandler>,
+    /// The accessible name and what an accessible click does. Without it the button is
+    /// not exposed (`AccessibilityView="Raw"`).
+    pub accessible: Option<(SharedString, PressHandler)>,
 }
 
 impl HelperButton {
@@ -642,6 +646,7 @@ impl HelperButton {
             on_press: None,
             on_release: None,
             on_click: None,
+            accessible: None,
         }
     }
 }
@@ -719,13 +724,14 @@ impl RenderOnce for HelperButton {
                     on_press(window, cx);
                 }
             })
+            // A button disabled while pressed is still released.
             .on_mouse_up(MouseButton::Left, move |_, window, cx| {
-                if !disabled && let Some(on_release) = &on_release {
+                if let Some(on_release) = &on_release {
                     on_release(window, cx);
                 }
             })
             .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
-                if !disabled && let Some(on_release) = &release_out {
+                if let Some(on_release) = &release_out {
                     on_release(window, cx);
                 }
             })
@@ -734,7 +740,18 @@ impl RenderOnce for HelperButton {
                     on_click(window, cx);
                 }
             })
+            .when_some(self.accessible, |button, (label, invoke)| {
+                let button = button.role(gpui::Role::Button).aria_label(label);
+                if disabled {
+                    return button;
+                }
+                button.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                    invoke(window, cx)
+                })
+            })
             .child(inner)
+            .test_support()
+            .a11y_disabled(disabled)
     }
 }
 
