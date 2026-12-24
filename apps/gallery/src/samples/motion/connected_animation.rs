@@ -243,13 +243,16 @@ fn detailed_info_page(
     let subheader = style_spec(theme, styles::SUBHEADER_TEXT_BLOCK_STYLE);
     let height = 400.0_f32;
     let width = height * item.aspect_ratio();
+    // The frame clips a page that is wider or taller than it is.
     div()
         .size_full()
+        .overflow_hidden()
         .flex()
         .flex_col()
         .child(
             div()
                 .relative()
+                .flex_none()
                 .child(
                     div().absolute().top_0().left_0().child(
                         Button::new("GoBackButton")
@@ -321,9 +324,8 @@ fn detailed_info_page(
         )
         .child(
             text(TypeRamp::Subtitle, item.description.clone(), window, cx)
-                .m(px(10.0))
-                .whitespace_nowrap()
-                .overflow_hidden(),
+                .flex_none()
+                .m(px(10.0)),
         )
 }
 
