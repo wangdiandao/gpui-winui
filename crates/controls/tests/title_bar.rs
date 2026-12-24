@@ -86,7 +86,9 @@ fn back_and_pane_toggle_raise_requests(cx: &mut TestAppContext) {
     let width = double(cx, keys::TITLE_BAR_BACK_BUTTON_WIDTH);
     let left = double(cx, keys::TITLE_BAR_LEFT_PADDING_WIDTH);
     assert_eq!(back.bounds().size.width, px(width));
-    assert_eq!(back.bounds().origin.x, px(left + 2.0));
+    // macOS keeps its traffic lights before the buttons.
+    let traffic_lights = if cfg!(target_os = "macos") { 72.0 } else { 0.0 };
+    assert_eq!(back.bounds().origin.x, px(traffic_lights + left + 2.0));
     cx.simulate_click(back.bounds().center(), gpui::Modifiers::none());
     let toggle = find(cx, (ElementId::from("bar"), "pane-toggle").into());
     assert_eq!(toggle.label(), Some("Navigation"));
