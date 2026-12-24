@@ -4,7 +4,7 @@
 //! `BodyRichTextBlockStyle` in `dxaml/xcp/dxaml/themes/generic.xaml`,
 //! microsoft-ui-xaml `winui3/release/2.5.4-experimental`). Content is a list of
 //! `Paragraph`s of inlines. Text selection is enabled by default and spans all
-//! paragraphs; `TextHighlighters` paint backgrounds behind character ranges.
+//! paragraphs; `TextHighlighters` color the background and text of character ranges.
 
 use std::ops::Range;
 
@@ -13,7 +13,7 @@ use gpui::{
     Window, div, px,
 };
 use gpui_winui_core::{paint::hsla, theme};
-use gpui_winui_theme::{Color, Thickness};
+use gpui_winui_theme::{Color, Thickness, keys};
 
 use super::{
     inline::{FlatText, Inline},
@@ -114,9 +114,14 @@ impl RichTextBlock {
     text_properties!();
 }
 
-/// Adds highlighter backgrounds for the paragraph whose text starts at character
-/// `start` of the block.
-fn apply_highlighters(flat: &mut FlatText, start: usize, highlighters: &[TextHighlighter]) {
+/// Adds highlighter backgrounds, with `foreground` text over them, for the paragraph
+/// whose text starts at character `start` of the block.
+fn apply_highlighters(
+    flat: &mut FlatText,
+    start: usize,
+    highlighters: &[TextHighlighter],
+    foreground: Color,
+) {
     let chars: Vec<(usize, char)> = flat.text.char_indices().collect();
     let count = chars.len();
     let byte = |i: usize| chars.get(i).map_or(flat.text.len(), |(b, _)| *b);
@@ -131,6 +136,7 @@ fn apply_highlighters(flat: &mut FlatText, start: usize, highlighters: &[TextHig
             flat.highlights.push((
                 bytes,
                 HighlightStyle {
+                    color: Some(hsla(foreground)),
                     background_color: Some(hsla(highlighter.background)),
                     ..HighlightStyle::default()
                 },
@@ -194,7 +200,12 @@ impl RenderOnce for RichTextBlock {
             });
             first_link += links;
             let count = flat.text.chars().count();
-            apply_highlighters(&mut flat, start, &self.highlighters);
+            apply_highlighters(
+                &mut flat,
+                start,
+                &self.highlighters,
+                theme.color(keys::TEXT_CONTROL_HIGHLIGHTER_FOREGROUND),
+            );
             start += count;
             let id: ElementId = (
                 self.id.clone(),
@@ -231,7 +242,10 @@ mod tests {
 
     #[test]
     fn highlighters_map_character_ranges_to_bytes() {
-        let theme = Theme::new(ThemeVariant::Light);
+        // The text is black on a highlight in both themes.
+        let theme = Theme::new(ThemeVariant::Dark);
+        let foreground = theme.color(keys::TEXT_CONTROL_HIGHLIGHTER_FOREGROUND);
+        assert_eq!(foreground.to_argb(), 0xFF00_0000);
         let mut flat = FlatText::new(&[Inline::text("ab\u{e9}cd")], &theme);
         let red = Color::from_argb(0xFFFF_0000);
         apply_highlighters(
@@ -241,9 +255,11 @@ mod tests {
                 background: red,
                 ranges: std::iter::once(2..4).collect(),
             }],
+            foreground,
         );
         // Block characters 2..4 are paragraph characters 1..3: "b\u{e9}".
         assert_eq!(flat.highlights.len(), 1);
         assert_eq!(flat.highlights[0].0, 1..4);
+        assert_eq!(flat.highlights[0].1.color, Some(hsla(foreground)));
     }
 }
