@@ -13,7 +13,7 @@ use std::{
 use roxmltree::{Document, Node};
 use sha2::{Digest, Sha256};
 
-use crate::Result;
+use crate::{Result, gallery::require_entries};
 
 const VENDOR_ROOT: &str = "third_party/microsoft-ui-xaml";
 const OUTPUT_DIR: &str = "crates/theme/src/generated";
@@ -395,6 +395,7 @@ pub(crate) fn vendor(upstream: &Path) -> Result {
     files.extend(pages(upstream)?.into_iter().map(|page| page.path));
     files.sort();
     files.dedup();
+    require_entries(upstream, files.iter().map(String::as_str))?;
     let readme = fs::read(target.join("README.md"))?;
     if target.exists() {
         fs::remove_dir_all(target)?;

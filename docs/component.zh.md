@@ -13,13 +13,13 @@
 3. **视觉状态。**模板的每个视觉状态组对应一个 Rust 枚举，每个状态应用与模板 Setter 和故事板相同的资源，时长与关键样条也相同。
 4. **行为。**指针、键盘、焦点与选择行为遵循上游实现，包括处理哪些按键以及何时触发事件。
 5. **无障碍。**控件公开与其上游自动化对等体相同的角色、名称与状态。
-6. **Gallery。**移植该控件 WinUI 3 Gallery 页面上的每个示例，并在浅色与深色下通过[对照检查](development.zh.md#gallery-对照)。
+6. **Gallery。**移植该控件 WinUI 3 Gallery 页面上的示例（[实现状态](#实现状态)中列出的除外），并在浅色与深色下通过[对照检查](development.zh.md#gallery-对照)。
 
 <a id="feature-groups"></a>
 
 ## 功能分组
 
-`gpui-winui-controls` 与门面的 Cargo 特性遵循 WinUI 3 Gallery 目录的分组。
+`gpui-winui-controls` 与门面的 Cargo 特性遵循 WinUI 3 Gallery 目录的分组。启用一个分组也会启用构成其控件所需的分组，例如 `collections` 会启用 `scrolling`、`status-info` 与 `layout`。
 
 | 特性 | 控件 |
 | --- | --- |
@@ -28,7 +28,7 @@
 | `status-info` | InfoBadge、InfoBar、ProgressBar、ProgressRing、ToolTip |
 | `dialogs-flyouts` | ContentDialog、Flyout、MenuFlyout、Popup、TeachingTip |
 | `menus-toolbars` | AppBarButton、AppBarSeparator、AppBarToggleButton、CommandBar、CommandBarFlyout、MenuBar、SwipeControl、StandardUICommand、XamlUICommand |
-| `collections` | FlipView、GridView、ItemsRepeater、ItemsView、ListView、TableView、TreeView |
+| `collections` | FlipView、GridView、ItemContainer、ItemsRepeater、ItemsView、ListBox、ListView、TableView、TreeView |
 | `navigation` | BreadcrumbBar、NavigationView、Pivot、SelectorBar、TabView |
 | `scrolling` | AnnotatedScrollBar、PipsPager、PagerControl、ScrollView、ScrollViewer、SemanticZoom |
 | `layout` | Border、Canvas、Expander、Grid、LayoutPanel、RelativePanel、SplitView、StackPanel、VariableSizedWrapGrid、WrapPanel、Viewbox |
@@ -45,7 +45,7 @@
 
 - **`CalendarView`** 提供月、年、十年视图，标题、导航按钮与键盘处理与上游一致：方向键按项移动，Home 与 End 转到当前范围的第一项与最后一项，Page Up 与 Page Down 切换范围，Ctrl+Up 与 Ctrl+Down 切换视图。`SelectionMode` 为 `None`、`Single` 或 `Multiple`；禁用日期来自回调，对应应用在 `CalendarViewDayItemChanging` 中设置 `IsBlackout`。
 - **`CalendarDatePicker`** 在自身下方的浮出控件中打开 `CalendarView`，选取日期后关闭。
-- **`DatePicker`** 与 **`TimePicker`** 在自身上方打开由 `LoopingSelector` 列组成的选取器浮出控件，高亮行居中于控件，通过确认按钮、Enter 或 Space 提交值。
+- **`DatePicker`** 与 **`TimePicker`** 打开覆盖在自身之上、由 `LoopingSelector` 列组成的选取器浮出控件，高亮行居中于控件，通过确认按钮、Enter 或 Space 提交值。
 
 <a id="virtualization"></a>
 
@@ -116,7 +116,7 @@
 | `status-info` | 已移植。 |
 | `dialogs-flyouts` | 已移植。 |
 | `menus-toolbars` | 已移植。 |
-| `collections` | Ported. |
+| `collections` | 已移植。 |
 | `navigation` | 已移植。 |
 | `scrolling` | 已移植。 |
 | `layout` | 已移植。 |
@@ -125,6 +125,22 @@
 | `styles` | 已移植。 |
 | `windowing` | 已移植。 |
 
-Gallery 移植了 WinUI 3 Gallery 外壳（导航窗格、标题栏搜索、主页、全部控件页、分组页、搜索结果页与设置页）、设计、辅助功能、动效与系统页面，以及上述每个控件的条目页。每个已移植页面都已使用 [`cargo xtask parity`](development.zh.md#gallery-对照) 在浅色与深色主题下与 WinUI 3 Gallery 对照；剩余差异记录在 [#27](https://github.com/wangdiandao/gpui-winui/issues/27) 的各个拉取请求中。
+Gallery 移植了 WinUI 3 Gallery 外壳（导航窗格、标题栏搜索、主页、全部控件页、分组页、搜索结果页与设置页）、设计、辅助功能、动效与系统页面，以及上述控件的条目页。与 WinUI 3 Gallery 一样，`ListBox` 与 `ItemContainer` 没有页面。每个已移植页面都已使用 [`cargo xtask parity`](development.zh.md#gallery-对照) 在浅色与深色主题下与 WinUI 3 Gallery 对照；剩余差异记录在 [#27](https://github.com/wangdiandao/gpui-winui/issues/27) 的各个拉取请求中。
+
+主题在 GPUI 中没有对应物的页面未移植，Gallery 也不列出它们：
+
+- **XAML 与 .NET：**XamlResources、XamlStyles、Binding、Templates、CustomUserControls、CustomXamlConditionals、ScratchPad、XamlCompInterop、ContentIsland。
+- **媒体、网页与输入：**AnimatedVisualPlayer、CaptureElementPreview、Chart、InkCanvas、MapControl、MediaPlayerElement、PullToRefresh、Sound、WebView2。
+- **Windows 外壳：**AppNotification、BadgeNotificationManager、JumpList、StoragePickers。
+
+已移植页面中的以下示例也未移植：
+
+- **Clipboard：**文件、历史记录与漫游，以及其他剪贴板操作。
+- **IconElement：**SVG 形式的 `ImageIcon`。
+- **Image：**`NineGrid`。
+- **ItemsRepeater：**`FlowLayout` 虚拟化、动画滚动与虚拟化滚动列表。
+- **MenuFlyout：**`SplitMenuFlyoutItem`。
+- **RichEditBox：**自定义编辑器、数学公式与 MathML。
+- **RichTextBlock：**溢出到 `RichTextBlockOverflow`。
 
 Gallery 是本项目自己的应用，名为“GPUI WinUI Gallery”。与 WinUI 3 Gallery 不同，其主页头部只有一个指向本仓库的磁贴；条目页的 Source 菜单与 Copy link 指向控件和示例页的 Rust 文件；设置页的 About 显示本项目的版本、仓库、依赖与许可。所链接的文件由 `apps/gallery/src/project.rs` 根据页面注册推导，不符合文件命名规则的例外也记录在该文件中。

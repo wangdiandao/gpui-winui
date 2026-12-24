@@ -7,21 +7,23 @@ use std::path::Path;
 
 use gpui::{
     AnyView, App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
-    Render, SharedString, StatefulInteractiveElement, Styled, Subscription, TitlebarOptions,
+    Render, Role, SharedString, StatefulInteractiveElement, Styled, Subscription, TitlebarOptions,
     Window, WindowOptions, div, img, px,
 };
 use gpui_winui::{
     AppBarSeparator, AppWindow, AppWindowTitleBar, Button, CheckBox, ColorPicker,
     ColorSpectrumShape, ComboBox, Flyout, FlyoutPlacementMode, SplitButton, SystemBackdrop,
     TitleBarColors, TitleBarHeightOption, TitleBarTheme, ToggleState, WinUiRoot, active_theme,
+    common::pointer::retained_focus,
     paint::hsla,
-    theme::{Color, Thickness, keys},
+    theme::{Color, CornerRadius, Thickness, keys},
 };
 
 use crate::{
     catalog::GALLERY_ROOT,
     control_example::{ControlExample, horizontal_stack},
     sample_definition,
+    ui::focusable,
 };
 
 /// The `ColorSelector`s of the first example: name and initial color, in the
@@ -253,7 +255,7 @@ fn show_button(
 }
 
 impl Render for AppWindowTitleBarPage {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = cx.entity();
         let link = hsla(active_theme(cx).color(keys::ACCENT_TEXT_FILL_COLOR_PRIMARY_BRUSH));
         let column = |range: std::ops::Range<usize>| {
@@ -275,6 +277,23 @@ impl Render for AppWindowTitleBarPage {
             .child(AppBarSeparator::new("ColorSeparator"))
             .child(column(6..12));
 
+        let focus = retained_focus("TitleBarLink-focus", window, cx);
+        let title_bar_link = focusable(
+            div()
+                .id("TitleBarLink")
+                .relative()
+                .text_color(link)
+                .cursor_pointer()
+                .child("TitleBar")
+                .on_click(|_, window, cx| crate::shell::navigate("TitleBar", window, cx)),
+            &focus,
+            Role::Link,
+            "TitleBar",
+            CornerRadius::default(),
+            window,
+            cx,
+        );
+
         let extend = page.clone();
         let height = page.clone();
         let theme = page.clone();
@@ -288,16 +307,7 @@ impl Render for AppWindowTitleBarPage {
                     .flex_row()
                     .flex_wrap()
                     .child("For the default title bar and basic scenarios, use the ")
-                    .child(
-                        div()
-                            .id("TitleBarLink")
-                            .text_color(link)
-                            .cursor_pointer()
-                            .child("TitleBar")
-                            .on_click(|_, window, cx| {
-                                crate::shell::navigate("TitleBar", window, cx)
-                            }),
-                    )
+                    .child(title_bar_link)
                     .child(" control."),
             )
             .child(
