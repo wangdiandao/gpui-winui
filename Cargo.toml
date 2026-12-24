@@ -33,8 +33,11 @@ windows = "0.62.2"
 
 [profile.dev]
 debug = 0
+# Unoptimized drawing code takes about twice as long per frame. Level 1 runs about as fast
+# as a release build and does not slow incremental builds.
+opt-level = 1
 
-# Optimize rendering and layout dependencies while keeping workspace code in the normal dev profile.
+# Optimize rendering and layout dependencies further than the rest of the dev profile.
 [profile.dev.package]
 gpui-base = { opt-level = 3 }
 gpui-pre = { opt-level = 3 }

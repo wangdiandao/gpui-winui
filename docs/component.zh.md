@@ -47,6 +47,12 @@
 - **`CalendarDatePicker`** 在自身下方的浮出控件中打开 `CalendarView`，选取日期后关闭。
 - **`DatePicker`** 与 **`TimePicker`** 在自身上方打开由 `LoopingSelector` 列组成的选取器浮出控件，高亮行居中于控件，通过确认按钮、Enter 或 Space 提交值。
 
+<a id="virtualization"></a>
+
+## 虚拟化
+
+与对应的 WinUI 面板一样，可滚动的集合控件只构建可见范围内的项：`ListView`、`TableView`、`GridView`（`ItemsWrapGrid`），以及使用设置了项高度的 `UniformGridLayout` 的 `ItemsRepeater` 与 `ItemsView`。其他布局需要每一项的尺寸，因此会构建全部项。`GridView` 或 `ItemsView` 中获得焦点的项（或 Tab 停靠项）离开可见范围后仍保持构建，以便继续接收按键。项离开可见范围后仍需保留的状态应由应用持有，而不是放在项的元素中。
+
 <a id="tableview"></a>
 
 ## TableView

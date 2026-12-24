@@ -8,7 +8,8 @@ use gpui::{
 };
 use gpui_base::Root;
 use gpui_winui_controls::collections::{
-    FlipView, GridView, ItemsView, ListView, SelectionMode, TreeView, TreeViewNode,
+    FlipView, GridView, ItemsView, Layout, ListView, SelectionMode, TreeView, TreeViewNode,
+    UniformGridLayout,
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -369,7 +370,8 @@ impl Render for GroupedGrid {
             })
             .track_scroll(&self.scroll)
             .w(px(340.0))
-            .h(px(300.0)),
+            // Tall enough to show the first item of the second group.
+            .h(px(560.0)),
         )
     }
 }
@@ -411,12 +413,122 @@ fn grid_view_groups_start_new_rows_and_scroll_into_view(cx: &mut TestAppContext)
     // ScrollIntoView(Leading) on a group's first item brings its header to the top.
     let top = bounds(cx, 0).top();
     scroll.scroll_into_view(
-        20,
+        10,
         gpui_winui_controls::collections::ScrollIntoViewAlignment::Leading,
     );
     redraw(cx);
     // Item 0 also sits one group header below the top of the viewport.
-    assert_eq!(bounds(cx, 20).top(), top);
+    assert_eq!(bounds(cx, 10).top(), top);
+}
+
+struct LongCollection {
+    items_view: bool,
+    built: Rc<RefCell<Vec<usize>>>,
+    scroll: gpui_winui_controls::collections::ListViewScrollHandle,
+}
+
+impl Render for LongCollection {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        // 300 items, three per 100 px row, in a 300 px high viewport.
+        let built = self.built.clone();
+        let template = move |ix: usize, _: &mut Window, _: &mut gpui::App| {
+            built.borrow_mut().push(ix);
+            div()
+                .w(px(100.0))
+                .h(px(100.0))
+                .child(format!("Item {ix}"))
+                .into_any_element()
+        };
+        let collection = if self.items_view {
+            ItemsView::new("list", 300, template)
+                .layout(Layout::UniformGrid(UniformGridLayout {
+                    min_item_width: 100.0,
+                    min_item_height: 100.0,
+                    ..Default::default()
+                }))
+                .w(px(340.0))
+                .h(px(300.0))
+                .into_any_element()
+        } else {
+            GridView::new("list", 300, template)
+                .track_scroll(&self.scroll)
+                .w(px(340.0))
+                .h(px(300.0))
+                .into_any_element()
+        };
+        div().size_full().child(collection)
+    }
+}
+
+/// Only the items near the viewport are built, keys reach the others, and the focused
+/// item stays built when it is scrolled out of view.
+fn check_long_collection(cx: &mut TestAppContext, items_view: bool) {
+    cx.update(gpui_winui_core::init);
+    let built = Rc::new(RefCell::new(Vec::new()));
+    let scroll = gpui_winui_controls::collections::ListViewScrollHandle::new();
+    let (view_built, view_scroll) = (built.clone(), scroll.clone());
+    let (_root, cx) = cx.add_window_view(move |window, cx| {
+        let view = cx.new(|_| LongCollection {
+            items_view,
+            built: view_built,
+            scroll: view_scroll,
+        });
+        Root::new(view, window, cx)
+    });
+    let redraw = |cx: &mut VisualTestContext| {
+        for _ in 0..3 {
+            built.borrow_mut().clear();
+            cx.update(|window, cx| {
+                window.refresh();
+                window.draw(cx).clear(cx)
+            });
+            cx.run_until_parked();
+        }
+        let mut items = built.borrow().clone();
+        items.sort();
+        items.dedup();
+        items
+    };
+    let find = |cx: &mut VisualTestContext, ix: usize| {
+        cx.update(|window, _| gpui_base::test_support::find(window, &[], &item_id(ix)))
+    };
+    let items = redraw(cx);
+    assert!(items.len() >= 9 && items.len() < 30, "{items:?}");
+    assert!(find(cx, 299).is_none());
+
+    let center = find(cx, 0).expect("item 0 is in view").bounds().center();
+    cx.simulate_click(center, Modifiers::none());
+    redraw(cx);
+    cx.simulate_keystrokes("end");
+    let items = redraw(cx);
+    assert!(items.contains(&299) && items.len() < 30, "{items:?}");
+    let last = find(cx, 299).expect("the last item is in view");
+    assert_eq!(last.focused(), Some(true));
+
+    if !items_view {
+        scroll.scroll_into_view(
+            0,
+            gpui_winui_controls::collections::ScrollIntoViewAlignment::Leading,
+        );
+        let items = redraw(cx);
+        assert!(items.contains(&0) && items.len() < 30, "{items:?}");
+        let last = find(cx, 299).expect("the focused item stays built");
+        assert_eq!(last.focused(), Some(true));
+        cx.simulate_keystrokes("home");
+        redraw(cx);
+        let first = find(cx, 0).expect("the first item is in view");
+        assert_eq!(first.focused(), Some(true));
+    }
+}
+
+#[gpui::test]
+fn grid_view_builds_only_the_items_in_view(cx: &mut TestAppContext) {
+    check_long_collection(cx, false);
+}
+
+#[gpui::test]
+fn items_view_with_a_uniform_grid_builds_only_the_items_in_view(cx: &mut TestAppContext) {
+    check_long_collection(cx, true);
 }
 
 struct RightToLeftGrid {

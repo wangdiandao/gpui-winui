@@ -12,6 +12,8 @@ pub mod presenter;
 pub mod slide;
 pub mod stretch;
 pub mod style;
+#[cfg(feature = "collections")]
+pub(crate) mod virtual_grid;
 
 /// `Orientation`, shared by panels and layouts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
