@@ -4,11 +4,15 @@
 //! `IsPressed`. GPUI reports hover and mouse buttons as events, so each control
 //! keeps a small retained [`PointerState`] keyed by its element id.
 
+use std::rc::Rc;
+
 use gpui::{
-    App, DispatchPhase, ElementId, Entity, IntoElement, MouseButton, MouseMoveEvent, ParentElement,
-    StatefulInteractiveElement, Styled, Window, canvas,
+    AccessibleAction, App, DispatchPhase, ElementId, Entity, IntoElement, MouseButton,
+    MouseMoveEvent, ParentElement, StatefulInteractiveElement, Styled, Window, canvas,
 };
 use gpui_winui_core::visual_state::CommonState;
+
+use super::overlay::FlyoutHandle;
 
 /// Whether the pointer is over a control and whether the left button is held on it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -81,6 +85,34 @@ pub fn track_pointer_with_hover<E: StatefulInteractiveElement + ParentElement>(
         .child(capture_probe(state))
 }
 
+/// Handles the expand and collapse requests of assistive technology, which GPUI does
+/// not turn into clicks. Pair it with `aria_expanded`.
+pub fn expand_actions<E: StatefulInteractiveElement>(
+    element: E,
+    set_expanded: impl Fn(bool, &mut Window, &mut App) + 'static,
+) -> E {
+    let set_expanded = Rc::new(set_expanded);
+    let collapse = set_expanded.clone();
+    element
+        .on_a11y_action(AccessibleAction::Expand, move |_, window, cx| {
+            set_expanded(true, window, cx)
+        })
+        .on_a11y_action(AccessibleAction::Collapse, move |_, window, cx| {
+            collapse(false, window, cx)
+        })
+}
+
+/// [`expand_actions`] that shows and hides `handle`'s flyout.
+pub fn flyout_actions<E: StatefulInteractiveElement>(element: E, handle: FlyoutHandle) -> E {
+    expand_actions(element, move |expanded, window, cx| {
+        if expanded {
+            handle.show(window, cx);
+        } else {
+            handle.hide(window, cx);
+        }
+    })
+}
+
 fn set(state: &Entity<PointerState>, cx: &mut App, f: impl FnOnce(&mut PointerState)) {
     state.update(cx, |state, cx| {
         let before = *state;
@@ -131,7 +163,19 @@ pub fn keyboard_focused(focus: &gpui::FocusHandle, window: &Window) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use gpui::InteractiveElement as _;
+
     use super::*;
+
+    /// UI Automation asks an element with an expanded state to expand, never to click.
+    #[test]
+    fn expandable_elements_offer_expand_and_collapse() {
+        let element = expand_actions(gpui::div().id("menu").aria_expanded(false), |_, _, _| {});
+        let mut node = gpui::accesskit::Node::new(gpui::Role::Button);
+        gpui::Element::write_a11y_info(&element, &mut node);
+        assert!(node.supports_action(AccessibleAction::Expand));
+        assert!(node.supports_action(AccessibleAction::Collapse));
+    }
 
     #[test]
     fn pressed_requires_capture_and_hover() {

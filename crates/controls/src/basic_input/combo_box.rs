@@ -35,7 +35,7 @@ use crate::common::{
     overlay::{
         FlyoutHandle, FlyoutHost, FlyoutShowMode, HostPresenter, OverlayMotion, PresenterChrome,
     },
-    pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
+    pointer::{flyout_actions, keyboard_focused, pointer_state, retained_focus, track_pointer},
     style::{StateKeys, StyleExt},
 };
 
@@ -957,6 +957,9 @@ impl RenderOnce for ComboBox {
                 .aria_expanded(open);
             if let Some(label) = label {
                 face = face.accessibility_label(label);
+            }
+            if !disabled {
+                face = flyout_actions(face, face_handle.clone());
             }
             if editable {
                 // The text box takes focus; the face only opens the drop-down

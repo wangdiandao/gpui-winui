@@ -30,7 +30,7 @@ use gpui_winui_theme::{Brush, Color, CornerRadius, ResourceKey, Theme, Thickness
 
 use crate::common::{
     overlay::{FlyoutHandle, FlyoutHost, HostPresenter, OverlayMotion, PresenterChrome},
-    pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
+    pointer::{expand_actions, keyboard_focused, pointer_state, retained_focus, track_pointer},
     presenter::chrome_layer_with_focus,
     style::{StateKeys, StyleExt},
 };
@@ -232,6 +232,8 @@ impl Picker {
         let face_theme = theme.clone();
         let face_text = text.clone();
         let target = move |_: &FlyoutHandle, _: &mut Window, _: &mut App| {
+            let action_open = open.clone();
+            let action_handle = open_handle.clone();
             let button = gpui_base::Button::new(face_id)
                 .track_focus(&focus)
                 .disabled(disabled)
@@ -241,6 +243,18 @@ impl Picker {
                     open(window, cx);
                     open_handle.show(window, cx);
                 });
+            let button = if disabled {
+                button
+            } else {
+                expand_actions(button, move |expanded, window, cx| {
+                    if expanded {
+                        action_open(window, cx);
+                        action_handle.show(window, cx);
+                    } else {
+                        action_handle.hide(window, cx);
+                    }
+                })
+            };
             track_pointer(button, &pointer)
                 .relative()
                 .flex()

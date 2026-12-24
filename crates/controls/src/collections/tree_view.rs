@@ -25,7 +25,7 @@ use super::{
     selection::SelectionMode,
 };
 use crate::common::{
-    pointer::{keyboard_focused, pointer_state, track_pointer},
+    pointer::{expand_actions, keyboard_focused, pointer_state, track_pointer},
     style::StyleExt,
 };
 
@@ -657,7 +657,13 @@ fn render_item(
         .aria_position_in_set(row.position.0)
         .aria_size_of_set(row.position.1)
         .aria_selected(item.selected)
-        .when(has_children, |root| root.aria_expanded(expanded))
+        .when(has_children, |root| {
+            let shared = shared.clone();
+            let node = row.node.clone();
+            expand_actions(root.aria_expanded(expanded), move |expanded, window, cx| {
+                shared.set_expanded(&node, expanded, window, cx)
+            })
+        })
         .test_support()
         .track_focus(focus);
     root = track_pointer(root, &pointer);

@@ -17,9 +17,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, ElementId, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, canvas,
-    div, point, px, size,
+    AccessibleAction, App, Bounds, ElementId, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled,
+    Toggled, Window, canvas, div, point, px, size,
 };
 use gpui_base::TestSupportExt;
 use gpui_winui_core::{
@@ -33,7 +33,7 @@ use gpui_winui_theme::{CornerRadius, ResourceKey, Theme, Thickness, keys, styles
 use crate::{
     common::{
         overlay::{FlyoutHandle, FlyoutPlacementMode},
-        pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
+        pointer::{flyout_actions, keyboard_focused, pointer_state, retained_focus, track_pointer},
         presenter::Content,
         style::StyleExt,
     },
@@ -565,6 +565,16 @@ fn render_split(
                 cx.stop_propagation();
             }
         });
+    if !disabled {
+        // The center of the control, which GPUI clicks by default, is not in the
+        // primary part.
+        root = root.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+            click_primary(window, cx)
+        });
+        if let Some(handle) = handle {
+            root = flyout_actions(root, handle.clone());
+        }
+    }
     if let Some(label) = parts.accessibility_label {
         root = root.aria_label(label);
     }

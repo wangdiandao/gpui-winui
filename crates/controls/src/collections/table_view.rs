@@ -48,7 +48,7 @@ use gpui_winui_theme::{Color, CornerRadius, ResourceKey, Theme, Thickness, keys}
 use super::parts::font_icon;
 use crate::{
     common::{
-        pointer::{keyboard_focused, pointer_state, track_pointer},
+        pointer::{expand_actions, keyboard_focused, pointer_state, track_pointer},
         style::StyleExt,
     },
     layout::{GridLength, HorizontalAlignment},
@@ -1503,6 +1503,10 @@ impl Shared {
             .aria_label(info.key.clone())
             .test_support()
             .track_focus(&focus.tab_stop(true));
+        let action_shared = self.clone();
+        let root = expand_actions(root, move |expanded, window, cx| {
+            action_shared.toggle_group(group, Some(expanded), window, cx)
+        });
         let band = track_pointer(root, &pointer)
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                 // TableViewGroupHeader::OnKeyDown.

@@ -25,7 +25,7 @@ use gpui_winui_theme::{Thickness, keys, styles};
 use crate::{
     common::{
         overlay::{FlyoutHandle, FlyoutHost, FlyoutPlacementMode, HostPresenter, PresenterChrome},
-        pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
+        pointer::{flyout_actions, keyboard_focused, pointer_state, retained_focus, track_pointer},
         presenter::chrome_layer_with_focus,
         style::{StateKeys, StyleExt},
     },
@@ -276,6 +276,11 @@ impl RenderOnce for CalendarDatePicker {
                     face_handle.show(window, cx);
                 }
             });
+        let face = if self.disabled {
+            face
+        } else {
+            flyout_actions(face, handle.clone())
+        };
         let face = track_pointer(face, &pointer)
             .relative()
             .flex()
