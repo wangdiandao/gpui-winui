@@ -89,11 +89,21 @@ fn visit_links(node: &Node, visit: &mut impl FnMut(&str)) {
         Node::Link(link) => visit(&link.url),
         Node::Image(image) => visit(&image.url),
         Node::Definition(definition) => visit(&definition.url),
+        Node::Html(html) => html_links(&html.value).for_each(&mut *visit),
         _ => {}
     }
     for child in node.children().into_iter().flatten() {
         visit_links(child, visit);
     }
+}
+
+/// The quoted `src` and `href` values of an HTML node.
+fn html_links(html: &str) -> impl Iterator<Item = &str> {
+    [" src=\"", " href=\""].into_iter().flat_map(move |name| {
+        html.split(name)
+            .skip(1)
+            .filter_map(|rest| rest.split_once('"').map(|(url, _)| url))
+    })
 }
 
 fn check_link(
@@ -235,6 +245,18 @@ mod tests {
         assert!(ids.contains("gpui-与-base-1"));
         assert!(ids.contains("gpui-and-base"));
         assert_eq!(decode("gpui-%E4%B8%8E-base").unwrap(), "gpui-与-base");
+    }
+
+    #[test]
+    fn visits_html_links() {
+        let tree = to_mdast(
+            "<p align=\"center\">\n  <img src=\"assets/icon.svg\" width=\"96\">\n</p>\n\nSee <a href=\"docs/a.md\">a</a>.",
+            &ParseOptions::gfm(),
+        )
+        .unwrap();
+        let mut urls = Vec::new();
+        visit_links(&tree, &mut |url| urls.push(url.to_owned()));
+        assert_eq!(urls, ["assets/icon.svg", "docs/a.md"]);
     }
 
     #[test]

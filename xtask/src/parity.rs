@@ -26,7 +26,10 @@ const WINUI_APP: &str = "WinUIGallery.exe";
 
 const WINUI_AUMID: &str = "shell:AppsFolder\\Microsoft.WinUI3ControlsGallery_8wekyb3d8bbwe!App";
 
-#[derive(Clone, Copy, PartialEq)]
+const USAGE: &str =
+    "usage: cargo xtask parity <item-id>... [--theme light|dark|system] [--size WxH] [--keep]";
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Theme {
     Light,
     Dark,
@@ -61,30 +64,55 @@ impl Theme {
     }
 }
 
-pub(crate) fn run(args: &[&str]) -> Result {
-    let mut items = Vec::new();
-    let mut size = (1400u32, 900u32);
-    let mut keep = false;
-    let mut theme = None;
-    let mut iter = args.iter();
-    while let Some(arg) = iter.next() {
-        match *arg {
-            "--size" => {
-                let value = iter.next().ok_or("--size needs WxH")?;
-                let (w, h) = value.split_once('x').ok_or("--size needs WxH")?;
-                size = (w.parse()?, h.parse()?);
+#[derive(Debug, PartialEq)]
+struct Options {
+    items: Vec<String>,
+    size: (u32, u32),
+    keep: bool,
+    theme: Option<Theme>,
+}
+
+impl Options {
+    fn parse(args: &[&str]) -> Result<Self> {
+        let mut options = Self {
+            items: Vec::new(),
+            size: (1400, 900),
+            keep: false,
+            theme: None,
+        };
+        let mut iter = args.iter();
+        while let Some(arg) = iter.next() {
+            match *arg {
+                "--size" => {
+                    let value = iter.next().ok_or("--size needs WxH")?;
+                    let (w, h) = value.split_once('x').ok_or("--size needs WxH")?;
+                    options.size = (w.parse()?, h.parse()?);
+                }
+                "--theme" => {
+                    let value = iter.next().ok_or("--theme needs a value")?;
+                    options.theme = Some(Theme::parse(value)?);
+                }
+                "--keep" => options.keep = true,
+                flag if flag.starts_with('-') => {
+                    return Err(format!("unknown option {flag}\n{USAGE}").into());
+                }
+                item => options.items.push(item.to_owned()),
             }
-            "--theme" => theme = Some(Theme::parse(iter.next().ok_or("--theme needs a value")?)?),
-            "--keep" => keep = true,
-            other => items.push(other.to_owned()),
         }
+        if options.items.is_empty() && options.theme.is_none() {
+            return Err(USAGE.into());
+        }
+        Ok(options)
     }
-    if items.is_empty() && theme.is_none() {
-        return Err(
-            "usage: cargo xtask parity <item-id>... [--theme light|dark|system] [--size WxH] [--keep]"
-                .into(),
-        );
-    }
+}
+
+pub(crate) fn run(args: &[&str]) -> Result {
+    let Options {
+        items,
+        size,
+        keep,
+        theme,
+    } = Options::parse(args)?;
 
     if let Some(theme) = theme {
         set_winui_theme(theme)?;
@@ -105,6 +133,7 @@ pub(crate) fn run(args: &[&str]) -> Result {
     let exe = target.join("debug").join(OUR_APP);
 
     let last = items.len() - 1;
+    let mut failed = Vec::new();
     for (index, item) in items.iter().enumerate() {
         match capture(&exe, item, size, theme, keep && index == last) {
             Ok((out, ratio)) => {
@@ -114,8 +143,14 @@ pub(crate) fn run(args: &[&str]) -> Result {
                     out.display()
                 );
             }
-            Err(error) => println!("{item}: failed: {error}"),
+            Err(error) => {
+                eprintln!("{item}: failed: {error}");
+                failed.push(item.as_str());
+            }
         }
+    }
+    if !failed.is_empty() {
+        return Err(format!("no comparison for {}", failed.join(", ")).into());
     }
     Ok(())
 }
@@ -306,4 +341,20 @@ fn difference(ours: &RgbaImage, winui: &RgbaImage) -> (RgbaImage, f64) {
     }
     let total = (u64::from(width) * u64::from(height)).max(1);
     (out, differing as f64 / total as f64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn options_reject_unknown_flags_and_missing_items() {
+        let options = Options::parse(&["Button", "--size", "800x600", "--theme", "dark"]).unwrap();
+        assert_eq!(options.items, ["Button"]);
+        assert_eq!(options.size, (800, 600));
+        assert_eq!(options.theme, Some(Theme::Dark));
+        assert!(Options::parse(&["Button", "--kepp"]).is_err());
+        assert!(Options::parse(&["--keep"]).is_err());
+        assert!(Options::parse(&["Button", "--size", "800"]).is_err());
+    }
 }

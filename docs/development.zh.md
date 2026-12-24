@@ -64,7 +64,7 @@ cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-features
 ```
 
-`cargo xtask check` 校验文档链接与双语配对，并验证生成的主题与随仓库存放的 XAML 一致。
+`cargo xtask check` 校验文档链接与双语配对，并验证生成的主题和图标目录与随仓库存放的来源一致。
 
 <a id="testing"></a>
 

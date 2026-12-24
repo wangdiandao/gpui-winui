@@ -41,6 +41,7 @@ const VENDORED: &[(&str, &[&str])] = &[
 /// `cargo xtask vendor-gallery <WinUI-Gallery checkout>`: replaces
 /// `third_party/WinUI-Gallery` with the files listed in [`VENDORED`].
 pub(crate) fn vendor(upstream: &Path) -> Result {
+    require_entries(upstream, VENDORED.iter().map(|(entry, _)| *entry))?;
     let target = Path::new(GALLERY_ROOT);
     let readme = fs::read(target.join("README.md")).ok();
     if target.exists() {
@@ -55,6 +56,22 @@ pub(crate) fn vendor(upstream: &Path) -> Result {
     }
     println!("Vendored {count} files into {GALLERY_ROOT}");
     Ok(())
+}
+
+/// Fails before a vendored copy is replaced when `upstream` is not a checkout that
+/// has every entry.
+pub(crate) fn require_entries<'a>(
+    upstream: &Path,
+    entries: impl IntoIterator<Item = &'a str>,
+) -> Result {
+    let missing: Vec<&str> = entries
+        .into_iter()
+        .filter(|entry| !upstream.join(entry).exists())
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(format!("{} has no {}", upstream.display(), missing.join(", ")).into())
 }
 
 fn copy(from: &Path, to: &Path, extensions: &[&str]) -> Result<usize> {
@@ -143,4 +160,19 @@ pub(crate) fn icons(check: bool) -> Result {
     fs::write(ICONS_OUTPUT, out)?;
     println!("Generated {} icons", icons.len());
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wrong_checkout_is_rejected_before_vendoring() {
+        let crate_root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert!(require_entries(crate_root, ["Cargo.toml", "src"]).is_ok());
+        let error = require_entries(crate_root, VENDORED.iter().map(|(entry, _)| *entry))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains(ICONS_DATA), "{error}");
+    }
 }
