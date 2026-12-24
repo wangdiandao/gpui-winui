@@ -1,0 +1,16 @@
+---
+import { pagePath } from './site.mjs';
+const { label, sections, route, lang } = Astro.props;
+---
+<nav class="nav" aria-label={label}>
+  {sections.map(({ title, items }) => (
+    <section>
+      {title && <p class="nav-title">{title}</p>}
+      <ul>
+        {items.map((item) => (
+          <li><a href={item.href ?? pagePath(item.route, lang)} aria-current={item.route !== undefined && route === item.route ? 'page' : undefined}>{item.label}</a></li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</nav>

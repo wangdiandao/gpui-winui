@@ -19,6 +19,7 @@
 | `crates/` | 库 crate，见[架构](architecture.zh.md)。 |
 | `apps/gallery/` | WinUI 3 Gallery 移植。 |
 | `assets/icon/` | [项目图标](#项目图标)。 |
+| `website/` | Astro 文档官网，见[官网](#官网)。 |
 | `third_party/` | 随仓库存放的上游文件及其许可证，禁止手工修改。 |
 | `xtask/` | 工程任务。 |
 
@@ -85,3 +86,25 @@ cargo test --locked --workspace --all-features
 `cargo xtask parity <item-id>... --theme light|dark` 以同一主题对照多个页面：向本仓库的 Gallery 传入 `--theme`，并在 WinUI 3 Gallery 的设置页选择相同的应用主题。WinUI 3 Gallery 会保留该设置，因此完成后运行 `cargo xtask parity --theme system` 恢复其默认值。图片写入 `%TEMP%\gpui-winui-parity\<item-id>-<theme>`。
 
 结构、文案、布局与状态一致时页面即通过。仅由 GPUI 文本光栅化造成的差异可以接受，并在拉取请求中注明。
+
+<a id="website"></a>
+
+## 官网
+
+官网由 `website/` 中的 Astro 站点生成，推送到 `main` 后部署到 GitHub Pages。它直接渲染 `docs/` 中的页面；控件页面来自 `website/component/catalog.mjs`，其代码示例取自 `apps/gallery/tests/website_samples.rs`，与测试一起编译。
+
+```sh
+cd website
+npm ci
+npm run dev
+npm run build
+```
+
+`npm run build` 还会生成搜索索引并检查链接。控件外观变化后，在 Windows 上重新截取 Gallery 页面（需安装 `agent-desktop`）：
+
+```sh
+cargo build -p gpui-winui-gallery
+npm run capture -- ../target/debug/gpui-winui-gallery.exe button slider
+```
+
+不指定名称时截取全部页面。

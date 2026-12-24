@@ -19,6 +19,7 @@ English | [中文](development.zh.md)
 | `crates/` | Library crates; see [Architecture](architecture.md). |
 | `apps/gallery/` | The WinUI 3 Gallery port. |
 | `assets/icon/` | The [project icon](#project-icon). |
+| `website/` | The Astro documentation website; see [Website](#website). |
 | `third_party/` | Vendored upstream files with their licenses. Never edited by hand. |
 | `xtask/` | Engineering tasks. |
 
@@ -85,3 +86,25 @@ The installed WinUI 3 Gallery 3.0.4 from the Microsoft Store is the visual basel
 `cargo xtask parity <item-id>... --theme light|dark` compares several pages in one theme: it passes `--theme` to this repository's Gallery and selects the same App theme on the WinUI 3 Gallery's Settings page. The WinUI 3 Gallery keeps that setting, so run `cargo xtask parity --theme system` afterwards to restore its default. Images are written to `%TEMP%\gpui-winui-parity\<item-id>-<theme>`.
 
 A page passes when structure, wording, layout, and states match. Differences that come only from GPUI's text rasterization are acceptable and are noted in the pull request.
+
+<a id="官网"></a>
+
+## Website
+
+The website is the Astro site in `website/`, deployed to GitHub Pages on every push to `main`. It renders the pages in `docs/`. Control pages come from `website/component/catalog.mjs`, and their samples from `apps/gallery/tests/website_samples.rs`, which is compiled with the tests.
+
+```sh
+cd website
+npm ci
+npm run dev
+npm run build
+```
+
+`npm run build` also creates the search index and checks links. After a control's look changes, capture its Gallery pages again on Windows with `agent-desktop` installed:
+
+```sh
+cargo build -p gpui-winui-gallery
+npm run capture -- ../target/debug/gpui-winui-gallery.exe button slider
+```
+
+Without names, every page is captured.
