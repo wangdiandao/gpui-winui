@@ -33,6 +33,7 @@ use gpui_winui_icons::{Glyph, glyphs};
 use gpui_winui_theme::{Brush, Color, CornerRadius, Style, Theme, Thickness, keys, styles};
 
 use crate::common::{
+    notify_after_draw,
     pointer::{PointerState, keyboard_focused, pointer_state, retained_focus, track_pointer},
     style::{StateKeys, StyleExt},
 };
@@ -175,7 +176,7 @@ impl TabViewItem {
 
 type IndexHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 type AddHandler = Rc<dyn Fn(&mut Window, &mut App)>;
-type RecordWidth = Box<dyn Fn(f32, &mut App)>;
+type RecordWidth = Box<dyn Fn(f32, &mut Window, &mut App)>;
 
 /// A WinUI `TabView`: a strip of tabs above the selected tab's content.
 ///
@@ -750,8 +751,8 @@ impl RenderOnce for TabView {
             .child(bottom_line(line, Thickness::default()))
             .children(footer.map(|footer| Measured {
                 child: footer,
-                record: Box::new(move |width, cx| {
-                    set_layout(&footer_layout, cx, |l| l.footer = width)
+                record: Box::new(move |width, window, cx| {
+                    record_layout(&footer_layout, window, cx, |l| l.footer = width)
                 }),
             }));
 
@@ -1405,23 +1406,28 @@ fn chrome_layer(chrome: Chrome) -> impl IntoElement {
     .size_full()
 }
 
-fn set_layout(layout: &Entity<StripLayout>, cx: &mut App, f: impl FnOnce(&mut StripLayout)) {
-    layout.update(cx, |layout, cx| {
-        let before = *layout;
-        f(layout);
-        if *layout != before {
-            cx.notify();
-        }
-    });
+/// Records a width measured during layout and re-renders the tab strip when it changed.
+fn record_layout(
+    layout: &Entity<StripLayout>,
+    window: &Window,
+    cx: &mut App,
+    record: impl FnOnce(&mut StripLayout),
+) {
+    let mut next = *layout.read(cx);
+    record(&mut next);
+    if next != *layout.read(cx) {
+        layout.update(cx, |layout, _| *layout = next);
+        notify_after_draw(layout, window, cx);
+    }
 }
 
 /// Records the width of the parent element into the strip layout.
 fn measure(layout: &Entity<StripLayout>, set: fn(&mut StripLayout, f32)) -> impl IntoElement {
     let layout = layout.clone();
     canvas(
-        move |bounds: Bounds<Pixels>, _, cx| {
+        move |bounds: Bounds<Pixels>, window, cx| {
             let width = f32::from(bounds.size.width);
-            set_layout(&layout, cx, |l| set(l, width));
+            record_layout(&layout, window, cx, |l| set(l, width));
         },
         |_, _, _, _| {},
     )
@@ -1467,7 +1473,7 @@ impl gpui::Element for Measured {
         window: &mut Window,
         cx: &mut App,
     ) {
-        (self.record)(f32::from(bounds.size.width), cx);
+        (self.record)(f32::from(bounds.size.width), window, cx);
         self.child.prepaint(window, cx);
     }
 

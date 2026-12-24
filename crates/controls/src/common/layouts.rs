@@ -283,13 +283,11 @@ pub(crate) fn measured_width(
 /// and re-renders when it changes.
 pub(crate) fn width_probe(state: Entity<Option<Pixels>>) -> impl IntoElement {
     canvas(
-        move |bounds: Bounds<Pixels>, _, cx| {
-            state.update(cx, |width, cx| {
-                if *width != Some(bounds.size.width) {
-                    *width = Some(bounds.size.width);
-                    cx.notify();
-                }
-            });
+        move |bounds: Bounds<Pixels>, window, cx| {
+            if *state.read(cx) != Some(bounds.size.width) {
+                state.update(cx, |width, _| *width = Some(bounds.size.width));
+                super::notify_after_draw(&state, window, cx);
+            }
         },
         |_, _, _, _| {},
     )

@@ -745,11 +745,12 @@ impl RenderOnce for FlyoutHost {
             let target_cell = target_cell.clone();
             let open = handle.is_open(cx);
             canvas(
-                move |bounds, window, _| {
+                move |bounds, window, cx| {
                     if target_cell.get() != Some(bounds) {
                         target_cell.set(Some(bounds));
                         if open {
-                            window.refresh();
+                            // GPUI ignores a refresh requested while it draws.
+                            window.defer(cx, |window, _| window.refresh());
                         }
                     }
                 },

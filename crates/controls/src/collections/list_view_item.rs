@@ -29,6 +29,7 @@ use super::{
     selection::SelectionMode,
 };
 use crate::common::{
+    notify_after_draw,
     pointer::{keyboard_focused, pointer_state, track_pointer},
     style::StyleExt,
 };
@@ -606,14 +607,12 @@ impl RenderOnce for ListViewBaseItem {
         .child({
             let item_height = item_height.clone();
             canvas(
-                move |bounds, _, cx| {
+                move |bounds, window, cx| {
                     let height = f32::from(bounds.size.height);
-                    item_height.update(cx, |stored, cx| {
-                        if *stored != height {
-                            *stored = height;
-                            cx.notify();
-                        }
-                    });
+                    if *item_height.read(cx) != height {
+                        item_height.update(cx, |stored, _| *stored = height);
+                        notify_after_draw(&item_height, window, cx);
+                    }
                 },
                 |_, _, _, _| {},
             )
