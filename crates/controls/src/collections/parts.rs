@@ -86,6 +86,11 @@ impl ItemBounds {
         .size_full()
     }
 
+    /// Records the bounds of item `index`.
+    pub(crate) fn set(&self, index: usize, bounds: Bounds<Pixels>) {
+        self.0.borrow_mut().insert(index, bounds);
+    }
+
     /// The last known bounds of item `index`.
     pub(crate) fn get(&self, index: usize) -> Option<Bounds<Pixels>> {
         self.0.borrow().get(&index).copied()

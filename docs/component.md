@@ -47,6 +47,12 @@ The `date-time` controls exchange `Date` (year, month, day) and `Time` (hour, mi
 - **`CalendarDatePicker`** opens a `CalendarView` in a flyout below itself and closes it when a date is picked.
 - **`DatePicker`** and **`TimePicker`** open a picker flyout of `LoopingSelector` columns over themselves, with the highlighted row centered on the control, and commit the value with the accept button, Enter, or Space.
 
+<a id="虚拟化"></a>
+
+## Virtualization
+
+Like their WinUI panels, the scrolling collections build only the items in view: `ListView`, `TableView`, `GridView` (`ItemsWrapGrid`), and `ItemsRepeater` and `ItemsView` with a `UniformGridLayout` that sets an item height. The other layouts need the size of every item and build them all. The item with focus, or the tab stop, of a `GridView` or `ItemsView` stays built out of view so that it keeps receiving keys. State an item must keep while it is out of view belongs to the application, not to the item's element.
+
 <a id="tableview"></a>
 
 ## TableView
