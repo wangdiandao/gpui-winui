@@ -391,7 +391,7 @@ impl Shell {
                 .collect()
         };
         // controlsSearchBox: MinWidth="320" MaxWidth="580" VerticalAlignment="Center".
-        div().w_full().min_w(px(320.0)).child(
+        div().w_full().min_w(px(320.0)).child(TitleBar::interactive(
             AutoSuggestBox::new("controlsSearchBox")
                 .text(self.search_text.clone())
                 .max_width(580.0)
@@ -427,7 +427,7 @@ impl Shell {
                         cx.notify();
                     });
                 }),
-        )
+        ))
     }
 }
 
@@ -450,13 +450,14 @@ impl Render for Shell {
         let top = crate::settings::get(cx).navigation_top;
         let title_bar = TitleBar::new("titleBar")
             .window_title_bar(true)
-            .title("WinUI Gallery")
+            .title(crate::project::APP_TITLE_NAME)
             .icon(
                 img(std::path::Path::new(GALLERY_ROOT).join("Assets/Tiles/GalleryIcon.ico"))
                     .size_full(),
             )
             .content_alignment(TitleBarContentAlignment::Stretch)
             .content(self.search_box(cx))
+            .content_is_drag_region(true)
             // `IsBackButtonVisible="{x:Bind rootFrame.CanGoBack}"`.
             .back_button_visible(self.history.len() > 1)
             // `OnPaneDisplayModeChanged`: no pane toggle in Top mode.
