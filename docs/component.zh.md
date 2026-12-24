@@ -62,6 +62,18 @@
 - **编辑。**除非表格或列为只读，双击文本单元格或按 F2 会在其上打开 `TextBox`。Enter 提交，Escape 取消；`CellEditEnding` 报告操作与文本，应用可在提交未通过验证时保持编辑器打开。
 - **呈现。**`Density`（`Compact`、`Standard`、`Comfortable`）选择行高与内边距，`GridLinesVisibility` 选择水平与垂直网格线，`RowBackground` 与 `AlternatingRowBackground` 为行着色，没有行时由空模板代替行。
 
+<a id="titlebar-drag-regions"></a>
+
+## TitleBar 拖动区域
+
+作为窗口标题栏使用的 `TitleBar` 通过其空白区域拖动窗口。WinUI 会遍历 `TitleBar.Content` 并排除找到的交互控件；GPUI 元素无法遍历，因此由应用声明这些区域，与 `TitleBar.IsDragRegion` 相同：
+
+- 默认情况下，整个内容槽都是交互区域，不会拖动窗口。
+- `content_is_drag_region(true)` 使内容槽可拖动，包括未占满内容槽的控件旁边的空白。
+- `TitleBar::interactive(element)` 将可拖动内容槽中的元素标记为交互元素（`IsDragRegion="False"`），其边界内不会拖动窗口。
+
+与 WinUI 一致，`LeftHeader` 与 `RightHeader` 始终是交互区域。
+
 <a id="implementation-status"></a>
 
 ## 实现状态

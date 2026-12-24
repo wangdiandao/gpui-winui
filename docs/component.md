@@ -62,6 +62,18 @@ The `date-time` controls exchange `Date` (year, month, day) and `Time` (hour, mi
 - **Editing.** Unless the table or the column is read-only, double-clicking a text cell or pressing F2 opens a `TextBox` over it. Enter commits and Escape cancels; `CellEditEnding` reports the action and the text, and the application can keep the editor open after a commit that fails validation.
 - **Presentation.** `Density` (`Compact`, `Standard`, `Comfortable`) selects row heights and paddings, `GridLinesVisibility` selects horizontal and vertical lines, `RowBackground` and `AlternatingRowBackground` band the rows, and the empty template replaces the rows when there are none.
 
+<a id="titlebar-拖动区域"></a>
+
+## TitleBar drag regions
+
+A `TitleBar` used as the window's title bar drags the window from its empty area. WinUI walks `TitleBar.Content` and excludes the interactive controls it finds; GPUI elements cannot be walked, so the application states the regions, as with `TitleBar.IsDragRegion`:
+
+- By default the whole content slot is interactive and does not drag the window.
+- `content_is_drag_region(true)` makes the content slot draggable, including the empty space beside a control that does not fill it.
+- `TitleBar::interactive(element)` marks an element inside a draggable slot as interactive (`IsDragRegion="False"`); its bounds do not drag the window.
+
+`LeftHeader` and `RightHeader` are always interactive, as in WinUI.
+
 <a id="实现状态"></a>
 
 ## Implementation status
