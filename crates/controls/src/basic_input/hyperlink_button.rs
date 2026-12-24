@@ -17,7 +17,7 @@ use gpui_winui_theme::{Thickness, keys};
 use super::accessible_name;
 use crate::common::{
     button_base::{ButtonChrome, ButtonKeys},
-    pointer::track_pointer,
+    pointer::{handle_enter, track_pointer},
     presenter::Content,
     style::StateKeys,
 };
@@ -154,7 +154,7 @@ impl RenderOnce for HyperlinkButton {
                 }
             });
         }
-        let button = track_pointer(button, &chrome.pointer);
+        let button = handle_enter(track_pointer(button, &chrome.pointer));
         chrome
             .presenter
             .apply(button, &theme, window)

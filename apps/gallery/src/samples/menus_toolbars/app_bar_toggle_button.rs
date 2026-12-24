@@ -53,7 +53,7 @@ impl Render for AppBarToggleButtonPage {
             AppBarToggleButton::new("Button1")
                 .icon(glyphs::SHUFFLE)
                 .label("SymbolIcon")
-                .is_checked(self.checked[0])
+                .checked(self.checked[0])
                 .on_change(toggled(&entity, 0)),
             self.outputs[0].clone(),
         );
@@ -61,7 +61,7 @@ impl Render for AppBarToggleButtonPage {
             AppBarToggleButton::new("Button2")
                 .icon(slices_icon())
                 .label("BitmapIcon")
-                .is_checked(self.checked[1])
+                .checked(self.checked[1])
                 .on_change(toggled(&entity, 1)),
             self.outputs[1].clone(),
         );
@@ -69,7 +69,7 @@ impl Render for AppBarToggleButtonPage {
             AppBarToggleButton::new("Button3")
                 .icon(sigma_icon())
                 .label("FontIcon")
-                .is_checked(self.checked[2])
+                .checked(self.checked[2])
                 .on_change(toggled(&entity, 2)),
             self.outputs[2].clone(),
         );
@@ -79,7 +79,7 @@ impl Render for AppBarToggleButtonPage {
             AppBarToggleButton::new("Button4")
                 .label("PathIcon")
                 .three_state(true)
-                .is_checked(self.checked[3])
+                .checked(self.checked[3])
                 .on_change(toggled(&entity, 3)),
             self.outputs[3].clone(),
         );

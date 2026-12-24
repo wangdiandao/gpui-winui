@@ -136,7 +136,7 @@ impl SelectorBar {
     }
 
     /// Sets the index of the selected item (`SelectedItem`).
-    pub fn selected(mut self, index: Option<usize>) -> Self {
+    pub fn selected_index(mut self, index: Option<usize>) -> Self {
         self.selected = index;
         self
     }

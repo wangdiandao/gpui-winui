@@ -509,7 +509,7 @@ impl Render for NavigationViewPage {
             entry("Category 4", "SamplePage1"),
         ];
         let category = |name: &'static str, glyph, tooltip: &'static str| {
-            NavigationViewMenuItem::from(item(name, Some(glyph)).tooltip(tooltip))
+            NavigationViewMenuItem::from(item(name, Some(glyph)).tool_tip(tooltip))
         };
         let index4 = 4;
         let page4 = entity.clone();
@@ -575,24 +575,24 @@ impl Render for NavigationViewPage {
             })
             .pane_open(self.hierarchy_mode == 0)
             .menu_items([
-                item("Home", Some(symbols::Home)).tooltip("Home"),
+                item("Home", Some(symbols::Home)).tool_tip("Home"),
                 item("Account", Some(symbols::Contact))
-                    .tooltip("Account")
+                    .tool_tip("Account")
                     .children([
-                        item("Mail", Some(symbols::Mail)).tooltip("Mail").into(),
+                        item("Mail", Some(symbols::Mail)).tool_tip("Mail").into(),
                         item("Calendar", Some(symbols::Calendar))
-                            .tooltip("Calendar")
+                            .tool_tip("Calendar")
                             .into(),
                     ]),
                 item("Document options", Some(symbols::Page2))
                     .selects_on_invoked(false)
-                    .tooltip("Document options")
+                    .tool_tip("Document options")
                     .children([
                         item("Create new", Some(symbols::NewFolder))
-                            .tooltip("Create new")
+                            .tool_tip("Create new")
                             .into(),
                         item("Upload file", Some(symbols::OpenLocal))
-                            .tooltip("Upload file")
+                            .tool_tip("Upload file")
                             .into(),
                     ]),
             ])

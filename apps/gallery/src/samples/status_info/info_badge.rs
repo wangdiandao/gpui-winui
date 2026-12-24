@@ -141,7 +141,7 @@ impl Render for InfoBadgePage {
                                 .header("Display Mode")
                                 .items(DISPLAY_MODES)
                                 .selected_index(Some(self.display_mode))
-                                .on_selection_change(move |index, _, cx| {
+                                .on_selection_changed(move |index, _, cx| {
                                     if let Some(index) = index {
                                         display.update(cx, |page, cx| {
                                             // NavigationViewDisplayMode_SelectionChanged sets
@@ -187,7 +187,7 @@ impl Render for InfoBadgePage {
                             .header("Styles")
                             .items(STYLES.map(|(name, _)| name))
                             .selected_index(Some(self.style))
-                            .on_selection_change(move |index, _, cx| {
+                            .on_selection_changed(move |index, _, cx| {
                                 // InfoBadgeStyleComboBox_SelectionChanged swaps the three styles.
                                 if let Some(index) = index {
                                     style.update(cx, |page, cx| {

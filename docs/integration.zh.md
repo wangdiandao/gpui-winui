@@ -107,7 +107,7 @@ fn main() {
 }
 ```
 
-- `gpui_winui::init` 初始化 `gpui-base` 并安装主题，在打开窗口前调用一次。主题跟随系统的浅色或深色设置，在 Windows 上还跟随强调色与对比度主题；`set_requested_theme` 与 `set_density` 可覆盖变体与密度。
+- `gpui_winui::init` 初始化 `gpui-base` 并安装主题，在打开窗口前调用一次。主题跟随系统的浅色或深色设置，在 Windows 上还跟随强调色与对比度主题；`set_requested_theme`、`set_density` 与 `set_accent_colors` 可覆盖变体、密度与强调色。
 - `WinUiRoot::open_window` 用 `gpui-base` 的根包裹视图，由它承载弹出层与对话框，每个窗口都应由它打开。平台支持时窗口使用指定的系统背景材质（Mica 需要 Windows 11 22H2 或更高版本），否则使用 `SolidBackgroundFillColorBaseBrush` 画刷。
 - 窗口根设置默认文本样式：Body 字号的 Segoe UI Variable，颜色为 `TextFillColorPrimaryBrush`。
 - 控件是受控的：控件通过回调报告变化，由视图保存新值、调用 `cx.notify()`，并在渲染时将该值传回控件。

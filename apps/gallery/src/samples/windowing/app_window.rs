@@ -266,7 +266,7 @@ impl AppWindowPage {
                     .width(150.0)
                     .items(COMPACT_SIZES)
                     .selected_index(Some(self.compact_size))
-                    .on_selection_change(move |index, _, cx| {
+                    .on_selection_changed(move |index, _, cx| {
                         entity.update(cx, |page, cx| {
                             page.compact_size = index.unwrap_or(0);
                             cx.notify();
@@ -681,7 +681,7 @@ impl Render for AppWindowPage {
                                     .title("Warning")
                                     .severity(InfoBarSeverity::Warning)
                                     .closable(false)
-                                    .is_open(true)
+                                    .open(true)
                                     .content(div().mt(px(-16.0)).mr(px(16.0)).mb(px(16.0)).child(warning)),
                             ),
                         )

@@ -76,7 +76,7 @@ impl Render for CalendarViewPage {
                         .header("SelectionMode")
                         .items(SELECTION_MODES)
                         .selected_index(Some(self.selection_mode))
-                        .on_selection_change(move |index, _, cx| {
+                        .on_selection_changed(move |index, _, cx| {
                             // `SelectionMode_SelectionChanged`.
                             if let Some(index) = index {
                                 selection.update(cx, |page, cx| {

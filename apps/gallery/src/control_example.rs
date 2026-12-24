@@ -602,7 +602,7 @@ impl RenderOnce for SourceExpander {
                             .severity(InfoBarSeverity::Warning)
                             .closable(false)
                             .w_full()
-                            .is_open(true),
+                            .open(true),
                     )
                 })
                 // Grid RowSpacing="16" above the presenter.

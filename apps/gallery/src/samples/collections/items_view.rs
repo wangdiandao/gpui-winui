@@ -274,7 +274,7 @@ impl ItemsViewPage {
                         .stretch(true)
                         .items(SELECTION_MODES.map(|(name, _)| name))
                         .selected_index(Some(self.selection_mode))
-                        .on_selection_change(move |index, _, cx| {
+                        .on_selection_changed(move |index, _, cx| {
                             // CmbSelectionMode_SelectionChanged.
                             if let Some(index) = index {
                                 mode.update(cx, |page, cx| {

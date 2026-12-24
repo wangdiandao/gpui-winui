@@ -81,7 +81,7 @@ impl Render for InfoBarPage {
                 .stretch(true)
                 .items(items)
                 .selected_index(Some(selected))
-                .on_selection_change(move |index, _, cx| {
+                .on_selection_changed(move |index, _, cx| {
                     if let Some(index) = index {
                         entity.update(cx, |page, cx| {
                             set(page, index);
@@ -112,7 +112,7 @@ impl Render for InfoBarPage {
                         .title("Title")
                         .message(MESSAGE)
                         .severity(SEVERITIES[self.severity].1)
-                        .is_open(self.open[0])
+                        .open(self.open[0])
                         .on_close(close(0)),
                 )
                 .options(
@@ -144,7 +144,7 @@ impl Render for InfoBarPage {
                         } else {
                             LONG_MESSAGE
                         })
-                        .is_open(self.open[1])
+                        .open(self.open[1])
                         .on_close(close(1));
                     match action {
                         Some(action) => bar.action(action),
@@ -184,7 +184,7 @@ impl Render for InfoBarPage {
                         .message(MESSAGE)
                         .closable(self.closable)
                         .icon_visible(self.icon_visible)
-                        .is_open(self.open[2])
+                        .open(self.open[2])
                         .on_close(close(2)),
                 )
                 .options(

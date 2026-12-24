@@ -177,7 +177,7 @@ impl InfoBarAction {
 ///
 /// fn offline(open: bool) -> InfoBar {
 ///     InfoBar::new("offline")
-///         .is_open(open)
+///         .open(open)
 ///         .severity(InfoBarSeverity::Warning)
 ///         .title("You are offline")
 ///         .message("Changes are sent when the connection returns.")
@@ -241,7 +241,7 @@ impl InfoBar {
     }
 
     /// Sets `IsOpen`; a closed bar renders nothing.
-    pub fn is_open(mut self, open: bool) -> Self {
+    pub fn open(mut self, open: bool) -> Self {
         self.is_open = open;
         self
     }

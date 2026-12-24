@@ -26,7 +26,7 @@
 
 WinUI 从系统获取的键由 `SystemInputs` 解析：
 
-- **强调色：**`SystemAccentColor` 及其 `Light1`–`Light3`、`Dark1`–`Dark3` 色阶。在 Windows 上从系统读取；其他平台使用 Windows 默认色阶。
+- **强调色：**`SystemAccentColor` 及其 `Light1`–`Light3`、`Dark1`–`Dark3` 色阶。在 Windows 上从系统读取；其他平台使用 Windows 默认色阶。应用可用 `set_accent_colors` 换成自己的品牌色，等同于在 `App.xaml` 中重新定义这些资源；传入 `None` 则恢复跟随系统。
 - **高对比度颜色：**`SystemColor*Color` 键。在 Windows 上从当前对比度主题读取。
 - **字体：**与 Windows 11 一致，`XamlAutoFontFamily` 解析为 Segoe UI Variable 及系统回退字体。
 

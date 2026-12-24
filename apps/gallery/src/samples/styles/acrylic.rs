@@ -153,7 +153,7 @@ impl Render for AcrylicPage {
             .accessibility_label("tint color")
             .items(TINT_COLORS.map(color_text))
             .selected_index(Some(self.tint))
-            .on_selection_change(move |index, _, cx| {
+            .on_selection_changed(move |index, _, cx| {
                 page.update(cx, |page, cx| {
                     page.tint = index.unwrap_or(0);
                     cx.notify();
@@ -164,7 +164,7 @@ impl Render for AcrylicPage {
             .accessibility_label("fallback color")
             .items(FALLBACK_COLORS.map(color_text))
             .selected_index(Some(self.fallback))
-            .on_selection_change(move |index, _, cx| {
+            .on_selection_changed(move |index, _, cx| {
                 page.update(cx, |page, cx| {
                     page.fallback = index.unwrap_or(0);
                     cx.notify();

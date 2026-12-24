@@ -85,7 +85,7 @@ type KeyHook = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App) -> bool>;
 ///     .placeholder("Pick a font")
 ///     .items(["Arial", "Segoe UI", "Times New Roman"])
 ///     .selected_index(font)
-///     .on_selection_change(set)
+///     .on_selection_changed(set)
 /// # }
 /// ```
 #[derive(IntoElement)]
@@ -102,7 +102,7 @@ pub struct ComboBox {
     disabled: bool,
     editable: bool,
     accessibility_label: Option<SharedString>,
-    on_selection_change: Option<SelectionHandler>,
+    on_selection_changed: Option<SelectionHandler>,
     on_text_submitted: Option<SubmitHandler>,
 }
 
@@ -122,7 +122,7 @@ impl ComboBox {
             disabled: false,
             editable: false,
             accessibility_label: None,
-            on_selection_change: None,
+            on_selection_changed: None,
             on_text_submitted: None,
         }
     }
@@ -196,11 +196,11 @@ impl ComboBox {
     }
 
     /// `SelectionChanged`, with the new `SelectedIndex`.
-    pub fn on_selection_change(
+    pub fn on_selection_changed(
         mut self,
         handler: impl Fn(Option<usize>, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.on_selection_change = Some(Rc::new(handler));
+        self.on_selection_changed = Some(Rc::new(handler));
         self
     }
 
@@ -621,7 +621,7 @@ impl RenderOnce for ComboBox {
         let selector = Selector {
             state: state.clone(),
             controlled: self.selected,
-            on_change: self.on_selection_change.clone(),
+            on_change: self.on_selection_changed.clone(),
         };
         let selected = selector.current(cx);
         let items = Rc::new(self.items);

@@ -279,7 +279,7 @@ struct Parts {
     on_click: Option<ClickHandler>,
     /// `Some(IsChecked)` for a `ToggleSplitButton`.
     checked: Option<bool>,
-    on_checked_change: Option<CheckedHandler>,
+    on_change: Option<CheckedHandler>,
 }
 
 /// Retained key-down state (`m_isKeyDown`).
@@ -436,7 +436,7 @@ fn render_split(
 
     let toggle = parts
         .checked
-        .map(|checked| (checked, parts.on_checked_change.clone()));
+        .map(|checked| (checked, parts.on_change.clone()));
     let on_click = parts.on_click.clone();
     // `OnClickPrimary`; `ToggleSplitButton` toggles first.
     let click_primary: ClickHandler = Rc::new(move |window, cx| {
@@ -650,7 +650,7 @@ fn parts(id: ElementId, checked: Option<bool>) -> Parts {
         accessibility_label: None,
         on_click: None,
         checked,
-        on_checked_change: None,
+        on_change: None,
     }
 }
 
@@ -694,7 +694,7 @@ impl RenderOnce for SplitButton {
 /// A WinUI `ToggleSplitButton`: a split button whose primary part toggles `IsChecked`.
 ///
 /// The button is controlled: pass the current state to [`checked`](Self::checked) and
-/// store the state that [`on_checked_change`](Self::on_checked_change) receives.
+/// store the state that [`on_change`](Self::on_change) receives.
 #[derive(IntoElement)]
 pub struct ToggleSplitButton {
     parts: Parts,
@@ -720,11 +720,8 @@ impl ToggleSplitButton {
 
     /// `IsCheckedChanged`: called with the requested `IsChecked` when the primary
     /// part is clicked.
-    pub fn on_checked_change(
-        mut self,
-        handler: impl Fn(bool, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.parts.on_checked_change = Some(Rc::new(handler));
+    pub fn on_change(mut self, handler: impl Fn(bool, &mut Window, &mut App) + 'static) -> Self {
+        self.parts.on_change = Some(Rc::new(handler));
         self
     }
 }

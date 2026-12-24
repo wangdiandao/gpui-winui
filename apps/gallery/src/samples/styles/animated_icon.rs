@@ -75,7 +75,7 @@ impl Render for AnimatedIconPage {
             .header("Kind")
             .items(KINDS.map(|(name, _)| name))
             .selected_index(Some(self.kind))
-            .on_selection_change(move |index, _, cx| {
+            .on_selection_changed(move |index, _, cx| {
                 page.update(cx, |page, cx| {
                     page.kind = index.unwrap_or(page.kind);
                     cx.notify();

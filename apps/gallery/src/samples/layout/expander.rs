@@ -52,7 +52,7 @@ impl Render for ExpanderPage {
                         .header("ExpandDirection")
                         .items(["Down", "Up"])
                         .selected_index(Some(usize::from(self.up)))
-                        .on_selection_change(move |index, _, cx| {
+                        .on_selection_changed(move |index, _, cx| {
                             entity.update(cx, |page, cx| {
                                 page.up = index == Some(1);
                                 cx.notify();

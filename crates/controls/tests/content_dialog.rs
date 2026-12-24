@@ -12,12 +12,20 @@ use gpui_winui_controls::{
     dialogs_flyouts::{ContentDialog, ContentDialogButton, ContentDialogResult},
 };
 
+/// Clicks on the button in the dialog's content.
+#[derive(Default)]
+struct InsideClicks(usize);
+
+impl gpui::Global for InsideClicks {}
+
 type Log = Rc<RefCell<Vec<ContentDialogResult>>>;
 
 struct View {
     log: Log,
     open: bool,
     default: ContentDialogButton,
+    /// Adds a button to the content.
+    content_button: bool,
 }
 
 impl Render for View {
@@ -41,7 +49,15 @@ impl Render for View {
                 ContentDialog::new("dialog")
                     .open(self.open)
                     .title("Save your work?")
-                    .content(div().child("Lorem ipsum dolor sit amet, adipisicing elit."))
+                    .content(
+                        div()
+                            .child("Lorem ipsum dolor sit amet, adipisicing elit.")
+                            .when(self.content_button, |content| {
+                                content.child(Button::new("inside").content("Copy").on_click(
+                                    |_, _, cx| cx.default_global::<InsideClicks>().0 += 1,
+                                ))
+                            }),
+                    )
                     .primary_button_text("Save")
                     .secondary_button_text("Don't Save")
                     .close_button_text("Cancel")
@@ -58,6 +74,14 @@ impl Render for View {
 }
 
 fn open(cx: &mut TestAppContext, default: ContentDialogButton) -> (Log, &mut VisualTestContext) {
+    open_with(cx, default, false)
+}
+
+fn open_with(
+    cx: &mut TestAppContext,
+    default: ContentDialogButton,
+    content_button: bool,
+) -> (Log, &mut VisualTestContext) {
     cx.update(|cx| {
         gpui_winui_core::init(cx);
         gpui_base::set_reduce_motion_preference(gpui_base::ReduceMotionPreference::Reduce, cx);
@@ -69,6 +93,7 @@ fn open(cx: &mut TestAppContext, default: ContentDialogButton) -> (Log, &mut Vis
             log: view_log,
             open: false,
             default,
+            content_button,
         });
         Root::new(view, window, cx)
     });
@@ -141,6 +166,20 @@ fn enter_invokes_the_default_button_and_escape_closes(cx: &mut TestAppContext) {
     assert_eq!(
         &*log.borrow(),
         &[ContentDialogResult::Primary, ContentDialogResult::None]
+    );
+}
+
+#[gpui::test]
+fn enter_on_a_content_button_does_not_invoke_the_default_button(cx: &mut TestAppContext) {
+    let (log, cx) = open_with(cx, ContentDialogButton::Primary, true);
+    show(cx);
+    // The first focusable element of the content has the focus.
+    key(cx, "enter");
+    assert_eq!(cx.update(|_, cx| cx.default_global::<InsideClicks>().0), 1);
+    assert!(log.borrow().is_empty());
+    assert!(
+        bounds(cx, "PrimaryButton").is_some(),
+        "the dialog stays open"
     );
 }
 
