@@ -64,7 +64,8 @@ const OVERLAY_MARGIN: f32 = 4.0;
 
 type SelectionHandler = Rc<dyn Fn(Option<usize>, &mut Window, &mut App)>;
 type SubmitHandler = Rc<dyn Fn(SharedString, &mut Window, &mut App) -> bool>;
-type Action = Rc<dyn Fn(&mut Window, &mut App)>;
+/// Commits the editable text; `true` when the text box lost focus.
+type SubmitAction = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type KeyHook = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App) -> bool>;
 
 /// A WinUI `ComboBox` with string items.
@@ -214,7 +215,7 @@ struct EditState {
     committed: SharedString,
     /// The last submitted text that matched no item (`m_customValueRef`).
     custom: SharedString,
-    submit: Rc<RefCell<Option<Action>>>,
+    submit: Rc<RefCell<Option<SubmitAction>>>,
     keys: Rc<RefCell<Option<KeyHook>>>,
     /// Set after a commit or revert: show the text of the selection or custom value again.
     resync: Rc<std::cell::Cell<bool>>,
@@ -224,15 +225,16 @@ struct EditState {
 impl EditState {
     fn new(window: &mut Window, cx: &mut gpui::Context<Self>) -> Self {
         let input = cx.new(|cx| InputState::new(window, cx));
-        let submit: Rc<RefCell<Option<Action>>> = Rc::default();
+        let submit: Rc<RefCell<Option<SubmitAction>>> = Rc::default();
         let keys: Rc<RefCell<Option<KeyHook>>> = Rc::default();
         let on_enter = submit.clone();
         let on_event = cx.subscribe_in(&input, window, move |_, _, event, window, cx| {
-            if matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
+            let blurred = matches!(event, InputEvent::Blur);
+            if blurred || matches!(event, InputEvent::PressEnter { .. }) {
                 let handler = on_enter.borrow().clone();
                 if let Some(handler) = handler {
                     // The handler reads this state, which is being updated.
-                    window.defer(cx, move |window, cx| handler(window, cx));
+                    window.defer(cx, move |window, cx| handler(blurred, window, cx));
                 }
             }
         });
@@ -807,14 +809,18 @@ impl RenderOnce for ComboBox {
         };
 
         // Editable: TextSubmitted, then select the matching item.
-        let mut commit: Option<Action> = None;
+        let mut commit: Option<SubmitAction> = None;
         if let Some(edit) = &edit {
             let on_submit = self.on_text_submitted.clone();
             let selector = selector.clone();
             let items = items.clone();
             let submit_handle = handle.clone();
             let submit_edit = edit.clone();
-            let submit: Action = Rc::new(move |window, cx| {
+            let submit: SubmitAction = Rc::new(move |blurred, window, cx| {
+                // Pressing an item of the open list takes focus too: closing commits.
+                if blurred && submit_handle.is_open(cx) {
+                    return;
+                }
                 if submit_edit.read(cx).pending(cx) {
                     let text = submit_edit.update(cx, |edit, cx| {
                         edit.revert(cx);
@@ -937,6 +943,9 @@ impl RenderOnce for ComboBox {
         let face_keys = closed_keys.clone();
         let id = self.id.clone();
         let editable = self.editable;
+        let text_focus = edit
+            .as_ref()
+            .map(|edit| edit.read(cx).input.read(cx).focus_handle(cx));
         let overlay_pointer = pointer_state((self.id.clone(), "overlay-pointer"), window, cx);
         let overlay_state = overlay_pointer.read(cx).common_state(disabled);
         let face_theme = theme.clone();
@@ -1013,7 +1022,13 @@ impl RenderOnce for ComboBox {
                     .when_some(background, |overlay, key| {
                         overlay.bg(hsla(face_theme.color(key)))
                     })
-                    .on_click(move |_, window, cx| handle.show(window, cx));
+                    .on_click(move |_, window, cx| {
+                        // The text box takes focus, so the keyboard moves through the list.
+                        if let Some(focus) = &text_focus {
+                            focus.focus(window, cx);
+                        }
+                        handle.show(window, cx)
+                    });
                 face.child(track_pointer(overlay, &overlay_pointer))
                     .child(glyph)
             } else {
@@ -1188,7 +1203,7 @@ impl RenderOnce for ComboBox {
             .on_open_change(move |open, window, cx| {
                 // Light dismiss commits the editable text (`OnClose`).
                 if !open && let Some(commit) = &commit {
-                    commit(window, cx);
+                    commit(false, window, cx);
                 }
             })
             .target(target)
