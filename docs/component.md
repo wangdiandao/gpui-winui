@@ -13,13 +13,13 @@ Every control is a port of its upstream implementation. A port is complete when:
 3. **Visual states.** Each visual state group of the template is a Rust enum, and each state applies the same resources as the template's setters and storyboards, with the same durations and key splines.
 4. **Behavior.** Pointer, keyboard, focus, and selection behavior follows the upstream implementation, including which keys are handled and when events are raised.
 5. **Accessibility.** The control exposes the role, name, and state that its upstream automation peer exposes.
-6. **Gallery.** Every example on the control's WinUI 3 Gallery page is ported and passes the [parity check](development.md#gallery-parity) in Light and Dark.
+6. **Gallery.** The examples on the control's WinUI 3 Gallery page are ported, except those listed under [Implementation status](#implementation-status), and pass the [parity check](development.md#gallery-parity) in Light and Dark.
 
 <a id="功能分组"></a>
 
 ## Feature groups
 
-Cargo features of `gpui-winui-controls` and the facade follow the groups of the WinUI 3 Gallery catalog.
+Cargo features of `gpui-winui-controls` and the facade follow the groups of the WinUI 3 Gallery catalog. A group also enables the groups its controls are built from; for example, `collections` enables `scrolling`, `status-info`, and `layout`.
 
 | Feature | Controls |
 | --- | --- |
@@ -28,7 +28,7 @@ Cargo features of `gpui-winui-controls` and the facade follow the groups of the 
 | `status-info` | InfoBadge, InfoBar, ProgressBar, ProgressRing, ToolTip |
 | `dialogs-flyouts` | ContentDialog, Flyout, MenuFlyout, Popup, TeachingTip |
 | `menus-toolbars` | AppBarButton, AppBarSeparator, AppBarToggleButton, CommandBar, CommandBarFlyout, MenuBar, SwipeControl, StandardUICommand, XamlUICommand |
-| `collections` | FlipView, GridView, ItemsRepeater, ItemsView, ListView, TableView, TreeView |
+| `collections` | FlipView, GridView, ItemContainer, ItemsRepeater, ItemsView, ListBox, ListView, TableView, TreeView |
 | `navigation` | BreadcrumbBar, NavigationView, Pivot, SelectorBar, TabView |
 | `scrolling` | AnnotatedScrollBar, PipsPager, PagerControl, ScrollView, ScrollViewer, SemanticZoom |
 | `layout` | Border, Canvas, Expander, Grid, LayoutPanel, RelativePanel, SplitView, StackPanel, VariableSizedWrapGrid, WrapPanel, Viewbox |
@@ -41,7 +41,7 @@ Cargo features of `gpui-winui-controls` and the facade follow the groups of the 
 
 ## Date and time values
 
-The `date-time` controls exchange `Date` (year, month, day) and `Time` (hour, minute) values in the Gregorian calendar, the calendar WinUI uses by default. Like other controls they are controlled: `CalendarView` reports `SelectedDatesChanged`, `CalendarDatePicker` reports `DateChanged`, `DatePicker` reports `SelectedDateChanged`, and `TimePicker` reports `SelectedTimeChanged`. Text is formatted with the patterns the upstream controls pass to `DateTimeFormatter` (for example `{month.full}`, `{day.integer}`, `{hour.integer(1)}`, and `shortdate`). "Today" and the current time are read from the local clock.
+The `date-time` controls exchange `Date` (year, month, day) and `Time` (hour, minute) values in the Gregorian calendar, the calendar WinUI uses by default. Like other controls they are controlled: `CalendarView` reports `SelectedDatesChanged`, `CalendarDatePicker` reports `DateChanged`, `DatePicker` reports `SelectedDateChanged`, and `TimePicker` reports `SelectedTimeChanged`. Text is formatted with the patterns the upstream controls pass to `DateTimeFormatter` (for example `{month.full}`, `{day.integer}`, `{hour.integer(1)}`, and `shortdate`). "Today" and the current time are read from the local clock on Windows and from UTC on other platforms.
 
 - **`CalendarView`** shows month, year, and decade views with the upstream header, navigation buttons, and keyboard handling: arrow keys move by item, Home and End go to the first and last item of the scope, Page Up and Page Down change the scope, and Ctrl+Up and Ctrl+Down switch views. `SelectionMode` is `None`, `Single`, or `Multiple`; blackout dates come from a callback, as an app sets `IsBlackout` in `CalendarViewDayItemChanging`.
 - **`CalendarDatePicker`** opens a `CalendarView` in a flyout below itself and closes it when a date is picked.
@@ -125,6 +125,22 @@ Controls are implemented in milestones tracked by [#27](https://github.com/wangd
 | `styles` | Ported. |
 | `windowing` | Ported. |
 
-The Gallery ports the WinUI 3 Gallery shell (navigation pane, title bar search, Home, All controls, section, search results, and Settings pages), the Design, Accessibility, Motion, and System pages, and the item page of every control above. Every ported page was compared with the WinUI 3 Gallery in Light and Dark with [`cargo xtask parity`](development.md#gallery-parity); the remaining differences are listed in the pull requests of [#27](https://github.com/wangdiandao/gpui-winui/issues/27).
+The Gallery ports the WinUI 3 Gallery shell (navigation pane, title bar search, Home, All controls, section, search results, and Settings pages), the Design, Accessibility, Motion, and System pages, and the item pages of the controls above. `ListBox` and `ItemContainer` have no page, as in the WinUI 3 Gallery. Every ported page was compared with the WinUI 3 Gallery in Light and Dark with [`cargo xtask parity`](development.md#gallery-parity); the remaining differences are listed in the pull requests of [#27](https://github.com/wangdiandao/gpui-winui/issues/27).
+
+Pages whose subject has no equivalent in GPUI are not ported, and the Gallery does not list them:
+
+- **XAML and .NET:** XamlResources, XamlStyles, Binding, Templates, CustomUserControls, CustomXamlConditionals, ScratchPad, XamlCompInterop, ContentIsland.
+- **Media, web, and input:** AnimatedVisualPlayer, CaptureElementPreview, Chart, InkCanvas, MapControl, MediaPlayerElement, PullToRefresh, Sound, WebView2.
+- **Windows shell:** AppNotification, BadgeNotificationManager, JumpList, StoragePickers.
+
+These examples of ported pages are not ported either:
+
+- **Clipboard:** files, history and roaming, and other clipboard operations.
+- **IconElement:** the SVG `ImageIcon`.
+- **Image:** `NineGrid`.
+- **ItemsRepeater:** `FlowLayout` virtualization, animated scrolling, and the virtualized scrolling lists.
+- **MenuFlyout:** `SplitMenuFlyoutItem`.
+- **RichEditBox:** the custom editor, math, and MathML.
+- **RichTextBlock:** overflow into `RichTextBlockOverflow`.
 
 The Gallery is this project's own app, "GPUI WinUI Gallery". Unlike the WinUI 3 Gallery, its Home header has one tile, for this repository; the Source menu and Copy link of an item page point to the Rust files of the control and the sample page; and Settings > About shows this project's version, repository, dependencies, and license. The linked files are derived from the page registration in `apps/gallery/src/project.rs`, which holds the exceptions to the file naming.

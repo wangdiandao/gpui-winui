@@ -49,7 +49,7 @@ cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-features
 ```
 
-`cargo xtask check` validates documentation links and bilingual pairs and verifies that the generated theme matches the vendored XAML.
+`cargo xtask check` validates documentation links and bilingual pairs and verifies that the generated theme and icon catalog match the vendored sources.
 
 <a id="测试"></a>
 
