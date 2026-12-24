@@ -59,6 +59,9 @@ jobs:
       - name: Check docs and generated theme
         run: cargo xtask check
 
+      - name: Test release scripts
+        run: python3 -B .github/scripts/test_release.py
+
   native:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
@@ -121,3 +124,17 @@ jobs:
 
       - name: Build native Gallery
         run: cargo build --locked -p gpui-winui-gallery
+
+  required:
+    name: CI required
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [repo-checks, native]
+    if: ${{ always() }}
+    steps:
+      - name: Require every check to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [[ "$result" == success ]]; done
