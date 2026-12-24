@@ -18,19 +18,18 @@ use std::{
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, Refineable as _,
     RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
-    canvas, div, px,
+    div, px,
 };
 use gpui_winui_core::{
     paint::{Chrome, hsla},
     text::TextSpec,
     theme,
-    visual_state::CommonState,
 };
 use gpui_winui_theme::{CornerRadius, Thickness, keys};
 
 use super::alignment::HorizontalAlignment;
 use crate::common::{
-    animated_visual::{AnimatedVisual, play},
+    animated_visual::{icon, state_name},
     animated_visuals::CHEVRON_UP_DOWN_SMALL,
     pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
     presenter::{Content, Presenter, chrome_layer},
@@ -308,23 +307,7 @@ impl RenderOnce for Expander {
         // `AnimatedIcon.State` set by each `CommonStates` state: "On" while checked
         // (Down) or unchecked (Up), "Off" otherwise.
         let on = expanded != up;
-        let icon_state = format!(
-            "{}{}",
-            match common {
-                CommonState::PointerOver => "PointerOver",
-                CommonState::Pressed => "Pressed",
-                CommonState::Normal | CommonState::Disabled => "Normal",
-            },
-            if on { "On" } else { "Off" }
-        );
-        let visual: &'static AnimatedVisual = &CHEVRON_UP_DOWN_SMALL;
-        let progress = play(
-            (self.id.clone(), "chevron"),
-            visual,
-            &icon_state,
-            window,
-            cx,
-        );
+        let icon_state = format!("{}{}", state_name(common), if on { "On" } else { "Off" });
 
         let radius = style.corner_radius("CornerRadius").unwrap_or_default();
         // `ExpandDown`/`ExpandUp` filter the header corners; collapsed states keep them all.
@@ -353,7 +336,14 @@ impl RenderOnce for Expander {
         };
 
         let chevron_size = theme.double(keys::EXPANDER_CHEVRON_BUTTON_SIZE) as f32;
-        let glyph_size = theme.double(keys::EXPANDER_CHEVRON_GLYPH_SIZE) as f32;
+        let icon = icon(
+            (self.id.clone(), "chevron"),
+            &CHEVRON_UP_DOWN_SMALL,
+            &icon_state,
+            theme.double(keys::EXPANDER_CHEVRON_GLYPH_SIZE) as f32,
+            window,
+            cx,
+        );
         let chevron_margin = theme.thickness(keys::EXPANDER_CHEVRON_MARGIN);
         let chevron_color = hsla(chevron_foreground.color(&theme, common));
         let chevron = div()
@@ -374,15 +364,7 @@ impl RenderOnce for Expander {
                 border_thickness: theme.thickness(keys::EXPANDER_CHEVRON_BORDER_THICKNESS),
                 corner_radius: theme.corner_radius(keys::CONTROL_CORNER_RADIUS),
             }))
-            .child(
-                canvas(
-                    |_, _, _| (),
-                    move |bounds, _, window, _| {
-                        visual.paint(progress, bounds, chevron_color, window)
-                    },
-                )
-                .size(px(glyph_size)),
-            );
+            .child(icon.text_color(chevron_color));
 
         let label = self.accessibility_label.clone().or(match &self.header {
             Some(Content::Text(text)) => Some(text.clone()),

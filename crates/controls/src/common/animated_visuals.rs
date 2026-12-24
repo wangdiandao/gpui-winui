@@ -4,9 +4,16 @@
 
 use std::time::Duration;
 
-use super::animated_visual::{AnimatedVisual, Ease, Key, SpriteShape};
+use super::animated_visual::{
+    AnimatedVisual,
+    Ease::{self, CubicBezier, HoldThenStep, Linear, Spatial},
+    Geometry, Key,
+    Segment::{C, L, M},
+    SpriteShape,
+};
 
-/// `AnimatedChevronUpDownSmallVisualSource`: the `Expander` chevron. 260 frames at
+/// `AnimatedChevronUpDownSmallVisualSource`: the chevron of `Expander` and
+/// `NavigationViewItem`. 260 frames at
 /// 60 fps (`Duration()` = 43333333 ticks).
 pub const CHEVRON_UP_DOWN_SMALL: AnimatedVisual = AnimatedVisual {
     size: [48.0, 48.0],
@@ -50,12 +57,15 @@ pub const CHEVRON_UP_DOWN_SMALL: AnimatedVisual = AnimatedVisual {
         ("PressedOffToNormalOn_End", 0.996346153846154),
     ],
     shapes: &[SpriteShape {
-        // `Geometry()`: one open figure.
-        figures: &[&[[-3.543, -1.793], [0.02, 1.707], [3.489, -1.715]]],
-        scale: [4.0, 4.0],
-        stroke_thickness: 1.0,
+        scale: &[Key::new(0.0, [4.0, 4.0], Linear)],
         rotation: CHEVRON_UP_DOWN_SMALL_ROTATION,
         offset: CHEVRON_UP_DOWN_SMALL_OFFSET,
+        // `Geometry()`: one open figure.
+        ..SpriteShape::new(Geometry::Polylines(&[&[
+            [-3.543, -1.793],
+            [0.02, 1.707],
+            [3.489, -1.715],
+        ]]))
     }],
 };
 
@@ -207,3 +217,802 @@ const CHEVRON_UP_DOWN_SMALL_OFFSET: &[Key<[f32; 2]>] = &[
         Ease::CubicBezier(0.35, 0.0, 0.0, 1.0),
     ),
 ];
+
+/// `AnimatedChevronDownSmallVisualSource`: the chevron of `ComboBox`,
+/// `DropDownButton`, and `SplitButton`. The source draws the shape twice, once for the
+/// press and once for the release; the key frames are joined here.
+pub const CHEVRON_DOWN_SMALL: AnimatedVisual = AnimatedVisual {
+    size: [48.0, 48.0],
+    duration: Duration::from_nanos(483_333_300),
+    markers: &[
+        ("NormalToPointerOver_Start", 0.0),
+        ("NormalToPointerOver_End", 0.0),
+        ("NormalToPressed_Start", 0.0),
+        ("NormalToPressed_End", 0.312068965517241),
+        ("PointerOverToNormal_Start", 0.0),
+        ("PointerOverToNormal_End", 0.0),
+        ("PointerOverToPressed_Start", 0.0),
+        ("PointerOverToPressed_End", 0.312068965517241),
+        ("PressedToNormal_Start", 0.346551724137931),
+        ("PressedToNormal_End", 0.967241379310345),
+        ("PressedToPointerOver_Start", 0.346551724137931),
+        ("PressedToPointerOver_End", 0.967241379310345),
+    ],
+    shapes: &[SpriteShape {
+        scale: &[Key::new(0.0, [4.0, 4.0], Linear)],
+        offset: &[
+            Key::new(0.0, [24.0, 24.0], HoldThenStep),
+            Key::new(
+                0.3103448,
+                [24.0, 31.5],
+                CubicBezier(0.167, 0.167, 0.65, 1.0),
+            ),
+            Key::new(0.3448276, [24.0, 31.5], HoldThenStep),
+            Key::new(0.5172414, [24.0, 21.0], CubicBezier(0.55, 0.0, 0.75, 1.0)),
+            Key::new(1.0, [24.0, 24.0], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+        ],
+        ..SpriteShape::new(Geometry::Figures(&[&[
+            M([-3.854, -2.104]),
+            C([-3.659, -2.299], [-3.341, -2.299], [-3.146, -2.104]),
+            L([0.0, 1.043]),
+            L([3.146, -2.104]),
+            C([3.341, -2.299], [3.659, -2.299], [3.854, -2.104]),
+            C([4.049, -1.909], [4.049, -1.591], [3.854, -1.396]),
+            L([0.354, 2.104]),
+            C([0.159, 2.299], [-0.159, 2.299], [-0.354, 2.104]),
+            L([-3.854, -1.396]),
+            C([-4.049, -1.591], [-4.049, -1.909], [-3.854, -2.104]),
+        ]]))
+    }],
+};
+
+/// The markers `AnimatedBackVisualSource`, `AnimatedGlobalNavigationButtonVisualSource`,
+/// and `AnimatedFindVisualSource` share.
+const PRESS_MARKERS: &[(&str, f64)] = &[
+    ("NormalToPointerOver_Start", 0.0),
+    ("NormalToPointerOver_End", 0.113125),
+    ("NormalToPressed_Start", 0.125625),
+    ("NormalToPressed_End", 0.238125),
+    ("PointerOverToNormal_Start", 0.250625),
+    ("PointerOverToNormal_End", 0.363125),
+    ("PointerOverToPressed_Start", 0.375625),
+    ("PointerOverToPressed_End", 0.488125),
+    ("PressedToNormal_Start", 0.500625),
+    ("PressedToNormal_End", 0.738125),
+    ("PressedToPointerOver_Start", 0.750625),
+    ("PressedToPointerOver_End", 0.988125),
+];
+
+/// The release of `AnimatedBackVisualSource`'s arrow: the key frame expression
+/// `Vector2(20.25,24)`, `(20.094,24)`, `(23.375,24)`, `(24,24)`.
+const BACK_RELEASE: Ease = Spatial((0.35, 0.0, 0.0, 1.0), (-0.0416, 0.8333));
+
+/// `AnimatedBackVisualSource`: the back button's arrow. 80 frames at 60 fps. While
+/// nothing moves the source shows a second, still copy of the shapes; here the shapes
+/// rest instead.
+pub const BACK: AnimatedVisual = AnimatedVisual {
+    size: [48.0, 48.0],
+    duration: Duration::from_nanos(1_333_333_300),
+    markers: PRESS_MARKERS,
+    shapes: &[
+        // The rounded end of the shaft (`SpriteShape_0` in `ContainerShape`).
+        SpriteShape {
+            scale: &[Key::new(0.0, [2.25, 2.25], Linear)],
+            offset: &[
+                Key::new(0.0, [24.0, 24.0], HoldThenStep),
+                Key::new(0.125, [24.0, 24.0], HoldThenStep),
+                Key::new(0.2375, [24.938, 24.0], CubicBezier(0.167, 0.167, 0.0, 1.0)),
+                Key::new(0.25, [24.0, 24.0], HoldThenStep),
+                Key::new(0.375, [24.0, 24.0], HoldThenStep),
+                Key::new(0.4875, [24.938, 24.0], CubicBezier(0.167, 0.167, 0.0, 1.0)),
+                Key::new(0.5, [24.938, 24.0], HoldThenStep),
+                Key::new(0.625, [20.25, 24.0], CubicBezier(0.55, 0.0, 0.75, 1.0)),
+                Key::new(0.7375, [24.0, 24.0], BACK_RELEASE),
+                Key::new(0.75, [24.938, 24.0], HoldThenStep),
+                Key::new(0.875, [20.25, 24.0], CubicBezier(0.55, 0.0, 0.75, 1.0)),
+                Key::new(0.9875, [24.0, 24.0], BACK_RELEASE),
+            ],
+            ..SpriteShape::new(Geometry::Figures(&[&[
+                M([7.5, 0.499]),
+                C([7.776, 0.499], [8.0, 0.275], [8.0, -0.001]),
+                C([8.0, -0.277], [7.776, -0.501], [7.5, -0.501]),
+                L([7.5, 0.499]),
+            ]]))
+        },
+        // The shaft (`SpriteShape_1` in `ContainerShape`).
+        SpriteShape {
+            center: [7.5, -0.003],
+            scale: &[
+                Key::new(0.0, [2.25, 2.25], HoldThenStep),
+                Key::new(0.125, [2.25, 2.25], HoldThenStep),
+                Key::new(0.2375, [1.62211, 2.25], CubicBezier(0.167, 0.167, 0.0, 1.0)),
+                Key::new(0.25, [2.25, 2.25], HoldThenStep),
+                Key::new(0.375, [2.25, 2.25], HoldThenStep),
+                Key::new(0.4875, [1.62211, 2.25], CubicBezier(0.167, 0.167, 0.0, 1.0)),
+                Key::new(0.5, [1.62211, 2.25], HoldThenStep),
+                Key::new(0.625, [2.26948, 2.25], CubicBezier(0.55, 0.0, 0.75, 1.0)),
+                Key::new(0.7375, [2.25, 2.25], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+                Key::new(0.75, [1.62211, 2.25], HoldThenStep),
+                Key::new(0.875, [2.26948, 2.25], CubicBezier(0.55, 0.0, 0.75, 1.0)),
+                Key::new(0.9875, [2.25, 2.25], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+            ],
+            offset: &[
+                Key::new(0.0, [33.375, 23.996], HoldThenStep),
+                Key::new(0.125, [33.375, 23.996], HoldThenStep),
+                Key::new(
+                    0.2375,
+                    [34.313, 23.996],
+                    CubicBezier(0.167, 0.167, 0.0, 1.0),
+                ),
+                Key::new(0.25, [33.375, 23.996], HoldThenStep),
+                Key::new(0.375, [33.375, 23.996], HoldThenStep),
+                Key::new(
+                    0.4875,
+                    [34.313, 23.996],
+                    CubicBezier(0.167, 0.167, 0.0, 1.0),
+                ),
+                Key::new(0.5, [34.313, 23.996], HoldThenStep),
+                Key::new(0.625, [29.625, 23.996], CubicBezier(0.55, 0.0, 0.75, 1.0)),
+                Key::new(0.7375, [33.375, 23.996], BACK_RELEASE),
+                Key::new(0.75, [34.313, 23.996], HoldThenStep),
+                Key::new(0.875, [29.625, 23.996], CubicBezier(0.55, 0.0, 0.75, 1.0)),
+                Key::new(0.9875, [33.375, 23.996], BACK_RELEASE),
+            ],
+            ..SpriteShape::new(Geometry::Figures(&[&[
+                M([-5.334, 0.495]),
+                L([7.5, 0.499]),
+                L([7.5, -0.501]),
+                L([-5.331, -0.505]),
+                L([-5.334, 0.495]),
+            ]]))
+        },
+        // The head (`SpriteShape_2`).
+        SpriteShape {
+            scale: &[Key::new(0.0, [2.25, 2.25], Linear)],
+            offset: &[
+                Key::new(0.0, [24.0, 24.0], HoldThenStep),
+                Key::new(0.125, [24.0, 24.0], HoldThenStep),
+                Key::new(0.2375, [33.0, 24.0], CubicBezier(0.167, 0.167, 0.0, 1.0)),
+                Key::new(0.25, [24.0, 24.0], HoldThenStep),
+                Key::new(0.375, [24.0, 24.0], HoldThenStep),
+                Key::new(0.4875, [33.0, 24.0], CubicBezier(0.167, 0.167, 0.0, 1.0)),
+                Key::new(0.5, [33.0, 24.0], HoldThenStep),
+                Key::new(0.625, [19.984, 24.0], CubicBezier(0.85, 0.0, 0.75, 1.0)),
+                Key::new(0.7375, [24.0, 24.0], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+                Key::new(0.75, [33.0, 24.0], HoldThenStep),
+                Key::new(0.875, [19.984, 24.0], CubicBezier(0.85, 0.0, 0.75, 1.0)),
+                Key::new(0.9875, [24.0, 24.0], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+            ],
+            ..SpriteShape::new(Geometry::Figures(&[&[
+                M([-0.837, 6.868]),
+                C([-0.633, 7.054], [-0.317, 7.04], [-0.131, 6.836]),
+                C([0.055, 6.632], [0.041, 6.315], [-0.163, 6.129]),
+                L([-6.331, 0.499]),
+                L([-5.328, 0.489]),
+                L([-5.328, -0.511]),
+                L([-6.328, -0.501]),
+                L([-0.163, -6.129]),
+                C([0.041, -6.315], [0.055, -6.632], [-0.131, -6.836]),
+                C([-0.317, -7.04], [-0.633, -7.054], [-0.837, -6.868]),
+                L([-7.753, -0.554]),
+                C([-7.893, -0.426], [-7.973, -0.258], [-7.993, -0.085]),
+                C([-7.998, -0.058], [-8.0, -0.03], [-8.0, -0.001]),
+                C([-8.0, 0.026], [-7.998, 0.052], [-7.994, 0.078]),
+                C([-7.976, 0.254], [-7.895, 0.424], [-7.753, 0.554]),
+                L([-0.837, 6.868]),
+            ]]))
+        },
+    ],
+};
+
+/// `AnimatedGlobalNavigationButtonVisualSource`: the three bars of the pane toggle
+/// button. 80 frames at 60 fps. While nothing moves the source shows a second, still
+/// copy of the shapes; here the shapes rest instead. The figures include the
+/// `TransformMatrix` that places each bar.
+pub const GLOBAL_NAVIGATION_BUTTON: AnimatedVisual = AnimatedVisual {
+    size: [48.0, 48.0],
+    duration: Duration::from_nanos(1_333_333_300),
+    markers: PRESS_MARKERS,
+    shapes: &[
+        // The right ends (`ContainerShape_0`).
+        SpriteShape {
+            center: [7.5, -5.0],
+            scale: &[Key::new(0.0, [2.75, 2.75], Linear)],
+            offset: &[
+                Key::new(0.0, [37.508, 29.0], HoldThenStep),
+                Key::new(0.125, [37.508, 29.0], HoldThenStep),
+                Key::new(0.2375, [27.508, 29.0], CubicBezier(0.167, 0.167, 0.0, 1.0)),
+                Key::new(0.25, [37.508, 29.0], HoldThenStep),
+                Key::new(0.375, [37.508, 29.0], HoldThenStep),
+                Key::new(0.4875, [27.508, 29.0], CubicBezier(0.167, 0.167, 0.0, 1.0)),
+                Key::new(0.5, [27.508, 29.0], HoldThenStep),
+                Key::new(0.6, [38.504, 29.0], CubicBezier(0.85, 0.0, 0.75, 1.0)),
+                Key::new(0.7375, [37.508, 29.0], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+                Key::new(0.75, [27.508, 29.0], HoldThenStep),
+                Key::new(0.85, [38.504, 29.0], CubicBezier(0.85, 0.0, 0.75, 1.0)),
+                Key::new(0.9875, [37.508, 29.0], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+            ],
+            ..SpriteShape::new(Geometry::Figures(&[
+                &[
+                    M([7.5, -9.5]),
+                    C([7.635, -9.5], [7.753, -9.549], [7.852, -9.648]),
+                    C([7.951, -9.747], [8.0, -9.865], [8.0, -10.0]),
+                    C([8.0, -10.135], [7.951, -10.253], [7.852, -10.352]),
+                    C([7.753, -10.451], [7.635, -10.5], [7.5, -10.5]),
+                    L([7.5, -9.5]),
+                ],
+                &[
+                    M([7.5, -5.337]),
+                    L([7.5, -4.337]),
+                    C([7.635, -4.337], [7.753, -4.387], [7.852, -4.486]),
+                    C([7.951, -4.585], [8.0, -4.702], [8.0, -4.837]),
+                    C([8.0, -4.972], [7.951, -5.09], [7.852, -5.189]),
+                    C([7.753, -5.288], [7.635, -5.337], [7.5, -5.337]),
+                ],
+                &[
+                    M([7.5, -0.5]),
+                    L([7.5, 0.5]),
+                    C([7.635, 0.5], [7.753, 0.451], [7.852, 0.352]),
+                    C([7.951, 0.253], [8.0, 0.135], [8.0, 0.0]),
+                    C([8.0, -0.135], [7.951, -0.253], [7.852, -0.352]),
+                    C([7.753, -0.451], [7.635, -0.5], [7.5, -0.5]),
+                ],
+            ]))
+        },
+        // The left ends (`ContainerShape_1`).
+        SpriteShape {
+            center: [-7.5, -5.0],
+            scale: &[Key::new(0.0, [2.75, 2.75], Linear)],
+            offset: &[
+                Key::new(0.0, [10.504, 29.0], HoldThenStep),
+                Key::new(0.125, [10.504, 29.0], HoldThenStep),
+                Key::new(0.2375, [20.508, 29.0], CubicBezier(0.167, 0.167, 0.0, 1.0)),
+                Key::new(0.25, [10.504, 29.0], HoldThenStep),
+                Key::new(0.375, [10.504, 29.0], HoldThenStep),
+                Key::new(0.4875, [20.508, 29.0], CubicBezier(0.167, 0.167, 0.0, 1.0)),
+                Key::new(0.5, [20.508, 29.0], HoldThenStep),
+                Key::new(0.6, [9.508, 29.0], CubicBezier(0.85, 0.0, 0.75, 1.0)),
+                Key::new(0.7375, [10.504, 29.0], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+                Key::new(0.75, [20.508, 29.0], HoldThenStep),
+                Key::new(0.85, [9.508, 29.0], CubicBezier(0.85, 0.0, 0.75, 1.0)),
+                Key::new(0.9875, [10.504, 29.0], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+            ],
+            ..SpriteShape::new(Geometry::Figures(&[
+                &[
+                    M([-7.5, -9.5]),
+                    L([-7.5, -10.5]),
+                    C([-7.635, -10.5], [-7.753, -10.451], [-7.852, -10.352]),
+                    C([-7.951, -10.253], [-8.0, -10.135], [-8.0, -10.0]),
+                    C([-8.0, -9.865], [-7.951, -9.747], [-7.852, -9.648]),
+                    C([-7.753, -9.549], [-7.635, -9.5], [-7.5, -9.5]),
+                ],
+                &[
+                    M([-7.5, -5.337]),
+                    C([-7.635, -5.337], [-7.753, -5.288], [-7.852, -5.189]),
+                    C([-7.951, -5.09], [-8.0, -4.972], [-8.0, -4.837]),
+                    C([-8.0, -4.702], [-7.951, -4.585], [-7.852, -4.486]),
+                    C([-7.753, -4.387], [-7.635, -4.337], [-7.5, -4.337]),
+                    L([-7.5, -5.337]),
+                ],
+                &[
+                    M([-7.5, -0.5]),
+                    C([-7.635, -0.5], [-7.753, -0.451], [-7.852, -0.352]),
+                    C([-7.951, -0.253], [-8.0, -0.135], [-8.0, 0.0]),
+                    C([-8.0, 0.135], [-7.951, 0.253], [-7.852, 0.352]),
+                    C([-7.753, 0.451], [-7.635, 0.5], [-7.5, 0.5]),
+                    L([-7.5, -0.5]),
+                ],
+            ]))
+        },
+        // The bars (`ContainerShape_2`).
+        SpriteShape {
+            center: [0.048, -5.0],
+            scale: &[
+                Key::new(0.0, [2.749, 2.75], HoldThenStep),
+                Key::new(0.125, [2.749, 2.75], HoldThenStep),
+                Key::new(0.2375, [1.43257, 2.75], CubicBezier(0.167, 0.167, 0.0, 1.0)),
+                Key::new(0.25, [2.749, 2.75], HoldThenStep),
+                Key::new(0.375, [2.749, 2.75], HoldThenStep),
+                Key::new(0.4875, [1.43257, 2.75], CubicBezier(0.167, 0.167, 0.0, 1.0)),
+                Key::new(0.5, [1.43257, 2.75], HoldThenStep),
+                Key::new(0.6, [2.88, 2.73295], CubicBezier(0.85, 0.0, 0.75, 1.0)),
+                Key::new(0.7375, [2.749, 2.75], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+                Key::new(0.75, [1.43257, 2.75], HoldThenStep),
+                Key::new(0.85, [2.88, 2.73295], CubicBezier(0.85, 0.0, 0.75, 1.0)),
+                Key::new(0.9875, [2.749, 2.75], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+            ],
+            offset: &[Key::new(0.0, [23.956, 29.0], Linear)],
+            ..SpriteShape::new(Geometry::Figures(&[
+                &[
+                    M([-7.606, -9.5]),
+                    L([7.701, -9.5]),
+                    L([7.701, -10.5]),
+                    L([-7.606, -10.5]),
+                    L([-7.606, -9.5]),
+                ],
+                &[
+                    M([7.701, -5.337]),
+                    L([-7.606, -5.337]),
+                    L([-7.606, -4.337]),
+                    L([7.701, -4.337]),
+                    L([7.701, -5.337]),
+                ],
+                &[
+                    M([7.701, -0.5]),
+                    L([-7.605, -0.5]),
+                    L([-7.605, 0.5]),
+                    L([7.701, 0.5]),
+                    L([7.701, -0.5]),
+                ],
+            ]))
+        },
+    ],
+};
+
+/// `AnimatedAcceptVisualSource`: the `CheckBox` check mark, drawn by trimming its
+/// stroke. 160 frames at 60 fps. The source has one shape per transition, each visible
+/// during that transition; here one shape carries all their `TrimStart` and `TrimEnd`
+/// key frames. The scale includes the 1.05 of the containers.
+pub const ACCEPT: AnimatedVisual = AnimatedVisual {
+    size: [48.0, 48.0],
+    duration: Duration::from_nanos(2_666_666_600),
+    markers: &[
+        ("NormalOnToNormalOff_Start", 0.0),
+        ("NormalOnToNormalOff_End", 0.0253125),
+        ("NormalOnToPointerOverOn_Start", 0.0315625),
+        ("NormalOnToPointerOverOn_End", 0.0565625),
+        ("NormalOnToPressedOn_Start", 0.0628125),
+        ("NormalOnToPressedOn_End", 0.0878125),
+        ("NormalOffToNormalOn_Start", 0.0940625),
+        ("NormalOffToNormalOn_End", 0.2128125),
+        ("NormalOffToPointerOverOff_Start", 0.2190625),
+        ("NormalOffToPointerOverOff_End", 0.2440625),
+        ("NormalOffToPressedOff_Start", 0.2503125),
+        ("NormalOffToPressedOff_End", 0.2753125),
+        ("PointerOverOnToPointerOverOff_Start", 0.2815625),
+        ("PointerOverOnToPointerOverOff_End", 0.3065625),
+        ("PointerOverOnToNormalOn_Start", 0.3128125),
+        ("PointerOverOnToNormalOn_End", 0.3378125),
+        ("PointerOverOnToPressedOn_Start", 0.3440625),
+        ("PointerOverOnToPressedOn_End", 0.3690625),
+        ("PointerOverOffToPointerOverOn_Start", 0.3753125),
+        ("PointerOverOffToPointerOverOn_End", 0.4940625),
+        ("PointerOverOffToNormalOff_Start", 0.5003125),
+        ("PointerOverOffToNormalOff_End", 0.5253125),
+        ("PointerOverOffToPressedOff_Start", 0.5315625),
+        ("PointerOverOffToPressedOff_End", 0.5565625),
+        ("PressedOnToPressedOff_Start", 0.5628125),
+        ("PressedOnToPressedOff_End", 0.5878125),
+        ("PressedOnToPointerOverOff_Start", 0.5940625),
+        ("PressedOnToPointerOverOff_End", 0.6190625),
+        ("PressedOnToNormalOff_Start", 0.6253125),
+        ("PressedOnToNormalOff_End", 0.6503125),
+        ("PressedOffToPressedOn_Start", 0.6565625),
+        ("PressedOffToPressedOn_End", 0.7128125),
+        ("PressedOffToPointerOverOn_Start", 0.7190625),
+        ("PressedOffToPointerOverOn_End", 0.8378125),
+        ("PressedOffToNormalOn_Start", 0.8440625),
+        ("PressedOffToNormalOn_End", 0.9628125),
+        ("NormalIndeterminate", 0.9690625),
+        ("PointerOverIndeterminate", 0.9815625),
+        ("PressedIndeterminate", 0.9940625),
+    ],
+    shapes: &[
+        SpriteShape {
+            scale: &[Key::new(0.0, [0.735, 0.735], Linear)],
+            offset: &[Key::new(0.0, [24.0, 22.95], Linear)],
+            stroke_thickness: &[Key::new(0.0, 4.0, Linear)],
+            trim_start: &[
+                Key::new(0.0, 0.0, HoldThenStep),
+                Key::new(0.025, 1.0, Linear),
+                Key::new(0.03125, 0.0, HoldThenStep),
+                Key::new(0.21875, 1.0, HoldThenStep),
+                Key::new(0.28125, 0.0, HoldThenStep),
+                Key::new(0.30625, 1.0, Linear),
+                Key::new(0.3125, 0.0, HoldThenStep),
+                Key::new(0.5, 1.0, HoldThenStep),
+                Key::new(0.5625, 0.0, HoldThenStep),
+                Key::new(0.5875, 1.0, Linear),
+                Key::new(0.59375, 0.0, HoldThenStep),
+                Key::new(0.61875, 1.0, Linear),
+                Key::new(0.625, 0.0, HoldThenStep),
+                Key::new(0.65, 1.0, Linear),
+                Key::new(0.65625, 0.0, HoldThenStep),
+                Key::new(0.96875, 1.0, HoldThenStep),
+            ],
+            trim_end: &[
+                Key::new(0.0, 1.0, HoldThenStep),
+                Key::new(0.09375, 0.0, HoldThenStep),
+                Key::new(0.2125, 1.0, CubicBezier(0.55, 0.0, 0.0, 1.0)),
+                Key::new(0.375, 0.0, HoldThenStep),
+                Key::new(0.49375, 1.0, CubicBezier(0.55, 0.0, 0.0, 1.0)),
+                Key::new(0.65625, 0.0, HoldThenStep),
+                Key::new(0.7125, 1.0, CubicBezier(0.55, 0.0, 0.0, 1.0)),
+                Key::new(0.71875, 0.0, HoldThenStep),
+                Key::new(0.8375, 1.0, CubicBezier(0.55, 0.0, 0.0, 1.0)),
+                Key::new(0.84375, 0.0, HoldThenStep),
+                Key::new(0.9625, 1.0, CubicBezier(0.55, 0.0, 0.0, 1.0)),
+            ],
+            ..SpriteShape::new(Geometry::Polylines(&[&[
+                [-15.172, 0.016],
+                [-5.0, 10.188],
+                [15.337, -10.337],
+            ]]))
+        },
+        // The indeterminate dash (`SpriteShape_00`), visible from 0.96875.
+        SpriteShape {
+            scale: &[Key::new(0.0, [0.735, 0.735], Linear)],
+            offset: &[Key::new(0.0, [24.0, 24.0], Linear)],
+            stroke_thickness: &[Key::new(0.0, 4.0, Linear)],
+            trim_end: &[
+                Key::new(0.0, 0.0, HoldThenStep),
+                Key::new(0.96875, 1.0, HoldThenStep),
+            ],
+            ..SpriteShape::new(Geometry::Polylines(&[&[
+                [-11.75, -0.125],
+                [11.875, -0.125],
+            ]]))
+        },
+    ],
+};
+
+/// `AnimatedSettingsVisualSource`: the gear of `NavigationView`'s settings item. 120
+/// frames at 60 fps. The source draws the gear three times, once per group of
+/// transitions; the key frames are joined here.
+pub const SETTINGS: AnimatedVisual = AnimatedVisual {
+    size: [48.0, 48.0],
+    duration: Duration::from_secs(2),
+    markers: &[
+        ("NormalToPointerOver_Start", 0.0),
+        ("NormalToPointerOver_End", 0.0754166666666667),
+        ("NormalToPressed_Start", 0.08375),
+        ("NormalToPressed_End", 0.15875),
+        ("PointerOverToNormal_Start", 0.167083333333333),
+        ("PointerOverToNormal_End", 0.242083333333333),
+        ("PointerOverToPressed_Start", 0.250416666666667),
+        ("PointerOverToPressed_End", 0.325416666666667),
+        ("PressedToNormal_Start", 0.33375),
+        ("PressedToNormal_End", 0.65875),
+        ("PressedToPointerOver_Start", 0.667083333333333),
+        ("PressedToPointerOver_End", 0.992083333333333),
+    ],
+    shapes: &[SpriteShape {
+        center: [55.859, 33.239],
+        scale: &[Key::new(0.0, [3.0, 3.0], Linear)],
+        rotation: &[
+            Key::new(0.0, 0.0, HoldThenStep),
+            Key::new(0.08333334, 0.0, HoldThenStep),
+            Key::new(0.1583333, -20.0, CubicBezier(0.167, 0.167, 1.0, 1.0)),
+            Key::new(0.1666667, 0.0, HoldThenStep),
+            Key::new(0.25, 0.0, HoldThenStep),
+            Key::new(0.325, -20.0, CubicBezier(0.167, 0.167, 1.0, 1.0)),
+            Key::new(0.3333333, -20.0, HoldThenStep),
+            Key::new(0.6583334, 360.0, CubicBezier(0.0, 0.0, 0.0, 1.0)),
+            Key::new(0.6666667, -20.0, HoldThenStep),
+            Key::new(0.9916667, 360.0, CubicBezier(0.0, 0.0, 0.0, 1.0)),
+        ],
+        offset: &[Key::new(0.0, [-31.859, -9.239], Linear)],
+        ..SpriteShape::new(Geometry::Figures(&[
+            &[
+                M([48.88, 30.981]),
+                C([49.199, 29.996], [49.723, 29.092], [50.416, 28.325]),
+                C([50.533, 28.195], [50.717, 28.149], [50.881, 28.208]),
+                L([52.536, 28.799]),
+                C([52.985, 28.959], [53.479, 28.726], [53.639, 28.277]),
+                C([53.655, 28.233], [53.667, 28.188], [53.675, 28.142]),
+                L([53.99, 26.411]),
+                C([54.021, 26.239], [54.154, 26.102], [54.325, 26.066]),
+                C([54.826, 25.959], [55.339, 25.906], [55.859, 25.906]),
+                C([56.379, 25.906], [56.892, 25.96], [57.392, 26.066]),
+                C([57.563, 26.102], [57.695, 26.239], [57.726, 26.411]),
+                L([58.042, 28.142]),
+                C([58.128, 28.611], [58.577, 28.921], [59.046, 28.836]),
+                C([59.092, 28.828], [59.137, 28.815], [59.181, 28.799]),
+                L([60.836, 28.208]),
+                C([61.0, 28.149], [61.185, 28.195], [61.302, 28.325]),
+                C([61.995, 29.092], [62.519, 29.996], [62.838, 30.981]),
+                C([62.892, 31.147], [62.839, 31.33], [62.706, 31.443]),
+                L([61.365, 32.581]),
+                C([61.002, 32.889], [60.958, 33.435], [61.266, 33.798]),
+                C([61.296, 33.834], [61.329, 33.867], [61.365, 33.897]),
+                L([62.706, 35.036]),
+                C([62.839, 35.149], [62.892, 35.331], [62.838, 35.497]),
+                C([62.519, 36.482], [61.995, 37.387], [61.302, 38.154]),
+                C([61.185, 38.284], [61.0, 38.33], [60.836, 38.271]),
+                L([59.181, 37.679]),
+                C([58.732, 37.519], [58.239, 37.752], [58.079, 38.201]),
+                C([58.063, 38.245], [58.05, 38.291], [58.042, 38.337]),
+                L([57.726, 40.068]),
+                C([57.695, 40.24], [57.563, 40.376], [57.392, 40.412]),
+                C([56.892, 40.518], [56.379, 40.573], [55.859, 40.573]),
+                C([55.339, 40.573], [54.826, 40.519], [54.325, 40.412]),
+                C([54.154, 40.376], [54.021, 40.239], [53.99, 40.067]),
+                L([53.675, 38.337]),
+                C([53.59, 37.868], [53.141, 37.557], [52.672, 37.643]),
+                C([52.626, 37.651], [52.58, 37.663], [52.536, 37.679]),
+                L([50.881, 38.271]),
+                C([50.717, 38.33], [50.533, 38.284], [50.416, 38.154]),
+                C([49.723, 37.387], [49.199, 36.482], [48.88, 35.497]),
+                C([48.826, 35.331], [48.878, 35.149], [49.011, 35.036]),
+                L([50.352, 33.897]),
+                C([50.715, 33.589], [50.76, 33.044], [50.452, 32.681]),
+                C([50.422, 32.645], [50.388, 32.611], [50.352, 32.581]),
+                L([49.011, 31.443]),
+                C([48.878, 31.33], [48.826, 31.147], [48.88, 30.981]),
+            ],
+            &[
+                M([49.795, 30.976]),
+                L([50.911, 31.924]),
+                C([50.982, 31.985], [51.048, 32.051], [51.109, 32.122]),
+                C([51.726, 32.848], [51.637, 33.937], [50.911, 34.554]),
+                L([49.795, 35.502]),
+                C([50.047, 36.177], [50.41, 36.804], [50.869, 37.359]),
+                L([52.246, 36.867]),
+                C([52.334, 36.835], [52.425, 36.811], [52.517, 36.794]),
+                C([53.455, 36.623], [54.353, 37.244], [54.524, 38.182]),
+                L([54.786, 39.621]),
+                C([55.138, 39.68], [55.497, 39.71], [55.859, 39.71]),
+                C([56.221, 39.71], [56.579, 39.68], [56.931, 39.621]),
+                L([57.194, 38.182]),
+                C([57.211, 38.09], [57.234, 37.999], [57.266, 37.911]),
+                C([57.587, 37.014], [58.574, 36.546], [59.472, 36.867]),
+                L([60.849, 37.359]),
+                C([61.307, 36.804], [61.671, 36.177], [61.923, 35.502]),
+                L([60.807, 34.554]),
+                C([60.736, 34.493], [60.669, 34.427], [60.608, 34.356]),
+                C([59.991, 33.63], [60.081, 32.541], [60.807, 31.924]),
+                L([61.923, 30.976]),
+                C([61.671, 30.301], [61.307, 29.674], [60.849, 29.119]),
+                L([59.472, 29.612]),
+                C([59.384, 29.644], [59.293, 29.667], [59.201, 29.684]),
+                C([58.264, 29.855], [57.365, 29.234], [57.194, 28.297]),
+                L([56.931, 26.857]),
+                C([56.579, 26.798], [56.221, 26.768], [55.859, 26.768]),
+                C([55.497, 26.768], [55.138, 26.798], [54.786, 26.857]),
+                L([54.524, 28.296]),
+                C([54.507, 28.388], [54.483, 28.48], [54.451, 28.568]),
+                C([54.13, 29.465], [53.143, 29.933], [52.246, 29.612]),
+                L([50.869, 29.119]),
+                C([50.41, 29.674], [50.047, 30.301], [49.795, 30.976]),
+            ],
+            &[
+                M([53.702, 33.239]),
+                C([53.702, 32.048], [54.668, 31.082], [55.859, 31.082]),
+                C([57.05, 31.082], [58.016, 32.048], [58.016, 33.239]),
+                C([58.016, 34.43], [57.05, 35.396], [55.859, 35.396]),
+                C([54.668, 35.396], [53.702, 34.43], [53.702, 33.239]),
+            ],
+            &[
+                M([54.565, 33.239]),
+                C([54.565, 33.954], [55.144, 34.533], [55.859, 34.533]),
+                C([56.574, 34.533], [57.153, 33.954], [57.153, 33.239]),
+                C([57.153, 32.524], [56.574, 31.945], [55.859, 31.945]),
+                C([55.144, 31.945], [54.565, 32.524], [54.565, 33.239]),
+            ],
+        ]))
+    }],
+};
+
+/// `AnimatedFindVisualSource`: a magnifier. 80 frames at 60 fps.
+pub const FIND: AnimatedVisual = AnimatedVisual {
+    size: [48.0, 48.0],
+    duration: Duration::from_nanos(1_333_333_300),
+    markers: PRESS_MARKERS,
+    shapes: &[
+        // The handle.
+        SpriteShape {
+            center: [13.566, 278.11],
+            scale: &[Key::new(0.0, [3.0, 3.0], Linear)],
+            offset: &[
+                Key::new(0.0, [5.647, -249.323], HoldThenStep),
+                Key::new(0.125, [5.647, -249.323], HoldThenStep),
+                Key::new(
+                    0.2375,
+                    [7.397, -251.073],
+                    Spatial((0.167, 0.167, 0.45, 1.0), (0.1669, 0.8331)),
+                ),
+                Key::new(0.25, [5.647, -249.323], HoldThenStep),
+                Key::new(0.375, [5.647, -249.323], HoldThenStep),
+                Key::new(
+                    0.4875,
+                    [7.397, -251.073],
+                    Spatial((0.167, 0.167, 0.45, 1.0), (0.1669, 0.8331)),
+                ),
+                Key::new(0.5, [7.397, -251.073], HoldThenStep),
+                Key::new(
+                    0.5625,
+                    [3.616, -247.292],
+                    Spatial((0.75, 0.0, 0.75, 1.0), (0.1666, 1.0)),
+                ),
+                Key::new(
+                    0.7375,
+                    [5.647, -249.323],
+                    Spatial((0.35, 0.0, 0.0, 1.0), (0.0, 0.8331)),
+                ),
+                Key::new(0.75, [7.397, -251.073], HoldThenStep),
+                Key::new(
+                    0.8125,
+                    [3.616, -247.292],
+                    Spatial((0.75, 0.0, 0.75, 1.0), (0.1666, 1.0)),
+                ),
+                Key::new(
+                    0.9875,
+                    [5.647, -249.323],
+                    Spatial((0.35, 0.0, 0.0, 1.0), (0.0, 0.8331)),
+                ),
+            ],
+            ..SpriteShape::new(Geometry::Figures(&[&[
+                M([12.933, 278.14]),
+                L([9.423, 281.648]),
+                C([9.256, 281.815], [9.256, 282.087], [9.423, 282.254]),
+                C([9.572, 282.403], [9.803, 282.419], [9.97, 282.303]),
+                L([10.029, 282.254]),
+                L([13.534, 278.749]),
+                C([13.534, 278.749], [13.36, 278.61], [13.188, 278.432]),
+                C([13.016, 278.254], [12.933, 278.14], [12.933, 278.14]),
+            ]]))
+        },
+        // The lens (`Ellipse_14p188`).
+        SpriteShape {
+            scale: &[
+                Key::new(0.0, [0.92286, 0.92286], HoldThenStep),
+                Key::new(0.125, [0.92286, 0.92286], HoldThenStep),
+                Key::new(
+                    0.2375,
+                    [0.73829, 0.73829],
+                    CubicBezier(0.167, 0.167, 0.45, 1.0),
+                ),
+                Key::new(0.25, [0.92286, 0.92286], HoldThenStep),
+                Key::new(0.375, [0.92286, 0.92286], HoldThenStep),
+                Key::new(
+                    0.4875,
+                    [0.73829, 0.73829],
+                    CubicBezier(0.167, 0.167, 0.45, 1.0),
+                ),
+                Key::new(0.5, [0.73829, 0.73829], HoldThenStep),
+                Key::new(
+                    0.5625,
+                    [1.10743, 1.10743],
+                    CubicBezier(0.45, 0.0, 0.75, 1.0),
+                ),
+                Key::new(0.7375, [0.92286, 0.92286], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+                Key::new(0.75, [0.73829, 0.73829], HoldThenStep),
+                Key::new(
+                    0.8125,
+                    [1.10743, 1.10743],
+                    CubicBezier(0.45, 0.0, 0.75, 1.0),
+                ),
+                Key::new(0.9875, [0.92286, 0.92286], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+            ],
+            offset: &[Key::new(0.0, [27.812, 20.062], Linear)],
+            stroke_thickness: &[
+                Key::new(0.0, 2.5, HoldThenStep),
+                Key::new(0.125, 2.5, HoldThenStep),
+                Key::new(0.2375, 3.0, CubicBezier(0.167, 0.167, 0.0, 1.0)),
+                Key::new(0.25, 2.5, HoldThenStep),
+                Key::new(0.375, 2.5, HoldThenStep),
+                Key::new(0.4875, 3.0, CubicBezier(0.167, 0.167, 0.0, 1.0)),
+                Key::new(0.5, 3.0, HoldThenStep),
+                Key::new(0.5625, 2.2, CubicBezier(0.55, 0.0, 0.75, 1.0)),
+                Key::new(0.7375, 2.5, CubicBezier(0.35, 0.0, 0.0, 1.0)),
+                Key::new(0.75, 3.0, HoldThenStep),
+                Key::new(0.8125, 2.2, CubicBezier(0.55, 0.0, 0.75, 1.0)),
+                Key::new(0.9875, 2.5, CubicBezier(0.35, 0.0, 0.0, 1.0)),
+            ],
+            ..SpriteShape::new(Geometry::Circle(14.1875))
+        },
+    ],
+};
+
+/// `AnimatedChevronRightDownSmallVisualSource`: a chevron that points right when off
+/// and down when on. 220 frames at 60 fps. The rotation includes the quarter turn of
+/// the shape's `TransformMatrix`.
+pub const CHEVRON_RIGHT_DOWN_SMALL: AnimatedVisual = AnimatedVisual {
+    size: [48.0, 48.0],
+    duration: Duration::from_nanos(3666666600),
+    markers: &[
+        ("NormalOnToNormalOff_Start", 0.0),
+        ("NormalOnToNormalOff_End", 0.0411363636363636),
+        ("NormalOnToPointerOverOn_Start", 0.0456818181818182),
+        ("NormalOnToPointerOverOn_End", 0.0865909090909091),
+        ("NormalOnToPressedOn_Start", 0.0911363636363636),
+        ("NormalOnToPressedOn_End", 0.132045454545455),
+        ("NormalOffToNormalOn_Start", 0.136590909090909),
+        ("NormalOffToNormalOn_End", 0.268409090909091),
+        ("NormalOffToPointerOverOff_Start", 0.272954545454545),
+        ("NormalOffToPointerOverOff_End", 0.313863636363636),
+        ("NormalOffToPressedOff_Start", 0.318409090909091),
+        ("NormalOffToPressedOff_End", 0.359318181818182),
+        ("PointerOverOnToPointerOverOff_Start", 0.363863636363636),
+        ("PointerOverOnToPointerOverOff_End", 0.404772727272727),
+        ("PointerOverOnToNormalOn_Start", 0.409318181818182),
+        ("PointerOverOnToNormalOn_End", 0.450227272727273),
+        ("PointerOverOnToPressedOn_Start", 0.454772727272727),
+        ("PointerOverOnToPressedOn_End", 0.495681818181818),
+        ("PointerOverOffToPointerOverOn_Start", 0.500227272727273),
+        ("PointerOverOffToPointerOverOn_End", 0.541136363636364),
+        ("PointerOverOffToNormalOff_Start", 0.545681818181818),
+        ("PointerOverOffToNormalOff_End", 0.586590909090909),
+        ("PointerOverOffToPressedOff_Start", 0.591136363636364),
+        ("PointerOverOffToPressedOff_End", 0.632045454545455),
+        ("PressedOnToPressedOff_Start", 0.636590909090909),
+        ("PressedOnToPressedOff_End", 0.6775),
+        ("PressedOnToPointerOverOff_Start", 0.682045454545455),
+        ("PressedOnToPointerOverOff_End", 0.722954545454546),
+        ("PressedOnToNormalOff_Start", 0.7275),
+        ("PressedOnToNormalOff_End", 0.768409090909091),
+        ("PressedOffToPressedOn_Start", 0.772954545454546),
+        ("PressedOffToPressedOn_End", 0.813863636363636),
+        ("PressedOffToPointerOverOn_Start", 0.818409090909091),
+        ("PressedOffToPointerOverOn_End", 0.904772727272727),
+        ("PressedOffToNormalOn_Start", 0.909318181818182),
+        ("PressedOffToNormalOn_End", 0.995681818181818),
+    ],
+    shapes: &[SpriteShape {
+        scale: &[Key::new(0.0, [4.0, 4.0], Linear)],
+        rotation: &[
+            Key::new(0.0, 0.0, HoldThenStep),
+            Key::new(0.04091, -90.0, CubicBezier(0.167, 0.167, 0.0, 1.0)),
+            Key::new(0.04545, 0.0, HoldThenStep),
+            Key::new(0.09091, 0.0, HoldThenStep),
+            Key::new(0.13182, -90.0, CubicBezier(0.167, 0.167, 0.0, 1.0)),
+            Key::new(0.13636, -90.0, HoldThenStep),
+            Key::new(0.18182, 0.0, CubicBezier(0.167, 0.167, 0.0, 1.0)),
+            Key::new(0.27273, -90.0, HoldThenStep),
+            Key::new(0.31818, -90.0, HoldThenStep),
+            Key::new(0.35909, 0.0, CubicBezier(0.167, 0.167, 0.0, 1.0)),
+            Key::new(0.36364, 0.0, HoldThenStep),
+            Key::new(0.40455, -90.0, CubicBezier(0.167, 0.167, 0.0, 1.0)),
+            Key::new(0.40909, 0.0, HoldThenStep),
+            Key::new(0.45455, 0.0, HoldThenStep),
+            Key::new(0.49545, -90.0, CubicBezier(0.167, 0.167, 0.0, 1.0)),
+            Key::new(0.5, -90.0, HoldThenStep),
+            Key::new(0.54091, 0.0, CubicBezier(0.167, 0.167, 0.0, 1.0)),
+            Key::new(0.54545, -90.0, HoldThenStep),
+            Key::new(0.59091, -90.0, HoldThenStep),
+            Key::new(0.63182, 0.0, CubicBezier(0.167, 0.167, 0.0, 1.0)),
+            Key::new(0.63636, -90.0, HoldThenStep),
+            Key::new(0.67727, 0.0, CubicBezier(0.167, 0.167, 0.0, 1.0)),
+            Key::new(0.68182, -90.0, HoldThenStep),
+            Key::new(0.72727, -90.0, HoldThenStep),
+            Key::new(0.77273, 0.0, HoldThenStep),
+            Key::new(0.81364, -90.0, CubicBezier(0.167, 0.167, 0.0, 1.0)),
+            Key::new(0.81818, 0.0, HoldThenStep),
+        ],
+        offset: &[
+            Key::new(0.0, [24.0, 24.0], HoldThenStep),
+            Key::new(0.04545, [24.171, 24.0], HoldThenStep),
+            Key::new(0.13636, [24.0, 24.0], HoldThenStep),
+            Key::new(0.18182, [24.0, 24.0], HoldThenStep),
+            Key::new(0.20455, [24.0, 30.0], CubicBezier(0.85, 0.0, 0.75, 1.0)),
+            Key::new(0.26818, [24.0, 24.0], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+            Key::new(0.27273, [24.171, 24.0], HoldThenStep),
+            Key::new(0.31818, [24.171, 24.0], HoldThenStep),
+            Key::new(0.36364, [24.0, 24.0], HoldThenStep),
+            Key::new(0.40909, [24.171, 24.0], HoldThenStep),
+            Key::new(0.45455, [24.171, 24.0], HoldThenStep),
+            Key::new(0.5, [24.0, 24.0], HoldThenStep),
+            Key::new(0.54545, [24.171, 24.0], HoldThenStep),
+            Key::new(0.59091, [24.171, 24.0], HoldThenStep),
+            Key::new(0.63636, [24.0, 24.0], HoldThenStep),
+            Key::new(0.81818, [24.0, 24.0], HoldThenStep),
+            Key::new(0.84091, [24.0, 30.0], CubicBezier(0.85, 0.0, 0.75, 1.0)),
+            Key::new(0.90455, [24.0, 24.0], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+            Key::new(0.90909, [24.0, 24.0], HoldThenStep),
+            Key::new(0.93182, [24.0, 30.0], CubicBezier(0.85, 0.0, 0.75, 1.0)),
+            Key::new(0.99545, [24.0, 24.0], CubicBezier(0.35, 0.0, 0.0, 1.0)),
+        ],
+        ..SpriteShape::new(Geometry::Figures(&[&[
+            M([-3.854, -2.104]),
+            C([-3.659, -2.299], [-3.341, -2.299], [-3.146, -2.104]),
+            L([0.0, 1.043]),
+            L([3.146, -2.104]),
+            C([3.341, -2.299], [3.659, -2.299], [3.854, -2.104]),
+            C([4.049, -1.909], [4.049, -1.591], [3.854, -1.396]),
+            L([0.354, 2.104]),
+            C([0.159, 2.299], [-0.159, 2.299], [-0.354, 2.104]),
+            L([-3.854, -1.396]),
+            C([-4.049, -1.591], [-4.049, -1.909], [-3.854, -2.104]),
+        ]]))
+    }],
+};

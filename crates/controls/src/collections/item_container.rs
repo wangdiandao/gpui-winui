@@ -12,7 +12,7 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, FocusHandle, InteractiveElement, IntoElement,
+    AnyElement, App, ClickEvent, Div, ElementId, FocusHandle, InteractiveElement, IntoElement,
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement, StyleRefinement,
     Styled, Window, canvas, div, prelude::FluentBuilder, px,
 };
@@ -20,8 +20,10 @@ use gpui_base::TestSupportExt;
 use gpui_winui_core::{focus::paint_focus_visual, text::TextSpec, theme};
 use gpui_winui_theme::{ResourceKey, Theme, Thickness, keys};
 
-use super::parts::{color, font_icon, string};
+use super::parts::color;
 use crate::common::{
+    animated_visual::icon,
+    animated_visuals::ACCEPT,
     pointer::{keyboard_focused, pointer_state, track_pointer},
     style::StyleExt,
 };
@@ -187,6 +189,20 @@ impl RenderOnce for ItemContainer {
             .as_ref()
             .is_some_and(|focus| keyboard_focused(focus, window));
         let text = TextSpec::control(&theme);
+        let check_mark = self.multi_select.then(|| {
+            icon(
+                (self.id.clone(), "check-mark"),
+                &ACCEPT,
+                if self.selected {
+                    "NormalOn"
+                } else {
+                    "NormalOff"
+                },
+                theme.double(keys::CHECK_BOX_SIZE) as f32,
+                window,
+                cx,
+            )
+        });
 
         let mut base = div();
         *base.style() = self.style;
@@ -246,9 +262,10 @@ impl RenderOnce for ItemContainer {
                 .border_color(color(&theme, stroke))
                 .rounded(px(radius.top_left)),
         )
-        .when(self.multi_select, |root| {
-            root.child(selection_check_box(&theme, self.selected, disabled))
-        })
+        .children(
+            check_mark
+                .map(|check_mark| selection_check_box(&theme, self.selected, disabled, check_mark)),
+        )
         .when(focus_visual, |root| {
             let theme = theme.clone();
             root.child(
@@ -268,7 +285,12 @@ impl RenderOnce for ItemContainer {
 
 /// `PART_SelectionCheckbox`: a `CheckBoxSize` square, right and top aligned with
 /// `ItemContainerCheckboxMargin`, centered in the `CheckBox` default `MinHeight`.
-fn selection_check_box(theme: &Theme, checked: bool, disabled: bool) -> impl IntoElement {
+fn selection_check_box(
+    theme: &Theme,
+    checked: bool,
+    disabled: bool,
+    check_mark: Div,
+) -> impl IntoElement {
     let margin = theme.thickness(keys::ITEM_CONTAINER_CHECKBOX_MARGIN);
     let size = theme.double(keys::CHECK_BOX_SIZE) as f32;
     let min_height = theme
@@ -294,28 +316,22 @@ fn selection_check_box(theme: &Theme, checked: bool, disabled: bool) -> impl Int
         ),
     };
     let radius = theme.corner_radius(keys::CONTROL_CORNER_RADIUS).top_left;
-    let glyph_size = theme.double(keys::CHECK_BOX_GLYPH_SIZE) as f32;
+    let stroke = theme.thickness(keys::CHECK_BOX_BORDER_THICKNESS).left;
     div()
         .absolute()
         .top(px(top))
         .right(px(margin.right))
         .size(px(size))
-        .flex()
-        .items_center()
-        .justify_center()
         .rounded(px(radius))
         .bg(color(theme, background))
-        .border(px(theme.thickness(keys::CHECK_BOX_BORDER_THICKNESS).left))
+        .border(px(stroke))
         .border_color(color(theme, border))
-        .when(checked, |square| {
-            square.child(
-                // AnimatedIcon Margin="0,1,0,-1".
-                div().mt(px(1.0)).child(font_icon(
-                    theme,
-                    string(theme, keys::CHECK_BOX_CHECKED_GLYPH).unwrap_or("\u{E73E}"),
-                    glyph_size,
-                    color(theme, glyph),
-                )),
-            )
+        .child({
+            // `AnimatedIcon Margin="0,1,0,-1"`, over the border.
+            check_mark
+                .absolute()
+                .left(px(-stroke))
+                .top(px(1.0 - stroke))
+                .text_color(color(theme, glyph))
         })
 }
