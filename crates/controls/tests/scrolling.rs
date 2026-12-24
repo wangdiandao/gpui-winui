@@ -63,6 +63,54 @@ fn key(cx: &mut VisualTestContext, key: &str) {
 }
 
 #[gpui::test]
+fn keyboard_focus_scrolls_into_view(cx: &mut TestAppContext) {
+    struct Buttons(ScrollViewHandle);
+    impl Render for Buttons {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().child(
+                ScrollViewer::new("viewer")
+                    .track_scroll(&self.0)
+                    .w(px(VIEWPORT))
+                    .h(px(VIEWPORT))
+                    .child(
+                        div()
+                            .h(px(CONTENT / 2.0))
+                            .child(gpui_winui_controls::basic_input::Button::new("one")),
+                    )
+                    .child(
+                        div()
+                            .h(px(CONTENT / 2.0))
+                            .child(gpui_winui_controls::basic_input::Button::new("two")),
+                    )
+                    // A text box has no focus visual.
+                    .child(gpui_winui_controls::text::TextBox::new("three")),
+            )
+        }
+    }
+    let handle = ScrollViewHandle::new();
+    let view_handle = handle.clone();
+    let cx = open(cx, move || Buttons(view_handle));
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    assert_eq!(handle.vertical_offset(), 0.0);
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    let shown = handle.vertical_offset();
+    assert!(
+        shown > CONTENT / 2.0 - VIEWPORT && shown <= CONTENT / 2.0,
+        "{shown}"
+    );
+    // Scrolling away does not jump back while focus stays.
+    handle.scroll_handle().set_offset(point(px(0.0), px(0.0)));
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert_eq!(handle.vertical_offset(), 0.0);
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    assert_eq!(handle.vertical_offset(), handle.scrollable_height());
+}
+
+#[gpui::test]
 fn keyboard_scrolls_by_line_page_and_end(cx: &mut TestAppContext) {
     let handle = ScrollViewHandle::new();
     let view_handle = handle.clone();

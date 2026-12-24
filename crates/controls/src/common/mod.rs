@@ -3,6 +3,7 @@
 pub mod accelerator;
 pub mod animated_visual;
 pub mod animated_visuals;
+pub(crate) mod bring_into_view;
 pub mod button_base;
 pub mod layouts;
 pub mod motion;

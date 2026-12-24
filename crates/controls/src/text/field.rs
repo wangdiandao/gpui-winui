@@ -24,6 +24,7 @@ use gpui_base::{
     input::{InputBase, InputBaseState, InputEditorStyle, InputEvent, InputModeKind},
 };
 use gpui_winui_core::{
+    focus::report_keyboard_focus_bounds,
     paint::{BackgroundSizing, Chrome, hsla},
     text::TextSpec,
     visual_state::CommonState,
@@ -406,7 +407,8 @@ impl Field {
         let state = self.state(cx);
         let style = &self.style;
         let border = style.border_thickness;
-        let border_thickness = if state == FieldState::Focused {
+        let focused = state == FieldState::Focused;
+        let border_thickness = if focused {
             theme.thickness(keys::TEXT_CONTROL_BORDER_THEME_THICKNESS_FOCUSED)
         } else {
             border
@@ -480,7 +482,13 @@ impl Field {
             .child(
                 canvas(
                     |bounds, _, _| bounds,
-                    move |bounds, _, window, _| chrome.paint(bounds, window),
+                    move |bounds, _, window, _| {
+                        chrome.paint(bounds, window);
+                        // `UseSystemFocusVisuals="False"`: nothing else reports it.
+                        if focused {
+                            report_keyboard_focus_bounds(bounds);
+                        }
+                    },
                 )
                 .absolute()
                 .inset_0()

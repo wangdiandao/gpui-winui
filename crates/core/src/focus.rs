@@ -6,6 +6,8 @@
 //! `FocusVisualSecondaryThickness` with `SystemControlFocusVisualSecondaryBrush`.
 //! The visual appears only for keyboard focus.
 
+use std::cell::Cell;
+
 use gpui::{Bounds, Pixels, Window, point, px, size};
 use gpui_winui_theme::{CornerRadius, Theme, Thickness, keys};
 
@@ -16,6 +18,23 @@ const PRIMARY_THICKNESS: f32 = 2.0;
 /// `FrameworkElement.FocusVisualSecondaryThickness` default.
 const SECONDARY_THICKNESS: f32 = 1.0;
 
+thread_local! {
+    /// Bounds of the element painted with keyboard focus, until a scroll viewer takes them.
+    static KEYBOARD_FOCUS_BOUNDS: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
+}
+
+/// Reports, while painting, where the element with keyboard focus is, so that the
+/// scroll viewers around it can bring it into view. [`paint_focus_visual`] does this;
+/// only controls that show keyboard focus in another way need to call it.
+pub fn report_keyboard_focus_bounds(bounds: Bounds<Pixels>) {
+    KEYBOARD_FOCUS_BOUNDS.set(Some(bounds));
+}
+
+/// Takes the bounds passed to [`report_keyboard_focus_bounds`] since the last call.
+pub fn take_keyboard_focus_bounds() -> Option<Bounds<Pixels>> {
+    KEYBOARD_FOCUS_BOUNDS.take()
+}
+
 /// Paints the focus visual for an element with `bounds` and `radius`, given its
 /// `FocusVisualMargin` (usually `-3`, which places the visual outside the element).
 pub fn paint_focus_visual(
@@ -25,6 +44,7 @@ pub fn paint_focus_visual(
     theme: &Theme,
     window: &mut Window,
 ) {
+    report_keyboard_focus_bounds(bounds);
     let outer = Bounds {
         origin: point(
             bounds.origin.x + px(margin.left),
