@@ -5,19 +5,29 @@
 //! and a "Source code" expander. The expander is drawn from the WinUI `Expander`
 //! resources until the `Expander` control port is used here.
 
+use std::rc::Rc;
+
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, ElementId, Font, Hsla, InteractiveElement, IntoElement, ParentElement, Pixels,
+    RenderOnce, SharedString, StatefulInteractiveElement, Styled, TextAlign, TextRun, Window,
+    WindowAppearance, div, point, prelude::FluentBuilder as _, px,
 };
 use gpui_winui::{
+    InfoBar, InfoBarSeverity, RequestedTheme, ScrollBarVisibility, ScrollViewHandle, ScrollViewer,
     active_theme,
     icons::glyphs,
     paint::{BackgroundSizing, Chrome, hsla},
+    requested_theme,
     text::{TextSpec, TypeRamp},
-    theme::{Brush, CornerRadius, Thickness, keys},
+    theme::{Brush, CornerRadius, Theme, ThemeVariant, Thickness, keys},
 };
 
-use crate::{catalog::SampleDefinition, resources};
+use crate::{
+    catalog::SampleDefinition,
+    copy_button::CopyButton,
+    highlight::{HighlightedSource, Line},
+    resources,
+};
 
 /// A sample with its heading, options, output, and source.
 #[derive(IntoElement)]
@@ -109,6 +119,162 @@ fn chrome_layer(chrome: Chrome) -> impl IntoElement {
     .absolute()
     .inset_0()
     .size_full()
+}
+
+/// `SampleCodePresenter`: the highlighted source, which scrolls horizontally, under a
+/// [`CopyButton`].
+#[derive(IntoElement)]
+struct SampleCodePresenter {
+    id: ElementId,
+    source: SharedString,
+}
+
+/// Kept while the presenter is shown, so the source is only highlighted when it opens or
+/// changes.
+struct SampleCode {
+    source: SharedString,
+    highlighted: Rc<HighlightedSource>,
+    scroll: ScrollViewHandle,
+}
+
+impl RenderOnce for SampleCodePresenter {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = active_theme(cx).clone();
+        let state = window.use_keyed_state(self.id.clone(), cx, |_, _| SampleCode {
+            source: self.source.clone(),
+            highlighted: Rc::new(HighlightedSource::new(&self.source)),
+            scroll: ScrollViewHandle::new(),
+        });
+        if state.read(cx).source != self.source {
+            state.update(cx, |state, _| {
+                state.highlighted = Rc::new(HighlightedSource::new(&self.source));
+                state.source = self.source.clone();
+            });
+        }
+        let highlighted = state.read(cx).highlighted.clone();
+        let scroll = state.read(cx).scroll.clone();
+
+        // FontFamily="Consolas, Cascadia Code" at the default FontSize.
+        let body = TextSpec::ramp(&theme, TypeRamp::Body);
+        let spec = TextSpec::new("Consolas, Cascadia Code", f32::from(body.size), 400.0);
+        let line_height = spec.line_height(window);
+        let width = spec.measure(&highlighted.lines[highlighted.widest].text, window);
+        let height = line_height * highlighted.lines.len() as f32;
+        let text = highlighted.text.clone();
+
+        let font = spec.font();
+        let foreground = hsla(theme.color(keys::TEXT_FILL_COLOR_PRIMARY_BRUSH));
+        let variant = theme.variant();
+        // Whole files are shown here, so only the lines in view are shaped and painted.
+        let code = gpui::canvas(
+            move |bounds, window, _| {
+                let view = window.content_mask().bounds;
+                let row = |y: Pixels| ((y - bounds.top()) / line_height).max(0.0);
+                let end = (row(view.bottom()).ceil() as usize).min(highlighted.lines.len());
+                let start = (row(view.top()).floor() as usize).min(end);
+                highlighted.lines[start..end]
+                    .iter()
+                    .zip(start..)
+                    .map(|(line, index)| {
+                        let runs = text_runs(line, &font, foreground, variant);
+                        let top = bounds.top() + line_height * index as f32;
+                        let shaped = window.text_system().shape_line(
+                            line.text.clone(),
+                            spec.size,
+                            &runs,
+                            None,
+                        );
+                        (point(bounds.left(), top), shaped)
+                    })
+                    .collect::<Vec<_>>()
+            },
+            move |_, lines, window, cx| {
+                for (origin, line) in lines {
+                    // Fails only when a glyph cannot be rasterized.
+                    let _ = line.paint(origin, line_height, TextAlign::Left, None, window, cx);
+                }
+            },
+        )
+        .flex_none()
+        .w(width)
+        .h(height);
+
+        div()
+            .relative()
+            .child(
+                ScrollViewer::new((self.id.clone(), "scroll"))
+                    .track_scroll(&scroll)
+                    .horizontal_scroll_bar_visibility(ScrollBarVisibility::Auto)
+                    // The height fits the content. With both axes scrollable, a vertical
+                    // wheel scrolls the page instead of the code sideways.
+                    .vertical_scroll_bar_visibility(ScrollBarVisibility::Hidden)
+                    .w_full()
+                    .child(
+                        // Padding="16,0,16,16", MinHeight="30".
+                        div().px(px(16.0)).pb(px(16.0)).min_h(px(30.0)).child(code),
+                    ),
+            )
+            .child(
+                // CopyButtonBorder: Margin="0,0,8,0" at the top right.
+                div()
+                    .absolute()
+                    .top_0()
+                    .right(px(8.0))
+                    .rounded(px(theme
+                        .corner_radius(keys::CONTROL_CORNER_RADIUS)
+                        .top_left))
+                    .bg(hsla(
+                        theme.color(keys::CONTROL_ON_IMAGE_FILL_COLOR_DEFAULT_BRUSH),
+                    ))
+                    .child(
+                        CopyButton::new((self.id, "copy"), text)
+                            .accessibility_label("Copy Rust Code"),
+                    ),
+            )
+    }
+}
+
+/// The text runs of `line`: its tokens and the plain text between them.
+fn text_runs(line: &Line, font: &Font, foreground: Hsla, variant: ThemeVariant) -> Vec<TextRun> {
+    let run = |len, color| TextRun {
+        len,
+        font: font.clone(),
+        color,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let mut runs = Vec::with_capacity(line.tokens.len() * 2 + 1);
+    let mut end = 0;
+    for token in &line.tokens {
+        if token.range.start > end {
+            runs.push(run(token.range.start - end, foreground));
+        }
+        let color = token.kind.color(variant).map_or(foreground, hsla);
+        runs.push(run(token.range.len(), color));
+        end = token.range.end;
+    }
+    if line.text.len() > end {
+        runs.push(run(line.text.len() - end, foreground));
+    }
+    runs
+}
+
+/// Whether `theme`, which a `ThemeScope` may have set, is as light or dark as the app.
+fn matches_app_theme(theme: &Theme, window: &Window, cx: &App) -> bool {
+    let app_dark = match requested_theme(cx) {
+        RequestedTheme::Light => false,
+        RequestedTheme::Dark => true,
+        RequestedTheme::Default => matches!(
+            window.appearance(),
+            WindowAppearance::Dark | WindowAppearance::VibrantDark
+        ),
+    };
+    match theme.variant() {
+        ThemeVariant::Light => !app_dark,
+        ThemeVariant::Dark => app_dark,
+        ThemeVariant::HighContrast => true,
+    }
 }
 
 impl RenderOnce for ControlExample {
@@ -294,11 +460,12 @@ impl RenderOnce for ControlExample {
                     cx.notify();
                 })
             });
-        let content_padding = theme.thickness(keys::EXPANDER_CONTENT_PADDING);
         let source_body = is_expanded.then(|| {
+            // Expander Padding="0"; the content is inside the 1px border.
             div()
                 .relative()
-                .p(px(content_padding.left))
+                .px(px(1.0))
+                .pb(px(1.0))
                 .child(chrome_layer(Chrome {
                     background: theme.brush(keys::EXPANDER_CONTENT_BACKGROUND),
                     background_sizing: BackgroundSizing::InnerBorderEdge,
@@ -306,20 +473,28 @@ impl RenderOnce for ControlExample {
                     border_thickness: Thickness::new(1.0, 0.0, 1.0, 1.0),
                     corner_radius: CornerRadius::new(0.0, 0.0, overlay, overlay),
                 }))
-                .font_family("Cascadia Mono")
-                .text_size(px(12.0))
-                .whitespace_normal()
                 .when(self.experimental, |body| {
                     body.child(
-                        gpui_winui::InfoBar::new((self.id.clone(), "experimental"))
+                        InfoBar::new((self.id.clone(), "experimental"))
                             .title("Experimental API")
-                            .message("This example uses an experimental Windows App SDK API that may change before release.")
-                            .severity(gpui_winui::InfoBarSeverity::Warning)
+                            .message(
+                                "This example uses an experimental API that may change before release.",
+                            )
+                            .severity(InfoBarSeverity::Warning)
                             .closable(false)
+                            .w_full()
                             .is_open(true),
                     )
                 })
-                .child(self.source.clone().unwrap_or_default())
+                // Grid RowSpacing="16" above the presenter, which collapses without a source.
+                .child(
+                    div()
+                        .pt(px(16.0))
+                        .children(self.source.clone().map(|source| SampleCodePresenter {
+                            id: (self.id.clone(), "source-code").into(),
+                            source,
+                        })),
+                )
         });
 
         div()
@@ -337,8 +512,24 @@ impl RenderOnce for ControlExample {
                     .flex()
                     .flex_col()
                     .child(row)
-                    .child(source_header)
-                    .children(source_body)
+                    .child(
+                        div()
+                            .relative()
+                            .when(!matches_app_theme(&theme, window, cx), |source| {
+                                // The page's theme button themes the examples but not the
+                                // page behind them, which the card brushes let through.
+                                source.child(chrome_layer(Chrome {
+                                    background: theme
+                                        .brush(keys::SOLID_BACKGROUND_FILL_COLOR_TERTIARY_BRUSH),
+                                    background_sizing: BackgroundSizing::InnerBorderEdge,
+                                    border_brush: Brush::Solid(Default::default()),
+                                    border_thickness: Thickness::default(),
+                                    corner_radius: CornerRadius::new(0.0, 0.0, overlay, overlay),
+                                }))
+                            })
+                            .child(source_header)
+                            .children(source_body),
+                    )
                     .when(self.experimental, |body| {
                         body.child(chrome_layer(Chrome {
                             background: Brush::Solid(Default::default()),
