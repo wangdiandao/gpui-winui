@@ -45,7 +45,7 @@ fn list_view_filter_keeps_the_selected_contact(cx: &mut TestAppContext) {
     cx.simulate_input("DeLeon");
     redraw(cx);
     assert_eq!(item(cx, "FilteredListView", 0).selected(), Some(true));
-    press(cx, "ctrl-a");
+    press(cx, "secondary-a");
     cx.simulate_input("Ross");
     redraw(cx);
     assert_eq!(item(cx, "FilteredListView", 0).selected(), Some(false));

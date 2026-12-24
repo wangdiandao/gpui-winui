@@ -77,7 +77,7 @@ fn replace(cx: &mut VisualTestContext, index: usize, text: &str) {
     let center = text_boxes(cx)[index].bounds().center();
     cx.simulate_click(center, Modifiers::none());
     redraw(cx);
-    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_keystrokes("secondary-a");
     cx.simulate_input(text);
     redraw(cx);
 }

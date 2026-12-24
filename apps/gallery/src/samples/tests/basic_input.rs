@@ -17,8 +17,8 @@ fn combo_box_font_size_applies_a_picked_item(cx: &mut TestAppContext) {
     );
     redraw(cx);
     click(cx, "combo-item-4");
-    press(cx, "ctrl-a");
-    press(cx, "ctrl-c");
+    press(cx, "secondary-a");
+    press(cx, "secondary-c");
     let text = cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(text.as_deref(), Some("12"));
 }
@@ -28,7 +28,7 @@ fn combo_box_font_size_applies_a_picked_item(cx: &mut TestAppContext) {
 fn split_button_text_is_editable(cx: &mut TestAppContext) {
     let cx = open(cx, "SplitButton", size(px(900.0), px(2000.0)));
     click(cx, "myRichEditBox");
-    press(cx, "ctrl-a");
+    press(cx, "secondary-a");
     cx.simulate_input("Hello");
     redraw(cx);
     assert_eq!(find(cx, "myRichEditBox").value(), Some("Hello"));

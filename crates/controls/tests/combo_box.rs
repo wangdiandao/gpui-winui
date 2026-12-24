@@ -307,8 +307,8 @@ fn open_editable(cx: &mut TestAppContext) -> (gpui::Entity<Editable>, &mut Visua
 }
 
 fn editable_text(cx: &mut VisualTestContext) -> String {
-    key(cx, "ctrl-a");
-    key(cx, "ctrl-c");
+    key(cx, "secondary-a");
+    key(cx, "secondary-c");
     cx.read_from_clipboard()
         .and_then(|item| item.text())
         .unwrap_or_default()
@@ -323,7 +323,7 @@ fn editable_reverts_to_the_committed_value(cx: &mut TestAppContext) {
     cx.simulate_click(face.center(), Modifiers::none());
     redraw(cx);
     let enter = |cx: &mut VisualTestContext, text: &str| {
-        key(cx, "ctrl-a");
+        key(cx, "secondary-a");
         cx.simulate_input(text);
         redraw(cx);
     };
@@ -352,7 +352,7 @@ fn editable_commits_on_lost_focus(cx: &mut TestAppContext) {
     let face = bounds(cx, "sizes").expect("editable face");
     cx.simulate_click(face.center(), Modifiers::none());
     redraw(cx);
-    key(cx, "ctrl-a");
+    key(cx, "secondary-a");
     cx.simulate_input("42");
     redraw(cx);
     cx.update(|window, cx| window.blur(cx));
