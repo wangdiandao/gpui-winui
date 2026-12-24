@@ -4,9 +4,11 @@ use std::path::Path;
 
 use gpui::{
     AnyView, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
-    Styled, Window, div, img, px,
+    Styled, Window, div, px,
 };
-use gpui_winui::{AppBarButton, AppBarIcon, Flyout, KeyboardAccelerator, TextBox, icons::glyphs};
+use gpui_winui::{
+    AppBarButton, AppBarIcon, BitmapIcon, Flyout, KeyboardAccelerator, TextBox, icons::glyphs,
+};
 
 use crate::{catalog::GALLERY_ROOT, control_example::ControlExample, sample_definition};
 
@@ -24,7 +26,7 @@ struct AppBarButtonPage {
 /// `BitmapIcon UriSource="ms-appx:///Assets/SampleMedia/Slices2.png"`.
 pub(super) fn slices_icon() -> AppBarIcon {
     AppBarIcon::Element(
-        img(Path::new(GALLERY_ROOT).join("Assets/SampleMedia/Slices2.png"))
+        BitmapIcon::monochrome(Path::new(GALLERY_ROOT).join("Assets/SampleMedia/Slices2.png"))
             .h(px(16.0))
             .into_any_element(),
     )
