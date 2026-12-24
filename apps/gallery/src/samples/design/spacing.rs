@@ -14,7 +14,9 @@ use gpui_winui::{
     theme::{Brush, Color, CornerRadius, Theme, ThemeVariant, Thickness, keys},
 };
 
-use crate::{catalog::GALLERY_ROOT, resources, sample_theme::app_themed};
+use crate::{
+    catalog::GALLERY_ROOT, resources, sample_pages::horizontal_viewer, sample_theme::app_themed,
+};
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| SpacingPage).into()
@@ -145,6 +147,17 @@ impl RenderOnce for SpacingContent {
                     Path::new(GALLERY_ROOT).join(format!("Assets/Design/{image}.{variant}.png")),
                 ))
         };
+        let illustrations = div()
+            .flex()
+            .items_start()
+            .gap(px(36.0))
+            .child(illustration("Page with cards layout", "Cards"))
+            .child(illustration("Form layout", "Dialog"));
+        // Upstream clips the second illustration in a narrow window.
+        let illustrations = horizontal_viewer("spacing-illustrations", window, cx)
+            .mt(px(24.0))
+            .mb(px(16.0))
+            .child(illustrations);
         let overlay = theme.corner_radius(keys::OVERLAY_CORNER_RADIUS).top_left;
         let header = |text: &'static str| {
             div()
@@ -163,16 +176,7 @@ impl RenderOnce for SpacingContent {
                     .child("The use of consistently sized spacing and gutters semantically groups an experience into separate components. These values map to our rounded corner logic and together help create a cohesive and usable layout. A best practice in design is to use a 4px grid. This means that any spacing or sizing should be a multiple of 4. This helps to create a consistent and harmonious layout and these values are easy to scale.")
                     .child(div().child("Below, you can find a few examples of common layout types with highlighted spacing values (in epx).")),
             )
-            .child(
-                div()
-                    .mt(px(24.0))
-                    .mb(px(16.0))
-                    .flex()
-                    .items_start()
-                    .gap(px(36.0))
-                    .child(illustration("Page with cards layout", "Cards"))
-                    .child(illustration("Form layout", "Dialog")),
-            )
+            .child(illustrations)
             .child(
                 // GalleryTileGridStyle.
                 div()

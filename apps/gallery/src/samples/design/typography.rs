@@ -17,7 +17,7 @@ use gpui_winui::{
 
 use crate::{
     catalog::GALLERY_ROOT, control_example::ControlExample, copy_button::CopyButton,
-    sample_definition,
+    sample_definition, sample_pages::horizontal_viewer,
 };
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
@@ -246,8 +246,12 @@ impl Render for TypographyPage {
                         .w_full()
                         .flex()
                         .flex_col()
-                        .child(div().h(px(450.0)).overflow_hidden().child(illustration))
-                        .child(table),
+                        .child(
+                            horizontal_viewer("typography-illustration", window, cx)
+                                .h(px(450.0))
+                                .child(illustration),
+                        )
+                        .child(horizontal_viewer("typography-table", window, cx).child(table)),
                 ),
             )
     }

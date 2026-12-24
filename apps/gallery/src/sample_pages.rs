@@ -6,7 +6,7 @@ use gpui::{
     Window, div, px, rgb,
 };
 use gpui_winui::{
-    ScrollViewHandle, ScrollViewer, active_theme,
+    ScrollBarVisibility, ScrollViewHandle, ScrollViewer, active_theme,
     paint::hsla,
     text::{TextSpec, TypeRamp},
     theme::keys,
@@ -79,6 +79,17 @@ pub fn scroll_viewer(id: impl Into<ElementId>, window: &mut Window, cx: &mut App
         .read(cx)
         .clone();
     ScrollViewer::new(id).track_scroll(&scroll)
+}
+
+/// A `ScrollViewer` with `HorizontalScrollBarVisibility="Auto"`, as tall as its content.
+pub fn horizontal_viewer(
+    id: impl Into<ElementId>,
+    window: &mut Window,
+    cx: &mut App,
+) -> ScrollViewer {
+    scroll_viewer(id, window, cx)
+        .horizontal_scroll_bar_visibility(ScrollBarVisibility::Auto)
+        .vertical_scroll_bar_visibility(ScrollBarVisibility::Disabled)
 }
 
 /// `SamplePage1`..`SamplePage6` (by `number`), each in its `ScrollViewer`.

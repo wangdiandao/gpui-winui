@@ -123,6 +123,7 @@ impl Render for ClipboardPage {
         let edit = entity.clone();
 
         let copy = div()
+            .w_full()
             .flex()
             .flex_col()
             .items_start()
