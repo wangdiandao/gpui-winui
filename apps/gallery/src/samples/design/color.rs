@@ -7,14 +7,12 @@
 //! explanations, and brushes of the upstream page; only the example inside each
 //! `ColorPageExample` is ported by hand.
 
-use std::{path::Path, sync::OnceLock, time::Duration};
+use std::{path::Path, sync::OnceLock};
 
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, AnyView, App, AppContext, Context,
-    InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled,
-    Window, div, px, relative,
+    AnyElement, AnyView, App, AppContext, Context, InteractiveElement, IntoElement, ParentElement,
+    Render, StatefulInteractiveElement, Styled, Window, div, px, relative,
 };
-use gpui_base::motion::Easing;
 use gpui_winui::{
     Button, Image, InfoBar, InfoBarSeverity, ScrollBar, ScrollViewHandle, SelectorBar,
     SelectorBarItem, Slider, SystemBackdrop, SystemBackdropElement, ToggleSwitch, active_theme,
@@ -24,12 +22,17 @@ use gpui_winui::{
     theme::{Brush, Color, CornerRadius, ResourceKey, Theme, Thickness, keys},
 };
 
-use crate::{catalog::GALLERY_ROOT, copy_button::CopyButton, resources};
+use crate::{
+    catalog::GALLERY_ROOT,
+    copy_button::CopyButton,
+    page_frame::{NavigationTransition, PageFrame, SlideEffect},
+    resources,
+};
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| ColorPage {
         selected: 0,
-        previous: 0,
+        frame: PageFrame::entering(NavigationTransition::Slide(SlideEffect::FromLeft)),
         scroll: ScrollViewHandle::new(),
     })
     .into()
@@ -38,20 +41,14 @@ pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
 struct ColorPage {
     /// `PageSelector.SelectedItem` (selected in `PageSelector_Loaded`).
     selected: usize,
-    /// `previousSelectedIndex`: picks the slide direction.
-    previous: usize,
+    /// `NavigationFrame`.
+    frame: PageFrame<usize>,
     /// Handle of the stand-alone `ScrollBar` in "Neutral Strong".
     scroll: ScrollViewHandle,
 }
 
 /// `ColorSectionSpacing` (`App.xaml`).
 const COLOR_SECTION_SPACING: f32 = 4.0;
-/// `SlideNavigationTransitionInfo`: the page slides in from the side it was
-/// selected on. The duration and curve are the PVL translate timing WinUI uses for
-/// navigation transitions; the distance is an estimate.
-const SLIDE_DURATION: Duration = Duration::from_millis(367);
-const SLIDE_CURVE: (f32, f32, f32, f32) = (0.1, 0.9, 0.2, 1.0);
-const SLIDE_DISTANCE: f32 = 200.0;
 
 macro_rules! section {
     ($file:literal) => {
@@ -859,62 +856,49 @@ impl Render for ColorPage {
         let theme = active_theme(cx).clone();
         let body = TextSpec::ramp(&theme, TypeRamp::Body);
         let subtitle = TextSpec::ramp(&theme, TypeRamp::Subtitle);
-        let section = &sections()[self.selected];
+        let frame = self
+            .frame
+            .render(&self.selected, div(), window, cx, |selected, window, _| {
+                let section = &sections()[*selected];
 
-        let mut frame = div()
-            .mt(px(section.margin_top))
-            .flex()
-            .flex_col()
-            .gap(px(COLOR_SECTION_SPACING));
-        for (index, block) in section.blocks.iter().enumerate() {
-            frame = match block {
-                Block::Example {
-                    title,
-                    description,
-                    background,
-                    foreground,
-                } => frame.child(self.color_page_example(
-                    title,
-                    description,
-                    background.as_ref(),
-                    foreground.as_ref(),
-                    &theme,
-                    window,
-                )),
-                Block::Tiles {
-                    columns,
-                    rows,
-                    tiles,
-                } => frame.child(tile_grid(*columns, *rows, tiles, index, &theme, window)),
-                Block::Text {
-                    text: content,
-                    subtitle: is_subtitle,
-                    margin_top,
-                } => frame.child(
-                    text(if *is_subtitle { &subtitle } else { &body }, window)
-                        .mt(px(*margin_top))
-                        .child(content.clone()),
-                ),
-            };
-        }
-
-        // `SlideNavigationTransitionEffect.FromRight` when moving to a later item.
-        let direction = if self.selected >= self.previous {
-            1.0
-        } else {
-            -1.0
-        };
-        let (x1, y1, x2, y2) = SLIDE_CURVE;
-        let easing = Easing::cubic_bezier(x1, y1, x2, y2).unwrap_or_default();
-        let frame = div().relative().child(frame).with_animation(
-            ("color-frame", self.selected),
-            Animation::new(SLIDE_DURATION).with_easing(move |t| easing.sample(t)),
-            move |frame, t| {
-                frame
-                    .left(px(direction * SLIDE_DISTANCE * (1.0 - t)))
-                    .opacity(t)
-            },
-        );
+                let mut frame = div()
+                    .mt(px(section.margin_top))
+                    .flex()
+                    .flex_col()
+                    .gap(px(COLOR_SECTION_SPACING));
+                for (index, block) in section.blocks.iter().enumerate() {
+                    frame = match block {
+                        Block::Example {
+                            title,
+                            description,
+                            background,
+                            foreground,
+                        } => frame.child(self.color_page_example(
+                            title,
+                            description,
+                            background.as_ref(),
+                            foreground.as_ref(),
+                            &theme,
+                            window,
+                        )),
+                        Block::Tiles {
+                            columns,
+                            rows,
+                            tiles,
+                        } => frame.child(tile_grid(*columns, *rows, tiles, index, &theme, window)),
+                        Block::Text {
+                            text: content,
+                            subtitle: is_subtitle,
+                            margin_top,
+                        } => frame.child(
+                            text(if *is_subtitle { &subtitle } else { &body }, window)
+                                .mt(px(*margin_top))
+                                .child(content.clone()),
+                        ),
+                    };
+                }
+                frame.into_any_element()
+            });
 
         let entity = cx.entity();
         let mono = TextSpec::new("Consolas", f32::from(body.size), 400.0);
@@ -940,7 +924,8 @@ impl Render for ColorPage {
                         .selected(Some(self.selected))
                         .on_selection_changed(move |index, _, cx| {
                             entity.update(cx, |page, cx| {
-                                page.previous = page.selected;
+                                let transition = NavigationTransition::slide(page.selected, index);
+                                page.frame.navigate(page.selected, transition, false, cx);
                                 page.selected = index;
                                 cx.notify();
                             })

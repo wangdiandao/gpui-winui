@@ -10,16 +10,21 @@ use gpui_winui::{
     RadioButton, RadioButtons, TextBox, ToggleState,
 };
 
-use crate::{control_example::ControlExample, sample_definition, sample_pages, symbols};
+use crate::{
+    control_example::ControlExample,
+    page_frame::{NavigationTransition, PageFrame},
+    sample_definition, sample_pages, symbols,
+};
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| NavigationViewPage::new()).into()
 }
 
-/// One sample's selection and `Header`.
+/// One sample's selection, `Header`, and `Frame`.
 struct Sample {
     selected: SharedString,
     header: Option<SharedString>,
+    frame: PageFrame<SharedString>,
 }
 
 impl Sample {
@@ -27,7 +32,25 @@ impl Sample {
         Self {
             selected: selected.to_owned().into(),
             header: header.map(|h| h.to_owned().into()),
+            frame: PageFrame::new(),
         }
+    }
+
+    /// A sample whose handler navigates with `RecommendedNavigationTransitionInfo`,
+    /// which also plays for the first page.
+    fn recommended(mut self) -> Self {
+        self.frame = PageFrame::entering(NavigationTransition::Entrance);
+        self
+    }
+
+    /// Selects `key` and navigates the frame to its page.
+    fn navigate(&mut self, key: SharedString, transition: NavigationTransition, cx: &App) {
+        // Without a selection the frame has no page yet.
+        if !self.selected.is_empty() {
+            self.frame
+                .navigate(self.selected.clone(), transition, false, cx);
+        }
+        self.selected = key;
     }
 }
 
@@ -161,6 +184,27 @@ fn page_number(entries: &[Entry], key: &str) -> usize {
         .unwrap_or(1) as usize
 }
 
+/// `RecommendedNavigationTransitionInfo`: a top pane slides toward the selected item
+/// (the settings item follows the others), other panes use the default.
+fn recommended_transition(
+    entries: &[Entry],
+    from: &str,
+    to: &str,
+    top: bool,
+) -> NavigationTransition {
+    let position = |key: &str| {
+        entries
+            .iter()
+            .position(|e| e.content == key)
+            .unwrap_or(entries.len())
+    };
+    if top {
+        NavigationTransition::slide(position(from), position(to))
+    } else {
+        NavigationTransition::Entrance
+    }
+}
+
 impl NavigationViewPage {
     fn new() -> Self {
         // The constructor selects the first item of each sample, which raises
@@ -170,9 +214,9 @@ impl NavigationViewPage {
                 Sample::new("Menu Item1", Some("Sample Page 1")),
                 Sample::new("Menu Item1", Some("This is Header Text")),
                 Sample::new("Menu Item1", None),
-                Sample::new("Item1", None),
+                Sample::new("Item1", None).recommended(),
                 Sample::new("Category 1", Some("Sample Page 1")),
-                Sample::new("Browse", Some("This is Header Text")),
+                Sample::new("Browse", Some("This is Header Text")).recommended(),
                 Sample::new("Home", Some("Sample Page 1")),
                 Sample::new("", Some("Header")),
             ],
@@ -198,6 +242,23 @@ fn description(text: &'static str) -> impl IntoElement {
 
 /// The `Frame` of a sample: the selected item's page.
 fn frame(
+    id: &'static str,
+    entries: &[Entry],
+    sample: &Sample,
+    window: &mut Window,
+    cx: &mut App,
+) -> impl IntoElement + use<> {
+    let fill = || div().flex_1().min_h_0().flex().flex_col();
+    fill().overflow_hidden().child(sample.frame.render(
+        &sample.selected,
+        fill(),
+        window,
+        cx,
+        |selected, window, cx| sample_page(id, entries, selected, window, cx),
+    ))
+}
+
+fn sample_page(
     id: &'static str,
     entries: &[Entry],
     selected: &SharedString,
@@ -230,11 +291,19 @@ fn on_selection(
     move |event, _, cx| {
         let key = event.selected_key.clone();
         page.update(cx, |page, cx| {
+            // `NavigationView_SelectionChanged7` (except for the settings page) and `9`
+            // pass the recommended transition.
+            let top = match index {
+                3 => !event.is_settings_selected,
+                5 => page.footer_top,
+                _ => false,
+            };
             let sample = &mut page.samples[index];
+            let transition = recommended_transition(entries, &sample.selected, &key, top);
             if header && !event.is_settings_selected {
                 sample.header = Some(format!("Sample Page {}", page_number(entries, &key)).into());
             }
-            sample.selected = key;
+            sample.navigate(key, transition, cx);
             cx.notify();
         });
     }
@@ -393,13 +462,7 @@ impl Render for NavigationViewPage {
             ])
             .selected(Some(s[0].selected.clone()))
             .on_selection_changed(on_selection(&entity, 0, &DEFAULT_ITEMS, true))
-            .content(frame(
-                "contentFrame5",
-                &DEFAULT_ITEMS,
-                &s[0].selected,
-                window,
-                cx,
-            ));
+            .content(frame("contentFrame5", &DEFAULT_ITEMS, &s[0], window, cx));
         let sample5 = match &s[0].header {
             Some(header) => sample5.header(header.clone()),
             None => sample5,
@@ -412,13 +475,7 @@ impl Render for NavigationViewPage {
             .menu_items(TOP_ITEMS.iter().map(|e| item(e.content, None)))
             .selected(Some(s[1].selected.clone()))
             .on_selection_changed(on_selection(&entity, 1, &TOP_ITEMS, false))
-            .content(frame(
-                "contentFrame6",
-                &TOP_ITEMS,
-                &s[1].selected,
-                window,
-                cx,
-            ));
+            .content(frame("contentFrame6", &TOP_ITEMS, &s[1], window, cx));
 
         // nvSample2: Auto, switched to Top by an `AdaptiveTrigger` at
         // `MinWindowWidth="{x:Bind nvSample2.CompactModeThresholdWidth}"` (641).
@@ -432,13 +489,7 @@ impl Render for NavigationViewPage {
             .menu_items(DEFAULT_ITEMS.iter().map(|e| item(e.content, None)))
             .selected(Some(s[2].selected.clone()))
             .on_selection_changed(on_selection(&entity, 2, &DEFAULT_ITEMS, false))
-            .content(frame(
-                "contentFrame2",
-                &DEFAULT_ITEMS,
-                &s[2].selected,
-                window,
-                cx,
-            ));
+            .content(frame("contentFrame2", &DEFAULT_ITEMS, &s[2], window, cx));
 
         // nvSample7: tabs pattern.
         let sample7 = NavigationView::new("nvSample7")
@@ -448,13 +499,7 @@ impl Render for NavigationViewPage {
             .menu_items(TAB_ITEMS.iter().map(|e| item(e.content, None)))
             .selected(Some(s[3].selected.clone()))
             .on_selection_changed(on_selection(&entity, 3, &TAB_ITEMS, false))
-            .content(frame(
-                "contentFrame7",
-                &TAB_ITEMS,
-                &s[3].selected,
-                window,
-                cx,
-            ));
+            .content(frame("contentFrame7", &TAB_ITEMS, &s[3], window, cx));
 
         // nvSample4: data binding with `MenuItemTemplateSelector`.
         const CATEGORIES: [Entry; 4] = [
@@ -486,17 +531,11 @@ impl Render for NavigationViewPage {
                         let last = key.chars().last().unwrap_or('1');
                         sample.header = Some(format!("Sample Page {last}").into());
                     }
-                    sample.selected = key;
+                    sample.navigate(key, NavigationTransition::Entrance, cx);
                     cx.notify();
                 })
             })
-            .content(frame(
-                "contentFrame4",
-                &CATEGORIES,
-                &s[4].selected,
-                window,
-                cx,
-            ));
+            .content(frame("contentFrame4", &CATEGORIES, &s[4], window, cx));
         let sample4 = match &s[4].header {
             Some(header) => sample4.header(header.clone()),
             None => sample4,
@@ -525,13 +564,7 @@ impl Render for NavigationViewPage {
             ])
             .selected(Some(s[5].selected.clone()))
             .on_selection_changed(on_selection(&entity, 5, &FOOTER_SAMPLE, false))
-            .content(frame(
-                "contentFrame9",
-                &FOOTER_SAMPLE,
-                &s[5].selected,
-                window,
-                cx,
-            ));
+            .content(frame("contentFrame9", &FOOTER_SAMPLE, &s[5], window, cx));
 
         // nvSample8: hierarchy.
         let sample8 = NavigationView::new("nvSample8")
@@ -565,13 +598,7 @@ impl Render for NavigationViewPage {
             ])
             .selected(Some(s[6].selected.clone()))
             .on_selection_changed(on_selection(&entity, 6, &HIERARCHY, true))
-            .content(frame(
-                "contentFrame8",
-                &HIERARCHY,
-                &s[6].selected,
-                window,
-                cx,
-            ));
+            .content(frame("contentFrame8", &HIERARCHY, &s[6], window, cx));
         let sample8 = match &s[6].header {
             Some(header) => sample8.header(header.clone()),
             None => sample8,
@@ -640,13 +667,7 @@ impl Render for NavigationViewPage {
         let api = api
             .selected((!s[7].selected.is_empty()).then(|| s[7].selected.clone()))
             .on_selection_changed(on_selection(&entity, 7, &API_ITEMS, true))
-            .content(frame(
-                "contentFrame",
-                &API_ITEMS,
-                &s[7].selected,
-                window,
-                cx,
-            ));
+            .content(frame("contentFrame", &API_ITEMS, &s[7], window, cx));
 
         div()
             .flex()
@@ -797,5 +818,22 @@ impl Render for NavigationViewPage {
                 .example(div().w_full().mt(px(12.0)).child(host(api, 540.0)))
                 .options(self.api_options(&entity)),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::page_frame::SlideEffect;
+
+    #[test]
+    fn a_top_pane_slides_toward_the_selected_item() {
+        let to = |from, to, top| recommended_transition(&TAB_ITEMS, from, to, top);
+        let left = NavigationTransition::Slide(SlideEffect::FromLeft);
+        let right = NavigationTransition::Slide(SlideEffect::FromRight);
+        assert_eq!(to("Item1", "Item3", true), right);
+        assert_eq!(to("Item3", "Item1", true), left);
+        assert_eq!(to(gpui_winui::SETTINGS_ITEM_KEY, "Item4", true), left);
+        assert_eq!(to("Item1", "Item3", false), NavigationTransition::Entrance);
     }
 }
