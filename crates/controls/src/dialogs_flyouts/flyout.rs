@@ -29,7 +29,9 @@ impl Flyout {
     /// A flyout keyed by `id`.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
-            host: FlyoutHost::new(id).motion(OverlayMotion::Popup),
+            host: FlyoutHost::new(id)
+                .motion(OverlayMotion::Popup)
+                .focus_content(),
             presenter_style: None,
         }
     }

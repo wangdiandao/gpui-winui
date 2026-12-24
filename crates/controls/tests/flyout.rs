@@ -215,3 +215,16 @@ fn menu_keyboard_navigation_and_submenu(cx: &mut TestAppContext) {
     assert_eq!(&*log.borrow(), &["Reset".to_string()]);
     assert!(bounds(cx, "item-0-0").is_none());
 }
+
+#[gpui::test]
+fn flyout_focuses_its_content(cx: &mut TestAppContext) {
+    let (_, _, cx) = open(cx);
+    key(cx, "tab");
+    key(cx, "enter");
+    assert!(bounds(cx, "confirm").is_some());
+    // Enter presses the button in the flyout, and focus returns to its opener.
+    key(cx, "enter");
+    assert!(bounds(cx, "confirm").is_none());
+    key(cx, "enter");
+    assert!(bounds(cx, "confirm").is_some());
+}

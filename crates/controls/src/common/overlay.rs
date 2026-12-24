@@ -31,7 +31,7 @@ use gpui_base::{
     motion::Easing,
 };
 use gpui_winui_core::{paint::Chrome, shadow::paint_theme_shadow};
-use gpui_winui_theme::{CornerRadius, StyleKey, Theme, ThemeVariant, Thickness, styles};
+use gpui_winui_theme::{CornerRadius, StyleKey, Theme, ThemeVariant, Thickness, keys, styles};
 
 use crate::common::style::StyleExt;
 
@@ -175,11 +175,18 @@ impl PresenterChrome {
 
     /// `MenuFlyoutPresenter` (`DefaultMenuFlyoutPresenterStyle`).
     pub fn menu_flyout(theme: &Theme) -> Self {
-        Self::from_style(
+        let mut presenter = Self::from_style(
             theme,
             "MenuFlyoutPresenter",
             Some(styles::DEFAULT_MENU_FLYOUT_PRESENTER_STYLE),
-        )
+        );
+        if theme.variant() != ThemeVariant::HighContrast {
+            // `MenuFlyoutSystemBackdrop` (`AcrylicBackgroundFillColorDefaultBackdrop`) draws
+            // behind the transparent `MenuFlyoutPresenterBackground`.
+            presenter.chrome.background =
+                theme.brush(keys::ACRYLIC_BACKGROUND_FILL_COLOR_DEFAULT_BRUSH);
+        }
+        presenter
     }
 }
 
@@ -355,6 +362,8 @@ pub struct FlyoutState {
     previous_focus: Option<FocusHandle>,
     focus: FocusHandle,
     take_focus: bool,
+    /// Whether focus has yet to move into the content after opening.
+    focus_content: bool,
     target: Rc<Cell<Option<Bounds<Pixels>>>>,
     surface: Rc<Cell<Option<Bounds<Pixels>>>>,
     resolved: Rc<Cell<Option<Placement>>>,
@@ -374,6 +383,7 @@ impl FlyoutState {
             previous_focus: None,
             focus: cx.focus_handle().tab_stop(false),
             take_focus: true,
+            focus_content: false,
             target: Rc::default(),
             surface: Rc::default(),
             resolved: Rc::default(),
@@ -473,6 +483,7 @@ impl FlyoutHandle {
             };
             state.closing_at = None;
             state.previous_focus = previous;
+            state.focus_content = state.take_focus;
             state._deferred = Some(GlobalState::register_deferred_popover(cx));
             Some((
                 state.take_focus.then(|| state.focus.clone()),
@@ -555,6 +566,7 @@ pub struct FlyoutHost {
     on_key_down: Option<KeyHandler>,
     handle: Option<FlyoutHandle>,
     placement_margin: f32,
+    focus_content: bool,
 }
 
 impl FlyoutHost {
@@ -579,7 +591,15 @@ impl FlyoutHost {
             on_key_down: None,
             handle: None,
             placement_margin: FLYOUT_MARGIN,
+            focus_content: false,
         }
+    }
+
+    /// Focuses the first tab stop of the content when the flyout opens, as a
+    /// `FlyoutPresenter` does, rather than the popup itself.
+    pub fn focus_content(mut self) -> Self {
+        self.focus_content = true;
+        self
     }
 
     /// The gap between the target and a popup placed beside it
@@ -875,6 +895,19 @@ impl RenderOnce for FlyoutHost {
         }
 
         let interactive = closing.is_none();
+        if self.focus_content && interactive && handle.0.read(cx).focus_content {
+            handle.0.update(cx, |state, _| state.focus_content = false);
+            let focus = handle.focus_handle(cx);
+            // Once this frame, which has the content's tab stops, is drawn.
+            window.defer(cx, move |window, cx| {
+                if focus.is_focused(window) {
+                    window.focus_next(cx);
+                    if !focus.contains_focused(window, cx) {
+                        focus.focus(window, cx);
+                    }
+                }
+            });
+        }
         let body = content(&handle, window, cx);
         let body = match &self.presenter {
             HostPresenter::None => body,
@@ -1010,7 +1043,7 @@ pub fn inner_radius(chrome: &PresenterChrome) -> CornerRadius {
 
 #[cfg(test)]
 mod tests {
-    use gpui_winui_theme::{Brush, ThemeVariant, keys};
+    use gpui_winui_theme::Brush;
 
     use super::*;
 
@@ -1045,6 +1078,10 @@ mod tests {
             chrome.min_height,
             Some(theme.double(keys::MENU_FLYOUT_THEME_MIN_HEIGHT) as f32)
         );
+        let Brush::Acrylic(background) = &chrome.chrome.background else {
+            panic!("the menu has no backdrop: {:?}", chrome.chrome.background);
+        };
+        assert_eq!(background.fallback.a, 0xFF, "the page shows through the menu");
     }
 
     #[test]
