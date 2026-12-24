@@ -13,6 +13,7 @@ readme = "README.md"
 publish = false
 
 [workspace.dependencies]
+embed-resource = "3.0.12"
 gpui = { package = "gpui-pre", version = "=0.3.16" }
 gpui-base = "=0.13.0"
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", features = [

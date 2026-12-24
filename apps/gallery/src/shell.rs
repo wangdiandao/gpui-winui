@@ -17,7 +17,7 @@ use gpui_winui::{
 };
 
 use crate::{
-    catalog::{self, GALLERY_ROOT, Group, Item},
+    catalog::{self, Group, Item},
     item_page::ItemPage,
     page_frame::{NavigationTransition, PageFrame},
     pages::{self, OpenItem},
@@ -501,8 +501,8 @@ impl Render for Shell {
             .window_title_bar(true)
             .title(crate::project::APP_TITLE_NAME)
             .icon(
-                img(std::path::Path::new(GALLERY_ROOT).join("Assets/Tiles/GalleryIcon.ico"))
-                    .size_full(),
+                // The TitleBar shows its icon at 16 px.
+                img(crate::project::icon(16.0, window.scale_factor())).size_full(),
             )
             .content_alignment(TitleBarContentAlignment::Stretch)
             .content(self.search_box(cx))
