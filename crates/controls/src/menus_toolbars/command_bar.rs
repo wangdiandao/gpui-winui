@@ -12,7 +12,10 @@
 //! press outside closes it unless `IsSticky` is set; Left and Right move focus
 //! along the bar, and Up and Down move it through the overflow menu.
 
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use gpui::{
     AnyElement, App, Bounds, ElementId, FocusHandle, InteractiveElement, IntoElement,
@@ -36,11 +39,12 @@ use super::{
 };
 use crate::common::{
     accelerator::{self, KeyboardAccelerator},
+    notify_after_draw,
     overlay::{
         FlyoutHandle, FlyoutHost, FlyoutPlacementMode, HostPresenter, OverlayMotion,
         PresenterChrome,
     },
-    pointer::{keyboard_focused, pointer_state, track_pointer},
+    pointer::{expand_actions, keyboard_focused, pointer_state, track_pointer},
     style::StyleExt,
 };
 
@@ -119,6 +123,15 @@ impl CommandBarElement {
         }
     }
 
+    /// Whether keyboard focus can move to the command.
+    pub(crate) fn is_focusable(&self) -> bool {
+        match self {
+            Self::Button(button) => !button.disabled,
+            Self::Toggle(button) => !button.disabled,
+            Self::Separator(_) => false,
+        }
+    }
+
     pub(crate) fn is_toggle(&self) -> bool {
         matches!(self, Self::Toggle(_))
     }
@@ -142,12 +155,14 @@ impl CommandBarElement {
         separator: SeparatorState,
         focus: Option<&FocusHandle>,
         on_invoked: Option<Action>,
+        owner: &FlyoutHandle,
     ) -> AnyElement {
         match self {
             Self::Button(button) => {
                 let mut button = *button;
                 button.presentation = Some(presentation);
                 button.on_invoked = on_invoked;
+                button.owner = Some(owner.clone());
                 button.register_accelerators = false;
                 if let Some(focus) = focus {
                     button = button.track_focus(focus);
@@ -176,6 +191,8 @@ impl CommandBarElement {
         &self,
         on_invoked: Option<Action>,
     ) -> Option<(Vec<KeyboardAccelerator>, bool, Action)> {
+        let on_invoked =
+            on_invoked.filter(|_| !matches!(self, Self::Button(button) if button.has_flyout()));
         let (accelerators, enabled, action) = match self {
             Self::Button(button) => (
                 button.accelerators.clone(),
@@ -208,16 +225,49 @@ struct BarState {
     widths: Rc<RefCell<Vec<Option<Pixels>>>>,
     /// Width available to the bar, and widths of its content and "See more" button.
     available: Rc<RefCell<Option<Pixels>>>,
-    fixed: Rc<RefCell<(Pixels, Pixels)>>,
+    content_width: Rc<Cell<Pixels>>,
     /// Primary commands moved to the overflow menu.
     overflowed: usize,
     primary_focus: Vec<FocusHandle>,
     overflow_focus: Vec<FocusHandle>,
     more_focus: FocusHandle,
-    focus_first_overflow: bool,
+    overflow_initial_focus: Option<OverflowInitialFocus>,
 }
 
-/// A WinUI `CommandBar`.
+/// `OverflowInitialFocusItem`: the command that takes focus when the overflow opens.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OverflowInitialFocus {
+    First,
+    Last,
+}
+
+impl OverflowInitialFocus {
+    fn of(self, stops: &[FocusHandle]) -> Option<&FocusHandle> {
+        match self {
+            Self::First => stops.first(),
+            Self::Last => stops.last(),
+        }
+    }
+}
+
+/// A WinUI `CommandBar`: a toolbar whose commands move to an overflow menu when they
+/// do not fit.
+///
+/// # Examples
+///
+/// ```
+/// use gpui_winui_controls::menus_toolbars::{AppBarButton, CommandBar};
+///
+/// fn toolbar() -> CommandBar {
+///     CommandBar::new("toolbar")
+///         .primary(
+///             AppBarButton::new("save")
+///                 .label("Save")
+///                 .on_click(|_window, _cx| println!("saved")),
+///         )
+///         .secondary(AppBarButton::new("settings").label("Settings"))
+/// }
+/// ```
 #[derive(IntoElement)]
 pub struct CommandBar {
     id: ElementId,
@@ -348,7 +398,7 @@ fn set_open(
         let changed = state.open != open;
         state.open = open;
         if !open {
-            state.focus_first_overflow = false;
+            state.overflow_initial_focus = None;
         }
         cx.notify();
         changed
@@ -391,11 +441,12 @@ fn more_button(
     focus: &FocusHandle,
     open: bool,
     height: Option<f32>,
-    width_cell: Rc<RefCell<(Pixels, Pixels)>>,
-    on_click: impl Fn(&mut Window, &mut App) + 'static,
+    set_open: impl Fn(bool, &mut Window, &mut App) + 'static,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let set_open = Rc::new(set_open);
+    let on_click = set_open.clone();
     let pointer = pointer_state((id.clone(), "pointer"), window, cx);
     let state = pointer.read(cx).common_state(false);
     let i = match state {
@@ -454,20 +505,13 @@ fn more_button(
         .track_focus(focus)
         .accessibility_label("See more")
         .aria_expanded(open)
-        .on_click(move |_, window, cx| on_click(window, cx));
-    let measure = canvas(
-        move |bounds: Bounds<Pixels>, _, _| width_cell.borrow_mut().1 = bounds.size.width,
-        |_, _, _, _| {},
-    )
-    .absolute()
-    .inset_0()
-    .size_full();
+        .on_click(move |_, window, cx| on_click(!open, window, cx));
+    let button = expand_actions(button, move |open, window, cx| set_open(open, window, cx));
     let mut button = track_pointer(button, &pointer)
         .relative()
         .flex_none()
         .w(px(width))
         .child(paint)
-        .child(measure)
         .child(
             // The `ContentPresenter` fills the margin box and centers the icon.
             div()
@@ -506,12 +550,12 @@ impl RenderOnce for CommandBar {
             open: false,
             widths: Rc::default(),
             available: Rc::default(),
-            fixed: Rc::default(),
+            content_width: Rc::default(),
             overflowed: 0,
             primary_focus: Vec::new(),
             overflow_focus: Vec::new(),
             more_focus: cx.focus_handle(),
-            focus_first_overflow: false,
+            overflow_initial_focus: None,
         });
         if let Some(open) = self.open
             && open != state.read(cx).open
@@ -550,9 +594,27 @@ impl RenderOnce for CommandBar {
 
         // Dynamic overflow: keep the primary commands that fit.
         let primary_count = self.primary.len();
-        let (widths, available, fixed) = {
+        let (widths, available, content_width) = {
             let s = state.read(cx);
-            (s.widths.clone(), s.available.clone(), s.fixed.clone())
+            (
+                s.widths.clone(),
+                s.available.clone(),
+                s.content_width.clone(),
+            )
+        };
+        let mode = self.closed_display_mode;
+        let labels_hidden_when_closed = self.label_position
+            == CommandBarDefaultLabelPosition::Bottom
+            && self.primary.iter().any(CommandBarElement::has_label);
+        // Whether the "See more" button shows even if every primary command fits.
+        let always_more = match self.overflow_button {
+            CommandBarOverflowButtonVisibility::Visible => true,
+            CommandBarOverflowButtonVisibility::Collapsed => false,
+            CommandBarOverflowButtonVisibility::Auto => {
+                !self.secondary.is_empty()
+                    || mode != AppBarClosedDisplayMode::Compact
+                    || labels_hidden_when_closed
+            }
         };
         {
             let mut widths = widths.borrow_mut();
@@ -562,13 +624,27 @@ impl RenderOnce for CommandBar {
         if self.dynamic_overflow
             && let Some(available) = *available.borrow()
         {
-            let (content, more) = *fixed.borrow();
+            let more = match self.overflow_button {
+                CommandBarOverflowButtonVisibility::Collapsed => 0.0,
+                _ => theme.double(keys::APP_BAR_EXPAND_BUTTON_THEME_WIDTH) as f32,
+            };
             let padding = style.thickness("Padding").unwrap_or_default();
-            let fixed_width = content + px(padding.left + padding.right);
-            visible = fitting_count(&widths.borrow(), fixed_width, more, available);
+            // A stretched bar without content gives that column only its spare width.
+            let content = if self.stretch && self.content.is_none() {
+                px(0.0)
+            } else {
+                content_width.get()
+            };
+            let fixed = content + px(padding.left + padding.right);
+            visible = if always_more {
+                fitting_count(&widths.borrow(), fixed + px(more), px(0.0), available)
+            } else {
+                fitting_count(&widths.borrow(), fixed, px(more), available)
+            };
         }
         state.update(cx, |state, cx| {
             state.overflowed = primary_count - visible;
+            state.primary_focus.truncate(primary_count);
             while state.primary_focus.len() < primary_count {
                 state.primary_focus.push(cx.focus_handle());
             }
@@ -580,7 +656,7 @@ impl RenderOnce for CommandBar {
             .primary
             .iter()
             .enumerate()
-            .filter(|(index, command)| *index < visible && !command.is_separator())
+            .filter(|(index, command)| *index < visible && command.is_focusable())
             .map(|(index, _)| index)
             .collect();
         for (index, command) in self.primary.into_iter().enumerate() {
@@ -604,19 +680,11 @@ impl RenderOnce for CommandBar {
         }
         overflow_items.extend(self.secondary);
 
-        let mode = self.closed_display_mode;
-        let labels_hidden_when_closed = self.label_position
-            == CommandBarDefaultLabelPosition::Bottom
-            && primary_items.iter().any(CommandBarElement::has_label);
-        let show_more = match self.overflow_button {
-            CommandBarOverflowButtonVisibility::Visible => true,
-            CommandBarOverflowButtonVisibility::Collapsed => false,
-            CommandBarOverflowButtonVisibility::Auto => {
-                !overflow_items.is_empty()
-                    || mode != AppBarClosedDisplayMode::Compact
-                    || labels_hidden_when_closed
-            }
-        };
+        let hidden = !open && mode == AppBarClosedDisplayMode::Hidden;
+        let show_more = !hidden
+            && (always_more
+                || (self.overflow_button == CommandBarOverflowButtonVisibility::Auto
+                    && !overflow_items.is_empty()));
 
         let compact_height = theme.double(keys::APP_BAR_THEME_COMPACT_HEIGHT) as f32;
         let full_height = theme.double(keys::APP_BAR_THEME_MIN_HEIGHT) as f32;
@@ -662,6 +730,8 @@ impl RenderOnce for CommandBar {
         };
         let show_primary = open || mode == AppBarClosedDisplayMode::Compact;
 
+        let handle = FlyoutHandle::keyed((self.id.clone(), "overflow"), window, cx);
+
         // The bar: content, primary commands, and the "See more" button.
         let padding = style.thickness("Padding").unwrap_or_default();
         let focus_list = state.read(cx).primary_focus.clone();
@@ -672,7 +742,7 @@ impl RenderOnce for CommandBar {
             .h(px(visible_height))
             .overflow_hidden();
         {
-            let fixed = fixed.clone();
+            let measure_state = state.clone();
             let mut content = div()
                 .relative()
                 .flex()
@@ -682,9 +752,11 @@ impl RenderOnce for CommandBar {
                 .pb(px(padding.bottom))
                 .child(
                     canvas(
-                        move |bounds: Bounds<Pixels>, _, _| {
-                            fixed.borrow_mut().0 =
-                                bounds.size.width - px(padding.left + padding.right)
+                        move |bounds: Bounds<Pixels>, window, cx| {
+                            let width = bounds.size.width - px(padding.left + padding.right);
+                            if content_width.replace(width) != width {
+                                notify_after_draw(&measure_state, window, cx);
+                            }
                         },
                         |_, _, _, _| {},
                     )
@@ -704,10 +776,15 @@ impl RenderOnce for CommandBar {
             let mut items = div().flex().flex_row().flex_none();
             for (index, command) in primary_items.into_iter().enumerate() {
                 let widths = widths.clone();
+                let measure_state = state.clone();
                 let measure = canvas(
-                    move |bounds: Bounds<Pixels>, _, _| {
-                        if let Some(slot) = widths.borrow_mut().get_mut(index) {
-                            *slot = Some(bounds.size.width);
+                    move |bounds: Bounds<Pixels>, window, cx| {
+                        let width = Some(bounds.size.width);
+                        if let Some(slot) = widths.borrow_mut().get_mut(index)
+                            && *slot != width
+                        {
+                            *slot = width;
+                            notify_after_draw(&measure_state, window, cx);
                         }
                     },
                     |_, _, _, _| {},
@@ -720,6 +797,7 @@ impl RenderOnce for CommandBar {
                     separator,
                     focus_list.get(index),
                     Some(close.clone()),
+                    &handle,
                 )));
             }
             row = row.child(items);
@@ -734,12 +812,11 @@ impl RenderOnce for CommandBar {
                 &more_focus,
                 open,
                 open.then_some(visible_height),
-                fixed.clone(),
-                move |window, cx| {
-                    let open = !toggle_state.read(cx).open;
+                move |open, window, cx| {
                     let keyboard = window.last_input_was_keyboard();
                     toggle_state.update(cx, |state, _| {
-                        state.focus_first_overflow = open && keyboard && has_overflow
+                        state.overflow_initial_focus = (open && keyboard && has_overflow)
+                            .then_some(OverflowInitialFocus::First)
                     });
                     set_open(&toggle_state, &toggle_callback, open, window, cx);
                 },
@@ -747,8 +824,6 @@ impl RenderOnce for CommandBar {
                 cx,
             ));
         } else {
-            let content = fixed.borrow().0;
-            *fixed.borrow_mut() = (content, px(0.0));
             // `AppBarMoreButtonColumnMinWidth`.
             row = row.child(div().flex_none().w(px(
                 theme.double(keys::APP_BAR_MORE_BUTTON_COLUMN_MIN_WIDTH) as f32,
@@ -792,15 +867,35 @@ impl RenderOnce for CommandBar {
         // Left and Right move focus along the bar.
         let mut stops: Vec<FocusHandle> = focusable
             .iter()
+            .filter(|_| show_primary)
             .filter_map(|index| focus_list.get(*index).cloned())
             .collect();
         if show_more {
             stops.push(more_focus.clone());
         }
+        // The overflow commands that take focus, in order.
+        let overflow_count = overflow_items.len();
+        state.update(cx, |state, cx| {
+            state.overflow_focus.truncate(overflow_count);
+            while state.overflow_focus.len() < overflow_count {
+                state.overflow_focus.push(cx.focus_handle());
+            }
+        });
+        let overflow_focus = state.read(cx).overflow_focus.clone();
+        let overflow_stops: Rc<Vec<FocusHandle>> = Rc::new(
+            overflow_items
+                .iter()
+                .zip(&overflow_focus)
+                .filter(|(command, _)| command.is_focusable())
+                .map(|(_, focus)| focus.clone())
+                .collect(),
+        );
         let key_state = state.clone();
         let key_callback = callback.clone();
+        let key_more = show_more.then(|| more_focus.clone());
+        let key_stops = overflow_stops.clone();
+        let sticky = self.sticky;
         let bar_id = self.id.clone();
-        let handle = FlyoutHandle::keyed((self.id.clone(), "overflow"), window, cx);
         let owned = handle.owned_bounds(cx);
         let bar = div()
             .id((self.id.clone(), "ContentRoot"))
@@ -839,7 +934,30 @@ impl RenderOnce for CommandBar {
                         stops[next].focus(window, cx);
                         cx.stop_propagation();
                     }
-                    "escape" if key_state.read(cx).open => {
+                    // `OnUpDownKeyDown`: into the overflow, opening it if needed.
+                    "up" | "down"
+                        if overflow_count > 0
+                            && key_more
+                                .as_ref()
+                                .is_some_and(|more| more.is_focused(window)) =>
+                    {
+                        let item = if key == "up" {
+                            OverflowInitialFocus::Last
+                        } else {
+                            OverflowInitialFocus::First
+                        };
+                        if !key_state.read(cx).open {
+                            key_state.update(cx, |state, _| {
+                                state.overflow_initial_focus = Some(item);
+                            });
+                            set_open(&key_state, &key_callback, true, window, cx);
+                        } else if let Some(focus) = item.of(&key_stops) {
+                            focus.focus(window, cx);
+                        }
+                        cx.stop_propagation();
+                    }
+                    // A sticky bar closes only when the application closes it.
+                    "escape" if key_state.read(cx).open && !sticky => {
                         set_open(&key_state, &key_callback, false, window, cx);
                         cx.stop_propagation();
                     }
@@ -852,15 +970,8 @@ impl RenderOnce for CommandBar {
         };
 
         // The overflow menu.
-        let overflow_count = overflow_items.len();
         let toggles = overflow_items.iter().any(CommandBarElement::is_toggle);
         let icons = overflow_items.iter().any(CommandBarElement::has_icon);
-        state.update(cx, |state, cx| {
-            while state.overflow_focus.len() < overflow_count {
-                state.overflow_focus.push(cx.focus_handle());
-            }
-        });
-        let overflow_focus = state.read(cx).overflow_focus.clone();
         let mut chrome = PresenterChrome::from_style(
             &theme,
             "CommandBarOverflowPresenter",
@@ -881,7 +992,8 @@ impl RenderOnce for CommandBar {
         let dismiss_state = state.clone();
         let dismiss_callback = callback.clone();
         let content_state = state.clone();
-        let nav_focus = overflow_focus.clone();
+        let nav_stops = overflow_stops.clone();
+        let nav_more = show_more.then_some(more_focus);
         let host = FlyoutHost::new((self.id.clone(), "overflow"))
             .handle(handle)
             .target(move |_, _, _| bar)
@@ -901,27 +1013,31 @@ impl RenderOnce for CommandBar {
             })
             .on_key_down(move |event, window, cx| {
                 let key = event.keystroke.key.as_str();
-                if event.keystroke.modifiers.modified() || nav_focus.is_empty() {
+                if event.keystroke.modifiers.modified() {
                     return false;
                 }
-                let current = nav_focus.iter().position(|f| f.is_focused(window));
-                let last = nav_focus.len() - 1;
+                let last = nav_stops.len().checked_sub(1);
+                let current = nav_stops.iter().position(|f| f.is_focused(window));
+                // `ShiftFocusVerticallyInOverflow`: past either end is the expand button.
                 let next = match (key, current) {
-                    ("down", Some(i)) => (i + 1).min(last),
-                    ("down", None) | ("home", _) => 0,
-                    ("up", Some(i)) => i.saturating_sub(1),
-                    ("up", None) | ("end", _) => last,
+                    ("down", Some(i)) => nav_stops.get(i + 1).or(nav_more.as_ref()),
+                    ("up", Some(0)) => nav_more.as_ref(),
+                    ("up", Some(i)) => nav_stops.get(i - 1),
+                    ("down", None) | ("home", _) => nav_stops.first(),
+                    ("up", None) | ("end", _) => last.and_then(|last| nav_stops.get(last)),
+                    ("escape", _) if sticky => nav_more.as_ref(),
                     _ => return false,
                 };
-                nav_focus[next].focus(window, cx);
+                if let Some(next) = next {
+                    next.focus(window, cx);
+                }
                 true
             })
-            .content(move |_, window, cx| {
-                if content_state.read(cx).focus_first_overflow {
-                    content_state.update(cx, |state, _| state.focus_first_overflow = false);
-                    if let Some(first) = overflow_focus.first().cloned() {
-                        window.defer(cx, move |window, cx| first.focus(window, cx));
-                    }
+            .content(move |owner, window, cx| {
+                let initial =
+                    content_state.update(cx, |state, _| state.overflow_initial_focus.take());
+                if let Some(focus) = initial.and_then(|item| item.of(&overflow_stops)).cloned() {
+                    window.defer(cx, move |window, cx| focus.focus(window, cx));
                 }
                 div()
                     .id((bar_id.clone(), "SecondaryItemsControl"))
@@ -937,6 +1053,7 @@ impl RenderOnce for CommandBar {
                                     SeparatorState::Overflow,
                                     overflow_focus.get(index),
                                     Some(close.clone()),
+                                    owner,
                                 )
                             }),
                     )
@@ -945,6 +1062,7 @@ impl RenderOnce for CommandBar {
         // The bar occupies `layout_height`; an open bar's extra height overlaps
         // what follows, as the template's `ContentRoot` does.
         let available_cell = available.clone();
+        let measure_state = state.clone();
         let mut root = div()
             .relative()
             .flex()
@@ -953,8 +1071,11 @@ impl RenderOnce for CommandBar {
             .h(px(layout_height))
             .child(
                 canvas(
-                    move |bounds: Bounds<Pixels>, _, _| {
-                        *available_cell.borrow_mut() = Some(bounds.size.width)
+                    move |bounds: Bounds<Pixels>, window, cx| {
+                        let width = Some(bounds.size.width);
+                        if available_cell.replace(width) != width {
+                            notify_after_draw(&measure_state, window, cx);
+                        }
                     },
                     |_, _, _, _| {},
                 )

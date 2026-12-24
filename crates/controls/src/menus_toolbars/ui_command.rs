@@ -17,7 +17,8 @@ use crate::{common::accelerator::KeyboardAccelerator, dialogs_flyouts::MenuFlyou
 
 type ExecuteHandler = Rc<dyn Fn(Option<&dyn Any>, &mut Window, &mut App)>;
 
-/// A WinUI `XamlUICommand`.
+/// A WinUI `XamlUICommand`: an action with the label, icon, description, and
+/// accelerators that the buttons bound to it show.
 #[derive(Clone, Default)]
 pub struct XamlUICommand {
     label: SharedString,
