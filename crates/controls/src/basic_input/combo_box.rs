@@ -10,15 +10,19 @@
 //! Space, Tab, or a click commits (`SelectionChangedTrigger="Committed"`) and
 //! Escape cancels.
 
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use gpui::{
-    AnyElement, App, AppContext, Bounds, ElementId, Entity, Focusable, InteractiveElement,
-    IntoElement, KeyDownEvent, ParentElement, Pixels, RenderOnce, Role, ScrollHandle, SharedString,
-    StatefulInteractiveElement, Styled, Subscription, Window, canvas, div, point,
-    prelude::FluentBuilder, px,
+    AnyElement, App, AppContext, Bounds, ClickEvent, ElementId, Entity, Focusable,
+    InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Pixels, RenderOnce, Role,
+    ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Subscription, Window, canvas,
+    div, point, prelude::FluentBuilder, px,
 };
-use gpui_base::input::{Input, InputEditorStyle, InputEvent, InputState};
+use gpui_base::input::{Input, InputAccessibility, InputEditorStyle, InputEvent, InputState};
 use gpui_winui_core::{
     focus::paint_focus_visual,
     paint::{BackgroundSizing, Chrome, hsla},
@@ -69,7 +73,21 @@ type SubmitHandler = Rc<dyn Fn(SharedString, &mut Window, &mut App) -> bool>;
 type SubmitAction = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type KeyHook = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App) -> bool>;
 
-/// A WinUI `ComboBox` with string items.
+/// A WinUI `ComboBox`: picks one of a list of strings from a drop-down.
+///
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// use gpui_winui_controls::basic_input::ComboBox;
+///
+/// # fn view(font: Option<usize>, set: impl Fn(Option<usize>, &mut Window, &mut App) + 'static) -> impl IntoElement {
+/// ComboBox::new("font")
+///     .header("Font")
+///     .placeholder("Pick a font")
+///     .items(["Arial", "Segoe UI", "Times New Roman"])
+///     .selected_index(font)
+///     .on_selection_change(set)
+/// # }
+/// ```
 #[derive(IntoElement)]
 pub struct ComboBox {
     id: ElementId,
@@ -204,6 +222,69 @@ struct ComboState {
     keyboard: bool,
     was_open: bool,
     scroll: ScrollHandle,
+    search: Search,
+}
+
+/// `HasSearchStringTimedOut`: a pause that starts a new type-ahead search.
+const SEARCH_TIMEOUT: Duration = Duration::from_secs(1);
+
+/// Type-ahead search (`ProcessSearch`) of a combo box that is not editable.
+#[derive(Default)]
+struct Search {
+    text: String,
+    last: Option<Instant>,
+    /// The Space being held belongs to the search, so releasing it is not a click.
+    space: bool,
+}
+
+impl Search {
+    /// `IsInSearchingMode`.
+    fn active(&self, now: Instant) -> bool {
+        self.last
+            .is_some_and(|last| now.saturating_duration_since(last) <= SEARCH_TIMEOUT)
+    }
+
+    /// Adds `typed` and finds the item it leads to. A new search starts after the
+    /// selected item, so repeating a letter walks through the items starting with it.
+    fn find(
+        &mut self,
+        typed: &str,
+        items: &[SharedString],
+        selected: Option<usize>,
+        now: Instant,
+    ) -> Option<usize> {
+        let new = !self.active(now);
+        if new {
+            self.text.clear();
+        }
+        self.last = Some(now);
+        self.text.push_str(&typed.to_lowercase());
+        let start = match selected {
+            Some(index) if new => index + 1,
+            Some(index) => index,
+            None => 0,
+        };
+        let count = items.len();
+        (0..count)
+            .map(|offset| (start + offset) % count)
+            .find(|index| {
+                items[*index]
+                    .trim_start_matches(' ')
+                    .to_lowercase()
+                    .starts_with(&self.text)
+            })
+    }
+}
+
+/// The character a key press types, for type-ahead.
+fn typed_text(event: &KeyDownEvent) -> Option<&str> {
+    let modifiers = event.keystroke.modifiers;
+    // AltGr types characters as Ctrl+Alt.
+    if modifiers.platform || modifiers.control != modifiers.alt {
+        return None;
+    }
+    let text = event.keystroke.key_char.as_deref()?;
+    (!text.is_empty() && !text.contains(char::is_control)).then_some(text)
 }
 
 /// The editable text part and the hooks it calls back into.
@@ -376,44 +457,44 @@ const PLACEHOLDER: StateKeys = StateKeys {
 
 /// Geometry of the open drop-down, from `ArrangePopup`.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DropDownLayout {
+struct DropDownLayout {
     /// Top of the popup border, in window coordinates.
-    pub top: f32,
+    top: f32,
     /// Outer height of the popup.
-    pub height: f32,
+    height: f32,
     /// The first item shown (the scroll position, in items).
-    pub first_visible: usize,
+    first_visible: usize,
 }
 
 /// Inputs to [`drop_down_layout`].
 #[derive(Clone, Copy, Debug)]
-pub struct DropDownMetrics {
+struct DropDownMetrics {
     /// Number of items.
-    pub item_count: usize,
+    item_count: usize,
     /// Height of one item, including its template margin.
-    pub item_height: f32,
+    item_height: f32,
     /// `ComboBoxDropdownContentMargin` top and bottom.
-    pub content_margin: (f32, f32),
+    content_margin: (f32, f32),
     /// `ComboBoxDropdownBorderThickness` top and bottom.
-    pub border: (f32, f32),
+    border: (f32, f32),
     /// `MaxDropDownHeight`.
-    pub max_height: f32,
+    max_height: f32,
     /// `ComboBoxPopupMaxNumberOfItems`.
-    pub max_items: usize,
+    max_items: usize,
     /// `ComboBoxPopupMaxNumberOfItemsThatCanBeShownOnOneSide`.
-    pub max_items_on_one_side: usize,
+    max_items_on_one_side: usize,
     /// The combo box's top and height in window coordinates.
-    pub box_top: f32,
+    box_top: f32,
     /// The combo box's height.
-    pub box_height: f32,
+    box_height: f32,
     /// Window height.
-    pub window_height: f32,
+    window_height: f32,
 }
 
 /// `GetNonPannablePopupLayout` (the selected item, or the middle item, over the
 /// box) and `GetEditableComboBoxPopupLayout` (below the box, or above it when
 /// there is no room below) for items of equal height.
-pub fn drop_down_layout(
+fn drop_down_layout(
     metrics: DropDownMetrics,
     selected: Option<usize>,
     editable: bool,
@@ -546,6 +627,11 @@ impl RenderOnce for ComboBox {
         let items = Rc::new(self.items);
         let count = items.len();
         let open = handle.is_open(cx);
+        if self.disabled && open {
+            // `OnIsEnabledChanged` closes the drop-down.
+            let handle = handle.clone();
+            window.defer(cx, move |window, cx| handle.hide(window, cx));
+        }
 
         // Opening focuses the selected item and scrolls the list to the layout's first item.
         let was_open = state.read(cx).was_open;
@@ -711,8 +797,48 @@ impl RenderOnce for ComboBox {
         .inset_0()
         .size_full();
 
+        // Type-ahead (`ProcessSearch`): selects the next item starting with the typed
+        // text. Space only belongs to a search that is under way.
+        let search: KeyHook = {
+            let selector = selector.clone();
+            let state = state.clone();
+            let items = items.clone();
+            let editable = self.editable;
+            Rc::new(
+                move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
+                    if editable {
+                        return false;
+                    }
+                    let Some(text) = typed_text(event) else {
+                        return false;
+                    };
+                    let now = cx.background_executor().now();
+                    if text == " " && !state.read(cx).search.active(now) {
+                        return false;
+                    }
+                    let selected = selector.current(cx);
+                    let found = state.update(cx, |state, cx| {
+                        state.search.space = text == " ";
+                        let found = state.search.find(text, &items, selected, now);
+                        if let Some(index) = found {
+                            state.highlighted = found;
+                            state.keyboard = true;
+                            state.scroll.scroll_to_item(index);
+                            cx.notify();
+                        }
+                        found
+                    });
+                    if found.is_some() {
+                        selector.select(found, window, cx);
+                    }
+                    true
+                },
+            )
+        };
+
         // Keyboard handling while the drop-down is closed (`OnKeyDown`).
         let closed_keys: KeyHook = {
+            let search = search.clone();
             let handle = handle.clone();
             let selector = selector.clone();
             let editable = self.editable;
@@ -743,7 +869,7 @@ impl RenderOnce for ComboBox {
                                 selector.select(next, window, cx);
                             }
                         }
-                        _ => return false,
+                        _ => return search(event, window, cx),
                     }
                     true
                 },
@@ -752,6 +878,7 @@ impl RenderOnce for ComboBox {
 
         // Keyboard handling while open (`OnKeyDown` with the popup focused).
         let open_keys: KeyHook = {
+            let search = search.clone();
             let handle = handle.clone();
             let selector = selector.clone();
             let state = state.clone();
@@ -761,7 +888,11 @@ impl RenderOnce for ComboBox {
                 move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
                     let key = event.keystroke.key.as_str();
                     let modifiers = event.keystroke.modifiers;
-                    let highlighted = state.read(cx).highlighted;
+                    // The items may have changed since the highlight moved.
+                    let highlighted = state.read(cx).highlighted.filter(|index| *index < count);
+                    if key == "space" && search(event, window, cx) {
+                        return true;
+                    }
                     let move_to = |index: Option<usize>, window: &mut Window, cx: &mut App| {
                         state.update(cx, |state, cx| {
                             state.highlighted = index;
@@ -802,7 +933,7 @@ impl RenderOnce for ComboBox {
                             }
                             handle.hide(window, cx);
                         }
-                        _ => return false,
+                        _ => return search(event, window, cx),
                     }
                     true
                 },
@@ -873,8 +1004,16 @@ impl RenderOnce for ComboBox {
                 ..InputEditorStyle::default()
             };
             let placeholder = self.placeholder.clone();
+            let accessibility = InputAccessibility::new(Some(Role::TextInput))
+                .with_label(
+                    self.accessibility_label
+                        .clone()
+                        .or_else(|| self.header.clone()),
+                )
+                .with_placeholder(placeholder.clone());
             edit.read(cx).input.clone().update(cx, |input, cx| {
                 input.set_editor_style(editor_style);
+                input.set_accessibility(accessibility);
                 if let Some(placeholder) = placeholder {
                     input.set_placeholder(placeholder, window, cx);
                 }
@@ -947,6 +1086,12 @@ impl RenderOnce for ComboBox {
         let face_keys = closed_keys.clone();
         let id = self.id.clone();
         let editable = self.editable;
+        // `ComboBoxAutomationPeer::Value`: the selection box item.
+        let face_value = match &edit {
+            Some(edit) => Some(edit.read(cx).input.read(cx).value()),
+            None => selected.and_then(|index| items.get(index).cloned()),
+        };
+        let face_state = state.clone();
         let text_focus = edit
             .as_ref()
             .map(|edit| edit.read(cx).input.read(cx).focus_handle(cx));
@@ -962,6 +1107,9 @@ impl RenderOnce for ComboBox {
             if let Some(label) = label {
                 face = face.accessibility_label(label);
             }
+            if let Some(value) = face_value {
+                face = face.aria_value(value);
+            }
             if !disabled {
                 face = flyout_actions(face, face_handle.clone());
             }
@@ -973,7 +1121,14 @@ impl RenderOnce for ComboBox {
                 let handle = face_handle.clone();
                 face = face
                     .track_focus(&face_focus)
-                    .on_click(move |_, window, cx| handle.show(window, cx));
+                    .on_click(move |event, window, cx| {
+                        // A Space typed into a type-ahead search does not open the list.
+                        let typed = face_state
+                            .update(cx, |state, _| std::mem::take(&mut state.search.space));
+                        if !(typed && matches!(event, ClickEvent::Keyboard(_))) {
+                            handle.show(window, cx);
+                        }
+                    });
             }
             let face = track_pointer(face, &pointer)
                 .on_key_down(move |event, window, cx| {
@@ -1029,12 +1184,14 @@ impl RenderOnce for ComboBox {
                     .when_some(background, |overlay, key| {
                         overlay.bg(hsla(face_theme.color(key)))
                     })
-                    .on_click(move |_, window, cx| {
-                        // The text box takes focus, so the keyboard moves through the list.
-                        if let Some(focus) = &text_focus {
-                            focus.focus(window, cx);
-                        }
-                        handle.show(window, cx)
+                    .when(!disabled, |overlay| {
+                        overlay.on_click(move |_, window, cx| {
+                            // The text box takes focus, so the keyboard moves through the list.
+                            if let Some(focus) = &text_focus {
+                                focus.focus(window, cx);
+                            }
+                            handle.show(window, cx)
+                        })
                     });
                 face.child(track_pointer(overlay, &overlay_pointer))
                     .child(glyph)
@@ -1401,6 +1558,23 @@ mod tests {
     }
 
     #[test]
+    fn typing_walks_through_the_items() {
+        let items: Vec<SharedString> = ["Blue", "Green", " Gray", "grape"].map(Into::into).into();
+        let mut search = Search::default();
+        let start = Instant::now();
+        let at = |seconds: f32| start + Duration::from_secs_f32(seconds);
+        assert_eq!(search.find("g", &items, Some(0), at(0.0)), Some(1));
+        // The same search goes on from the selected item, ignoring case and leading spaces.
+        assert_eq!(search.find("r", &items, Some(1), at(0.5)), Some(1));
+        assert_eq!(search.find("A", &items, Some(1), at(1.0)), Some(2));
+        // After a pause it starts over behind the selected item, and wraps.
+        assert_eq!(search.find("g", &items, Some(2), at(3.0)), Some(3));
+        assert_eq!(search.find("g", &items, Some(3), at(5.0)), Some(1));
+        assert_eq!(search.find("x", &items, Some(1), at(7.0)), None);
+        assert_eq!(search.find("x", &[], None, at(9.0)), None);
+    }
+
+    #[test]
     fn selected_item_is_laid_over_the_box() {
         let layout = drop_down_layout(metrics(4), Some(2), false);
         // Item 2's center is the box's center.
@@ -1429,5 +1603,32 @@ mod tests {
     fn editable_opens_below() {
         let layout = drop_down_layout(metrics(3), Some(1), true);
         assert_eq!(layout.top, 332.0);
+    }
+
+    #[test]
+    fn an_editable_drop_down_stays_in_a_short_window() {
+        let metrics = DropDownMetrics {
+            item_count: 14,
+            item_height: 40.0,
+            content_margin: (4.0, 4.0),
+            border: (1.0, 1.0),
+            max_height: 504.0,
+            max_items: 15,
+            max_items_on_one_side: 7,
+            box_top: 300.0,
+            box_height: 32.0,
+            window_height: 500.0,
+        };
+        let above = drop_down_layout(metrics, None, true);
+        assert_eq!((above.top, above.height), (10.0, 290.0));
+        let below = drop_down_layout(
+            DropDownMetrics {
+                box_top: 100.0,
+                ..metrics
+            },
+            None,
+            true,
+        );
+        assert_eq!((below.top, below.height), (132.0, 330.0));
     }
 }

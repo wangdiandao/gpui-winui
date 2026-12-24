@@ -8,18 +8,35 @@
 //! selection, as `RadioButtons::OnKeyDown` does.
 
 use gpui::{
-    App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled,
-    Window, div, px,
+    App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
+    StatefulInteractiveElement, StyleRefinement, Styled, Window, div, px,
 };
 use gpui_base::StyledExt as _;
 use gpui_winui_core::{paint::hsla, text::TextSpec, theme};
 use gpui_winui_theme::keys;
 
-use crate::{basic_input::RadioButton, common::presenter::Content};
+use super::{RadioButton, accessible_name};
+use crate::common::presenter::Content;
 
 type ChangeHandler = std::rc::Rc<dyn Fn(usize, &mut Window, &mut App) + 'static>;
 
 /// A WinUI `RadioButtons` group: a header and a single-selection list of options.
+///
+/// The group is controlled: pass the current [`selected_index`](Self::selected_index) and
+/// store the index that [`on_change`](Self::on_change) receives.
+///
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// use gpui_winui_controls::basic_input::RadioButtons;
+///
+/// # fn view(theme: Option<usize>, set: impl Fn(usize, &mut Window, &mut App) + 'static) -> impl IntoElement {
+/// RadioButtons::new("theme")
+///     .header("Theme")
+///     .items(["Light", "Dark", "System"])
+///     .selected_index(theme)
+///     .on_change(set)
+/// # }
+/// ```
 #[derive(IntoElement)]
 pub struct RadioButtons {
     id: ElementId,
@@ -28,6 +45,7 @@ pub struct RadioButtons {
     selected_index: Option<usize>,
     max_columns: usize,
     disabled: bool,
+    accessibility_label: Option<SharedString>,
     on_change: Option<ChangeHandler>,
     style: StyleRefinement,
 }
@@ -42,6 +60,7 @@ impl RadioButtons {
             selected_index: None,
             max_columns: 1,
             disabled: false,
+            accessibility_label: None,
             on_change: None,
             style: StyleRefinement::default(),
         }
@@ -83,6 +102,13 @@ impl RadioButtons {
         self
     }
 
+    /// Sets the accessible name of the group (`AutomationProperties.Name`), instead of a
+    /// text header.
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.accessibility_label = Some(label.into());
+        self
+    }
+
     /// Handles `SelectionChanged`: receives the requested `SelectedIndex`.
     pub fn on_change(mut self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(std::rc::Rc::new(handler));
@@ -120,6 +146,9 @@ impl RenderOnce for RadioButtons {
             .gap_x(px(column_spacing))
             .gap_y(px(row_spacing))
             .flex_none();
+        if let Some(label) = accessible_name(self.accessibility_label, self.header.as_ref()) {
+            grid = grid.aria_label(label);
+        }
         for (index, item) in self.items.into_iter().enumerate() {
             let on_change = self.on_change.clone();
             let mut radio = RadioButton::new(ElementId::NamedInteger(

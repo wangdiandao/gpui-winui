@@ -13,11 +13,12 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ElementId, Entity, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
-    MouseMoveEvent, MouseUpEvent, ParentElement, RenderOnce, SharedString,
-    StatefulInteractiveElement, StyleRefinement, Styled, Window, canvas, div, px,
+    AccessibleAction, App, ElementId, Entity, InteractiveElement, IntoElement, KeyDownEvent,
+    MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, RenderOnce, SharedString,
+    StatefulInteractiveElement, StyleRefinement, Styled, Window, accesskit::ActionData, canvas,
+    div, px,
 };
-use gpui_base::{StyledExt as _, TestSupportExt as _};
+use gpui_base::{A11yDisabledExt as _, StyledExt as _, TestSupportExt as _};
 use gpui_winui_core::{
     focus::paint_focus_visual,
     paint::hsla,
@@ -53,7 +54,22 @@ struct PointerOver {
 
 type ChangeHandler = Rc<dyn Fn(Option<f64>, &mut Window, &mut App) + 'static>;
 
-/// A WinUI `RatingControl`.
+/// A WinUI `RatingControl`: shows and sets a star rating.
+///
+/// The control is controlled: pass the current [`value`](Self::value) and store the value
+/// that [`on_change`](Self::on_change) receives.
+///
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// use gpui_winui_controls::basic_input::RatingControl;
+///
+/// # fn view(rating: Option<f64>, set: impl Fn(Option<f64>, &mut Window, &mut App) + 'static) -> impl IntoElement {
+/// RatingControl::new("rating")
+///     .accessibility_label("Rate this album")
+///     .value(rating)
+///     .on_change(set)
+/// # }
+/// ```
 #[derive(IntoElement)]
 pub struct RatingControl {
     id: ElementId,
@@ -99,9 +115,9 @@ impl RatingControl {
         self
     }
 
-    /// Sets `MaxRating`.
+    /// Sets `MaxRating`, at least 1.
     pub fn max_rating(mut self, max: u32) -> Self {
-        self.max_rating = max;
+        self.max_rating = max.max(1);
         self
     }
 
@@ -173,6 +189,15 @@ fn set_rating_to(
     } else {
         None
     })
+}
+
+/// `RatingControlAutomationPeer::get_IValueProvider::Value`: what a screen reader reads.
+fn value_text(value: Option<f64>, placeholder: Option<f64>, max: u32) -> String {
+    match (value, placeholder) {
+        (Some(value), _) => format!("Rating, {value} of {max}"),
+        (None, Some(value)) => format!("Community Rating, {value} of {max}"),
+        (None, None) => "Rating Unset".into(),
+    }
 }
 
 /// `RatingControl::ChangeRatingBy`.
@@ -358,9 +383,11 @@ impl RenderOnce for RatingControl {
             .id(self.id.clone())
             .role(gpui::Role::Slider)
             .test_support()
-            .aria_numeric_value(self.value.unwrap_or(-1.0))
+            .aria_value(value_text(self.value, self.placeholder, max))
+            .aria_numeric_value(self.value.unwrap_or(0.0))
             .aria_min_numeric_value(0.0)
             .aria_max_numeric_value(f64::from(max))
+            .aria_numeric_value_step(1.0)
             .track_focus(&focus.tab_stop(!self.disabled))
             .relative()
             .flex()
@@ -393,8 +420,31 @@ impl RenderOnce for RatingControl {
             root = root.aria_label(label);
         }
         if interactive {
-            let key_change = self.on_change.clone();
+            let on_change = self.on_change.clone();
             let (value, clear_enabled) = (self.value, self.clear_enabled);
+            let request = Rc::new(move |rating: f64, window: &mut Window, cx: &mut App| {
+                if let (Some(next), Some(on_change)) = (
+                    set_rating_to(rating, value, max, clear_enabled, false),
+                    on_change.as_ref(),
+                ) {
+                    on_change(next, window, cx);
+                }
+            });
+            let (up, down, set) = (request.clone(), request.clone(), request.clone());
+            root = root
+                .on_a11y_action(AccessibleAction::Increment, move |_, window, cx| {
+                    up(change_rating_by(1.0, value), window, cx)
+                })
+                .on_a11y_action(AccessibleAction::Decrement, move |_, window, cx| {
+                    down(change_rating_by(-1.0, value), window, cx)
+                })
+                .on_a11y_action(AccessibleAction::SetValue, move |data, window, cx| {
+                    if let Some(ActionData::NumericValue(rating)) = data
+                        && rating.is_finite()
+                    {
+                        set(*rating, window, cx);
+                    }
+                });
             root = root.on_key_down(move |event: &KeyDownEvent, window, cx| {
                 let rating = match event.keystroke.key.as_str() {
                     "left" | "down" => change_rating_by(-1.0, value),
@@ -404,15 +454,10 @@ impl RenderOnce for RatingControl {
                     _ => return,
                 };
                 cx.stop_propagation();
-                if let (Some(next), Some(on_change)) = (
-                    set_rating_to(rating, value, max, clear_enabled, false),
-                    key_change.as_ref(),
-                ) {
-                    on_change(next, window, cx);
-                }
+                request(rating, window, cx);
             });
         }
-        root.refine_style(&self.style)
+        root.refine_style(&self.style).a11y_disabled(self.disabled)
     }
 }
 
@@ -434,5 +479,12 @@ mod tests {
         assert_eq!(set_rating_to(0.0, None, 5, true, false), None);
         assert_eq!(change_rating_by(1.0, None), 1.0);
         assert_eq!(change_rating_by(-1.0, Some(2.5)), 2.0);
+    }
+
+    #[test]
+    fn screen_readers_get_the_rating_as_text() {
+        assert_eq!(value_text(Some(3.5), None, 5), "Rating, 3.5 of 5");
+        assert_eq!(value_text(None, Some(4.0), 5), "Community Rating, 4 of 5");
+        assert_eq!(value_text(None, None, 5), "Rating Unset");
     }
 }

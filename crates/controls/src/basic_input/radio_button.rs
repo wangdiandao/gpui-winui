@@ -10,8 +10,8 @@
 //! show the glyph.
 
 use gpui::{
-    App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled,
-    Window, div, px,
+    App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
+    StatefulInteractiveElement, StyleRefinement, Styled, Window, div, px,
 };
 use gpui_base::StyledExt as _;
 use gpui_winui_core::{
@@ -22,6 +22,7 @@ use gpui_winui_core::{
 };
 use gpui_winui_theme::{CornerRadius, Thickness, keys};
 
+use super::accessible_name;
 use crate::common::{
     pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
     presenter::{Content, chrome_layer_with_focus},
@@ -48,6 +49,7 @@ pub struct RadioButton {
     checked: bool,
     disabled: bool,
     accessibility_label: Option<SharedString>,
+    accessibility_description: Option<SharedString>,
     on_change: Option<ChangeHandler>,
     position: Option<(usize, usize)>,
     style: StyleRefinement,
@@ -62,6 +64,7 @@ impl RadioButton {
             checked: false,
             disabled: false,
             accessibility_label: None,
+            accessibility_description: None,
             on_change: None,
             position: None,
             style: StyleRefinement::default(),
@@ -89,6 +92,12 @@ impl RadioButton {
     /// Sets the accessible name (`AutomationProperties.Name`).
     pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
         self.accessibility_label = Some(label.into());
+        self
+    }
+
+    /// Sets the accessible description (`AutomationProperties.FullDescription`).
+    pub fn accessibility_description(mut self, description: impl Into<SharedString>) -> Self {
+        self.accessibility_description = Some(description.into());
         self
     }
 
@@ -221,8 +230,11 @@ impl RenderOnce for RadioButton {
             .checked(self.checked)
             .track_focus(&focus)
             .disabled(self.disabled);
-        if let Some(label) = self.accessibility_label {
+        if let Some(label) = accessible_name(self.accessibility_label, self.content.as_ref()) {
             root = root.accessibility_label(label);
+        }
+        if let Some(description) = self.accessibility_description {
+            root = root.aria_description(description);
         }
         if let Some((position, size)) = self.position {
             root = root.set_position(position, size);
