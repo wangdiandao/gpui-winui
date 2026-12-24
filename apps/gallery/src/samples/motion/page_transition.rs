@@ -2,21 +2,21 @@
 //! `Frame` with a `NavigationThemeTransition` that navigates between `SamplePage1`
 //! and `SamplePage2` with the transition chosen under "Transition modes".
 
-use std::time::Duration;
-
 use gpui::{
     AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px,
 };
 use gpui_winui::{Button, RadioButtons};
 
-use super::support::{
-    BoundsProbe, Entrance, PAGE_REFRESH_OFFSET, accent, sample_page_1, sample_page_2, text,
+use super::support::{accent, sample_page_1, sample_page_2, text};
+use crate::{
+    control_example::ControlExample,
+    page_frame::{NavigationTransition, PageFrame, SlideEffect},
+    sample_definition,
 };
-use crate::{control_example::ControlExample, sample_definition};
 use gpui_winui::text::TypeRamp;
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|cx| PageTransitionPage::new(cx)).into()
+    cx.new(|_| PageTransitionPage::new()).into()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -37,74 +37,39 @@ const MODES: [&str; 8] = [
     "Continuum",
 ];
 
-/// How the incoming page enters.
-#[derive(Clone, Copy)]
-enum Motion {
-    /// Page refresh: a slide up and a fade (`EntranceNavigationTransitionInfo`,
-    /// also the default, `CommonNavigationTransitionInfo`, and
-    /// `ContinuumNavigationTransitionInfo` without continuum elements).
-    Refresh,
-    /// `DrillInNavigationTransitionInfo`: the page fades in. GPUI cannot scale an
-    /// element tree, so the zoom is not drawn.
-    DrillIn,
-    /// `SuppressNavigationTransitionInfo`.
-    Suppress,
-    /// `SlideNavigationTransitionInfo`: from the right (1) or the left (-1).
-    Slide(f32),
+/// `TransitionRadioButton_Checked`. `CommonNavigationTransitionInfo` and
+/// `ContinuumNavigationTransitionInfo` rotate the page in 3D, which GPUI cannot draw;
+/// they play the default transition.
+fn transition(mode: usize) -> NavigationTransition {
+    match MODES[mode] {
+        "DrillIn" => NavigationTransition::DrillIn,
+        "Suppress" => NavigationTransition::Suppress,
+        "Slide from Right" => NavigationTransition::Slide(SlideEffect::FromRight),
+        "Slide from Left" => NavigationTransition::Slide(SlideEffect::FromLeft),
+        _ => NavigationTransition::Entrance,
+    }
 }
 
 struct PageTransitionPage {
     current: SamplePage,
-    /// Each entry keeps the transition it was navigated with, which `GoBack` replays.
-    back_stack: Vec<(SamplePage, usize)>,
+    /// Each entry keeps the transition the next page was navigated to with, which
+    /// `GoBack` reverses.
+    back_stack: Vec<(SamplePage, NavigationTransition)>,
     mode: usize,
-    /// The incoming page's transition: the entrance and whether it is vertical.
-    entrance: Option<(Entrance, bool)>,
-    frame: BoundsProbe,
+    /// `ContentFrame`.
+    frame: PageFrame<SamplePage>,
 }
 
 impl PageTransitionPage {
-    fn new(cx: &App) -> Self {
+    fn new() -> Self {
         Self {
             current: SamplePage::One,
             back_stack: Vec::new(),
             mode: 0,
-            entrance: Some((
-                Entrance::start(PAGE_REFRESH_OFFSET, Duration::ZERO, cx),
-                true,
-            )),
-            frame: BoundsProbe::new(),
+            // The `NavigationThemeTransition` in `Frame.ContentTransitions` also plays
+            // for the first page.
+            frame: PageFrame::entering(NavigationTransition::Entrance),
         }
-    }
-
-    fn motion(mode: usize) -> Motion {
-        match MODES[mode] {
-            "DrillIn" => Motion::DrillIn,
-            "Suppress" => Motion::Suppress,
-            "Slide from Right" => Motion::Slide(1.0),
-            "Slide from Left" => Motion::Slide(-1.0),
-            _ => Motion::Refresh,
-        }
-    }
-
-    /// Plays `mode`'s transition; going back reverses a slide.
-    fn transition(&mut self, mode: usize, back: bool, cx: &App) {
-        let width = self
-            .frame
-            .get()
-            .map_or(0.0, |bounds| f32::from(bounds.size.width));
-        self.entrance = match Self::motion(mode) {
-            Motion::Refresh => Some((
-                Entrance::start(PAGE_REFRESH_OFFSET, Duration::ZERO, cx),
-                true,
-            )),
-            Motion::DrillIn => Some((Entrance::start(0.0, Duration::ZERO, cx), true)),
-            Motion::Suppress => None,
-            Motion::Slide(side) => {
-                let side = if back { -side } else { side };
-                Some((Entrance::start(width * side, Duration::ZERO, cx), false))
-            }
-        };
     }
 
     /// `ForwardButton1_Click`.
@@ -114,16 +79,17 @@ impl PageTransitionPage {
         } else {
             SamplePage::Two
         };
-        self.back_stack.push((self.current, self.mode));
+        let transition = transition(self.mode);
+        self.frame.navigate(self.current, transition, false, cx);
+        self.back_stack.push((self.current, transition));
         self.current = next;
-        self.transition(self.mode, false, cx);
     }
 
     /// `BackwardButton1_Click`.
     fn back(&mut self, cx: &App) {
-        if let Some((previous, mode)) = self.back_stack.pop() {
+        if let Some((previous, transition)) = self.back_stack.pop() {
+            self.frame.navigate(self.current, transition, true, cx);
             self.current = previous;
-            self.transition(mode, true, cx);
         }
     }
 }
@@ -131,24 +97,22 @@ impl PageTransitionPage {
 impl Render for PageTransitionPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let entity = cx.entity();
-        let tile = || div().size_full().bg(accent(cx));
-        let content = match self.current {
-            SamplePage::One => sample_page_1(tile(), window, cx).into_any_element(),
-            SamplePage::Two => sample_page_2(tile(), |panel| panel, window, cx).into_any_element(),
-        };
-        let page = match &self.entrance {
-            Some((entrance, vertical)) => {
-                entrance.apply(div().child(content), *vertical, window, cx)
-            }
-            None => div().child(content),
-        };
+        let page = self
+            .frame
+            .render(&self.current, div(), window, cx, |page, window, cx| {
+                let tile = div().size_full().bg(accent(cx));
+                match page {
+                    SamplePage::One => sample_page_1(tile, window, cx).into_any_element(),
+                    SamplePage::Two => {
+                        sample_page_2(tile, |panel| panel, window, cx).into_any_element()
+                    }
+                }
+            });
         let frame = div()
-            .relative()
             .w_full()
             .min_h(px(600.0))
             .overflow_hidden()
-            .child(page)
-            .child(self.frame.layer());
+            .child(page);
         let modes = {
             let entity = entity.clone();
             RadioButtons::new("transition-modes")

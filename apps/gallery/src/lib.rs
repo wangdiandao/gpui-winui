@@ -8,6 +8,7 @@ pub mod control_example;
 pub mod copy_button;
 pub mod highlight;
 pub mod item_page;
+pub mod page_frame;
 pub mod page_header;
 pub mod pages;
 pub mod project;
