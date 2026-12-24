@@ -183,7 +183,7 @@ impl Render for StandardUICommandPage {
                 .child(swipe)
                 .into_any_element()
         })
-        .item_label(move |index| labels[index].clone().into())
+        .item_label(move |index| labels[index].clone())
         .selection_mode(SelectionMode::Single)
         .item_click_enabled(true)
         .selected(self.selected)

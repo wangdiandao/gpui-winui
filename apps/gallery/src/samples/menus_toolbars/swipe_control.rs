@@ -209,7 +209,7 @@ impl Render for SwipeControlPage {
                 )
                 .into_any_element()
         })
-        .item_label(move |index| labels[index].clone().into())
+        .item_label(move |index| labels[index].clone())
         .item_padding(Thickness::default())
         .w(px(800.0))
         // XAML clips the list at the edge of the example.

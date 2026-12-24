@@ -184,7 +184,7 @@ impl Render for ThemeTransitionPage {
         })
         .item_label({
             let items = self.content.clone();
-            move |ix| items[ix].clone().into()
+            move |ix| items[ix].clone()
         })
         .selection_mode(SelectionMode::Single);
 

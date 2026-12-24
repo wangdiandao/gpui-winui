@@ -236,7 +236,7 @@ impl ListViewPage {
         })
         .item_label({
             let contacts = contacts.clone();
-            move |ix| contacts[ix].name().into()
+            move |ix| contacts[ix].name()
         })
         .border(strong_stroke(cx), 1.0)
         .selected(selected)
@@ -258,7 +258,7 @@ impl Render for ListViewPage {
             })
             .item_label({
                 let contacts = self.contacts.clone();
-                move |ix| contacts[ix].name().into()
+                move |ix| contacts[ix].name()
             })
             .w(px(350.0))
             .h(px(400.0))
@@ -365,7 +365,7 @@ impl Render for ListViewPage {
             })
             .item_label({
                 let contacts = grouped.clone();
-                move |ix| contacts[ix].name().into()
+                move |ix| contacts[ix].name()
             })
             .group_header(move |ix, window, cx| {
                 let key = group_data[ix].last_name[..1].to_uppercase();
@@ -517,7 +517,7 @@ impl Render for ListViewPage {
                     )
                     .into_any_element()
             })
-            .item_label(move |ix| labels[ix].title.clone().into())
+            .item_label(move |ix| labels[ix].title.clone())
             .h(px(400.0))
             .min_w(px(550.0))
             .border(stroke, 1.0)
@@ -552,7 +552,7 @@ impl Render for ListViewPage {
                 })
                 .item_label({
                     let contacts = self.context_contacts.clone();
-                    move |ix| contacts[ix].name().into()
+                    move |ix| contacts[ix].name()
                 })
                 .w(px(400.0))
                 .h(px(400.0))
