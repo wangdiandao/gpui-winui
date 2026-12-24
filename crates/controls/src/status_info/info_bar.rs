@@ -13,7 +13,7 @@ use gpui::{
     ParentElement, Pixels, RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement,
     Styled, Window, canvas, div, prelude::FluentBuilder as _, px,
 };
-use gpui_base::StyledExt as _;
+use gpui_base::{StyledExt as _, TestSupportExt as _};
 use gpui_winui_core::{
     paint::{BackgroundSizing, Chrome, hsla},
     text::TextSpec,
@@ -169,6 +169,22 @@ impl InfoBarAction {
 }
 
 /// A WinUI `InfoBar`: an inline, app-wide status message.
+///
+/// # Examples
+///
+/// ```
+/// use gpui_winui_controls::status_info::{InfoBar, InfoBarSeverity};
+///
+/// fn offline(open: bool) -> InfoBar {
+///     InfoBar::new("offline")
+///         .is_open(open)
+///         .severity(InfoBarSeverity::Warning)
+///         .title("You are offline")
+///         .message("Changes are sent when the connection returns.")
+///         // Set the `is_open` state to false here.
+///         .on_close(|_window, _cx| {})
+/// }
+/// ```
 #[derive(IntoElement)]
 pub struct InfoBar {
     id: ElementId,
@@ -554,7 +570,13 @@ impl RenderOnce for InfoBar {
 
         let bar = div()
             .id(self.id.clone())
+            .test_support()
             .role(gpui::Role::Alert)
+            .aria_label(match (self.title.is_empty(), self.message.is_empty()) {
+                (_, true) => self.title.clone(),
+                (true, _) => self.message.clone(),
+                _ => format!("{} {}", self.title, self.message).into(),
+            })
             .relative()
             .flex()
             .flex_row()

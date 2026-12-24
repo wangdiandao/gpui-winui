@@ -97,6 +97,7 @@ pub struct InfoBadge {
     severity: InfoBadgeSeverity,
     value: Option<u32>,
     icon: Option<Glyph>,
+    severity_icon: bool,
     background: Option<Color>,
     opacity: f32,
     style: StyleRefinement,
@@ -110,6 +111,7 @@ impl InfoBadge {
             severity: InfoBadgeSeverity::Default,
             value: None,
             icon: None,
+            severity_icon: false,
             background: None,
             opacity: 1.0,
             style: StyleRefinement::default(),
@@ -136,7 +138,7 @@ impl InfoBadge {
 
     /// Uses the severity's icon (`<Severity>IconInfoBadgeStyle`).
     pub fn severity_icon(mut self) -> Self {
-        self.icon = self.severity.icon();
+        self.severity_icon = true;
         self
     }
 
@@ -160,7 +162,10 @@ impl Styled for InfoBadge {
 }
 
 impl RenderOnce for InfoBadge {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        if self.severity_icon {
+            self.icon = self.severity.icon().or(self.icon);
+        }
         let theme = theme(cx).clone();
         let kind = if self.value.is_some() {
             Kind::Value
