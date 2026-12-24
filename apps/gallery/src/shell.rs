@@ -5,13 +5,15 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyView, App, AppContext, Context, Entity, Global, IntoElement, ParentElement, Render,
-    SharedString, Styled, WeakEntity, Window, div, img, px,
+    AnyView, App, AppContext, Context, Entity, Global, InteractiveElement, IntoElement,
+    MouseButton, NavigationDirection, ParentElement, Render, SharedString, Styled, WeakEntity,
+    Window, div, img, px,
 };
 use gpui_winui::{
-    AutoSuggestBox, NavigationView, NavigationViewBackButtonVisible, NavigationViewDisplayMode,
-    NavigationViewItem, NavigationViewMenuItem, NavigationViewPaneDisplayMode, SETTINGS_ITEM_KEY,
-    TextChangeReason, TitleBar, TitleBarContentAlignment, icons::Glyph,
+    AutoSuggestBox, KeyboardAccelerator, NavigationView, NavigationViewBackButtonVisible,
+    NavigationViewDisplayMode, NavigationViewItem, NavigationViewMenuItem,
+    NavigationViewPaneDisplayMode, SETTINGS_ITEM_KEY, TextChangeReason, TitleBar,
+    TitleBarContentAlignment, icons::Glyph,
 };
 
 use crate::{
@@ -113,13 +115,12 @@ pub fn open_item() -> OpenItem {
     Rc::new(|item, window, cx| navigate(&item.unique_id, window, cx))
 }
 
-/// `DesignItem` and `AccessibilityItem`: key, automation identifier, title, icon,
-/// and the child items (key, content, icon) of `MainWindow.xaml`.
+/// `DesignItem` and `AccessibilityItem`: key, title, icon, and the child
+/// items (key, content, icon) of `MainWindow.xaml`.
 #[allow(clippy::type_complexity)]
-const SPECIAL_SECTIONS: [(&str, &str, &str, char, &[(&str, &str, Option<char>)]); 2] = [
+const SPECIAL_SECTIONS: [(&str, &str, char, &[(&str, &str, Option<char>)]); 2] = [
     (
         "Design",
-        "DesignItem",
         "Design",
         '\u{EB3C}',
         &[
@@ -132,7 +133,6 @@ const SPECIAL_SECTIONS: [(&str, &str, &str, char, &[(&str, &str, Option<char>)])
     ),
     (
         "Accessibility",
-        "AccessibilityItem",
         "Accessibility",
         '\u{E776}',
         &[
@@ -147,7 +147,7 @@ const SPECIAL_SECTIONS: [(&str, &str, &str, char, &[(&str, &str, Option<char>)])
 fn parent_key(key: &str) -> Option<&'static str> {
     if let Some((parent, ..)) = SPECIAL_SECTIONS
         .iter()
-        .find(|(_, _, _, _, children)| children.iter().any(|(id, _, _)| *id == key))
+        .find(|(_, _, _, children)| children.iter().any(|(id, _, _)| *id == key))
     {
         return Some(parent);
     }
@@ -309,7 +309,7 @@ impl Shell {
         ];
 
         let special = SPECIAL_SECTIONS;
-        for (key, automation_id, title, icon, children) in special {
+        for (key, title, icon, children) in special {
             let children: Vec<NavigationViewMenuItem> = children
                 .iter()
                 .filter(|(id, _, _)| samples::page(id).is_some())
@@ -329,7 +329,6 @@ impl Shell {
                 NavigationViewItem::new(key, title)
                     .icon(Glyph::new(icon))
                     .selects_on_invoked(false)
-                    .accessibility_label(automation_id)
                     .expanded(expanded)
                     .children(children)
                     .into(),
@@ -390,14 +389,16 @@ impl Shell {
                 .map(|item| SharedString::from(item.title.clone()))
                 .collect()
         };
-        // controlsSearchBox: MinWidth="320" MaxWidth="580" VerticalAlignment="Center".
-        div().w_full().min_w(px(320.0)).child(
+        // controlsSearchBox: MaxWidth="580" VerticalAlignment="Center". Its MinWidth="320" does
+        // not fit next to the caption buttons in the smallest window, so the box shrinks there.
+        div().w_full().min_w_0().child(
             AutoSuggestBox::new("controlsSearchBox")
                 .text(self.search_text.clone())
                 .max_width(580.0)
                 .placeholder("Search controls and samples...")
                 .query_icon(symbols::Find)
                 .accessibility_label("Search controls and samples")
+                .keyboard_accelerator(KeyboardAccelerator::control("F"))
                 .suggestions(suggestions)
                 .on_text_changed(move |text, reason, _, cx| {
                     let text = text.clone();
@@ -439,6 +440,8 @@ impl Render for Shell {
         let select = entity.clone();
         let pane = entity.clone();
         let mode = entity.clone();
+        let expansion = entity.clone();
+        let mouse_back = entity.clone();
         let content = match &self.page {
             Page::View(view) => view.clone().into_any_element(),
             Page::AllControls => pages::all_controls(open_item(), window, cx).into_any_element(),
@@ -498,6 +501,15 @@ impl Render for Shell {
                     cx.notify();
                 })
             })
+            .on_expanded_change(move |key, expanded, _, cx| {
+                expansion.update(cx, |shell, cx| {
+                    shell.expanded.retain(|other| other != key);
+                    if expanded {
+                        shell.expanded.push(key.clone());
+                    }
+                    cx.notify();
+                })
+            })
             .on_display_mode_changed(move |display_mode, _, cx| {
                 mode.update(cx, |shell, cx| {
                     shell.pane_open = display_mode == NavigationViewDisplayMode::Expanded;
@@ -509,6 +521,16 @@ impl Render for Shell {
             .size_full()
             .flex()
             .flex_col()
+            // `RootGrid_PointerPressed`: XButton1 goes back.
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                move |_, window, cx| {
+                    mouse_back.update(cx, |shell, cx| {
+                        shell.go_back(window, cx);
+                        cx.notify();
+                    })
+                },
+            )
             .child(title_bar)
             // NavigationView.Margin="0,-2,0,0" in a restored window (`AdjustNavigationViewMargin`).
             .child(div().flex_1().min_h_0().mt(px(-2.0)).child(navigation))
