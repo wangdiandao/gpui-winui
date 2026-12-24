@@ -192,6 +192,13 @@ impl Panel {
         (self.index_of(moved) >= 0 && self.index_of(moved) < self.count()).then_some(moved)
     }
 
+    /// The first date of the scope `scopes` away from the one holding `scope`, stopping at
+    /// `MinDate` and `MaxDate` (`OnNavigationButtonClicked`).
+    pub fn scroll_scope(&self, scope: Date, scopes: i64) -> Date {
+        let limit = if scopes < 0 { self.min } else { self.max };
+        self.scope_first(self.add_scopes(scope, scopes).unwrap_or(limit))
+    }
+
     /// The first visible row when the scope holding `scope` is scrolled to the
     /// top, as `CalendarView` snaps a scope's first item to the viewport.
     pub fn first_row(&self, scope: Date) -> i64 {
@@ -989,10 +996,8 @@ impl RenderOnce for CalendarView {
                         };
                         if steps != 0 {
                             wheel_state.update(cx, |state, cx| {
-                                if let Some(scope) = wheel_panel.add_scopes(state.scope, steps) {
-                                    state.scope = scope;
-                                    cx.notify();
-                                }
+                                state.scope = wheel_panel.scroll_scope(state.scope, steps);
+                                cx.notify();
                             });
                             cx.stop_propagation();
                         }
@@ -1206,11 +1211,9 @@ impl CalendarView {
                 .on_click(move |_, _, cx| {
                     let panel = nav_actions.panel(mode);
                     nav_actions.state.update(cx, |state, cx| {
-                        if let Some(scope) = panel.add_scopes(state.scope, scopes) {
-                            state.scope = panel.scope_first(scope);
-                            state.focused = panel.copy_date(state.scope, state.focused);
-                            cx.notify();
-                        }
+                        state.scope = panel.scroll_scope(state.scope, scopes);
+                        state.focused = panel.copy_date(state.scope, state.focused);
+                        cx.notify();
                     });
                 })
                 .child(div().child(symbol.to_string()))
@@ -1660,6 +1663,21 @@ mod tests {
         // Rows of four years from 1926: the row holding 2020 starts at 2018.
         assert_eq!(panel.date_at(panel.index_at(row, 0).unwrap()).year(), 2018);
         assert_eq!(panel.header_text(scope), "2020 - 2029");
+    }
+
+    #[test]
+    fn navigation_stops_at_the_date_limits() {
+        // The 1920s start before MinDate, and the 2130s after MaxDate.
+        let decade = panel(CalendarViewDisplayMode::Decade);
+        assert_eq!(decade.scroll_scope(date(1935, 1, 1), -1), decade.min);
+        assert_eq!(decade.scroll_scope(date(2119, 1, 1), 1), date(2120, 1, 1));
+        // MinDate in the middle of a month: its month is still reachable.
+        let month = Panel {
+            min: date(2026, 11, 15),
+            ..panel(CalendarViewDisplayMode::Month)
+        };
+        assert_eq!(month.scroll_scope(date(2026, 12, 1), -1), month.min);
+        assert_eq!(month.scroll_scope(date(2026, 12, 1), 1), date(2027, 1, 1));
     }
 
     #[test]
