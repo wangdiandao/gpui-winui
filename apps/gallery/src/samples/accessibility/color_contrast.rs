@@ -8,13 +8,16 @@ use gpui::{
 use gpui_winui::{
     Border, ColorPicker, Flyout, FontIcon, Grid, GridItem, GridLength, HorizontalAlignment, Shape,
     SplitButton, StackPanel, TextBlock, TextBox, TextWrapping, VerticalAlignment, active_theme,
-    paint::BackgroundSizing,
+    paint::{BackgroundSizing, hsla},
     text::{TextSpec, TypeRamp},
     theme::{Brush, Color, CornerRadius, Thickness, keys},
 };
 
 use super::common::{br, heading, link, overview, rich, t};
-use crate::resources::{gallery_background, gallery_border};
+use crate::{
+    resources::{gallery_background, gallery_border},
+    sample_theme::app_themed,
+};
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| ColorContrastPage {
@@ -270,6 +273,9 @@ impl Render for ColorContrastPage {
         let pane = |background: Brush, radius: CornerRadius| {
             Border::new()
                 .flex_1()
+                // A `*` column clips content wider than its share.
+                .min_w_0()
+                .overflow_hidden()
                 .background(background)
                 .corner_radius(radius)
                 .padding(Thickness::uniform(8.0))
@@ -380,6 +386,7 @@ impl Render for ColorContrastPage {
             .padding(Thickness::uniform(8.0))
             .child(
                 div()
+                    .text_color(hsla(theme.color(keys::TEXT_FILL_COLOR_PRIMARY_BRUSH)))
                     .flex()
                     .flex_col()
                     .gap(px(8.0))
@@ -430,7 +437,8 @@ impl Render for ColorContrastPage {
                     ),
             );
 
-        StackPanel::new()
+        // The checker is the page's only `SampleThemeListener`.
+        let introduction = StackPanel::new()
             .spacing(12.0)
             .child(rich(
                 "Intro",
@@ -465,7 +473,10 @@ impl Render for ColorContrastPage {
                     .style(TypeRamp::Body)
                     .wrapping(TextWrapping::Wrap),
                 ),
-            )
+            );
+        StackPanel::new()
+            .spacing(12.0)
+            .child(app_themed(introduction, window, cx))
             .child(checker)
     }
 }

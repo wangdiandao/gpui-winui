@@ -3,7 +3,8 @@
 use std::path::Path;
 
 use gpui::{
-    AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px,
+    AnyView, App, AppContext, Context, IntoElement, ParentElement, Render, RenderOnce, Styled,
+    Window, div, px,
 };
 use gpui_winui::{
     Image, active_theme,
@@ -13,7 +14,7 @@ use gpui_winui::{
     theme::{Brush, Color, CornerRadius, Theme, ThemeVariant, Thickness, keys},
 };
 
-use crate::{catalog::GALLERY_ROOT, resources};
+use crate::{catalog::GALLERY_ROOT, resources, sample_theme::app_themed};
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| SpacingPage).into()
@@ -103,14 +104,29 @@ fn row(
 
 impl Render for SpacingPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let variant = match active_theme(cx).variant() {
+            ThemeVariant::Light => "light",
+            _ => "dark",
+        };
+        app_themed(SpacingContent { variant }, window, cx)
+    }
+}
+
+/// The page in the app theme, with its illustrations (its `SampleThemeListener`s) in
+/// the theme button's.
+#[derive(IntoElement)]
+struct SpacingContent {
+    /// The suffix of the illustrations' files.
+    variant: &'static str,
+}
+
+impl RenderOnce for SpacingContent {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let variant = self.variant;
         let theme = active_theme(cx).clone();
         let caption = TextSpec::ramp(&theme, TypeRamp::Caption);
         let subtitle = TextSpec::ramp(&theme, TypeRamp::Subtitle);
         let secondary = hsla(theme.color(keys::TEXT_FILL_COLOR_SECONDARY_BRUSH));
-        let variant = match theme.variant() {
-            ThemeVariant::Light => "light",
-            _ => "dark",
-        };
         let illustration = |title: &'static str, image: &str| {
             div()
                 .flex()

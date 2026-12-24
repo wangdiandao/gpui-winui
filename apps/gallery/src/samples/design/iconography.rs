@@ -66,9 +66,8 @@ impl Render for IconographyPage {
                         .right(px(8.0))
                         .bottom(px(8.0))
                         .h(caption_height)
-                        .flex()
-                        .justify_center()
                         .overflow_hidden()
+                        .text_center()
                         .font(caption.font())
                         .text_size(caption.size)
                         .line_height(caption_height)
@@ -81,6 +80,7 @@ impl Render for IconographyPage {
         div().pt(px(16.0 + 8.0)).child(
             div()
                 .relative()
+                .text_color(hsla(theme.color(keys::TEXT_FILL_COLOR_PRIMARY_BRUSH)))
                 .p(px(1.0))
                 .child(chrome_layer(Chrome {
                     background: resources::gallery_background(&theme),
