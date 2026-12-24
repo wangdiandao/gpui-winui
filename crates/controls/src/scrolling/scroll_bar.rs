@@ -878,10 +878,19 @@ impl RenderOnce for ScrollBar {
         let hover_shared = shared.clone();
         let move_shared = shared.clone();
         let down_shared = shared.clone();
-        // ScrollBarAutomationPeer: the ScrollBar control type.
+        // ScrollBarAutomationPeer: the ScrollBar control type, its orientation, and the
+        // RangeBase value.
+        let range = shared.range();
         let mut root = div()
             .id(self.id.clone())
             .role(gpui::Role::ScrollBar)
+            .aria_orientation(match self.axis {
+                Axis::Vertical => gpui::accesskit::Orientation::Vertical,
+                Axis::Horizontal => gpui::accesskit::Orientation::Horizontal,
+            })
+            .aria_numeric_value(f64::from(range.value))
+            .aria_min_numeric_value(0.0)
+            .aria_max_numeric_value(f64::from(range.maximum))
             .test_support()
             .relative()
             .flex_none()

@@ -15,7 +15,7 @@ use std::rc::Rc;
 
 use gpui::{
     App, ClickEvent, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 use gpui_winui_core::{
     icons::glyphs,
@@ -75,7 +75,19 @@ pub enum PagerControlButtonVisibility {
 type SelectHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// A WinUI `PagerControl`.
+/// A WinUI `PagerControl`: moves through the pages of a list.
+///
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// use gpui_winui_controls::scrolling::PagerControl;
+///
+/// # fn view(page: usize, set: impl Fn(usize, &mut Window, &mut App) + 'static) -> impl IntoElement {
+/// PagerControl::new("results")
+///     .number_of_pages(Some(12))
+///     .selected_page_index(page)
+///     .on_selected_index_changed(set)
+/// # }
+/// ```
 #[derive(IntoElement)]
 pub struct PagerControl {
     id: ElementId,
@@ -298,6 +310,7 @@ fn navigation_style(theme: &Theme) -> GlyphButtonStyle {
 struct PanelButton {
     id: ElementId,
     page: usize,
+    current: bool,
     on_click: ClickHandler,
 }
 
@@ -350,6 +363,7 @@ impl RenderOnce for PanelButton {
         let button = gpui_base::Button::new(self.id.clone())
             .track_focus(&focus)
             .accessibility_label(format!("Page {}", self.page))
+            .when(self.current, |button| button.aria_selected(true))
             .on_click(move |event, window, cx| on_click(event, window, cx));
         let button = track_pointer(button, &pointer);
         presenter
@@ -394,8 +408,8 @@ impl RenderOnce for PagerControl {
         let theme = theme(cx).clone();
         let pages = self.number_of_pages;
         let selected = match pages {
-            Some(0) | None => self.selected,
-            Some(n) => self.selected.min(n - 1),
+            None => self.selected,
+            Some(n) => self.selected.min(n.saturating_sub(1)),
         };
         let mode = match self.display_mode {
             // UpdateDisplayModeAutoState: the ComboBox below
@@ -403,14 +417,21 @@ impl RenderOnce for PagerControl {
             PagerControlDisplayMode::Auto => auto_display_mode(pages),
             mode => mode,
         };
+        // `SelectedPageIndex` stays inside the pages, and setting it to the page that is
+        // already selected raises nothing.
         let on_change = self.on_change.clone();
-        let request = move |index: usize| {
-            let on_change = on_change.clone();
-            move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                if let Some(on_change) = &on_change {
-                    on_change(index, window, cx);
-                }
+        let change: SelectHandler = Rc::new(move |index, window, cx| {
+            let index = pages.map_or(index, |n| index.min(n.saturating_sub(1)));
+            if index != selected
+                && let Some(on_change) = &on_change
+            {
+                on_change(index, window, cx);
             }
+        });
+        let clicked = change.clone();
+        let request = move |index: usize| {
+            let change = clicked.clone();
+            move |_: &ClickEvent, window: &mut Window, cx: &mut App| change(index, window, cx)
         };
         let page_count = pages.map_or(-1, |n| n as i64);
         let selected_i = selected as i64;
@@ -519,6 +540,7 @@ impl RenderOnce for PagerControl {
                             let mut cell = div().relative().child(PanelButton {
                                 id: (self.id.clone(), format!("page-{page}")).into(),
                                 page,
+                                current: index == underline,
                                 on_click,
                             });
                             if index == underline {
@@ -551,7 +573,6 @@ impl RenderOnce for PagerControl {
                 panel.into_any_element()
             }
             _ => {
-                let on_change = self.on_change.clone();
                 let label = self
                     .accessibility_label
                     .clone()
@@ -570,8 +591,8 @@ impl RenderOnce for PagerControl {
                             .items(combo_box_pages(pages, selected))
                             .selected_index(Some(selected))
                             .on_selection_change(move |index, window, cx| {
-                                if let (Some(index), Some(on_change)) = (index, &on_change) {
-                                    on_change(index, window, cx);
+                                if let Some(index) = index {
+                                    change(index, window, cx);
                                 }
                             })
                             .into_any_element()
@@ -585,11 +606,8 @@ impl RenderOnce for PagerControl {
                             .large_change(5.0)
                             .on_value_changed(move |value, window, cx| {
                                 // NumberBoxValueChanged: SelectedPageIndex = Value - 1.
-                                if value.is_finite()
-                                    && value >= 1.0
-                                    && let Some(on_change) = &on_change
-                                {
-                                    on_change(value as usize - 1, window, cx);
+                                if value.is_finite() && value >= 1.0 {
+                                    change(value as usize - 1, window, cx);
                                 }
                             })
                             .into_any_element()

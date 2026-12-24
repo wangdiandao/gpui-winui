@@ -8,8 +8,8 @@ use gpui::{
 };
 use gpui_base::Root;
 use gpui_winui_controls::scrolling::{
-    PagerControl, PagerControlDisplayMode, PipsPager, PipsPagerButtonVisibility, ScrollViewHandle,
-    ScrollViewer,
+    PagerControl, PagerControlDisplayMode, PipsPager, PipsPagerButtonVisibility, ScrollView,
+    ScrollViewHandle, ScrollViewer,
 };
 use gpui_winui_theme::keys;
 
@@ -360,4 +360,104 @@ fn wheel_over_a_list_does_not_scroll_the_page(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert_eq!(page.vertical_offset(), 0.0);
+}
+
+/// `PagerControl` and `PipsPager` keep `SelectedPageIndex` inside the pages and raise
+/// nothing for the page that is already selected.
+#[gpui::test]
+fn pagers_report_only_other_pages(cx: &mut TestAppContext) {
+    struct Pagers(Rc<std::cell::RefCell<Vec<usize>>>);
+    impl Render for Pagers {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let (pager, pips) = (self.0.clone(), self.0.clone());
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    PagerControl::new("pager")
+                        .display_mode(PagerControlDisplayMode::ButtonPanel)
+                        .number_of_pages(Some(5))
+                        .selected_page_index(40)
+                        .on_selected_index_changed(move |index, _, _| {
+                            pager.borrow_mut().push(index)
+                        }),
+                )
+                .child(
+                    PipsPager::new("pips")
+                        .number_of_pages(Some(5))
+                        .selected_page_index(2)
+                        .on_selected_index_changed(move |index, _, _| {
+                            pips.borrow_mut().push(index)
+                        }),
+                )
+                .child(PagerControl::new("none").number_of_pages(Some(0)))
+        }
+    }
+    let log = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let view_log = log.clone();
+    let cx = open(cx, move || Pagers(view_log));
+    let page = |cx: &mut VisualTestContext, index: usize| {
+        let id = ElementId::from((ElementId::from("pager"), format!("page-{index}")));
+        find(cx, id)
+    };
+    let last = page(cx, 5);
+    assert_eq!(last.selected(), Some(true));
+    cx.simulate_click(last.bounds().center(), Modifiers::none());
+    let pip = find(cx, ElementId::from((ElementId::from("pips"), "pip-2")));
+    cx.simulate_click(pip.bounds().center(), Modifiers::none());
+    assert!(log.borrow().is_empty(), "{:?}", log.borrow());
+    let second = page(cx, 2);
+    cx.simulate_click(second.bounds().center(), Modifiers::none());
+    assert_eq!(*log.borrow(), [1]);
+}
+
+/// `ScrollViewer` and `ScrollView` without `track_scroll` keep their position when their
+/// parent renders again.
+#[gpui::test]
+fn untracked_viewers_keep_their_position(cx: &mut TestAppContext) {
+    check_untracked_position(cx, false);
+}
+
+#[gpui::test]
+fn untracked_scroll_views_keep_their_position(cx: &mut TestAppContext) {
+    check_untracked_position(cx, true);
+}
+
+fn check_untracked_position(cx: &mut TestAppContext, scroll_view: bool) {
+    struct Untracked(bool);
+    impl Render for Untracked {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use gpui_base::TestSupportExt;
+            let content = div().id("content").test_support().w_full().h(px(CONTENT));
+            div().child(if self.0 {
+                ScrollView::new("view")
+                    .w(px(VIEWPORT))
+                    .h(px(VIEWPORT))
+                    .child(content)
+                    .into_any_element()
+            } else {
+                ScrollViewer::new("view")
+                    .w(px(VIEWPORT))
+                    .h(px(VIEWPORT))
+                    .child(content)
+                    .into_any_element()
+            })
+        }
+    }
+    let cx = open(cx, move || Untracked(scroll_view));
+    let top = |cx: &mut VisualTestContext| find(cx, "content".into()).bounds().top();
+    let start = top(cx);
+    cx.simulate_event(gpui::ScrollEvent {
+        position: point(px(50.0), px(50.0)),
+        delta: gpui::ScrollDelta::Pixels(point(px(0.0), px(-120.0))),
+        ..Default::default()
+    });
+    for _ in 0..3 {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx)
+        });
+        cx.run_until_parked();
+    }
+    assert_eq!(top(cx), start - px(120.0));
 }

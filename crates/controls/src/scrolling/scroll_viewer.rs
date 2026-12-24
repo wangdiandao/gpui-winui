@@ -153,6 +153,31 @@ fn show_indicators(
     });
 }
 
+/// Forgets the input of bars that are not shown: a bar that disappears while it is hovered
+/// or dragged reports nothing more, and would keep the indicators showing.
+fn forget_hidden_bars(
+    state: &gpui::Entity<HostState>,
+    shown: [bool; 2],
+    delay: Duration,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let stale =
+        |bar: ScrollBarInput, shown: bool| !shown && (bar.pointer_over || bar.scrolling_with_mouse);
+    let bars = state.read(cx).bars;
+    if !stale(bars[0], shown[0]) && !stale(bars[1], shown[1]) {
+        return;
+    }
+    state.update(cx, |state, _| {
+        for (bar, shown) in state.bars.iter_mut().zip(shown) {
+            if !shown {
+                *bar = ScrollBarInput::default();
+            }
+        }
+    });
+    show_indicators(state, delay, window, cx);
+}
+
 /// The vertical scroll bar of a `ScrollViewer` whose content scrolls itself (the
 /// virtualizing `ItemsStackPanel` of a `ListView`, or a `GridView`'s wrap grid): the bar at
 /// the right edge with `ScrollViewerScrollBarMargin`, shown as a mouse indicator while the
@@ -202,6 +227,7 @@ where
     });
     let show_vertical = scrollable_y > 0.0;
     let show_horizontal = scrollable_x > 0.0;
+    forget_hidden_bars(&state, [show_vertical, show_horizontal], delay, window, cx);
     let root = contain_wheel(root.relative(), vertical);
     if !show_vertical && !show_horizontal {
         return root;
@@ -295,7 +321,8 @@ where
 /// The shared engine of `ScrollViewer` and `ScrollView`.
 pub(crate) struct Host {
     pub id: ElementId,
-    pub handle: ScrollViewHandle,
+    /// The application's handle; without one the host retains its own.
+    pub handle: Option<ScrollViewHandle>,
     pub config: HostConfig,
     pub style: StyleRefinement,
     pub children: Vec<AnyElement>,
@@ -313,6 +340,12 @@ impl Host {
             children,
             accessibility_label,
         } = self;
+        let handle = handle.unwrap_or_else(|| {
+            window
+                .use_keyed_state((id.clone(), "handle"), cx, |_, _| ScrollViewHandle::new())
+                .read(cx)
+                .clone()
+        });
         let state =
             window.use_keyed_state((id.clone(), "scroll-host"), cx, |_, _| HostState::default());
         let focus = retained_focus((id.clone(), "focus"), window, cx);
@@ -334,6 +367,7 @@ impl Host {
         };
         let show_vertical = computed(config.vertical_visibility, scrollable.height);
         let show_horizontal = computed(config.horizontal_visibility, scrollable.width);
+        forget_hidden_bars(&state, [show_vertical, show_horizontal], delay, window, cx);
         let scrolls = |visibility: ScrollBarVisibility, mode: ScrollMode| {
             visibility != ScrollBarVisibility::Disabled && mode != ScrollMode::Disabled
         };
@@ -425,7 +459,7 @@ impl Host {
             .child(presenter)
             .child(after_content);
         if let Some(label) = accessibility_label {
-            root = root.aria_label(label);
+            root = root.role(gpui::Role::ScrollView).aria_label(label);
         }
 
         if show_vertical {
@@ -594,8 +628,19 @@ impl Host {
 
 /// A WinUI `ScrollViewer`: content that scrolls inside a viewport, with WinUI scroll bars.
 ///
-/// ```ignore
-/// ScrollViewer::new("page").track_scroll(&self.scroll).size_full().child(content)
+/// The viewer keeps its scroll position under its id. Pass a [`ScrollViewHandle`] to
+/// [`track_scroll`](Self::track_scroll) to read or change the position.
+///
+/// ```
+/// use gpui::{div, prelude::*};
+/// use gpui_winui_controls::scrolling::{ScrollViewHandle, ScrollViewer};
+///
+/// // Keep the handle in the view that renders the viewer.
+/// let handle = ScrollViewHandle::new();
+/// let page = ScrollViewer::new("page")
+///     .track_scroll(&handle)
+///     .size_full()
+///     .child(div().child("Content"));
 /// ```
 #[derive(IntoElement)]
 pub struct ScrollViewer {
@@ -609,7 +654,7 @@ impl ScrollViewer {
         Self {
             host: Host {
                 id: id.into(),
-                handle: ScrollViewHandle::new(),
+                handle: None,
                 config: HostConfig {
                     horizontal_visibility: ScrollBarVisibility::Disabled,
                     vertical_visibility: ScrollBarVisibility::Visible,
@@ -634,10 +679,9 @@ impl ScrollViewer {
     }
 
     /// Uses `handle` for the offsets and zoom factor, so the application can read and
-    /// change them (`ChangeView`). Without it the viewer keeps its own position only
-    /// while it is rendered with the same handle, so pass one for any real use.
+    /// change them (`ChangeView`). Without it the viewer retains its own position.
     pub fn track_scroll(mut self, handle: &ScrollViewHandle) -> Self {
-        self.host.handle = handle.clone();
+        self.host.handle = Some(handle.clone());
         self
     }
 
