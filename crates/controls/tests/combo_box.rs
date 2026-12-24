@@ -7,7 +7,7 @@ use gpui::{
     VisualTestContext, Window, div, prelude::*, px,
 };
 use gpui_base::Root;
-use gpui_winui_controls::basic_input::ComboBox;
+use gpui_winui_controls::basic_input::{ComboBox, DropDownMetrics, drop_down_layout};
 use gpui_winui_core::text::TextSpec;
 use gpui_winui_theme::keys;
 
@@ -247,4 +247,142 @@ fn the_face_is_as_wide_as_the_header(cx: &mut TestAppContext) {
         .update(|_, cx| gpui_winui_core::theme(cx).double(keys::COMBO_BOX_THEME_MIN_WIDTH) as f32);
     assert!(face > px(200.0), "{face:?} {min_width}");
     assert!(face < px(600.0), "{face:?}");
+}
+
+/// An editable combo box that rejects everything but numbers, as the Gallery's does.
+struct Editable {
+    index: Option<usize>,
+    text: SharedString,
+}
+
+impl Render for Editable {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (page, submit) = (cx.entity(), cx.entity());
+        div().pt(px(40.0)).child(
+            ComboBox::new("sizes")
+                .editable(true)
+                .width(200.0)
+                .items(["8", "9", "10"])
+                .selected_index(self.index)
+                .text(self.text.clone())
+                .on_selection_change(move |index, _, cx| {
+                    page.update(cx, |page, cx| {
+                        page.index = index;
+                        cx.notify();
+                    })
+                })
+                .on_text_submitted(move |text, _, cx| {
+                    submit.update(cx, |page, cx| {
+                        if text.parse::<u32>().is_ok() {
+                            page.index = None;
+                            page.text = text;
+                        }
+                        cx.notify();
+                    });
+                    true
+                }),
+        )
+    }
+}
+
+fn open_editable(cx: &mut TestAppContext) -> (gpui::Entity<Editable>, &mut VisualTestContext) {
+    cx.update(|cx| {
+        gpui_winui_core::init(cx);
+        gpui_base::set_reduce_motion_preference(gpui_base::ReduceMotionPreference::Reduce, cx);
+    });
+    let slot = Rc::new(RefCell::new(None));
+    let inner = slot.clone();
+    let (_root, cx) = cx.add_window_view(move |window, cx| {
+        let view = cx.new(|_| Editable {
+            index: Some(2),
+            text: "10".into(),
+        });
+        *inner.borrow_mut() = Some(view.clone());
+        Root::new(view, window, cx)
+    });
+    cx.update(|window, _| window.activate_window());
+    redraw(cx);
+    let view = slot.borrow_mut().take().expect("view");
+    (view, cx)
+}
+
+fn editable_text(cx: &mut VisualTestContext) -> String {
+    key(cx, "secondary-a");
+    key(cx, "secondary-c");
+    cx.read_from_clipboard()
+        .and_then(|item| item.text())
+        .unwrap_or_default()
+}
+
+/// `CommitRevertEditableSearch`: an invalid entry shows the committed value again, custom
+/// or listed, and Escape reverts a pending edit.
+#[gpui::test]
+fn editable_reverts_to_the_committed_value(cx: &mut TestAppContext) {
+    let (view, cx) = open_editable(cx);
+    let face = bounds(cx, "sizes").expect("editable face");
+    cx.simulate_click(face.center(), Modifiers::none());
+    redraw(cx);
+    let enter = |cx: &mut VisualTestContext, text: &str| {
+        key(cx, "secondary-a");
+        cx.simulate_input(text);
+        redraw(cx);
+    };
+    enter(cx, "13");
+    key(cx, "enter");
+    assert_eq!(view.read_with(cx, |view, _| view.text.clone()), "13");
+    enter(cx, "abc");
+    key(cx, "enter");
+    assert_eq!(editable_text(cx), "13");
+    enter(cx, "7");
+    key(cx, "escape");
+    assert_eq!(editable_text(cx), "13");
+    // Arrowing through the open list and pressing Escape restores the value too.
+    key(cx, "down");
+    key(cx, "down");
+    assert_eq!(editable_text(cx), "8");
+    key(cx, "escape");
+    assert_eq!(editable_text(cx), "13");
+    assert_eq!(view.read_with(cx, |view, _| view.index), None);
+}
+
+/// Losing focus commits the text (`ComboBox::OnLostFocus`).
+#[gpui::test]
+fn editable_commits_on_lost_focus(cx: &mut TestAppContext) {
+    let (view, cx) = open_editable(cx);
+    let face = bounds(cx, "sizes").expect("editable face");
+    cx.simulate_click(face.center(), Modifiers::none());
+    redraw(cx);
+    key(cx, "secondary-a");
+    cx.simulate_input("42");
+    redraw(cx);
+    cx.update(|window, cx| window.blur(cx));
+    redraw(cx);
+    assert_eq!(view.read_with(cx, |view, _| view.text.clone()), "42");
+}
+
+#[test]
+fn an_editable_drop_down_stays_in_a_short_window() {
+    let metrics = DropDownMetrics {
+        item_count: 14,
+        item_height: 40.0,
+        content_margin: (4.0, 4.0),
+        border: (1.0, 1.0),
+        max_height: 504.0,
+        max_items: 15,
+        max_items_on_one_side: 7,
+        box_top: 300.0,
+        box_height: 32.0,
+        window_height: 500.0,
+    };
+    let above = drop_down_layout(metrics, None, true);
+    assert_eq!((above.top, above.height), (10.0, 290.0));
+    let below = drop_down_layout(
+        DropDownMetrics {
+            box_top: 100.0,
+            ..metrics
+        },
+        None,
+        true,
+    );
+    assert_eq!((below.top, below.height), (132.0, 330.0));
 }

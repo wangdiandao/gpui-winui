@@ -17,13 +17,16 @@ use gpui_winui::{
 };
 
 use crate::{
-    catalog::GALLERY_ROOT, control_example::ControlExample, sample_definition, sample_pages,
-    symbols,
+    catalog::GALLERY_ROOT,
+    control_example::ControlExample,
+    page_frame::{NavigationTransition, PageFrame},
+    project::APP_TITLE_NAME,
+    sample_definition, sample_pages, symbols,
 };
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| TitleBarPage {
-        title: "WinUI Gallery".into(),
+        title: APP_TITLE_NAME.into(),
         subtitle: "Preview".into(),
         back_button: false,
         pane_toggle: false,
@@ -42,12 +45,12 @@ struct TitleBarPage {
 
 /// `<AutoSuggestBox MaxWidth="580" HorizontalAlignment="Stretch" PlaceholderText="Search..." QueryIcon="Find" />`.
 fn search_box(id: &'static str) -> impl IntoElement {
-    div().w_full().child(
+    div().w_full().child(TitleBar::interactive(
         AutoSuggestBox::new(id)
             .max_width(580.0)
             .placeholder("Search...")
             .query_icon(symbols::Find),
-    )
+    ))
 }
 
 /// `<PersonPicture Width="30" Height="30" Initials="JD" />`.
@@ -248,6 +251,7 @@ fn open_title_bar_window(cx: &mut App) {
 struct TitleBarWindow {
     /// The `Frame` back stack: selected item keys.
     history: Vec<SharedString>,
+    frame: PageFrame<SharedString>,
     pane_open: bool,
 }
 
@@ -262,18 +266,24 @@ impl TitleBarWindow {
     fn new() -> Self {
         Self {
             history: vec!["Menu Item1".into()],
+            frame: PageFrame::new(),
             pane_open: true,
         }
     }
 }
 
+/// The number of the sample page for a menu item key.
+fn page_number(key: &str) -> usize {
+    WINDOW_ITEMS
+        .iter()
+        .find(|(k, _)| *k == key)
+        .map_or(1, |(_, n)| *n)
+}
+
 impl Render for TitleBarWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let selected = self.history.last().cloned().unwrap_or_default();
-        let number = WINDOW_ITEMS
-            .iter()
-            .find(|(k, _)| *k == selected.as_ref())
-            .map_or(1, |(_, n)| *n);
+        let number = page_number(&selected);
         let entity = cx.entity();
         let back = entity.clone();
         let toggle = entity.clone();
@@ -292,18 +302,22 @@ impl Render for TitleBarWindow {
             .child(
                 TitleBar::new("titleBar")
                     .window_title_bar(true)
-                    .title("WinUI Gallery")
+                    .title(APP_TITLE_NAME)
                     .subtitle("TitleBar sample")
                     .icon(gallery_icon())
                     .content_alignment(TitleBarContentAlignment::Stretch)
                     .content(search_box("titleBarSearch"))
+                    .content_is_drag_region(true)
                     .right_header(person("titleBarPerson"))
                     // `IsBackButtonVisible="{x:Bind navFrame.CanGoBack}"`.
                     .back_button_visible(self.history.len() > 1)
                     .pane_toggle_button_visible(true)
                     .on_back_requested(move |_, cx| {
                         back.update(cx, |this, cx| {
-                            this.history.pop();
+                            if let Some(from) = this.history.pop() {
+                                this.frame
+                                    .navigate(from, NavigationTransition::Entrance, true, cx);
+                            }
                             cx.notify();
                         })
                     })
@@ -338,15 +352,33 @@ impl Render for TitleBarWindow {
                         .on_selection_changed(move |event, _, cx| {
                             let key = event.selected_key.clone();
                             select.update(cx, |this, cx| {
+                                if let Some(from) = this.history.last().cloned() {
+                                    this.frame.navigate(
+                                        from,
+                                        NavigationTransition::Entrance,
+                                        false,
+                                        cx,
+                                    );
+                                }
                                 this.history.push(key);
                                 cx.notify();
                             })
                         })
-                        .content(sample_pages::sample_page(
-                            number,
-                            ("navFrame", number).into(),
+                        .content(self.frame.render(
+                            &selected,
+                            div().size_full(),
                             window,
                             cx,
+                            |key, window, cx| {
+                                let number = page_number(key);
+                                sample_pages::sample_page(
+                                    number,
+                                    ("navFrame", number).into(),
+                                    window,
+                                    cx,
+                                )
+                                .into_any_element()
+                            },
                         )),
                 ),
             )
@@ -427,8 +459,9 @@ impl Render for DragRegionsWindow {
                             .items_center()
                             .gap(px(8.0))
                             .child(div().flex_1().child(search_box("dragSearch")))
-                            .child(right),
-                    ),
+                            .child(TitleBar::interactive(right)),
+                    )
+                    .content_is_drag_region(true),
             )
             .child(
                 div()

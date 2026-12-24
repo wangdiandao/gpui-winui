@@ -13,6 +13,8 @@ pub mod presenter;
 pub mod slide;
 pub mod stretch;
 pub mod style;
+#[cfg(feature = "collections")]
+pub(crate) mod virtual_grid;
 pub(crate) mod wheel;
 
 /// Re-renders the views reading `state` once the frame being drawn is finished.

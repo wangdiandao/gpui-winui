@@ -636,7 +636,7 @@ fn open_windowing_sample(cx: &mut App) {
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
-                title: Some("WinUI Gallery".into()),
+                title: Some(crate::project::APP_TITLE_NAME.into()),
                 ..Default::default()
             }),
             ..Default::default()

@@ -9,19 +9,22 @@
 //! followed by an `AutoSuggestBoxRightButtonMargin` column. `SuggestionsPopup`
 //! hosts a `ListView` (`AutoSuggestListMaxHeight`) in a border
 //! (`AutoSuggestListMargin`, `AutoSuggestListBorderThemeThickness`,
-//! `OverlayCornerRadius`). While it is open below the box,
-//! `AutoSuggestBoxHelper.KeepInteriorCornersSquare` squares the adjacent corners.
+//! `OverlayCornerRadius`). While it is open,
+//! `AutoSuggestBoxHelper.KeepInteriorCornersSquare` squares the adjacent corners. A list
+//! that does not fit below the box and has more room above it opens above, with the
+//! suggestions reversed (`SuggestionListPosition::Above`, `ReversedVector`).
 //!
 //! Keyboard: Down/Up move the selection through the suggestions (past either end
 //! returns to the typed text), Enter submits the query, Escape closes the list.
 
-use std::rc::Rc;
+use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    App, ElementId, Entity, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, canvas,
-    deferred, div, px, relative,
+    App, Bounds, ElementId, Entity, InteractiveElement, IntoElement, MouseButton, ParentElement,
+    Pixels, RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window,
+    canvas, deferred, div, prelude::FluentBuilder, px, relative,
 };
+use gpui_base::TestSupportExt;
 use gpui_base::input::{Escape, InputAccessibility, InputMode, InputState, MoveDown, MoveUp};
 use gpui_winui_core::{
     paint::{BackgroundSizing, Chrome, hsla},
@@ -86,13 +89,27 @@ struct Model {
     user_text: SharedString,
     selected: Option<usize>,
     open: bool,
-    /// Scroll position of `SuggestionsList`.
+    /// The box in the window, from its last frame.
+    bounds: Rc<Cell<Bounds<Pixels>>>,
+    /// Whether the list is above the box, in reverse order.
+    above: bool,
     scroll: ScrollHandle,
     suggestions: Vec<SharedString>,
     update_text_on_select: bool,
     on_text_changed: Option<TextChanged>,
     on_suggestion_chosen: Option<SuggestionChosen>,
     on_query_submitted: Option<QueryHandler>,
+}
+
+impl Model {
+    /// Scrolls the list to the suggestion `index`.
+    fn scroll_to(&self, index: usize) {
+        self.scroll.scroll_to_item(if self.above {
+            self.suggestions.len().saturating_sub(index + 1)
+        } else {
+            index
+        });
+    }
 }
 
 #[derive(Clone)]
@@ -132,6 +149,7 @@ impl Controller {
             model.user_text = text.clone();
             model.selected = None;
             model.open = true;
+            model.scroll_to(0);
             cx.notify();
         });
         self.text_changed(text, TextChangeReason::UserInput, window, cx);
@@ -159,7 +177,8 @@ impl Controller {
             });
             return true;
         }
-        let next = match (model.selected, delta > 0) {
+        // The keys follow the list as it is shown.
+        let next = match (model.selected, (delta > 0) != model.above) {
             (None, true) => Some(0),
             (None, false) => Some(count - 1),
             (Some(i), true) => (i + 1 < count).then_some(i + 1),
@@ -171,10 +190,7 @@ impl Controller {
         let handler = model.on_suggestion_chosen.clone();
         self.model.update(cx, |model, cx| {
             model.selected = next;
-            // `ScrollIntoView` in `AutoSuggestBox::OnListSelectionChanged`.
-            if let Some(index) = next {
-                model.scroll.scroll_to_item(index);
-            }
+            model.scroll_to(next.unwrap_or(0));
             cx.notify();
         });
         match (next, chosen) {
@@ -392,8 +408,8 @@ impl RenderOnce for AutoSuggestBox {
         model.update(cx, |model, _| {
             model.suggestions = self.suggestions.clone();
             if suggestions_changed {
-                model.scroll.scroll_to_item(0);
                 model.selected = None;
+                model.scroll_to(0);
             }
             model.update_text_on_select = self.update_text_on_select;
             model.on_text_changed = self.on_text_changed.clone();
@@ -522,16 +538,26 @@ impl RenderOnce for AutoSuggestBox {
                 .into_any_element(),
         );
 
-        let mut overlays = Vec::new();
+        let measured_bounds = model.read(cx).bounds.clone();
+        let mut overlays = vec![
+            canvas(
+                move |bounds, _, _| measured_bounds.set(bounds),
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .inset_0()
+            .size_full()
+            .into_any_element(),
+        ];
         let mut box_radius = None;
         if open {
-            box_radius = Some(CornerRadius::new(
-                corner.top_left,
-                corner.top_right,
-                0.0,
-                0.0,
-            ));
-            overlays.push(self.popup(&controller, &theme, window, cx));
+            let room = self.place(&model, &theme, window, cx);
+            box_radius = Some(if model.read(cx).above {
+                CornerRadius::new(0.0, 0.0, corner.bottom_right, corner.bottom_left)
+            } else {
+                CornerRadius::new(corner.top_left, corner.top_right, 0.0, 0.0)
+            });
+            overlays.push(self.popup(&controller, &theme, room, window, cx));
         }
 
         let mut field = Field {
@@ -622,16 +648,46 @@ impl RenderOnce for AutoSuggestBox {
 }
 
 impl AutoSuggestBox {
-    /// `SuggestionsPopup`, placed below the box and as wide as it.
+    /// `MaximizeSuggestionAreaWithoutInputPane`: decides on which side of the box the list
+    /// opens and returns the height there.
+    fn place(&self, model: &Entity<Model>, theme: &Theme, window: &Window, cx: &mut App) -> f32 {
+        let (bounds, was_above) = {
+            let model = model.read(cx);
+            (model.bounds.get(), model.above)
+        };
+        let border = theme.thickness(keys::AUTO_SUGGEST_LIST_BORDER_THEME_THICKNESS);
+        let margin = theme.thickness(keys::AUTO_SUGGEST_LIST_MARGIN);
+        let chrome = border.top + margin.top + border.bottom + margin.bottom;
+        let list = (theme.double(keys::LIST_VIEW_ITEM_MIN_HEIGHT) as f32
+            * self.suggestions.len() as f32)
+            .min(theme.double(keys::AUTO_SUGGEST_LIST_MAX_HEIGHT) as f32);
+        let room_above = f32::from(bounds.top()) - chrome;
+        let room_below = f32::from(window.viewport_size().height - bounds.bottom()) - chrome;
+        let above = room_below < list && room_above > room_below;
+        if above != was_above {
+            model.update(cx, |model, _| {
+                model.above = above;
+                model.scroll_to(model.selected.unwrap_or(0));
+            });
+        }
+        if above { room_above } else { room_below }.max(0.0)
+    }
+
+    /// `SuggestionsPopup`, placed below or above the box and as wide as it.
     fn popup(
         &self,
         controller: &Controller,
         theme: &Theme,
+        room: f32,
         window: &mut Window,
         cx: &mut App,
     ) -> gpui::AnyElement {
         let model = controller.model.read(cx);
         let selected = model.selected;
+        let above = model.above;
+        let scroll = model.scroll.clone();
+        let box_bounds = model.bounds.clone();
+        let dismiss = controller.clone();
         let border = theme.thickness(keys::AUTO_SUGGEST_LIST_BORDER_THEME_THICKNESS);
         let margin = theme.thickness(keys::AUTO_SUGGEST_LIST_MARGIN);
         let list_padding = theme.thickness(keys::AUTO_SUGGEST_LIST_PADDING);
@@ -641,8 +697,12 @@ impl AutoSuggestBox {
             background_sizing: BackgroundSizing::InnerBorderEdge,
             border_brush: theme.brush(keys::AUTO_SUGGEST_BOX_SUGGESTIONS_LIST_BORDER_BRUSH),
             border_thickness: border,
-            // KeepInteriorCornersSquare: the list opens below, so its top corners are square.
-            corner_radius: CornerRadius::new(0.0, 0.0, radius.bottom_right, radius.bottom_left),
+            // KeepInteriorCornersSquare: the corners next to the box are square.
+            corner_radius: if above {
+                CornerRadius::new(radius.top_left, radius.top_right, 0.0, 0.0)
+            } else {
+                CornerRadius::new(0.0, 0.0, radius.bottom_right, radius.bottom_left)
+            },
         };
         let item_height = theme.double(keys::LIST_VIEW_ITEM_MIN_HEIGHT) as f32;
         let item_radius = theme.corner_radius(keys::LIST_VIEW_ITEM_CORNER_RADIUS);
@@ -652,12 +712,18 @@ impl AutoSuggestBox {
             .id((self.id.clone(), "SuggestionsList"))
             .flex()
             .flex_col()
-            .max_h(px(theme.double(keys::AUTO_SUGGEST_LIST_MAX_HEIGHT) as f32))
+            .max_h(px((theme.double(keys::AUTO_SUGGEST_LIST_MAX_HEIGHT)
+                as f32)
+                .min(room)))
             .overflow_y_scroll()
-            .track_scroll(&model.scroll)
+            .track_scroll(&scroll)
             .ml(px(list_padding.left))
             .mr(px(list_padding.right));
-        for (index, text) in self.suggestions.iter().enumerate() {
+        let mut suggestions: Vec<_> = self.suggestions.iter().enumerate().collect();
+        if above {
+            suggestions.reverse();
+        }
+        for (index, text) in suggestions {
             let item_id: ElementId = (
                 self.id.clone(),
                 SharedString::from(format!("suggestion-{index}")),
@@ -715,6 +781,7 @@ impl AutoSuggestBox {
                 .flex()
                 .items_center()
                 .min_h(px(item_height))
+                .test_support()
                 .pl(px(ITEM_PADDING.left))
                 .pr(px(ITEM_PADDING.right))
                 .text_color(hsla(theme.color(foreground)))
@@ -774,6 +841,13 @@ impl AutoSuggestBox {
             .pr(px(border.right + margin.right))
             .pb(px(border.bottom + margin.bottom))
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            .on_mouse_down_out(move |event, _, cx| {
+                // Pressing elsewhere takes the focus from a XAML text box, which closes the
+                // list; GPUI keeps the focus.
+                if !box_bounds.get().contains(&event.position) {
+                    dismiss.close(cx);
+                }
+            })
             .child(
                 canvas(
                     |b, _, _| b,
@@ -788,7 +862,13 @@ impl AutoSuggestBox {
             .absolute()
             .left_0()
             .right_0()
-            .top(relative(1.0))
+            .map(|popup| {
+                if above {
+                    popup.bottom(relative(1.0))
+                } else {
+                    popup.top(relative(1.0))
+                }
+            })
             .child(deferred(container).with_priority(gpui_base::POPUP_PRIORITY))
             .into_any_element()
     }

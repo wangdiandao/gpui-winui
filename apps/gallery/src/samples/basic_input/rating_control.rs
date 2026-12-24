@@ -14,6 +14,7 @@ pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
         caption: "312 ratings".into(),
         clear_enabled: false,
         read_only: false,
+        value2: None,
         placeholder: 0.0,
     })
     .into()
@@ -24,6 +25,8 @@ struct RatingControlPage {
     caption: SharedString,
     clear_enabled: bool,
     read_only: bool,
+    /// `RatingControl2.Value`.
+    value2: Option<f64>,
     placeholder: f64,
 }
 
@@ -32,6 +35,7 @@ impl Render for RatingControlPage {
         let rating = cx.entity();
         let clear = cx.entity();
         let read_only = cx.entity();
+        let rating2 = cx.entity();
         let placeholder = cx.entity();
         div()
             .flex()
@@ -103,7 +107,14 @@ impl Render for RatingControlPage {
                 .example(
                     RatingControl::new("RatingControl2")
                         .accessibility_label("RatingControl with placeholder")
-                        .placeholder_value(Some(self.placeholder)),
+                        .placeholder_value(Some(self.placeholder))
+                        .value(self.value2)
+                        .on_change(move |value, _, cx| {
+                            rating2.update(cx, |page, cx| {
+                                page.value2 = value;
+                                cx.notify();
+                            })
+                        }),
                 )
                 .options(
                     Slider::new("slider")

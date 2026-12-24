@@ -17,7 +17,7 @@ use gpui::{
     MouseMoveEvent, MouseUpEvent, ParentElement, RenderOnce, SharedString,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, canvas, div, px,
 };
-use gpui_base::StyledExt as _;
+use gpui_base::{StyledExt as _, TestSupportExt as _};
 use gpui_winui_core::{
     focus::paint_focus_visual,
     paint::hsla,
@@ -45,6 +45,8 @@ const INITIAL_SET_VALUE: f64 = 1.0;
 #[derive(Default)]
 struct PointerOver {
     over: bool,
+    /// The left button went down on the items and has not been released.
+    captured: bool,
     /// Pointer x relative to the first item.
     x: f32,
 }
@@ -237,6 +239,7 @@ impl RenderOnce for RatingControl {
         let height = style.number("MinHeight").unwrap_or_default() as f32;
 
         let mut stars = div()
+            .id((self.id.clone(), "items"))
             .relative()
             .flex_none()
             .w(px(rating_width))
@@ -274,6 +277,68 @@ impl RenderOnce for RatingControl {
             }
         }
 
+        // The handlers are on the items (`RatingBackgroundStackPanel`), not the caption.
+        if interactive {
+            let hover = pointer.clone();
+            let moved = pointer.clone();
+            let down = pointer.clone();
+            let origin = window.use_keyed_state((self.id.clone(), "origin"), cx, |_, _| px(0.0));
+            let measure = origin.clone();
+            let released_origin = origin.clone();
+            let on_change = self.on_change.clone();
+            let (value, clear_enabled) = (self.value, self.clear_enabled);
+            // `OnPointerReleasedBackgroundStackPanel`: a drag off the left side clears.
+            let release = Rc::new(
+                move |event: &MouseUpEvent, window: &mut Window, cx: &mut App| {
+                    if !pointer.update(cx, |state, _| std::mem::take(&mut state.captured)) {
+                        return;
+                    }
+                    let x = f32::from(event.position.x - *released_origin.read(cx));
+                    let rating = (f64::from(x / rating_width) * f64::from(max)).ceil();
+                    if let (Some(next), Some(on_change)) = (
+                        set_rating_to(rating, value, max, clear_enabled, true),
+                        on_change.as_ref(),
+                    ) {
+                        on_change(next, window, cx);
+                    }
+                },
+            );
+            let release_out = release.clone();
+            stars = stars
+                .child(
+                    canvas(
+                        move |bounds, _, cx| {
+                            measure.update(cx, |origin, _| *origin = bounds.origin.x);
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .inset_0(),
+                )
+                .on_hover(move |hovered, _, cx| {
+                    hover.update(cx, |state, cx| {
+                        state.over = *hovered;
+                        cx.notify();
+                    })
+                })
+                .on_mouse_move(move |event: &MouseMoveEvent, _, cx| {
+                    let x = f32::from(event.position.x - *origin.read(cx));
+                    moved.update(cx, |state, cx| {
+                        state.x = x;
+                        cx.notify();
+                    })
+                })
+                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                    down.update(cx, |state, _| state.captured = true)
+                })
+                .on_mouse_up(MouseButton::Left, move |event, window, cx| {
+                    release(event, window, cx)
+                })
+                .on_mouse_up_out(MouseButton::Left, move |event, window, cx| {
+                    release_out(event, window, cx)
+                });
+        }
+
         let caption = (!self.caption.is_empty()).then(|| {
             let text = TextSpec::ramp(&theme, TypeRamp::Caption);
             div()
@@ -292,6 +357,7 @@ impl RenderOnce for RatingControl {
         let mut root = div()
             .id(self.id.clone())
             .role(gpui::Role::Slider)
+            .test_support()
             .aria_numeric_value(self.value.unwrap_or(-1.0))
             .aria_min_numeric_value(0.0)
             .aria_max_numeric_value(f64::from(max))
@@ -327,67 +393,24 @@ impl RenderOnce for RatingControl {
             root = root.aria_label(label);
         }
         if interactive {
-            let hover = pointer.clone();
-            let moved = pointer.clone();
-            let origin = window.use_keyed_state((self.id.clone(), "origin"), cx, |_, _| px(0.0));
-            let measure = origin.clone();
-            let released_origin = origin.clone();
-            let on_change = self.on_change.clone();
             let key_change = self.on_change.clone();
             let (value, clear_enabled) = (self.value, self.clear_enabled);
-            root = root
-                .child(
-                    canvas(
-                        move |bounds, _, cx| {
-                            measure.update(cx, |origin, _| *origin = bounds.origin.x);
-                        },
-                        |_, _, _, _| {},
-                    )
-                    .absolute()
-                    .inset_0(),
-                )
-                .on_hover(move |hovered, _, cx| {
-                    hover.update(cx, |state, cx| {
-                        state.over = *hovered;
-                        cx.notify();
-                    })
-                })
-                .on_mouse_move(move |event: &MouseMoveEvent, _, cx| {
-                    let x = f32::from(event.position.x - *origin.read(cx));
-                    moved.update(cx, |state, cx| {
-                        state.x = x;
-                        cx.notify();
-                    })
-                })
-                .on_mouse_up(
-                    MouseButton::Left,
-                    move |event: &MouseUpEvent, window, cx| {
-                        let x = f32::from(event.position.x - *released_origin.read(cx));
-                        let rating = (f64::from(x / rating_width) * f64::from(max)).ceil();
-                        if let (Some(next), Some(on_change)) = (
-                            set_rating_to(rating, value, max, clear_enabled, true),
-                            on_change.as_ref(),
-                        ) {
-                            on_change(next, window, cx);
-                        }
-                    },
-                )
-                .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                    let rating = match event.keystroke.key.as_str() {
-                        "left" | "down" => change_rating_by(-1.0, value),
-                        "right" | "up" => change_rating_by(1.0, value),
-                        "home" => 0.0,
-                        "end" => f64::from(max),
-                        _ => return,
-                    };
-                    cx.stop_propagation();
-                    if let (Some(next), Some(on_change)) = (
-                        set_rating_to(rating, value, max, clear_enabled, false),
-                        key_change.as_ref(),
-                    ) {
-                        on_change(next, window, cx);
-                    }
-                });
+            root = root.on_key_down(move |event: &KeyDownEvent, window, cx| {
+                let rating = match event.keystroke.key.as_str() {
+                    "left" | "down" => change_rating_by(-1.0, value),
+                    "right" | "up" => change_rating_by(1.0, value),
+                    "home" => 0.0,
+                    "end" => f64::from(max),
+                    _ => return,
+                };
+                cx.stop_propagation();
+                if let (Some(next), Some(on_change)) = (
+                    set_rating_to(rating, value, max, clear_enabled, false),
+                    key_change.as_ref(),
+                ) {
+                    on_change(next, window, cx);
+                }
+            });
         }
         root.refine_style(&self.style)
     }

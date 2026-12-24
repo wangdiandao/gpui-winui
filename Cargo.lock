@@ -2682,6 +2682,7 @@ dependencies = [
  "gpui-pre",
  "gpui-pre-platform",
  "gpui-winui",
+ "gpui-winui-controls",
  "roxmltree",
  "serde",
  "serde_json",

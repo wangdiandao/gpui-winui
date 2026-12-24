@@ -19,33 +19,46 @@ pub mod scrolling;
 pub mod status_info;
 pub mod styles;
 pub mod system;
+#[cfg(test)]
+mod tests;
 pub mod text;
 pub mod windowing;
 
 /// Creates a sample page view.
 pub type PageFn = fn(&mut Window, &mut App) -> AnyView;
 
+/// The registered pages of each group, by the group's module name.
+const GROUPS: &[(&str, &[(&str, PageFn)])] = &[
+    ("basic_input", basic_input::PAGES),
+    ("design", design::PAGES),
+    ("layout", layout::PAGES),
+    ("media", media::PAGES),
+    ("styles", styles::PAGES),
+    ("system", system::PAGES),
+    ("text", text::PAGES),
+    ("scrolling", scrolling::PAGES),
+    ("collections", collections::PAGES),
+    ("date_time", date_time::PAGES),
+    ("dialogs_flyouts", dialogs_flyouts::PAGES),
+    ("menus_toolbars", menus_toolbars::PAGES),
+    ("navigation", navigation::PAGES),
+    ("windowing", windowing::PAGES),
+    ("status_info", status_info::PAGES),
+    ("motion", motion::PAGES),
+    ("accessibility", accessibility::PAGES),
+];
+
 /// Every registered sample page, keyed by catalog `UniqueId`.
 pub fn pages() -> impl Iterator<Item = (&'static str, PageFn)> {
-    basic_input::PAGES
+    GROUPS.iter().flat_map(|(_, pages)| *pages).copied()
+}
+
+/// The module name of the group that registers a page.
+pub fn group(unique_id: &str) -> Option<&'static str> {
+    GROUPS
         .iter()
-        .chain(design::PAGES)
-        .chain(layout::PAGES)
-        .chain(media::PAGES)
-        .chain(styles::PAGES)
-        .chain(system::PAGES)
-        .chain(text::PAGES)
-        .chain(scrolling::PAGES)
-        .chain(collections::PAGES)
-        .chain(date_time::PAGES)
-        .chain(dialogs_flyouts::PAGES)
-        .chain(menus_toolbars::PAGES)
-        .chain(navigation::PAGES)
-        .chain(windowing::PAGES)
-        .chain(status_info::PAGES)
-        .chain(motion::PAGES)
-        .chain(accessibility::PAGES)
-        .copied()
+        .find(|(_, pages)| pages.iter().any(|(id, _)| *id == unique_id))
+        .map(|(group, _)| *group)
 }
 
 /// The sample page for a catalog item.

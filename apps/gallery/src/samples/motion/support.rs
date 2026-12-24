@@ -478,10 +478,6 @@ impl Entrance {
     }
 }
 
-/// How far a page slides up with the page refresh transition
-/// (`EntranceNavigationTransitionInfo`, the `NavigationThemeTransition` default).
-pub const PAGE_REFRESH_OFFSET: f32 = 140.0;
-
 #[cfg(test)]
 mod tests {
     use super::*;

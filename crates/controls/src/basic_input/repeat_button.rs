@@ -5,20 +5,20 @@
 //! (microsoft-ui-xaml `winui3/release/2.5.4-experimental`). The template matches
 //! `Button`'s with the `RepeatButton*` resources. `RepeatButton` raises `Click`
 //! when pressed (`ClickMode.Press`), then again after `Delay` and every `Interval`
-//! while the pointer stays pressed over it.
+//! while the pointer stays pressed over it or Space is held.
 
 use std::{rc::Rc, time::Duration};
 
 use gpui::{
-    App, ClickEvent, ElementId, Entity, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Task, Window,
+    App, ClickEvent, ElementId, Entity, InteractiveElement, IntoElement, KeyboardButton,
+    MouseButton, ParentElement, RenderOnce, SharedString, StyleRefinement, Styled, Task, Window,
 };
 use gpui_base::StyledExt as _;
 use gpui_winui_theme::{Thickness, keys};
 
 use crate::common::{
     button_base::{ButtonChrome, ButtonKeys},
-    pointer::{PointerState, track_pointer},
+    pointer::track_pointer,
     presenter::Content,
     style::StateKeys,
 };
@@ -133,9 +133,20 @@ impl Styled for RepeatButton {
     }
 }
 
+/// What a pending repeat does (`RepeatButton::UpdateRepeatState`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Held {
+    /// Clicks again.
+    Repeat,
+    /// The pressed pointer is outside the button: waits for it to return.
+    Paused,
+    /// Stops.
+    Released,
+}
+
 fn start_repeating(
     timer: &Entity<Option<Task<()>>>,
-    pointer: Entity<PointerState>,
+    held: impl Fn(&Window, &App) -> Held + 'static,
     handler: ClickHandler,
     delay: Duration,
     interval: Duration,
@@ -150,11 +161,11 @@ fn start_repeating(
             wait = interval;
             let still_pressed = cx
                 .update(|window, cx| {
-                    let state = *pointer.read(cx);
-                    if state.pressed() {
+                    let held = held(window, cx);
+                    if held == Held::Repeat {
                         handler(window, cx);
                     }
-                    state.captured
+                    held != Held::Released
                 })
                 .unwrap_or(false);
             if !still_pressed {
@@ -179,9 +190,10 @@ impl RenderOnce for RepeatButton {
             button = button.accessibility_label(label);
         }
         if let Some(handler) = self.on_click.clone() {
-            // Pointer clicks are raised on press below; keyboard activation clicks once.
+            // Pointer and Space clicks are raised on press below.
             button = button.on_click(move |event: &ClickEvent, window, cx| {
-                if matches!(event, ClickEvent::Keyboard(_)) {
+                if matches!(event, ClickEvent::Keyboard(key) if key.button != KeyboardButton::Space)
+                {
                     handler(window, cx);
                 }
             });
@@ -191,16 +203,58 @@ impl RenderOnce for RepeatButton {
             let (delay, interval) = (self.delay, self.interval);
             let pointer = chrome.pointer.clone();
             let down_timer = timer.clone();
+            let key_timer = timer.clone();
+            let key_handler = handler.clone();
+            let focus = chrome.focus.clone();
             button = button.on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                let pointer = pointer.clone();
                 start_repeating(
                     &down_timer,
-                    pointer.clone(),
+                    move |_, cx| {
+                        let state = pointer.read(cx);
+                        match (state.captured, state.hovered) {
+                            (true, true) => Held::Repeat,
+                            (true, false) => Held::Paused,
+                            (false, _) => Held::Released,
+                        }
+                    },
                     handler.clone(),
                     delay,
                     interval,
                     window,
                     cx,
                 );
+            });
+            // `OnKeyDown`: a held Space repeats too (`m_keyboardCausingRepeat`).
+            button = button.on_key_down(move |event, window, cx| {
+                if event.is_held
+                    || event.keystroke.key != "space"
+                    || event.keystroke.modifiers.modified()
+                {
+                    return;
+                }
+                let focus = focus.clone();
+                start_repeating(
+                    &key_timer,
+                    move |window, _| {
+                        if focus.is_focused(window) {
+                            Held::Repeat
+                        } else {
+                            Held::Released
+                        }
+                    },
+                    key_handler.clone(),
+                    delay,
+                    interval,
+                    window,
+                    cx,
+                );
+            });
+            let released = timer.clone();
+            button = button.on_key_up(move |event, _, cx| {
+                if event.keystroke.key == "space" {
+                    released.update(cx, |slot, _| *slot = None);
+                }
             });
             let stop = |timer: Entity<Option<Task<()>>>| {
                 move |_: &gpui::MouseUpEvent, _: &mut Window, cx: &mut App| {

@@ -19,6 +19,7 @@ use gpui_winui::{
 use crate::{
     catalog::{self, GALLERY_ROOT, Group, Item},
     item_page::ItemPage,
+    page_frame::{NavigationTransition, PageFrame},
     pages::{self, OpenItem},
     samples, symbols,
 };
@@ -61,6 +62,7 @@ impl Route {
 }
 
 /// The content of the root frame.
+#[derive(Clone)]
 enum Page {
     View(AnyView),
     AllControls,
@@ -68,9 +70,11 @@ enum Page {
 }
 
 pub struct Shell {
-    /// The frame's back stack; the last entry is the current page.
-    history: Vec<Route>,
+    /// The frame's back stack, each entry with the transition it was navigated to with;
+    /// the last entry is the current page.
+    history: Vec<(Route, NavigationTransition)>,
     page: Page,
+    frame: PageFrame<Page>,
     /// The last selected menu item (search results keep the previous selection).
     selected: Option<SharedString>,
     /// `NavigationView.IsPaneOpen`, kept for the title bar's pane toggle button.
@@ -93,8 +97,17 @@ pub fn navigate(unique_id: &str, window: &mut Window, cx: &mut App) {
     }
 }
 
-/// Navigates the window's root frame to a page.
+/// Navigates the window's root frame to a page with the default transition.
 pub fn navigate_to(route: Route, window: &mut Window, cx: &mut App) {
+    navigate_with(route, NavigationTransition::default(), window, cx);
+}
+
+fn navigate_with(
+    route: Route,
+    transition: NavigationTransition,
+    window: &mut Window,
+    cx: &mut App,
+) {
     let Some(shell) = cx
         .try_global::<ActiveShell>()
         .and_then(|active| active.0.upgrade())
@@ -104,15 +117,22 @@ pub fn navigate_to(route: Route, window: &mut Window, cx: &mut App) {
     // Defer: the caller is usually rendering or handling an event of the current page.
     window.defer(cx, move |window, cx| {
         shell.update(cx, |shell, cx| {
-            shell.push(route, window, cx);
+            shell.push_with(route, transition, window, cx);
             cx.notify();
         });
     });
 }
 
-/// Opens an item page from a tile.
+/// Opens an item page from a tile (`ItemsPageBase.OnItemGridViewItemClick`).
 pub fn open_item() -> OpenItem {
-    Rc::new(|item, window, cx| navigate(&item.unique_id, window, cx))
+    Rc::new(|item, window, cx| {
+        navigate_with(
+            Route::Item(item.unique_id.as_str()),
+            NavigationTransition::DrillIn,
+            window,
+            cx,
+        )
+    })
 }
 
 /// `DesignItem` and `AccessibilityItem`: key, title, icon, and the child
@@ -209,6 +229,7 @@ impl Shell {
         let mut shell = Self {
             history: Vec::new(),
             page: Page::AllControls,
+            frame: PageFrame::new(),
             selected: None,
             // The pane is open in Expanded mode, the mode of the default window size.
             pane_open: f32::from(window.viewport_size().width) >= 1008.0,
@@ -222,20 +243,37 @@ impl Shell {
 
     /// `Frame.Navigate`.
     fn push(&mut self, route: Route, window: &mut Window, cx: &mut App) {
-        if self.history.last() == Some(&route) {
+        self.push_with(route, NavigationTransition::default(), window, cx);
+    }
+
+    /// `Frame.Navigate` with a `NavigationTransitionInfo`.
+    fn push_with(
+        &mut self,
+        route: Route,
+        transition: NavigationTransition,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if self.history.last().is_some_and(|(last, _)| *last == route) {
             return;
         }
-        self.history.push(route.clone());
+        // The first page of a frame has no transition.
+        if !self.history.is_empty() {
+            self.frame
+                .navigate(self.page.clone(), transition, false, cx);
+        }
+        self.history.push((route.clone(), transition));
         self.show(route, window, cx);
     }
 
     /// `Frame.GoBack`.
     fn go_back(&mut self, window: &mut Window, cx: &mut App) {
-        if self.history.len() > 1 {
-            self.history.pop();
-            if let Some(route) = self.history.last().cloned() {
-                self.show(route, window, cx);
-            }
+        if self.history.len() > 1
+            && let Some((_, transition)) = self.history.pop()
+            && let Some((route, _)) = self.history.last().cloned()
+        {
+            self.frame.navigate(self.page.clone(), transition, true, cx);
+            self.show(route, window, cx);
         }
     }
 
@@ -391,7 +429,7 @@ impl Shell {
         };
         // controlsSearchBox: MaxWidth="580" VerticalAlignment="Center". Its MinWidth="320" does
         // not fit next to the caption buttons in the smallest window, so the box shrinks there.
-        div().w_full().min_w_0().child(
+        div().w_full().min_w_0().child(TitleBar::interactive(
             AutoSuggestBox::new("controlsSearchBox")
                 .text(self.search_text.clone())
                 .max_width(580.0)
@@ -428,7 +466,7 @@ impl Shell {
                         cx.notify();
                     });
                 }),
-        )
+        ))
     }
 }
 
@@ -442,24 +480,33 @@ impl Render for Shell {
         let mode = entity.clone();
         let expansion = entity.clone();
         let mouse_back = entity.clone();
-        let content = match &self.page {
-            Page::View(view) => view.clone().into_any_element(),
-            Page::AllControls => pages::all_controls(open_item(), window, cx).into_any_element(),
-            Page::Section(group) => {
-                pages::section(group, open_item(), window, cx).into_any_element()
-            }
-        };
+        let content = self.frame.render(
+            &self.page,
+            div().size_full(),
+            window,
+            cx,
+            |page, window, cx| match page {
+                Page::View(view) => view.clone().into_any_element(),
+                Page::AllControls => {
+                    pages::all_controls(open_item(), window, cx).into_any_element()
+                }
+                Page::Section(group) => {
+                    pages::section(group, open_item(), window, cx).into_any_element()
+                }
+            },
+        );
         // `NavigationOrientationHelper`: Left uses Auto, Top uses Top.
         let top = crate::settings::get(cx).navigation_top;
         let title_bar = TitleBar::new("titleBar")
             .window_title_bar(true)
-            .title("WinUI Gallery")
+            .title(crate::project::APP_TITLE_NAME)
             .icon(
                 img(std::path::Path::new(GALLERY_ROOT).join("Assets/Tiles/GalleryIcon.ico"))
                     .size_full(),
             )
             .content_alignment(TitleBarContentAlignment::Stretch)
             .content(self.search_box(cx))
+            .content_is_drag_region(true)
             // `IsBackButtonVisible="{x:Bind rootFrame.CanGoBack}"`.
             .back_button_visible(self.history.len() > 1)
             // `OnPaneDisplayModeChanged`: no pane toggle in Top mode.
@@ -567,5 +614,77 @@ mod tests {
         assert_eq!(parent_key("Button"), Some("BasicInput"));
         assert_eq!(parent_key("Color"), Some("Design"));
         assert_eq!(parent_key("Home"), None);
+    }
+
+    #[gpui::test]
+    fn navigation_plays_a_transition_and_other_updates_do_not(cx: &mut gpui::TestAppContext) {
+        use crate::page_frame::tests::next_frame;
+
+        cx.update(|cx| {
+            gpui_winui::init(cx);
+            cx.set_global(crate::settings::Settings::default());
+        });
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            let shell = cx.new(|cx| Shell::new(None, window, cx));
+            gpui_base::Root::new(shell, window, cx)
+        });
+        let shell = cx.update(|_, cx| active(cx)).expect("shell");
+        let running = |cx: &mut gpui::VisualTestContext| {
+            shell.read_with(cx, |shell, _| shell.frame.is_running())
+        };
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            for _ in 0..40 {
+                next_frame(16, cx);
+            }
+        };
+        next_frame(0, cx);
+        assert!(!running(cx), "the first page has no transition");
+
+        let section = catalog::groups()
+            .iter()
+            .find(|group| !group.is_special_section)
+            .map(|group| Route::Section(group.unique_id.as_str()))
+            .expect("a section");
+        let routes = [
+            (Route::AllControls, NavigationTransition::Entrance),
+            (section, NavigationTransition::DrillIn),
+            (
+                Route::Search("button".into()),
+                NavigationTransition::Entrance,
+            ),
+            (Route::Settings, NavigationTransition::Entrance),
+            (Route::Home, NavigationTransition::Entrance),
+        ];
+        for (route, transition) in routes.clone() {
+            cx.update(|window, cx| navigate_with(route.clone(), transition, window, cx));
+            assert!(running(cx), "{route:?}");
+            settle(cx);
+            assert!(!running(cx), "{route:?}");
+        }
+
+        // Typing in the search box, a theme change, and navigating to the current page.
+        shell.update(cx, |shell, cx| {
+            shell.search_text = "but".into();
+            shell.suggestions = search("but");
+            cx.notify();
+        });
+        next_frame(16, cx);
+        assert!(!running(cx));
+        cx.update(|_, cx| {
+            gpui_winui::set_requested_theme(gpui_winui::RequestedTheme::Dark, cx);
+        });
+        next_frame(16, cx);
+        assert!(!running(cx));
+        cx.update(|window, cx| navigate_to(Route::Home, window, cx));
+        assert!(!running(cx));
+
+        for _ in routes {
+            cx.update(|window, cx| shell.update(cx, |shell, cx| shell.go_back(window, cx)));
+            assert!(running(cx));
+            settle(cx);
+            assert!(!running(cx));
+        }
+        cx.update(|window, cx| shell.update(cx, |shell, cx| shell.go_back(window, cx)));
+        assert!(!running(cx), "there is no page to go back to");
     }
 }

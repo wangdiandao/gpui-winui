@@ -15,7 +15,7 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, ElementId, FocusHandle, InteractiveElement, IntoElement,
     KeyDownEvent, ListAlignment, ListOffset, ListSizingBehavior, ListState, Modifiers,
-    ParentElement, Pixels, RenderOnce, Role, ScrollHandle, SharedString,
+    ParentElement, Pixels, RenderOnce, Role, ScrollHandle, SharedString, Size,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, div, list, prelude::FluentBuilder,
     px,
 };
@@ -28,7 +28,7 @@ use super::{
     parts::{ContentAlignment, IndexHandler, ItemBounds, ItemTemplate},
     selection::{Gesture, SelectionChangedEvent, SelectionMode, SelectionState},
 };
-use crate::common::style::StyleExt;
+use crate::common::{style::StyleExt, virtual_grid::VirtualGrid};
 
 /// Builds an element on demand (headers are rebuilt whenever the list lays them out).
 pub type ElementBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
@@ -550,20 +550,28 @@ impl Shared {
         ((f32::from(viewport) / f32::from(item)).floor() as usize).max(1)
     }
 
-    fn render_item(self: &Rc<Self>, index: usize, window: &mut Window, cx: &mut App) -> AnyElement {
-        let (focus, current, bounds) = self.state.update(cx, |state, cx| {
-            (
-                state.focus_for(index, cx),
-                state.current,
-                state.bounds.clone(),
-            )
-        });
-        // Roving tab stop: Tab enters the list at the focused or first selected item.
-        let tab_target = current
+    /// Roving tab stop: Tab enters the list at the focused or first selected item.
+    fn tab_target(&self, cx: &App) -> usize {
+        self.state
+            .read(cx)
+            .current
             .filter(|&current| current < self.count)
             .or_else(|| self.selected.first().copied())
-            .unwrap_or(0);
-        let focus = focus.tab_stop(index == tab_target);
+            .unwrap_or(0)
+    }
+
+    /// Builds item `index`. `cell` is the size of a `GridView` cell, once known.
+    fn render_item(
+        self: &Rc<Self>,
+        index: usize,
+        cell: Option<Size<Pixels>>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let (focus, bounds) = self.state.update(cx, |state, cx| {
+            (state.focus_for(index, cx), state.bounds.clone())
+        });
+        let focus = focus.tab_stop(index == self.tab_target(cx));
         let content = (self.template)(index, window, cx);
         let shared = self.clone();
         let mut item = ListViewBaseItem::new((self.id.clone(), format!("item-{index}")), self.kind)
@@ -574,11 +582,7 @@ impl Shared {
             .position_in_set(index + 1, self.count)
             // ItemsWrapGrid: without ItemWidth/ItemHeight every cell takes the size of
             // the first item.
-            .cell(
-                (self.kind == ItemKind::Grid && index > 0)
-                    .then(|| bounds.get(0).map(|first| first.size))
-                    .flatten(),
-            )
+            .cell(cell)
             .on_click(move |event, window, cx| {
                 let keyboard = matches!(event, ClickEvent::Keyboard(_));
                 shared.activate(index, event.modifiers(), keyboard, window, cx)
@@ -605,7 +609,10 @@ impl Shared {
             .relative()
             .when(self.kind == ItemKind::List, |wrapper| wrapper.w_full())
             .child(item)
-            .child(bounds.probe(index));
+            // The grid panel records the bounds of its cells itself.
+            .when(self.kind == ItemKind::List, |wrapper| {
+                wrapper.child(bounds.probe(index))
+            });
         match group_header {
             Some(header) => div()
                 .flex()
@@ -760,7 +767,7 @@ impl RenderOnce for ListViewBase {
                             None => div().into_any_element(),
                         };
                     }
-                    items.render_item(index, window, cx)
+                    items.render_item(index, None, window, cx)
                 })
                 .flex_1()
                 .w_full()
@@ -794,59 +801,49 @@ impl RenderOnce for ListViewBase {
                     ));
                 }
                 // Grouped: each group is a GridViewHeaderItem above its own ItemsWrapGrid.
-                let mut groups: Vec<(usize, Option<AnyElement>, Vec<AnyElement>)> =
-                    vec![(0, None, Vec::new())];
+                let mut groups: Vec<(usize, Option<AnyElement>, usize)> = vec![(0, None, 0)];
                 for index in 0..self.count {
                     let header = self
                         .group_header
                         .as_ref()
                         .and_then(|header| header(index, window, cx));
                     if let Some(header) = header {
-                        groups.push((
-                            index,
-                            Some(header_item(self.kind, header, window, cx)),
-                            Vec::new(),
-                        ));
+                        groups.push((index, Some(header_item(self.kind, header, window, cx)), 0));
                     }
-                    let item = shared.render_item(index, window, cx);
-                    groups.last_mut().expect("a group").2.push(item);
+                    groups.last_mut().expect("a group").2 += 1;
                 }
                 let max_columns = self.max_columns;
                 let right_to_left = self.right_to_left;
-                let row = move || {
-                    if right_to_left {
-                        div().flex().flex_row_reverse()
-                    } else {
-                        div().flex().flex_row()
-                    }
-                };
-                let wrap_grid = |mut items: Vec<AnyElement>| match max_columns {
-                    // ItemsWrapGrid with MaximumRowsOrColumns: rows of at most N items.
-                    Some(columns) => {
-                        let mut rows = Vec::new();
-                        while !items.is_empty() {
-                            let rest = items.split_off(columns.min(items.len()));
-                            rows.push(row().children(std::mem::replace(&mut items, rest)));
-                        }
-                        div()
-                            .flex()
-                            .flex_col()
-                            .when(right_to_left, |grid| grid.items_end())
-                            .children(rows)
-                    }
-                    None => row().flex_wrap().children(items),
+                let tab_target = shared.tab_target(cx);
+                let item_bounds = state.read(cx).bounds.clone();
+                // ItemsWrapGrid realizes the items in view.
+                let wrap_grid = |first: usize, count: usize| {
+                    let items = shared.clone();
+                    let bounds = item_bounds.clone();
+                    let sizes = item_bounds.clone();
+                    VirtualGrid::wrap(count, max_columns, move |index, cell, window, cx| {
+                        // Later groups keep the cell size of the first item of the grid.
+                        let cell = cell.or_else(|| {
+                            let first_cell = sizes.get(0).filter(|_| first > 0)?;
+                            Some(first_cell.size)
+                        });
+                        items.render_item(first + index, cell, window, cx)
+                    })
+                    .right_to_left(right_to_left)
+                    .pinned(tab_target.checked_sub(first))
+                    .record_bounds(move |index, cell| bounds.set(first + index, cell))
                 };
                 let panel = div().flex().flex_col().children(
                     groups
                         .into_iter()
-                        .filter(|(_, header, items)| header.is_some() || !items.is_empty())
-                        .map(|(first, header, items)| {
+                        .filter(|(_, header, count)| header.is_some() || *count > 0)
+                        .map(|(first, header, count)| {
                             div()
                                 .relative()
                                 .flex()
                                 .flex_col()
                                 .children(header)
-                                .child(wrap_grid(items))
+                                .child(wrap_grid(first, count))
                                 .child(group_bounds.probe(first))
                         }),
                 );

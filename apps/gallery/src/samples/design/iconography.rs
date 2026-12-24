@@ -7,7 +7,7 @@ use gpui::{
     Styled, Window, div, px,
 };
 use gpui_winui::{
-    FontIcon, active_theme,
+    FontIcon, ItemsRepeater, Layout, UniformGridLayout, active_theme,
     common::presenter::chrome_layer,
     icons::catalog,
     paint::{BackgroundSizing, Chrome, hsla},
@@ -38,7 +38,10 @@ impl Render for IconographyPage {
             border_thickness: Thickness::uniform(1.0),
             corner_radius: radius,
         };
-        let tiles = catalog().iter().map(|icon| {
+        // `IconsItemsView`; an ItemsRepeater with its layout builds only the tiles in view.
+        let icons = catalog();
+        let tiles = ItemsRepeater::new("IconsItemsView", icons.len(), move |index, _, _| {
+            let icon = &icons[index];
             div()
                 .id(icon.name)
                 .relative()
@@ -76,7 +79,15 @@ impl Render for IconographyPage {
                         .text_ellipsis()
                         .child(icon.name),
                 )
-        });
+                .into_any_element()
+        })
+        .layout(Layout::UniformGrid(UniformGridLayout {
+            min_item_width: 96.0,
+            min_item_height: 96.0,
+            min_column_spacing: 8.0,
+            min_row_spacing: 8.0,
+            ..Default::default()
+        }));
         div().pt(px(16.0 + 8.0)).child(
             div()
                 .relative()
@@ -89,14 +100,7 @@ impl Render for IconographyPage {
                     border_thickness: Thickness::uniform(1.0),
                     corner_radius: CornerRadius::uniform(overlay),
                 }))
-                .child(
-                    div()
-                        .p(px(16.0))
-                        .flex()
-                        .flex_wrap()
-                        .gap(px(8.0))
-                        .children(tiles),
-                ),
+                .child(div().p(px(16.0)).child(tiles)),
         )
     }
 }

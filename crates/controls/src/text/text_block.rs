@@ -261,39 +261,76 @@ impl TextBlock {
     text_properties!();
 }
 
+/// Selectable text: its id, `SelectionHighlightColor`, and the selection shared by the
+/// paragraphs of a block with the position in it.
+pub(crate) type TextSelection = (
+    ElementId,
+    Option<Color>,
+    Option<(gpui_base::TextSelectionHandle, u64)>,
+);
+
 /// A `Hyperlink.Click` handler, given the index of the clicked hyperlink.
 pub(crate) type LinkClickHandler = std::rc::Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 /// Renders flattened inlines: selectable, with clickable hyperlinks, or plain.
 pub(crate) fn render_flat(
     flat: FlatText,
-    selection: Option<(
-        ElementId,
-        Option<Color>,
-        Option<gpui_base::TextSelectionHandle>,
-    )>,
+    selection: Option<TextSelection>,
     link_id: impl FnOnce() -> ElementId,
     on_link_click: Option<LinkClickHandler>,
 ) -> gpui::AnyElement {
     if let Some((id, color, handle)) = selection {
+        // SelectableText does not report clicks on ranges: an invisible copy of the text
+        // above it takes the clicks on the hyperlinks.
+        let links = (!flat.links.is_empty()).then(|| {
+            let mut links = flat.clone();
+            for (_, highlight) in &mut links.highlights {
+                highlight.color = Some(gpui::transparent_black());
+                highlight.background_color = None;
+                highlight.underline = None;
+            }
+            let id: ElementId = (id.clone(), "links").into();
+            div()
+                .absolute()
+                .inset_0()
+                .text_color(gpui::transparent_black())
+                .child(render_links(links, id, on_link_click))
+        });
         let mut text = match handle {
-            Some(handle) => gpui_base::SelectableText::with_handle(id, handle, flat.text),
+            Some((handle, order)) => {
+                gpui_base::SelectableText::with_handle(id, handle, flat.text).document_order(order)
+            }
             None => gpui_base::SelectableText::new(id, flat.text),
         };
         text = text.highlights(flat.highlights);
         if let Some(color) = color {
             text = text.selection_color(hsla(color));
         }
-        return text.into_any_element();
+        return match links {
+            Some(links) => div().relative().child(text).child(links).into_any_element(),
+            None => text.into_any_element(),
+        };
     }
+    if flat.links.is_empty() {
+        return StyledText::new(flat.text)
+            .with_highlights(flat.highlights)
+            .with_font_family_overrides(flat.families)
+            .into_any_element();
+    }
+    render_links(flat, link_id(), on_link_click)
+}
+
+/// Text whose hyperlinks take clicks.
+fn render_links(
+    flat: FlatText,
+    id: ElementId,
+    on_link_click: Option<LinkClickHandler>,
+) -> gpui::AnyElement {
     let styled = StyledText::new(flat.text)
         .with_highlights(flat.highlights)
         .with_font_family_overrides(flat.families);
-    if flat.links.is_empty() {
-        return styled.into_any_element();
-    }
     let (ranges, uris): (Vec<_>, Vec<_>) = flat.links.into_iter().unzip();
-    InteractiveText::new(link_id(), styled)
+    InteractiveText::new(id, styled)
         .on_click(ranges, move |index, window, cx| {
             // `Hyperlink.Click`, then `NavigateUri` if the link has one.
             if let Some(handler) = &on_link_click {

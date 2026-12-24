@@ -27,6 +27,7 @@ use super::{
     parts::{IndexHandler, ItemBounds, ItemTemplate, measured_width, width_probe},
     selection::{Gesture, SelectionChangedEvent, SelectionMode, SelectionState},
 };
+use crate::common::virtual_grid::VirtualGrid;
 
 /// An `ItemsRepeater`: items from a template, arranged by a layout.
 #[derive(IntoElement)]
@@ -69,18 +70,36 @@ impl ItemsRepeater {
 
 impl RenderOnce for ItemsRepeater {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let width = measured_width((self.id.clone(), "width"), window, cx);
+        let mut root = div();
+        *root.style() = self.style;
+        let root = root.id(self.id.clone()).relative();
+        if let Some(grid) = virtual_grid(&self.layout, self.count, &self.template) {
+            return root.child(grid);
+        }
+        let width = measured_width((self.id, "width"), window, cx);
         let available = *width.read(cx);
         let items = (0..self.count)
             .map(|index| (self.template)(index, window, cx))
             .collect();
-        let mut root = div();
-        *root.style() = self.style;
-        root.id(self.id)
-            .relative()
-            .child(width_probe(width))
+        root.child(width_probe(width))
             .child(self.layout.arrange(items, available))
     }
+}
+
+/// The virtualizing panel of a `UniformGridLayout`, whose items are arranged without
+/// building them. `None` for layouts that need every item.
+fn virtual_grid(layout: &Layout, count: usize, template: &ItemTemplate) -> Option<VirtualGrid> {
+    let Layout::UniformGrid(layout) = layout else {
+        return None;
+    };
+    let template = template.clone();
+    VirtualGrid::uniform(count, *layout, move |index, cell, window, cx| {
+        div()
+            .overflow_hidden()
+            .when_some(cell, |slot, cell| slot.w(cell.width).h(cell.height))
+            .child(template(index, window, cx))
+            .into_any_element()
+    })
 }
 
 /// Customizes the `ItemContainer` of an item.
@@ -333,8 +352,6 @@ impl RenderOnce for ItemsView {
             scroll: ScrollHandle::new(),
             bounds: ItemBounds::default(),
         });
-        let width = measured_width((self.id.clone(), "width"), window, cx);
-        let available = *width.read(cx);
         let mut selection = SelectionState::new(self.selected.iter().copied());
         selection.coerce(self.mode, self.count);
         let shared = Rc::new(Shared {
@@ -365,17 +382,24 @@ impl RenderOnce for ItemsView {
             self.layout,
             Layout::Stack(stack) if stack.orientation == Orientation::Vertical
         );
-        let items: Vec<AnyElement> = (0..self.count)
-            .map(|index| {
+        let item: ItemTemplate = {
+            let id = self.id.clone();
+            let template = self.template;
+            let mode = self.mode;
+            let item_label = self.item_label;
+            let builder = self.container;
+            let shared = shared.clone();
+            let bounds = bounds.clone();
+            Rc::new(move |index: usize, window: &mut Window, cx: &mut App| {
                 let focus = state
                     .update(cx, |state, cx| state.focus_for(index, cx))
                     .tab_stop(index == tab_target);
-                let content = (self.template)(index, window, cx);
+                let content = template(index, window, cx);
                 let on_click = shared.clone();
-                let mut container = ItemContainer::new((self.id.clone(), format!("item-{index}")))
+                let mut container = ItemContainer::new((id.clone(), format!("item-{index}")))
                     .child(content)
                     .selected(selection.is_selected(index))
-                    .multi_select(self.mode == SelectionMode::Multiple)
+                    .multi_select(mode == SelectionMode::Multiple)
                     .track_focus(&focus)
                     .fill(fills_slot)
                     .when(stretches, |container| container.w_full())
@@ -392,10 +416,10 @@ impl RenderOnce for ItemsView {
                             }
                         }
                     });
-                if let Some(label) = &self.item_label {
+                if let Some(label) = &item_label {
                     container = container.accessibility_label(label(index));
                 }
-                if let Some(builder) = &self.container {
+                if let Some(builder) = &builder {
                     container = builder(index, container);
                 }
                 div()
@@ -406,7 +430,23 @@ impl RenderOnce for ItemsView {
                     .child(bounds.probe(index))
                     .into_any_element()
             })
-            .collect();
+        };
+        let panel = match virtual_grid(&self.layout, self.count, &item) {
+            Some(grid) => div().w_full().child(
+                grid.pinned(Some(tab_target))
+                    .record_bounds(move |index, cell| bounds.set(index, cell)),
+            ),
+            None => {
+                let width = measured_width((self.id.clone(), "width"), window, cx);
+                let available = *width.read(cx);
+                let items = (0..self.count).map(|ix| item(ix, window, cx)).collect();
+                div()
+                    .relative()
+                    .w_full()
+                    .child(width_probe(width))
+                    .child(self.layout.arrange(items, available))
+            }
+        };
 
         let key_shared = shared.clone();
         let mut root = div();
@@ -431,13 +471,7 @@ impl RenderOnce for ItemsView {
                     .size_full()
                     .overflow_y_scroll()
                     .track_scroll(&scroll)
-                    .child(
-                        div()
-                            .relative()
-                            .w_full()
-                            .child(width_probe(width))
-                            .child(self.layout.arrange(items, available)),
-                    ),
+                    .child(panel),
             )
     }
 }

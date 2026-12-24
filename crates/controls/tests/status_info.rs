@@ -96,3 +96,10 @@ fn info_bar_close_button_closes(cx: &mut TestAppContext) {
         cx.update(|window, _| gpui_base::test_support::find(window, &[], &close_id).is_some());
     assert!(!still_rendered);
 }
+
+#[gpui::test]
+fn progress_bar_is_as_tall_as_its_min_height(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx, view);
+    // ProgressBarMinHeight: the indicators fill this height.
+    assert_eq!(bounds(cx, "progress").size.height, gpui::px(3.0));
+}

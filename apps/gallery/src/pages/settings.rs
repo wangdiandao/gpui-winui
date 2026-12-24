@@ -17,10 +17,13 @@ use gpui_winui::{
 
 use crate::{
     catalog::GALLERY_ROOT,
-    pages::home::{APP_TITLE_NAME, WIN_APP_SDK_DETAILS},
+    project::{APP_TITLE_NAME, REPOSITORY, VERSION, file_url},
     settings,
     ui::{SettingsCard, ramp_text},
 };
+
+/// The command of the clone card.
+const CLONE_COMMAND: &str = concat!("git clone ", env!("CARGO_PKG_REPOSITORY"));
 
 /// A confirmation dialog of the Manage samples card.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -59,13 +62,6 @@ fn section_header(text: &'static str, window: &mut Window, cx: &App) -> impl Int
         .ml(px(1.0))
         .mt(px(30.0))
         .mb(px(6.0))
-}
-
-/// The version shown in the About expander (`ProcessInfoHelper.GetVersion`).
-fn version() -> String {
-    let mut parts: Vec<&str> = env!("CARGO_PKG_VERSION").split('.').collect();
-    parts.resize(4, "0");
-    parts.join(".")
 }
 
 /// A `SettingsExpander` item: `SettingsExpanderItemPadding` (`58,8,44,8`) or, for
@@ -186,7 +182,6 @@ impl Render for SettingsPage {
             "Assets/Tiles/BadgeLogo.scale-100.png"
         };
         let mut about_header = SettingsCard::new("aboutHeader", APP_TITLE_NAME);
-        about_header.description = Some(caption("© 2026 Microsoft. All rights reserved."));
         about_header.header_icon = Some(
             img(std::path::Path::new(GALLERY_ROOT).join(badge))
                 .size(px(20.0))
@@ -195,7 +190,7 @@ impl Render for SettingsPage {
         about_header.content = Some(
             div()
                 .text_color(secondary)
-                .child(version())
+                .child(VERSION)
                 .into_any_element(),
         );
         // SettingsExpanderHeaderPadding="16,16,4,16"; the Expander adds the left padding.
@@ -207,29 +202,27 @@ impl Render for SettingsPage {
             div()
                 .font_family("Consolas")
                 .text_color(secondary)
-                .child("git clone https://github.com/microsoft/WinUI-Gallery")
+                .child(CLONE_COMMAND)
                 .into_any_element(),
         );
         clone_card.action_icon = Some(Glyph::new('\u{E8C8}'));
         clone_card.on_click = Some(Box::new(|_, cx| {
-            cx.write_to_clipboard(ClipboardItem::new_string(
-                "git clone https://github.com/microsoft/WinUI-Gallery".to_owned(),
-            ))
+            cx.write_to_clipboard(ClipboardItem::new_string(CLONE_COMMAND.to_owned()))
         }));
 
         let mut bug_card = SettingsCard::new("bugRequestCard", "File a bug or request new sample");
         bug_card.action_icon = Some(Glyph::new('\u{E8A7}'));
         bug_card.on_click = Some(Box::new(|_, cx| {
-            cx.open_url("https://github.com/microsoft/WinUI-Gallery/issues/new/choose")
+            cx.open_url(&format!("{REPOSITORY}/issues/new"))
         }));
 
-        let links = |id: &'static str, links: &[(&str, &'static str)]| {
+        let links = |id: &'static str, links: &[(&'static str, String)]| {
             let mut column = div().ml(px(-12.0)).flex().flex_col().items_start();
             for (index, (text, uri)) in links.iter().enumerate() {
                 column = column.child(
                     HyperlinkButton::new((id, index))
-                        .content(SharedString::from(text.to_string()))
-                        .navigate_uri(*uri),
+                        .content(*text)
+                        .navigate_uri(uri.clone()),
                 );
             }
             column.into_any_element()
@@ -239,18 +232,20 @@ impl Render for SettingsPage {
         dependencies.content = Some(links(
             "dependencyLinks",
             &[
-                (WIN_APP_SDK_DETAILS, "https://aka.ms/windowsappsdk"),
-                ("WinUI 3", "https://aka.ms/winui"),
+                ("GPUI", "https://github.com/zed-industries/zed".into()),
+                ("GPUI Kit", "https://github.com/longbridge/gpui-kit".into()),
+                (
+                    "WinUI 3",
+                    "https://github.com/microsoft/microsoft-ui-xaml".into(),
+                ),
+                (
+                    "WinUI Gallery",
+                    "https://github.com/microsoft/WinUI-Gallery".into(),
+                ),
                 (
                     "Windows Community Toolkit",
-                    "https://aka.ms/toolkit/windows",
+                    "https://github.com/CommunityToolkit/Windows".into(),
                 ),
-                (
-                    "ColorCode-Universal",
-                    "https://github.com/WilliamABradley/ColorCode-Universal",
-                ),
-                ("Win2D", "https://github.com/Microsoft/Win2D"),
-                ("CsWin32", "https://github.com/Microsoft/CsWin32"),
             ],
         ));
         let mut disclaimer = SettingsCard::new(
@@ -261,14 +256,8 @@ impl Render for SettingsPage {
         disclaimer.content = Some(links(
             "legalLinks",
             &[
-                (
-                    "Microsoft Services Agreement",
-                    "https://go.microsoft.com/fwlink/?LinkId=822631",
-                ),
-                (
-                    "Microsoft Privacy Statement",
-                    "https://go.microsoft.com/fwlink/?LinkId=521839",
-                ),
+                ("License", file_url("LICENSE")),
+                ("Third-party notices", file_url("THIRD_PARTY_NOTICES.md")),
             ],
         ));
         let about_items = div()
