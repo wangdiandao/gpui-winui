@@ -15,13 +15,19 @@
 //! off Windows) and draws the minimize, maximize/restore, and close buttons with
 //! `WindowControlArea` hit testing, for windows opened with
 //! `TitlebarOptions { appears_transparent: true, .. }`.
+//!
+//! `TitleBar::FindInteractableElements` walks the content for interactive controls.
+//! GPUI elements cannot be walked, so the content slot is interactive as a whole
+//! unless [`TitleBar::content_is_drag_region`] is set; [`TitleBar::interactive`]
+//! then excludes single elements from the drag region.
 
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, ElementId, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled,
-    Window, WindowControlArea, canvas, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, HitboxBehavior,
+    InspectorElementId, InteractiveElement, IntoElement, LayoutId, MouseButton, ParentElement,
+    Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window,
+    WindowControlArea, canvas, div, prelude::FluentBuilder as _, px,
 };
 use gpui_winui_core::{
     focus::paint_focus_visual,
@@ -77,6 +83,7 @@ pub struct TitleBar {
     left_header: Option<AnyElement>,
     content: Option<AnyElement>,
     content_alignment: TitleBarContentAlignment,
+    content_is_drag_region: bool,
     right_header: Option<AnyElement>,
     window_title_bar: bool,
     on_back_requested: Option<Handler>,
@@ -113,6 +120,7 @@ impl TitleBar {
             left_header: None,
             content: None,
             content_alignment: TitleBarContentAlignment::Center,
+            content_is_drag_region: false,
             right_header: None,
             window_title_bar: false,
             on_back_requested: None,
@@ -183,6 +191,20 @@ impl TitleBar {
     pub fn content_alignment(mut self, alignment: TitleBarContentAlignment) -> Self {
         self.content_alignment = alignment;
         self
+    }
+
+    /// Sets `TitleBar.IsDragRegion` on the content (default `false`). When `true`,
+    /// the content drags the window except where an element is marked with
+    /// [`TitleBar::interactive`].
+    pub fn content_is_drag_region(mut self, is_drag_region: bool) -> Self {
+        self.content_is_drag_region = is_drag_region;
+        self
+    }
+
+    /// Marks `element` with `TitleBar.IsDragRegion="False"`: its bounds receive
+    /// pointer input instead of dragging the window.
+    pub fn interactive(element: impl IntoElement) -> impl IntoElement {
+        InteractiveRegion(element.into_any_element())
     }
 
     /// Sets `RightHeader`.
@@ -460,6 +482,60 @@ fn caption_colors(
     }
 }
 
+/// An element whose bounds are excluded from the drag region. It shares the
+/// layout node of its child, so it does not affect layout.
+struct InteractiveRegion(AnyElement);
+
+impl Element for InteractiveRegion {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.0.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        // Inserted before the child, so the child's own hitboxes stay on top.
+        window.insert_hitbox(bounds, HitboxBehavior::BlockMouse);
+        self.0.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.0.paint(window, cx);
+    }
+}
+
 impl RenderOnce for TitleBar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = match &self.caption {
@@ -671,7 +747,9 @@ impl RenderOnce for TitleBar {
         if let Some(content) = self.content {
             let presenter = div()
                 .id((self.id.clone(), "content"))
-                .occlude()
+                .when(!self.content_is_drag_region, |presenter| {
+                    presenter.occlude()
+                })
                 .opacity(slot_opacity)
                 .flex()
                 .items_center()

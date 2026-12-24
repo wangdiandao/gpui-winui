@@ -62,6 +62,18 @@ The `date-time` controls exchange `Date` (year, month, day) and `Time` (hour, mi
 - **Editing.** Unless the table or the column is read-only, double-clicking a text cell or pressing F2 opens a `TextBox` over it. Enter commits and Escape cancels; `CellEditEnding` reports the action and the text, and the application can keep the editor open after a commit that fails validation.
 - **Presentation.** `Density` (`Compact`, `Standard`, `Comfortable`) selects row heights and paddings, `GridLinesVisibility` selects horizontal and vertical lines, `RowBackground` and `AlternatingRowBackground` band the rows, and the empty template replaces the rows when there are none.
 
+<a id="titlebar-拖动区域"></a>
+
+## TitleBar drag regions
+
+A `TitleBar` used as the window's title bar drags the window from its empty area. WinUI walks `TitleBar.Content` and excludes the interactive controls it finds; GPUI elements cannot be walked, so the application states the regions, as with `TitleBar.IsDragRegion`:
+
+- By default the whole content slot is interactive and does not drag the window.
+- `content_is_drag_region(true)` makes the content slot draggable, including the empty space beside a control that does not fill it.
+- `TitleBar::interactive(element)` marks an element inside a draggable slot as interactive (`IsDragRegion="False"`); its bounds do not drag the window.
+
+`LeftHeader` and `RightHeader` are always interactive, as in WinUI.
+
 <a id="实现状态"></a>
 
 ## Implementation status
@@ -85,3 +97,5 @@ Controls are implemented in milestones tracked by [#27](https://github.com/wangd
 | `windowing` | Ported. |
 
 The Gallery ports the WinUI 3 Gallery shell (navigation pane, title bar search, Home, All controls, section, search results, and Settings pages), the Design, Accessibility, Motion, and System pages, and the item page of every control above. Every ported page was compared with the WinUI 3 Gallery in Light and Dark with [`cargo xtask parity`](development.md#gallery-parity); the remaining differences are listed in the pull requests of [#27](https://github.com/wangdiandao/gpui-winui/issues/27).
+
+The Gallery is this project's own app, "GPUI WinUI Gallery". Unlike the WinUI 3 Gallery, its Home header has one tile, for this repository; the Source menu and Copy link of an item page point to the Rust files of the control and the sample page; and Settings > About shows this project's version, repository, dependencies, and license. The linked files are derived from the page registration in `apps/gallery/src/project.rs`, which holds the exceptions to the file naming.
