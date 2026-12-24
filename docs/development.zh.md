@@ -18,8 +18,23 @@
 | --- | --- |
 | `crates/` | 库 crate，见[架构](architecture.zh.md)。 |
 | `apps/gallery/` | WinUI 3 Gallery 移植。 |
+| `assets/icon/` | [项目图标](#项目图标)。 |
 | `third_party/` | 随仓库存放的上游文件及其许可证，禁止手工修改。 |
 | `xtask/` | 工程任务。 |
+
+<a id="project-icon"></a>
+
+## 项目图标
+
+图标由窗口层、其上的亚克力层和一个 WinUI `Slider` 组成，遵循 [Windows 应用图标指南](https://learn.microsoft.com/en-us/windows/apps/design/iconography/app-icon-design)：48 × 48 网格、正视的平面图层、层间柔和阴影，且不含文字。主要颜色取自 Windows 默认强调色色阶（`#99EBFF` 至 `#003E92`）。图标为本项目自行绘制，不使用 Microsoft 徽标。
+
+| `assets/icon/` 中的文件 | 用途 |
+| --- | --- |
+| `gpui-winui.svg` | 24 px 以上的图标。 |
+| `gpui-winui-small.svg` | 基于 16 × 16 网格的简化图形，用于 24 px 及以下。 |
+| `gpui-winui.ico` | Windows 可执行文件、任务栏与窗口图标：16、20、24 px 取自简化图形，32、40、48、64、96、128、256 px 取自常规图形。 |
+
+修改 SVG 后，按相同尺寸重新导出 ICO。`apps/gallery/build.rs` 将其嵌入为资源 1，GPUI 会将该资源加载为窗口图标。
 
 <a id="porting-a-control"></a>
 
@@ -49,7 +64,7 @@ cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-features
 ```
 
-`cargo xtask check` 校验文档链接与双语配对，并验证生成的主题与随仓库存放的 XAML 一致。
+`cargo xtask check` 校验文档链接与双语配对，并验证生成的主题和图标目录与随仓库存放的来源一致。
 
 <a id="testing"></a>
 

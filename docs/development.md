@@ -18,8 +18,23 @@ English | [中文](development.zh.md)
 | --- | --- |
 | `crates/` | Library crates; see [Architecture](architecture.md). |
 | `apps/gallery/` | The WinUI 3 Gallery port. |
+| `assets/icon/` | The [project icon](#project-icon). |
 | `third_party/` | Vendored upstream files with their licenses. Never edited by hand. |
 | `xtask/` | Engineering tasks. |
+
+<a id="项目图标"></a>
+
+## Project icon
+
+The icon shows a window layer, an Acrylic sheet above it, and a WinUI `Slider`. It follows the [Windows app icon guidelines](https://learn.microsoft.com/en-us/windows/apps/design/iconography/app-icon-design): a 48 × 48 grid, flat layers seen from the front, soft shadows between layers, and no lettering. Its main colors come from the default Windows accent ramp, `#99EBFF` to `#003E92`. It is this project's own drawing and does not reuse a Microsoft logo.
+
+| File in `assets/icon/` | Use |
+| --- | --- |
+| `gpui-winui.svg` | The icon above 24 px. |
+| `gpui-winui-small.svg` | A simplified drawing on a 16 × 16 grid, for 24 px and below. |
+| `gpui-winui.ico` | The Windows executable, taskbar, and window icon: 16, 20, and 24 px from the small drawing; 32, 40, 48, 64, 96, 128, and 256 px from the regular one. |
+
+After changing an SVG, export the ICO again at the same sizes. `apps/gallery/build.rs` embeds it as resource 1, which GPUI loads as the window icon.
 
 <a id="移植控件"></a>
 
@@ -49,7 +64,7 @@ cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-features
 ```
 
-`cargo xtask check` validates documentation links and bilingual pairs and verifies that the generated theme matches the vendored XAML.
+`cargo xtask check` validates documentation links and bilingual pairs and verifies that the generated theme and icon catalog match the vendored sources.
 
 <a id="测试"></a>
 

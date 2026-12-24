@@ -1,5 +1,7 @@
-//! This project's name, version, and repository, and the repository files the item
+//! This project's name, icon, version, and repository, and the repository files the item
 //! pages link to.
+
+use std::path::{Path, PathBuf};
 
 use crate::samples;
 
@@ -14,6 +16,17 @@ pub const PROJECT_DETAILS: &str = concat!("GPUI WinUI ", env!("CARGO_PKG_VERSION
 
 /// The repository URL.
 pub const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
+
+/// The project icon for a square of `size` logical pixels. Up to 24 device pixels it is
+/// the simplified drawing, as in the executable's icon.
+pub fn icon(size: f32, scale_factor: f32) -> PathBuf {
+    let file = if size * scale_factor <= 24.0 {
+        "gpui-winui-small.svg"
+    } else {
+        "gpui-winui.svg"
+    };
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/icon")).join(file)
+}
 
 /// The URL of a repository file on the `main` branch.
 pub fn file_url(path: &str) -> String {
@@ -70,8 +83,6 @@ fn snake_case(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     use super::*;
 
     #[test]
@@ -90,6 +101,14 @@ mod tests {
         for path in ["LICENSE", "THIRD_PARTY_NOTICES.md"] {
             assert!(root.join(path).is_file(), "{path} does not exist");
         }
+    }
+
+    #[test]
+    fn icon_follows_the_device_size() {
+        let small = icon(16.0, 1.5);
+        let regular = icon(16.0, 2.0);
+        assert!(small.ends_with("gpui-winui-small.svg") && small.is_file());
+        assert!(regular.ends_with("gpui-winui.svg") && regular.is_file());
     }
 
     #[test]

@@ -358,3 +358,83 @@ impl Render for HomePage {
 pub fn visit(item: &Item, cx: &mut App) {
     settings::visit(&item.unique_id, cx);
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{
+        AppContext as _, KeyDownEvent, KeyUpEvent, Keystroke, Role, TestAppContext,
+        VisualTestContext, px, size,
+    };
+    use gpui_base::test_support::{ElementSnapshot, snapshots};
+
+    use super::*;
+
+    fn open(cx: &mut TestAppContext) -> (gpui::Entity<HomePage>, &mut VisualTestContext) {
+        cx.update(|cx| {
+            gpui_winui::init(cx);
+            cx.set_global(settings::Settings::default());
+        });
+        let mut page = None;
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            let home = cx.new(|cx| HomePage::new(window, cx));
+            page = Some(home.clone());
+            gpui_base::Root::new(home, window, cx)
+        });
+        cx.simulate_resize(size(px(1200.0), px(800.0)));
+        cx.update(|window, _| window.activate_window());
+        draw(cx);
+        (page.expect("the page"), cx)
+    }
+
+    fn draw(cx: &mut VisualTestContext) {
+        for _ in 0..2 {
+            cx.run_until_parked();
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+        }
+    }
+
+    fn press(cx: &mut VisualTestContext, key: &'static str) {
+        let keystroke = Keystroke::parse(key).unwrap();
+        cx.simulate_event(KeyDownEvent {
+            keystroke: keystroke.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        });
+        cx.simulate_event(KeyUpEvent { keystroke });
+        draw(cx);
+    }
+
+    fn labeled(cx: &mut VisualTestContext, label: &str) -> ElementSnapshot {
+        cx.update(|window, _| {
+            snapshots(window)
+                .into_iter()
+                .find(|element| element.label() == Some(label))
+                .unwrap_or_else(|| panic!("{label} is rendered"))
+        })
+    }
+
+    /// The header tile and the filter are reachable with Tab, and the filter follows
+    /// the arrow keys as a `SelectorBar`.
+    #[gpui::test]
+    fn the_keyboard_reaches_the_tile_and_the_filter(cx: &mut TestAppContext) {
+        let (page, cx) = open(cx);
+        press(cx, "tab");
+        let tile = cx.update(|window, _| {
+            snapshots(window)
+                .into_iter()
+                .find(|element| element.focused() == Some(true))
+                .expect("a focused element")
+        });
+        assert_eq!(tile.role(), Some(Role::Link));
+        press(cx, "tab");
+        assert_eq!(labeled(cx, "Recent").focused(), Some(true));
+        press(cx, "right");
+        assert_eq!(labeled(cx, "Favorites").focused(), Some(true));
+        assert_eq!(page.read_with(cx, |page, _| page.filter), 1);
+        press(cx, "ctrl-left");
+        assert_eq!(labeled(cx, "Recent").focused(), Some(true));
+        assert_eq!(page.read_with(cx, |page, _| page.filter), 1);
+        press(cx, "enter");
+        assert_eq!(page.read_with(cx, |page, _| page.filter), 0);
+    }
+}

@@ -22,17 +22,32 @@ pub enum RequestedTheme {
     Dark,
 }
 
-/// The application-wide WinUI theme state.
+/// The application-wide WinUI theme state, a GPUI global.
+///
+/// It is replaced only when the requested theme, the density, or a system value
+/// changes, so `cx.observe_global::<WinUiTheme>` reports theme changes. Read it
+/// with [`theme`], [`requested_theme`], and [`density`].
+#[derive(Clone, Debug)]
 pub struct WinUiTheme {
     theme: Theme,
     requested: RequestedTheme,
     density: Density,
     system_dark: bool,
-    /// Themes resolved for [`ThemeScope`]s, cleared when the theme is rebuilt.
-    scoped: Vec<Theme>,
 }
 
 impl Global for WinUiTheme {}
+
+/// The [`ThemeScope`] being laid out or painted. It is not part of [`WinUiTheme`]
+/// because entering a scope would notify that global's observers on every frame.
+#[derive(Default)]
+struct ScopeState {
+    /// The theme of the innermost scope.
+    active: Option<Theme>,
+    /// Themes resolved for scopes, cleared when the theme is rebuilt.
+    resolved: Vec<Theme>,
+}
+
+impl Global for ScopeState {}
 
 impl WinUiTheme {
     fn variant(requested: RequestedTheme, system_dark: bool) -> ThemeVariant {
@@ -47,14 +62,17 @@ impl WinUiTheme {
         }
     }
 
+    /// Resolves the theme again if one of its inputs changed.
     fn rebuild(&mut self, inputs: SystemInputs) -> bool {
         let variant = Self::variant(self.requested, self.system_dark);
-        let next = Theme::with_options(variant, self.density, inputs);
-        if next == self.theme {
+        let theme = &self.theme;
+        if variant == theme.variant()
+            && self.density == theme.density()
+            && inputs == *theme.inputs()
+        {
             return false;
         }
-        self.theme = next;
-        self.scoped.clear();
+        self.theme = Theme::with_options(variant, self.density, inputs);
         true
     }
 }
@@ -74,9 +92,13 @@ pub(crate) fn install(cx: &mut App) {
         requested,
         density,
         system_dark,
-        scoped: Vec::new(),
     });
+    cx.set_global(ScopeState::default());
     project_base_theme(cx);
+    crate::system::follow_system_colors(cx, |cx| {
+        let dark = is_dark(cx.window_appearance());
+        update(cx, |state| state.system_dark = dark);
+    });
 }
 
 /// Projects the WinUI theme into `gpui_base::Theme`, which `gpui-base` reads for text
@@ -109,33 +131,64 @@ fn is_dark(appearance: WindowAppearance) -> bool {
     )
 }
 
-/// The active theme.
+/// The active theme: the application theme, or inside a [`ThemeScope`] the theme of
+/// that scope.
+///
+/// # Panics
+///
+/// Panics if [`crate::init`] has not been called.
 pub fn theme(cx: &App) -> &Theme {
-    &cx.global::<WinUiTheme>().theme
+    match cx.try_global::<ScopeState>() {
+        Some(ScopeState {
+            active: Some(theme),
+            ..
+        }) => theme,
+        _ => &cx.global::<WinUiTheme>().theme,
+    }
 }
 
-/// The requested theme.
+/// The theme the application asked for with [`set_requested_theme`].
+///
+/// # Panics
+///
+/// Panics if [`crate::init`] has not been called.
 pub fn requested_theme(cx: &App) -> RequestedTheme {
     cx.global::<WinUiTheme>().requested
 }
 
-/// The density.
+/// The application density.
+///
+/// # Panics
+///
+/// Panics if [`crate::init`] has not been called.
 pub fn density(cx: &App) -> Density {
     cx.global::<WinUiTheme>().density
 }
 
 /// Sets the requested theme and refreshes every window if the result changes.
+///
+/// # Panics
+///
+/// Panics if [`crate::init`] has not been called.
 pub fn set_requested_theme(requested: RequestedTheme, cx: &mut App) {
     update(cx, |state| state.requested = requested);
 }
 
 /// Sets the density and refreshes every window if the result changes.
+///
+/// # Panics
+///
+/// Panics if [`crate::init`] has not been called.
 pub fn set_density(density: Density, cx: &mut App) {
     update(cx, |state| state.density = density);
 }
 
 /// Re-reads the system appearance, accent colors, and contrast theme. The window
 /// root calls this when a window's appearance changes or it is activated.
+///
+/// # Panics
+///
+/// Panics if [`crate::init`] has not been called.
 pub fn sync_system(window: &Window, cx: &mut App) {
     // GPUI does not follow the Windows animation setting live.
     gpui_base::apply_system_reduce_motion(cx);
@@ -145,9 +198,19 @@ pub fn sync_system(window: &Window, cx: &mut App) {
 
 fn update(cx: &mut App, change: impl FnOnce(&mut WinUiTheme)) {
     let inputs = read_system_inputs();
-    let state = cx.global_mut::<WinUiTheme>();
-    change(state);
-    if state.rebuild(inputs) {
+    let previous = cx.global::<WinUiTheme>();
+    let (requested, density, system_dark) =
+        (previous.requested, previous.density, previous.system_dark);
+    let mut state = previous.clone();
+    change(&mut state);
+    let rebuilt = state.rebuild(inputs);
+    if (state.requested, state.density, state.system_dark) != (requested, density, system_dark)
+        || rebuilt
+    {
+        cx.set_global(state);
+    }
+    if rebuilt {
+        cx.global_mut::<ScopeState>().resolved.clear();
         project_base_theme(cx);
         crate::root::theme_changed(cx);
     }
@@ -158,7 +221,10 @@ fn update(cx: &mut App, change: impl FnOnce(&mut WinUiTheme)) {
 /// `DensityStyles/Compact.xaml` into an element's resources, does in WinUI.
 ///
 /// While the subtree is laid out, prepainted, and painted, [`theme`] returns the
-/// scoped theme. A High Contrast theme stays High Contrast.
+/// scoped theme. A High Contrast theme stays High Contrast. Content of the subtree
+/// that GPUI draws later (`gpui::deferred`, which popups use) is laid out with the
+/// scoped theme but prepainted and painted with the application's, so read the theme
+/// in `render` there. Event handlers also run outside the scope.
 pub struct ThemeScope {
     child: AnyElement,
     requested: RequestedTheme,
@@ -188,8 +254,7 @@ impl ThemeScope {
     }
 
     fn scoped<R>(&mut self, cx: &mut App, f: impl FnOnce(&mut AnyElement, &mut App) -> R) -> R {
-        let state = cx.global_mut::<WinUiTheme>();
-        let current = &state.theme;
+        let current = theme(cx);
         let variant = match (current.variant(), self.requested) {
             (ThemeVariant::HighContrast, _) | (_, RequestedTheme::Default) => current.variant(),
             (_, RequestedTheme::Light) => ThemeVariant::Light,
@@ -199,22 +264,21 @@ impl ThemeScope {
         if variant == current.variant() && density == current.density() {
             return f(&mut self.child, cx);
         }
-        let index = match state
-            .scoped
+        let inputs = *current.inputs();
+        let state = cx.global_mut::<ScopeState>();
+        let resolved = state
+            .resolved
             .iter()
-            .position(|theme| theme.variant() == variant && theme.density() == density)
-        {
-            Some(index) => index,
-            None => {
-                let theme = Theme::with_options(variant, density, *current.inputs());
-                state.scoped.push(theme);
-                state.scoped.len() - 1
-            }
-        };
-        let scoped = state.scoped[index].clone();
-        let previous = std::mem::replace(&mut state.theme, scoped);
+            .find(|theme| theme.variant() == variant && theme.density() == density)
+            .cloned();
+        let scoped = resolved.unwrap_or_else(|| {
+            let theme = Theme::with_options(variant, density, inputs);
+            state.resolved.push(theme.clone());
+            theme
+        });
+        let previous = state.active.replace(scoped);
         let result = f(&mut self.child, cx);
-        cx.global_mut::<WinUiTheme>().theme = previous;
+        cx.global_mut::<ScopeState>().active = previous;
         result
     }
 }

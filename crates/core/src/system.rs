@@ -16,6 +16,7 @@ pub fn high_contrast_enabled() -> bool {
 /// The local wall-clock time, as `Windows.Globalization.Calendar.SetToNow` reads
 /// it for date and time controls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LocalTime {
     /// The year.
     pub year: i32,
@@ -31,15 +32,34 @@ pub struct LocalTime {
     pub second: u32,
 }
 
-/// Reads the local time (`GetLocalTime`). Off Windows, returns UTC.
+/// Reads the local time: `GetLocalTime` on Windows and `localtime_r` on macOS and
+/// Linux. Elsewhere, returns UTC.
 pub fn local_time() -> LocalTime {
     imp::local_time()
 }
 
+/// Calls `changed` on the main thread whenever Windows reports new system colors
+/// (light or dark mode, the accent color, or a contrast theme), including while a
+/// window is active. GPUI reports only light and dark. Does nothing off Windows
+/// and under GPUI's test scheduler, which allows no wake-ups from other threads.
+pub(crate) fn follow_system_colors(cx: &mut gpui::App, changed: fn(&mut gpui::App)) {
+    let scheduler = cx.background_executor().scheduler_executor();
+    if scheduler.scheduler().as_test().is_none() {
+        imp::follow_system_colors(cx, changed);
+    }
+}
+
 #[cfg(windows)]
 mod imp {
+    use std::{
+        future::poll_fn,
+        sync::{Arc, Mutex},
+        task::{Poll, Waker},
+    };
+
     use gpui_winui_theme::Color;
     use windows::{
+        Foundation::TypedEventHandler,
         UI::ViewManagement::{UIColorType, UISettings},
         Win32::{
             Graphics::Gdi::{
@@ -68,6 +88,51 @@ mod imp {
             minute: u32::from(time.wMinute),
             second: u32::from(time.wSecond),
         }
+    }
+
+    /// Set by the event, which arrives on another thread, and taken by the task.
+    #[derive(Default)]
+    struct Signal {
+        raised: bool,
+        waker: Option<Waker>,
+    }
+
+    pub(super) fn follow_system_colors(cx: &mut gpui::App, changed: fn(&mut gpui::App)) {
+        let Ok(settings) = UISettings::new() else {
+            return;
+        };
+        let signal = Arc::new(Mutex::new(Signal::default()));
+        let raise = signal.clone();
+        let handler = TypedEventHandler::new(move |_, _| {
+            let mut signal = raise.lock().unwrap_or_else(|e| e.into_inner());
+            signal.raised = true;
+            let waker = signal.waker.take();
+            drop(signal);
+            if let Some(waker) = waker {
+                waker.wake();
+            }
+            Ok(())
+        });
+        if settings.ColorValuesChanged(&handler).is_err() {
+            return;
+        }
+        cx.spawn(async move |cx| {
+            // The event is raised only while its source is alive.
+            let _settings = settings;
+            loop {
+                poll_fn(|task| {
+                    let mut signal = signal.lock().unwrap_or_else(|e| e.into_inner());
+                    if std::mem::take(&mut signal.raised) {
+                        return Poll::Ready(());
+                    }
+                    signal.waker = Some(task.waker().clone());
+                    Poll::Pending
+                })
+                .await;
+                cx.update(changed);
+            }
+        })
+        .detach();
     }
 
     pub(super) fn read() -> SystemInputs {
@@ -148,10 +213,72 @@ mod imp {
 mod imp {
     use super::*;
 
+    pub(super) fn follow_system_colors(_: &mut gpui::App, _: fn(&mut gpui::App)) {}
+
     pub(super) fn local_time() -> LocalTime {
         let seconds = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_secs() as i64);
+        zoned(seconds).unwrap_or_else(|| utc(seconds))
+    }
+
+    /// `seconds` since the Unix epoch in the time zone of the system.
+    #[cfg(all(
+        any(target_os = "linux", target_os = "macos"),
+        target_pointer_width = "64"
+    ))]
+    fn zoned(seconds: i64) -> Option<LocalTime> {
+        use std::ffi::c_int;
+
+        /// `struct tm`: glibc, musl, and macOS start with the fields POSIX names
+        /// in this order and add at most a `long` and a pointer.
+        #[repr(C)]
+        #[derive(Default)]
+        struct Tm {
+            sec: c_int,
+            min: c_int,
+            hour: c_int,
+            mday: c_int,
+            mon: c_int,
+            year: c_int,
+            wday: c_int,
+            yday: c_int,
+            isdst: c_int,
+            extra: [u64; 4],
+        }
+        unsafe extern "C" {
+            fn tzset();
+            // `time_t` is 64 bits wide on these targets.
+            fn localtime_r(time: *const i64, result: *mut Tm) -> *mut Tm;
+        }
+        let mut time = Tm::default();
+        // SAFETY: both pointers are valid for the call, and `Tm` is at least as
+        // large and as aligned as `struct tm`. `localtime_r` need not read the time
+        // zone itself, so `tzset` does.
+        let converted = unsafe {
+            tzset();
+            localtime_r(&seconds, &mut time)
+        };
+        (!converted.is_null()).then(|| LocalTime {
+            year: time.year + 1900,
+            month: time.mon as u32 + 1,
+            day: time.mday as u32,
+            hour: time.hour as u32,
+            minute: time.min as u32,
+            // A leap second is shown as the second before it.
+            second: (time.sec as u32).min(59),
+        })
+    }
+
+    #[cfg(not(all(
+        any(target_os = "linux", target_os = "macos"),
+        target_pointer_width = "64"
+    )))]
+    fn zoned(_: i64) -> Option<LocalTime> {
+        None
+    }
+
+    fn utc(seconds: i64) -> LocalTime {
         let days = seconds.div_euclid(86_400);
         let of_day = seconds.rem_euclid(86_400) as u32;
         // Howard Hinnant's `civil_from_days`.
@@ -183,5 +310,34 @@ mod imp {
 
     pub(super) fn high_contrast() -> bool {
         false
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn converts_seconds_to_a_date() {
+            // 2024-02-29T12:34:56Z.
+            let expected = LocalTime {
+                year: 2024,
+                month: 2,
+                day: 29,
+                hour: 12,
+                minute: 34,
+                second: 56,
+            };
+            assert_eq!(utc(1_709_210_096), expected);
+        }
+
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[test]
+        fn the_time_zone_moves_the_date_by_at_most_a_day() {
+            // Noon UTC on 15 June 2024: every zone is within 14 hours of it.
+            let local = zoned(1_718_452_800).expect("a time zone");
+            assert_eq!((local.year, local.month), (2024, 6));
+            assert!((14..=16).contains(&local.day));
+            assert_eq!(local.second, 0);
+        }
     }
 }

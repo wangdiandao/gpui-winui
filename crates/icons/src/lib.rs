@@ -39,7 +39,8 @@ impl Glyph {
 }
 
 /// A catalog entry.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct IconInfo {
     /// Catalog name.
     pub name: &'static str,
