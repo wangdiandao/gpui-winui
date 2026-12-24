@@ -20,18 +20,9 @@ use crate::{
     catalog::Item,
     copy_button::CopyButton,
     pages::home::GITHUB_ICON_PATH,
-    settings,
+    project, settings,
     ui::{ramp_text, viewbox_path},
 };
-
-/// `ItemPage.WinUIBaseUrl`.
-const WINUI_BASE_URL: &str =
-    "https://github.com/microsoft/microsoft-ui-xaml/tree/main/controls/dev";
-/// `ItemPage.GalleryBaseUrl`.
-const GALLERY_BASE_URL: &str =
-    "https://github.com/microsoft/WinUI-Gallery/tree/main/WinUIGallery/Samples/";
-/// `ProtocolActivationClipboardHelper.GetAppName` in a release build.
-const APP_PROTOCOL: &str = "winui3gallery";
 
 /// `&#xE946;`, the info glyph of `APIDetailsBtn` and the source info buttons.
 const INFO_GLYPH: Glyph = Glyph::new('\u{E946}');
@@ -44,17 +35,14 @@ const LINK_GLYPH: &str = "\u{E71B}";
 
 pub struct PageHeader {
     item: &'static Item,
-    /// `{UniqueId}/{PageType.Name}`, for the sample page source links.
-    page_name: String,
     /// `ItemPage._currentElementTheme` after the theme button was used.
     sample_theme: Option<RequestedTheme>,
 }
 
 impl PageHeader {
-    pub fn new(item: &'static Item, page_name: String) -> Self {
+    pub fn new(item: &'static Item) -> Self {
         Self {
             item,
-            page_name,
             sample_theme: None,
         }
     }
@@ -266,10 +254,16 @@ impl Render for PageHeader {
             )
         });
 
-        // Source: the control source (when `SourcePath` is set) and the sample page.
-        let page_name = self.page_name.clone();
+        // Source: the Rust files of the control, if the page shows one, and of the
+        // sample page.
+        let page_url = project::page_source(&item.unique_id).map_or_else(
+            || project::REPOSITORY.to_owned(),
+            |path| project::file_url(&path),
+        );
+        let source_url = page_url.clone();
+        let control_url =
+            project::control_source(&item.unique_id).map(|path| project::file_url(&path));
         let title = item.title.clone();
-        let source_path = item.source_path.clone();
         let github = Geometry::parse(GITHUB_ICON_PATH);
         let source = ToolTipService::new(
             "SourceTip",
@@ -304,7 +298,7 @@ impl Render for PageHeader {
                             };
                             // SourcePanel Margin="0,-8,0,-12".
                             let mut panel = div().mt(px(-8.0)).mb(px(-12.0)).flex().flex_col();
-                            if !source_path.is_empty() {
+                            if let Some(control_url) = &control_url {
                                 panel = panel
                                     .child(
                                         div()
@@ -315,7 +309,7 @@ impl Render for PageHeader {
                                                 "Control source code",
                                                 "ControlSourceInfo",
                                                 format!(
-                                                    "Source code of {title} in the WinUI repository. For some controls only the XAML file is available"
+                                                    "Rust source code of {title} in the GPUI WinUI repository"
                                                 ),
                                                 window,
                                                 cx,
@@ -323,28 +317,26 @@ impl Render for PageHeader {
                                             .child(link_row(
                                                 "ControlSourceLink",
                                                 title.clone(),
-                                                format!("{WINUI_BASE_URL}{source_path}"),
+                                                control_url.clone(),
                                                 link_margin,
                                             )),
                                     )
                                     .child(separator(cx));
                             }
-                            let page = format!("{GALLERY_BASE_URL}{page_name}.xaml");
                             panel
                                 .child(div().mt(px(8.0)).child(heading(
                                     "Sample page source code",
                                     "SamplePageSourceInfo",
                                     format!(
-                                        "Source code of the {title} sample page in the WinUI Gallery repository"
+                                        "Rust source code of the {title} sample page in the GPUI WinUI repository"
                                     ),
                                     window,
                                     cx,
                                 )))
-                                .child(link_row("PageMarkupGitHubLink", "XAML", page.clone(), link_margin))
                                 .child(link_row(
                                     "PageCodeGitHubLink",
-                                    "C#",
-                                    format!("{page}.cs"),
+                                    "Rust",
+                                    source_url.clone(),
                                     link_margin,
                                 ))
                         }),
@@ -396,16 +388,14 @@ impl Render for PageHeader {
                     window.refresh();
                 }),
         );
-        // OnCopyLink: `winui3gallery://item/<UniqueId>`.
-        let copy_link = CopyButton::new(
-            "CopyLinkButton",
-            format!("{APP_PROTOCOL}://item/{}", item.unique_id),
-        )
-        .content(LINK_GLYPH)
-        .padding(Thickness::new(11.0, 2.0, 11.0, 0.0))
-        .height(32.0)
-        .accessibility_label("Copy link")
-        .tooltip("Copy link");
+        // OnCopyLink copies a `winui3gallery:` link, which opens Microsoft's app; this
+        // app has no protocol, so it copies the sample page's URL.
+        let copy_link = CopyButton::new("CopyLinkButton", page_url)
+            .content(LINK_GLYPH)
+            .padding(Thickness::new(11.0, 2.0, 11.0, 0.0))
+            .height(32.0)
+            .accessibility_label("Copy link")
+            .tooltip("Copy link");
 
         let buttons = div()
             .flex()

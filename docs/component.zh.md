@@ -85,3 +85,5 @@
 | `windowing` | 已移植。 |
 
 Gallery 移植了 WinUI 3 Gallery 外壳（导航窗格、标题栏搜索、主页、全部控件页、分组页、搜索结果页与设置页）、设计、辅助功能、动效与系统页面，以及上述每个控件的条目页。每个已移植页面都已使用 [`cargo xtask parity`](development.zh.md#gallery-对照) 在浅色与深色主题下与 WinUI 3 Gallery 对照；剩余差异记录在 [#27](https://github.com/wangdiandao/gpui-winui/issues/27) 的各个拉取请求中。
+
+Gallery 是本项目自己的应用，名为“GPUI WinUI Gallery”。与 WinUI 3 Gallery 不同，其主页头部只有一个指向本仓库的磁贴；条目页的 Source 菜单与 Copy link 指向控件和示例页的 Rust 文件；设置页的 About 显示本项目的版本、仓库、依赖与许可。所链接的文件由 `apps/gallery/src/project.rs` 根据页面注册推导，不符合文件命名规则的例外也记录在该文件中。

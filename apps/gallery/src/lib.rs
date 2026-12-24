@@ -9,6 +9,7 @@ pub mod copy_button;
 pub mod item_page;
 pub mod page_header;
 pub mod pages;
+pub mod project;
 pub mod resources;
 pub mod sample_pages;
 pub mod samples;
@@ -74,7 +75,7 @@ pub fn run() {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 // `ExtendsContentIntoTitleBar = true`: the TitleBar control draws the caption.
                 titlebar: Some(TitlebarOptions {
-                    title: Some("WinUI Gallery".into()),
+                    title: Some(project::APP_TITLE_NAME.into()),
                     appears_transparent: true,
                     ..Default::default()
                 }),
