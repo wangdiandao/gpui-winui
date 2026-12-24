@@ -123,7 +123,8 @@ pub fn item(unique_id: &str) -> Option<&'static Item> {
         .find(|item| item.unique_id == unique_id)
 }
 
-/// Includes a vendored sample definition (`Samples/<path>`) at compile time.
+/// Includes a vendored sample definition (`Samples/<path>`) at compile time, with the
+/// calling file as the example's Rust source.
 #[macro_export]
 macro_rules! sample_definition {
     ($path:literal) => {
@@ -131,6 +132,12 @@ macro_rules! sample_definition {
             env!("CARGO_MANIFEST_DIR"),
             "/../../third_party/WinUI-Gallery/WinUIGallery/Samples/",
             $path
+        )))
+        // `file!()` is the file of the macro call, relative to the workspace root.
+        .with_source(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../",
+            file!()
         )))
     };
 }
@@ -144,6 +151,8 @@ pub struct SampleDefinition {
     pub xaml: String,
     /// The `--- c#` section.
     pub csharp: String,
+    /// The Rust file that ports the example.
+    pub source: &'static str,
 }
 
 impl SampleDefinition {
@@ -169,6 +178,12 @@ impl SampleDefinition {
         definition.header = definition.header.trim().to_owned();
         definition
     }
+
+    /// Sets the Rust source.
+    pub fn with_source(mut self, source: &'static str) -> Self {
+        self.source = source;
+        self
+    }
 }
 
 #[cfg(test)]
@@ -188,5 +203,7 @@ mod tests {
         let definition = sample_definition!("Button/ButtonSimple.txt");
         assert_eq!(definition.header, "A simple Button with text content.");
         assert!(definition.xaml.contains("<Button"));
+        // The source is the file that calls the macro: this one.
+        assert_eq!(definition.source, include_str!("catalog.rs"));
     }
 }

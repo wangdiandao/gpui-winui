@@ -12,15 +12,12 @@ use gpui_winui::{
     PersonPicture, ProgressBar, RatingControl, SortDirection, TableView,
     TableViewCellEditEndingEvent, TableViewColumn, TableViewDensity, TableViewEditAction,
     TableViewFrozenEdge, TableViewGridLinesVisibility, TableViewGroup, TableViewSelectionMode,
-    TableViewSortCycle, TableViewSortedEvent, TextBox, ToggleSwitch, active_theme,
-    icons::Glyph,
-    paint::hsla,
-    text::{TextSpec, TypeRamp},
-    theme::keys,
+    TableViewSortCycle, TableViewSortedEvent, TextBox, ToggleSwitch, active_theme, icons::Glyph,
+    paint::hsla, text::TypeRamp, theme::keys,
 };
 
 use super::data::text;
-use crate::{control_example::ControlExample, copy_button::CopyButton, sample_definition};
+use crate::{control_example::ControlExample, sample_definition};
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| TableViewPage::new()).into()
@@ -179,53 +176,6 @@ impl TableViewPage {
 /// A `TextBlock` with `TextWrapping="Wrap"`.
 fn body(content: impl Into<SharedString>, window: &Window, cx: &App) -> AnyElement {
     text(TypeRamp::Body, content, window, cx).into_any_element()
-}
-
-/// The `TabularControlsResources` snippet in a `SampleCodePresenter` (no background,
-/// `Consolas, Cascadia Code`, a `CopyButton` in a `ControlOnImageFillColorDefaultBrush`
-/// border at the top right with `Margin="0,0,8,0"`).
-const RESOURCE_CODE: &str = "<Application.Resources>
-    <ResourceDictionary>
-        <ResourceDictionary.MergedDictionaries>
-            <XamlControlsResources xmlns=\"using:Microsoft.UI.Xaml.Controls\" />
-            <TabularControlsResources xmlns=\"using:Microsoft.UI.Xaml.Controls.Tabular\" />
-        </ResourceDictionary.MergedDictionaries>
-    </ResourceDictionary>
-</Application.Resources>";
-
-fn resource_code(window: &Window, cx: &App) -> impl IntoElement {
-    let theme = active_theme(cx);
-    let body = TextSpec::ramp(theme, TypeRamp::Body);
-    let mono = TextSpec::new("Consolas", f32::from(body.size), 400.0);
-    div()
-        .relative()
-        .min_h(px(30.0))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .font(mono.font())
-                .text_size(mono.size)
-                .line_height(mono.line_height(window))
-                .children(RESOURCE_CODE.lines().map(|line| {
-                    div()
-                        .whitespace_nowrap()
-                        .child(SharedString::from(line.replace(' ', "\u{a0}")))
-                })),
-        )
-        .child(
-            div()
-                .absolute()
-                .top_0()
-                .right(px(8.0))
-                .rounded(px(theme
-                    .corner_radius(keys::CONTROL_CORNER_RADIUS)
-                    .top_left))
-                .bg(hsla(
-                    theme.color(keys::CONTROL_ON_IMAGE_FILL_COLOR_DEFAULT_BRUSH),
-                ))
-                .child(CopyButton::new("TableViewResourceCode", RESOURCE_CODE)),
-        )
 }
 
 fn options() -> gpui::Div {
@@ -1017,12 +967,6 @@ impl Render for TableViewPage {
             .flex()
             .flex_col()
             .gap(px(16.0))
-            .child(body(
-                "Before using TableView, add TabularControlsResources to the merged resource dictionaries in App.xaml, after XamlControlsResources:",
-                window,
-                cx,
-            ))
-            .child(resource_code(window, cx))
             .child(self.basic_example(&entity, window, cx))
             .child(self.grouping_example(&entity, window, cx))
             .child(self.custom_example(&entity, window, cx))
