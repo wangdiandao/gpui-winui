@@ -22,4 +22,5 @@
 ## 工程
 
 - [开发](development.zh.md)涵盖工作流程、检查、测试分层与 Gallery 对照验证。
+- [版本与发布](release.zh.md)说明版本规则、变更日志与发布流程。
 - [贡献指南](../CONTRIBUTING.zh.md)涵盖 Issue、拉取请求与上游协作。

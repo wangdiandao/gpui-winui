@@ -5,9 +5,12 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 readme.workspace = true
 description = "WinUI 3 controls for GPUI applications"
-publish.workspace = true
+keywords = ["desktop", "fluent", "gpui", "ui", "winui"]
+categories = ["gui"]
+publish = ["crates-io"]
 
 [features]
 default = ["full"]

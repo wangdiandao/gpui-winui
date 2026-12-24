@@ -5,9 +5,12 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 readme.workspace = true
 description = "Window root, theme, and rendering primitives for GPUI WinUI"
-publish.workspace = true
+keywords = ["fluent", "gpui", "gui", "winui"]
+categories = ["gui"]
+publish = ["crates-io"]
 
 [features]
 test-support = ["gpui/test-support", "gpui-base/test-support"]
