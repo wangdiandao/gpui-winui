@@ -21,6 +21,7 @@ const AUTO_FALLBACKS: [&str; 1] = ["Segoe UI"];
 
 /// A text style of the WinUI type ramp.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TypeRamp {
     /// `CaptionTextBlockStyle`.
     Caption,
@@ -183,13 +184,16 @@ impl TextSpec {
     /// XAML layout rounding does. Cached per font, size, and scale factor.
     pub fn line_height(&self, window: &Window) -> Pixels {
         thread_local! {
-            static CACHE: RefCell<HashMap<(SharedString, u32, u32), Pixels>> = RefCell::default();
+            static CACHE: RefCell<HashMap<(SharedString, [u32; 3]), Pixels>> = RefCell::default();
         }
         let scale = window.scale_factor();
         let key = (
             self.family.clone(),
-            f32::from(self.size).to_bits(),
-            self.weight.0.to_bits() ^ scale.to_bits(),
+            [
+                f32::from(self.size).to_bits(),
+                self.weight.0.to_bits(),
+                scale.to_bits(),
+            ],
         );
         if let Some(height) = CACHE.with(|cache| cache.borrow().get(&key).copied()) {
             return height;

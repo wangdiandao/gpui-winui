@@ -17,7 +17,7 @@ use gpui_winui::{
 };
 
 use crate::{
-    catalog::{self, GALLERY_ROOT, Group, Item},
+    catalog::{self, Group, Item},
     item_page::ItemPage,
     page_frame::{NavigationTransition, PageFrame},
     pages::{self, OpenItem},
@@ -92,7 +92,7 @@ impl Global for ActiveShell {}
 /// Navigates the window's root frame to an item page, as `App.MainWindow.Navigate`
 /// does in WinUI-Gallery.
 pub fn navigate(unique_id: &str, window: &mut Window, cx: &mut App) {
-    if let Some(item) = catalog::item(unique_id) {
+    if let Some(item) = ported_item(unique_id) {
         navigate_to(Route::Item(item.unique_id.as_str()), window, cx);
     }
 }
@@ -186,6 +186,12 @@ fn ported(group: &'static Group) -> impl Iterator<Item = &'static Item> {
         .filter(|item| samples::page(&item.unique_id).is_some())
 }
 
+/// The catalog item with a ported page, for item identifiers that come from outside
+/// the menu.
+fn ported_item(unique_id: &str) -> Option<&'static Item> {
+    catalog::item(unique_id).filter(|item| samples::page(&item.unique_id).is_some())
+}
+
 /// Parses an `IconGlyph` string such as `""`.
 fn glyph(text: &str) -> Option<Glyph> {
     text.chars().next().map(Glyph::new)
@@ -224,7 +230,7 @@ impl Shell {
         cx.set_global(ActiveShell(weak));
         let route = item
             .as_deref()
-            .and_then(catalog::item)
+            .and_then(ported_item)
             .map_or(Route::Home, |item| Route::Item(item.unique_id.as_str()));
         let mut shell = Self {
             history: Vec::new(),
@@ -501,8 +507,8 @@ impl Render for Shell {
             .window_title_bar(true)
             .title(crate::project::APP_TITLE_NAME)
             .icon(
-                img(std::path::Path::new(GALLERY_ROOT).join("Assets/Tiles/GalleryIcon.ico"))
-                    .size_full(),
+                // The TitleBar shows its icon at 16 px.
+                img(crate::project::icon(16.0, window.scale_factor())).size_full(),
             )
             .content_alignment(TitleBarContentAlignment::Stretch)
             .content(self.search_box(cx))
@@ -607,6 +613,13 @@ mod tests {
                 .iter()
                 .all(|token| title.contains(token) || tags.iter().any(|t| t.contains(token)))
         }));
+    }
+
+    #[test]
+    fn items_without_a_page_do_not_open() {
+        assert!(ported_item("Button").is_some());
+        assert!(catalog::item("AppNotification").is_some());
+        assert!(ported_item("AppNotification").is_none());
     }
 
     #[test]

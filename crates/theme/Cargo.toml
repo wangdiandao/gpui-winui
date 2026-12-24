@@ -5,8 +5,11 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 readme.workspace = true
 description = "WinUI resource dictionaries generated from microsoft-ui-xaml, resolved per theme"
-publish.workspace = true
+keywords = ["fluent", "gpui", "theme", "winui"]
+categories = ["gui"]
+publish = ["crates-io"]
 
 [dependencies]

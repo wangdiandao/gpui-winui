@@ -2643,6 +2643,7 @@ name = "gpui-winui"
 version = "0.1.0"
 dependencies = [
  "gpui-pre",
+ "gpui-pre-platform",
  "gpui-winui-controls",
  "gpui-winui-core",
  "gpui-winui-icons",
@@ -2678,6 +2679,7 @@ dependencies = [
 name = "gpui-winui-gallery"
 version = "0.1.0"
 dependencies = [
+ "embed-resource",
  "gpui-base",
  "gpui-pre",
  "gpui-pre-platform",
