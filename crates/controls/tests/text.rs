@@ -4,12 +4,14 @@ use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
     AnyElement, AppContext, Context, IntoElement, Modifiers, Render, SharedString, TestAppContext,
-    VisualTestContext, Window, div, prelude::*, px,
+    VisualTestContext, Window, div, point, prelude::*, px,
 };
 use gpui_base::Root;
+use gpui_winui_controls::common::accelerator::KeyboardAccelerator;
 use gpui_winui_controls::text::{
     AutoSuggestBox, NumberBox, PasswordBox, QuerySubmitted, TextBox, TextChangeReason,
 };
+use gpui_winui_theme::keys;
 
 type Build = Box<dyn Fn(&mut Window, &mut Context<View>) -> AnyElement>;
 
@@ -186,6 +188,32 @@ struct SearchLog {
     texts: Vec<(SharedString, TextChangeReason)>,
     chosen: Vec<usize>,
     queries: Vec<QuerySubmitted>,
+}
+
+#[gpui::test]
+fn auto_suggest_box_scrolls_to_the_selected_suggestion(cx: &mut TestAppContext) {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let view_log = log.clone();
+    let cx = open(cx, move |_, _| {
+        let log = view_log.clone();
+        AutoSuggestBox::new("search")
+            .suggestions((0..30).map(|index| format!("Suggestion {index}")))
+            .keyboard_accelerator(KeyboardAccelerator::control("F"))
+            .on_query_submitted(move |query, _, _| log.borrow_mut().push(query.chosen_suggestion))
+            .into_any_element()
+    });
+    // The accelerator moves focus to the box.
+    key(cx, "ctrl-f");
+    cx.simulate_input("s");
+    redraw(cx);
+    // Up selects the last suggestion, which scrolls to the bottom of the list.
+    key(cx, "up");
+    let list_height =
+        cx.update(|_, cx| gpui_winui_core::theme(cx).double(keys::AUTO_SUGGEST_LIST_MAX_HEIGHT));
+    let search = find(cx, "search").bounds();
+    let bottom_row = search.bottom_left() + point(px(20.0), px(list_height as f32 - 15.0));
+    cx.simulate_click(bottom_row, Modifiers::none());
+    assert_eq!(*log.borrow(), [Some(29)]);
 }
 
 #[gpui::test]

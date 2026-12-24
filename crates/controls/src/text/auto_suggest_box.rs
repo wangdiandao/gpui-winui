@@ -19,8 +19,8 @@ use std::rc::Rc;
 
 use gpui::{
     App, ElementId, Entity, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, canvas, deferred, div,
-    px, relative,
+    RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, canvas,
+    deferred, div, px, relative,
 };
 use gpui_base::input::{Escape, InputAccessibility, InputMode, InputState, MoveDown, MoveUp};
 use gpui_winui_core::{
@@ -36,7 +36,10 @@ use super::field::{
     content_width, editor_focus, sync_flags,
 };
 use super::text_box::DELETE_GLYPH;
-use crate::common::pointer::{pointer_state, track_pointer};
+use crate::common::{
+    accelerator::{self, KeyboardAccelerator},
+    pointer::{pointer_state, track_pointer},
+};
 
 /// `DeleteButton` and `QueryButton` `Width="32"`.
 const HELPER_WIDTH: f32 = 32.0;
@@ -83,6 +86,8 @@ struct Model {
     user_text: SharedString,
     selected: Option<usize>,
     open: bool,
+    /// Scroll position of `SuggestionsList`.
+    scroll: ScrollHandle,
     suggestions: Vec<SharedString>,
     update_text_on_select: bool,
     on_text_changed: Option<TextChanged>,
@@ -166,6 +171,10 @@ impl Controller {
         let handler = model.on_suggestion_chosen.clone();
         self.model.update(cx, |model, cx| {
             model.selected = next;
+            // `ScrollIntoView` in `AutoSuggestBox::OnListSelectionChanged`.
+            if let Some(index) = next {
+                model.scroll.scroll_to_item(index);
+            }
             cx.notify();
         });
         match (next, chosen) {
@@ -235,6 +244,7 @@ pub struct AutoSuggestBox {
     width: Option<f32>,
     max_width: Option<f32>,
     accessibility_label: Option<SharedString>,
+    keyboard_accelerators: Vec<KeyboardAccelerator>,
     on_text_changed: Option<TextChanged>,
     on_suggestion_chosen: Option<SuggestionChosen>,
     on_query_submitted: Option<QueryHandler>,
@@ -256,6 +266,7 @@ impl AutoSuggestBox {
             width: None,
             max_width: None,
             accessibility_label: None,
+            keyboard_accelerators: Vec::new(),
             on_text_changed: None,
             on_suggestion_chosen: None,
             on_query_submitted: None,
@@ -332,6 +343,12 @@ impl AutoSuggestBox {
         self
     }
 
+    /// Adds a `KeyboardAccelerator` that moves focus to the box.
+    pub fn keyboard_accelerator(mut self, accelerator: KeyboardAccelerator) -> Self {
+        self.keyboard_accelerators.push(accelerator);
+        self
+    }
+
     /// Handles `TextChanged` with the new text and the reason.
     pub fn on_text_changed(
         mut self,
@@ -375,6 +392,7 @@ impl RenderOnce for AutoSuggestBox {
         model.update(cx, |model, _| {
             model.suggestions = self.suggestions.clone();
             if suggestions_changed {
+                model.scroll.scroll_to_item(0);
                 model.selected = None;
             }
             model.update_text_on_select = self.update_text_on_select;
@@ -412,6 +430,15 @@ impl RenderOnce for AutoSuggestBox {
 
         let value = editor.read(cx).value();
         let focus = editor_focus(&editor, cx);
+        let accelerator_focus = focus.clone();
+        accelerator::register(
+            (self.id.clone(), "accelerators"),
+            &self.keyboard_accelerators,
+            !self.disabled,
+            move |window, cx| accelerator_focus.focus(window, cx),
+            window,
+            cx,
+        );
         let focused = focus.is_focused(window);
         let open = focused && model.read(cx).open && !self.suggestions.is_empty() && !self.disabled;
         let style = FieldStyle::new(
@@ -627,6 +654,7 @@ impl AutoSuggestBox {
             .flex_col()
             .max_h(px(theme.double(keys::AUTO_SUGGEST_LIST_MAX_HEIGHT) as f32))
             .overflow_y_scroll()
+            .track_scroll(&model.scroll)
             .ml(px(list_padding.left))
             .mr(px(list_padding.right));
         for (index, text) in self.suggestions.iter().enumerate() {
