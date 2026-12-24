@@ -37,3 +37,8 @@ gpui-winui-theme.workspace = true
 
 [dev-dependencies]
 gpui.workspace = true
+gpui_platform.workspace = true
+
+[[example]]
+name = "hello"
+required-features = ["basic-input"]
