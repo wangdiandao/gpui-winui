@@ -10,9 +10,10 @@
 use std::{collections::HashMap, rc::Rc};
 
 use gpui::{
-    AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement, ParentElement,
-    RenderOnce, Role, ScrollHandle, SharedString, StatefulInteractiveElement, StyleRefinement,
-    Styled, Window, canvas, div, prelude::FluentBuilder, px,
+    AnyElement, App, Bounds, ElementId, FocusHandle, InteractiveElement, IntoElement,
+    ParentElement, Pixels, RenderOnce, Role, ScrollHandle, SharedString,
+    StatefulInteractiveElement, StyleRefinement, Styled, Window, canvas, div,
+    prelude::FluentBuilder, px,
 };
 use gpui_base::TestSupportExt;
 use gpui_winui_core::{focus::paint_focus_visual, text::TextSpec, theme};
@@ -29,7 +30,21 @@ use crate::common::{
     wheel::contain_wheel,
 };
 
-/// A `ListBox`.
+/// A `ListBox`: a framed list of selectable items that builds every item. Prefer
+/// [`ListView`](super::ListView) for long lists.
+///
+/// ```
+/// use gpui::{IntoElement, ParentElement, div};
+/// use gpui_winui_controls::collections::ListBox;
+///
+/// let fonts = ["Segoe UI", "Consolas"];
+/// let list = ListBox::new("fonts", fonts.len(), move |index, _, _| {
+///     div().child(fonts[index]).into_any_element()
+/// })
+/// .selected([0])
+/// .on_selection_changed(|event, _, _| println!("{:?}", event.selected))
+/// .accessibility_label("Font");
+/// ```
 #[derive(IntoElement)]
 pub struct ListBox {
     id: ElementId,
@@ -107,9 +122,29 @@ struct Shared {
     selected: Vec<usize>,
     on_selection_changed: Option<SelectionHandler>,
     state: gpui::Entity<BoxState>,
+    scroll: ScrollHandle,
 }
 
 impl Shared {
+    /// The bounds of item `index` in the last frame. The scrolled children start with the
+    /// probe of [`contain_wheel`].
+    fn item_bounds(&self, index: usize) -> Option<Bounds<Pixels>> {
+        self.scroll.bounds_for_item(index + 1)
+    }
+
+    /// The items a page moves over: as many as fit the viewport, less the current one.
+    fn page(&self, current: usize) -> usize {
+        let item = self
+            .item_bounds(current)
+            .map_or(0.0, |bounds| f32::from(bounds.size.height));
+        if item <= 0.0 {
+            return 1;
+        }
+        ((f32::from(self.scroll.bounds().size.height) / item) as usize)
+            .saturating_sub(1)
+            .max(1)
+    }
+
     fn focus(&self, index: usize, window: &mut Window, cx: &mut App) {
         let focus = self.state.update(cx, |state, cx| {
             state.current = Some(index);
@@ -158,17 +193,23 @@ impl RenderOnce for ListBox {
             .clone();
         let mut selection = SelectionState::new(self.selected.iter().copied());
         selection.coerce(self.mode, self.count);
+        let count = self.count;
+        state.update(cx, |state, _| {
+            state.focus.retain(|index, _| *index < count);
+            state.current = state.current.filter(|&current| current < count);
+            state.anchor = state.anchor.filter(|&anchor| anchor < count);
+        });
         let shared = Rc::new(Shared {
             count: self.count,
             mode: self.mode,
             selected: selection.selected.clone(),
             on_selection_changed: self.on_selection_changed,
             state: state.clone(),
+            scroll: scroll.clone(),
         });
         let tab_target = state
             .read(cx)
             .current
-            .filter(|&current| current < self.count)
             .or_else(|| selection.selected.first().copied())
             .unwrap_or(0);
         let text = TextSpec::control(&theme);
@@ -204,6 +245,8 @@ impl RenderOnce for ListBox {
                     .id(id)
                     .role(Role::ListItem)
                     .aria_selected(selected)
+                    .aria_position_in_set(index + 1)
+                    .aria_size_of_set(count)
                     .test_support()
                     .track_focus(&focus);
                 track_pointer(root, &pointer)
@@ -281,6 +324,29 @@ impl RenderOnce for ListBox {
                     "down" => (current + 1).min(shared.count - 1),
                     "home" => 0,
                     "end" => shared.count - 1,
+                    "pageup" => current.saturating_sub(shared.page(current)),
+                    "pagedown" => (current + shared.page(current)).min(shared.count - 1),
+                    // Selects every item, or none when every item is selected.
+                    "a" if modifiers.control
+                        && matches!(
+                            shared.mode,
+                            SelectionMode::Multiple | SelectionMode::Extended
+                        ) =>
+                    {
+                        shared.apply(
+                            |next| {
+                                if next.selected.len() == shared.count {
+                                    next.selected.clear();
+                                } else {
+                                    next.select_all(shared.mode, shared.count);
+                                }
+                            },
+                            window,
+                            cx,
+                        );
+                        cx.stop_propagation();
+                        return;
+                    }
                     // Unmodified Space reaches the item as a keyboard click.
                     "space" if modifiers.modified() => {
                         let gesture = if modifiers.control {
@@ -301,6 +367,8 @@ impl RenderOnce for ListBox {
                     _ => return,
                 };
                 shared.focus(target, window, cx);
+                shared.scroll.scroll_to_item(target + 1);
+                window.refresh();
                 shared.apply(
                     |next| {
                         next.navigate(shared.mode, target, modifiers.control, modifiers.shift);

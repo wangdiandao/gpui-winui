@@ -28,7 +28,7 @@ pub fn next_toggle_state(current: Option<bool>, three_state: bool) -> Option<boo
     }
 }
 
-/// A WinUI `AppBarToggleButton`.
+/// A WinUI `AppBarToggleButton`: an app bar command that is on or off.
 #[derive(IntoElement)]
 pub struct AppBarToggleButton {
     pub(crate) id: ElementId,
@@ -198,6 +198,8 @@ impl RenderOnce for AppBarToggleButton {
                     .flatten(),
                 disabled: self.disabled,
                 checked: Some(self.checked.unwrap_or(false)),
+                indeterminate: self.checked.is_none(),
+                flyout: None,
                 flyout_chevron: false,
                 focus: self.focus,
                 tab_stop: true,

@@ -42,7 +42,7 @@ impl WrapGridItem {
     }
 }
 
-/// A XAML `VariableSizedWrapGrid`.
+/// A XAML `VariableSizedWrapGrid`: equal cells that wrap, with children spanning several.
 #[derive(IntoElement)]
 pub struct VariableSizedWrapGrid {
     style: StyleRefinement,

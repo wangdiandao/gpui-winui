@@ -121,7 +121,21 @@ impl<E: IntoElement> From<E> for GridItem {
     }
 }
 
-/// A XAML `Grid` panel.
+/// A XAML `Grid` panel: children in rows and columns.
+///
+/// # Examples
+///
+/// ```
+/// use gpui_winui_controls::layout::{Grid, GridItem, GridLength};
+///
+/// fn form() -> Grid {
+///     Grid::new("form")
+///         .columns([GridLength::Auto, GridLength::Star(1.0)])
+///         .column_spacing(12.0)
+///         .item(GridItem::new("Name"))
+///         .item(GridItem::new("Ada Lovelace").column(1))
+/// }
+/// ```
 pub struct Grid {
     id: ElementId,
     style: StyleRefinement,

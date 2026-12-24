@@ -150,9 +150,25 @@ fn drag_region_content_excludes_only_interactive_elements(cx: &mut TestAppContex
     assert_eq!(drag_presses(cx, true), (0, 1));
 }
 
+/// macOS and windows with server-side decorations have the system's caption buttons.
+#[cfg(not(target_os = "macos"))]
 #[gpui::test]
 fn caption_buttons_are_drawn_at_the_right(cx: &mut TestAppContext) {
     let (_, cx) = open(cx, false);
+    let id: ElementId = (ElementId::from("bar"), "close").into();
+    let drawn = cx.update(|window, _| gpui_base::test_support::find(window, &[], &id).is_some());
+    assert_eq!(drawn, cfg!(windows));
+    let window = cx.window_handle();
+    cx.simulate_window_decorations_change(
+        window,
+        gpui::Decorations::Client {
+            tiling: Default::default(),
+        },
+    );
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
     let bar = find(cx, "bar".into()).bounds();
     let close = find(cx, (ElementId::from("bar"), "close").into());
     assert_eq!(close.label(), Some("Close"));

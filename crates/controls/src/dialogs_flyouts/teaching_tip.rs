@@ -21,8 +21,8 @@ use std::{
 
 use gpui::{
     AnyElement, App, Bounds, ElementId, InteractiveElement, IntoElement, ParentElement,
-    PathBuilder, Pixels, Point, RenderOnce, Role, SharedString, Size, StatefulInteractiveElement,
-    Styled, Window, canvas, div, point, px,
+    PathBuilder, Pixels, Point, RenderOnce, Role, SharedString, Size, Styled, Window, canvas, div,
+    point, px,
 };
 use gpui_base::motion::Easing;
 use gpui_winui_core::{
@@ -369,6 +369,22 @@ struct TipState {
 
 /// A WinUI `TeachingTip`. The app controls `open` and closes the tip from
 /// [`TeachingTip::on_closed`].
+///
+/// # Examples
+///
+/// ```
+/// use gpui_winui_controls::{basic_input::Button, dialogs_flyouts::TeachingTip};
+///
+/// fn tip(open: bool) -> TeachingTip {
+///     TeachingTip::new("autosave-tip")
+///         .open(open)
+///         .title("Your changes are saved")
+///         .subtitle("There is no need to press Save.")
+///         .target(Button::new("save").content("Save"))
+///         // Set the `open` state to false here.
+///         .on_closed(|_reason, _window, _cx| {})
+/// }
+/// ```
 #[derive(IntoElement)]
 pub struct TeachingTip {
     id: ElementId,
@@ -869,8 +885,11 @@ impl RenderOnce for TeachingTip {
             corner_radius: radius,
         };
         let paint = canvas(
-            move |bounds, _, _| {
-                size_cell.set(Some(bounds.size));
+            move |bounds: Bounds<Pixels>, window, cx| {
+                if size_cell.replace(Some(bounds.size)) != Some(bounds.size) {
+                    // The tip is placed by its measured size.
+                    window.defer(cx, |window, _| window.refresh());
+                }
                 bounds
             },
             move |bounds, _, window, _| {
@@ -910,15 +929,14 @@ impl RenderOnce for TeachingTip {
             .text_color(hsla(foreground))
             .child(paint)
             .child(content_root);
-        let tip = match self.title.clone() {
-            Some(title) => tip.aria_label(title),
-            None => tip,
-        };
 
         let host_close = close.clone();
         let target = self.target;
-        FlyoutHost::new(self.id)
-            .handle(handle)
+        let mut host = FlyoutHost::new(self.id);
+        if let Some(title) = self.title {
+            host = host.accessibility_label(title);
+        }
+        host.handle(handle)
             .open(self.open)
             .light_dismiss(self.light_dismiss)
             .show_mode(if self.light_dismiss {

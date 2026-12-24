@@ -10,13 +10,13 @@
 use std::{path::Path, sync::OnceLock};
 
 use gpui::{
-    AnyElement, AnyView, App, AppContext, Context, InteractiveElement, IntoElement, ParentElement,
-    Render, StatefulInteractiveElement, Styled, Window, div, px, relative,
+    AnyElement, AnyView, App, AppContext, Context, ElementId, InteractiveElement, IntoElement,
+    ParentElement, Render, Role, StatefulInteractiveElement, Styled, Window, div, px, relative,
 };
 use gpui_winui::{
     Button, Image, InfoBar, InfoBarSeverity, ScrollBar, ScrollViewHandle, SelectorBar,
     SelectorBarItem, Slider, SystemBackdrop, SystemBackdropElement, ToggleSwitch, active_theme,
-    common::presenter::chrome_layer,
+    common::{pointer::retained_focus, presenter::chrome_layer},
     paint::{BackgroundSizing, Chrome, hsla},
     text::{TextSpec, TypeRamp},
     theme::{Brush, Color, CornerRadius, ResourceKey, Theme, Thickness, keys},
@@ -28,6 +28,7 @@ use crate::{
     page_frame::{NavigationTransition, PageFrame, SlideEffect},
     resources,
     sample_theme::app_themed,
+    ui::focusable,
 };
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
@@ -698,6 +699,7 @@ fn color_tile(
     id: (usize, usize),
     theme: &Theme,
     window: &mut Window,
+    cx: &mut App,
 ) -> impl IntoElement {
     let strong = TextSpec::ramp(theme, TypeRamp::BodyStrong);
     let caption = TextSpec::ramp(theme, TypeRamp::Caption);
@@ -713,21 +715,29 @@ fn color_tile(
     let comment = tile.comment.then(|| {
         // `TextBlock Style="{StaticResource CaptionTextBlockStyle}"` with two
         // `Hyperlink`s that navigate to the backdrop pages.
-        let link = |label: &'static str, target: &'static str| {
-            div()
-                .id(("color-tile-link", id.0 * 100 + id.1 + target.len() * 10_000))
+        let mut link = |label: &'static str, target: &'static str| {
+            let id =
+                ElementId::from(("color-tile-link", id.0 * 100 + id.1 + target.len() * 10_000));
+            let focus = retained_focus((id.clone(), "focus"), window, cx);
+            let link = div()
+                .id(id)
+                .relative()
                 .cursor_pointer()
                 .text_color(hsla(hyperlink))
                 .child(label)
-                .on_click(move |_, window, cx| crate::shell::navigate(target, window, cx))
+                .on_click(move |_, window, cx| crate::shell::navigate(target, window, cx));
+            let radius = CornerRadius::default();
+            focusable(link, &focus, Role::Link, label, radius, window, cx)
         };
+        let backdrop = link("SystemBackdrop", "SystemBackdrops");
+        let backdrop_element = link("SystemBackdropElement", "SystemBackdropElement");
         text(&caption, window)
             .flex()
             .flex_wrap()
             .child("See\u{a0}")
-            .child(link("SystemBackdrop", "SystemBackdrops"))
+            .child(backdrop)
             .child("\u{a0}and\u{a0}")
-            .child(link("SystemBackdropElement", "SystemBackdropElement"))
+            .child(backdrop_element)
     });
     let content = div()
         .relative()
@@ -800,6 +810,7 @@ fn tile_grid(
     block: usize,
     theme: &Theme,
     window: &mut Window,
+    cx: &mut App,
 ) -> impl IntoElement {
     let overlay = theme.corner_radius(keys::OVERLAY_CORNER_RADIUS).top_left;
     // The grid clips its children to its rounded inner border edge.
@@ -841,10 +852,15 @@ fn tile_grid(
                 },
             );
             line = line.child(match cell {
-                Some(tile) => {
-                    color_tile(tile, radius, (block, row * columns + column), theme, window)
-                        .into_any_element()
-                }
+                Some(tile) => color_tile(
+                    tile,
+                    radius,
+                    (block, row * columns + column),
+                    theme,
+                    window,
+                    cx,
+                )
+                .into_any_element(),
                 None => div().flex_1().min_w_0().into_any_element(),
             });
         }
@@ -860,7 +876,7 @@ impl Render for ColorPage {
         let subtitle = TextSpec::ramp(&theme, TypeRamp::Subtitle);
         let frame = self
             .frame
-            .render(&self.selected, div(), window, cx, |selected, window, _| {
+            .render(&self.selected, div(), window, cx, |selected, window, cx| {
                 let section = &sections()[*selected];
 
                 let mut frame = div()
@@ -887,7 +903,8 @@ impl Render for ColorPage {
                             columns,
                             rows,
                             tiles,
-                        } => frame.child(tile_grid(*columns, *rows, tiles, index, &theme, window)),
+                        } => frame
+                            .child(tile_grid(*columns, *rows, tiles, index, &theme, window, cx)),
                         Block::Text {
                             text: content,
                             subtitle: is_subtitle,

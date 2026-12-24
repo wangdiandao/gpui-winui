@@ -9,7 +9,10 @@
 //! box, the expand/collapse chevron (`GlyphSize` 8, glyphs U+E76C/U+E70D), and the
 //! content. Keyboard handling follows `TreeViewItem::HandleExpandCollapse`.
 
-use std::{collections::HashMap, rc::Rc};
+use std::{
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
 use gpui::{
     AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement, MouseButton,
@@ -54,7 +57,8 @@ enum NodeContent {
     Element(super::list_view::ElementBuilder),
 }
 
-/// A `TreeViewNode`.
+/// A `TreeViewNode`: an item of a [`TreeView`], identified by a key that is unique in the
+/// tree.
 #[derive(Clone)]
 pub struct TreeViewNode {
     key: SharedString,
@@ -127,7 +131,22 @@ impl TreeViewNode {
 type KeyHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type KeysHandler = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>;
 
-/// A `TreeView`.
+/// A `TreeView`: a hierarchy of nodes that expand and collapse.
+///
+/// The control keeps which nodes are expanded; the selection is controlled.
+///
+/// ```
+/// use gpui_winui_controls::collections::{TreeView, TreeViewNode};
+///
+/// let tree = TreeView::new(
+///     "files",
+///     [TreeViewNode::new("docs", "Documents")
+///         .expanded(true)
+///         .child(TreeViewNode::new("docs/plan", "Plan"))],
+/// )
+/// .selected(["docs/plan".into()])
+/// .on_selection_changed(|keys, _, _| println!("{keys:?}"));
+/// ```
 #[derive(IntoElement)]
 pub struct TreeView {
     id: ElementId,
@@ -445,8 +464,8 @@ impl Shared {
             }
             _ => return false,
         };
-        if let Some(target) = target {
-            let key = rows[target].node.key.clone();
+        if let Some(target) = target.and_then(|target| rows.get(target)) {
+            let key = target.node.key.clone();
             self.focus(&key, window, cx);
             // Selection follows focus in single selection (`TreeViewList` is a ListView).
             if self.mode == SelectionMode::Single {
@@ -528,6 +547,11 @@ impl RenderOnce for TreeView {
             on_expanding: self.on_expanding,
             on_collapsed: self.on_collapsed,
             state: state.clone(),
+        });
+        // Forget the focus of nodes that are no longer shown; their expansion stays.
+        state.update(cx, |state, _| {
+            let shown: HashSet<&SharedString> = rows.iter().map(|row| &row.node.key).collect();
+            state.focus.retain(|key, _| shown.contains(key));
         });
         let current = state.read(cx).current.clone();
         let tab_target = current

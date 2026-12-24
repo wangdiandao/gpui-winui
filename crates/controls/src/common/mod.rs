@@ -8,6 +8,8 @@ pub mod button_base;
 pub mod layouts;
 pub mod motion;
 pub mod overlay;
+#[cfg(any(feature = "layout", feature = "navigation"))]
+pub(crate) mod pane_focus;
 pub mod pointer;
 pub mod presenter;
 pub mod slide;

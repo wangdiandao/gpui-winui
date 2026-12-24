@@ -61,6 +61,18 @@ fn brushes(theme: &Theme, check: ToggleState, state: CommonState) -> StateBrushe
 }
 
 /// A WinUI `CheckBox`, optionally three-state.
+///
+/// The check box is controlled: pass the current state to [`checked`](Self::checked) and
+/// store the state that [`on_change`](Self::on_change) receives.
+///
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// use gpui_winui_controls::basic_input::{CheckBox, ToggleState};
+///
+/// # fn view(agreed: bool, set: impl Fn(ToggleState, &mut Window, &mut App) + 'static) -> impl IntoElement {
+/// CheckBox::new("agree").content("I agree").checked(agreed).on_change(set)
+/// # }
+/// ```
 #[derive(IntoElement)]
 pub struct CheckBox {
     id: ElementId,
@@ -214,7 +226,8 @@ impl RenderOnce for CheckBox {
             .state(base_state)
             .track_focus(&focus)
             .disabled(self.disabled);
-        if let Some(label) = self.accessibility_label {
+        if let Some(label) = super::accessible_name(self.accessibility_label, self.content.as_ref())
+        {
             root = root.accessibility_label(label);
         }
         if let Some(description) = self.accessibility_description {

@@ -17,14 +17,17 @@ use super::{
     ui_command::XamlUICommand,
 };
 use crate::{
-    common::accelerator::{self, KeyboardAccelerator},
+    common::{
+        accelerator::{self, KeyboardAccelerator},
+        overlay::FlyoutHandle,
+    },
     dialogs_flyouts::ButtonFlyout,
     status_info::{ToolTip, ToolTipService},
 };
 
 pub(crate) type Action = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// A WinUI `AppBarButton`.
+/// A WinUI `AppBarButton`: a button with an icon and a label for a [`CommandBar`](super::CommandBar).
 #[derive(IntoElement)]
 pub struct AppBarButton {
     pub(crate) id: ElementId,
@@ -45,6 +48,8 @@ pub struct AppBarButton {
     focus: Option<FocusHandle>,
     pub(crate) presentation: Option<Presentation>,
     pub(crate) on_invoked: Option<Action>,
+    /// The flyout that shows this button, which stays open while the button's is.
+    pub(crate) owner: Option<FlyoutHandle>,
     pub(crate) register_accelerators: bool,
 }
 
@@ -70,6 +75,7 @@ impl AppBarButton {
             focus: None,
             presentation: None,
             on_invoked: None,
+            owner: None,
             register_accelerators: true,
         }
     }
@@ -202,10 +208,16 @@ impl AppBarButton {
         self.icon.is_some() || self.command.as_ref().is_some_and(|c| c.icon().is_some())
     }
 
+    /// Whether the button opens a flyout.
+    pub(crate) fn has_flyout(&self) -> bool {
+        self.flyout.is_some()
+    }
+
     /// The action that `Click` and the accelerators run.
     pub(crate) fn action(&self) -> Action {
         let on_click = self.on_click.clone();
-        let invoked = self.on_invoked.clone();
+        // `AppBarButton::OnClick`: a button that opens a flyout keeps its bar open.
+        let invoked = self.on_invoked.clone().filter(|_| !self.has_flyout());
         Rc::new(move |window, cx| {
             if let Some(on_click) = &on_click {
                 on_click(window, cx);
@@ -256,6 +268,8 @@ impl RenderOnce for AppBarButton {
             icon: self.icon,
             disabled: self.disabled,
             checked: None,
+            indeterminate: false,
+            flyout: None,
             // `AppBarButtonHasFlyoutChevronVisibility` is `Collapsed` inside a `CommandBar`.
             flyout_chevron: self.flyout.is_some() && !in_command_bar,
             focus: self.focus,
@@ -265,11 +279,16 @@ impl RenderOnce for AppBarButton {
             presentation,
         };
         let tool_tip_id = ElementId::from((self.id.clone(), "ToolTip"));
+        let owner = self.owner;
         let element = match self.flyout {
             Some(flyout) => flyout
                 .attach(move |handle, window, cx| {
+                    if let Some(owner) = &owner {
+                        owner.own_flyout(handle, cx);
+                    }
                     let handle = handle.clone();
                     let mut spec = spec;
+                    spec.flyout = Some(handle.clone());
                     spec.on_click = Some(Rc::new(move |_, window, cx| {
                         handle.show(window, cx);
                         action(window, cx);

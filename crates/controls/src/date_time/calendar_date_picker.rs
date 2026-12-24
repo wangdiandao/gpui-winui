@@ -79,7 +79,15 @@ const GLYPH: StateKeys = StateKeys {
 type DateHandler = Rc<dyn Fn(Option<Date>, &mut Window, &mut App)>;
 type BlackoutFn = Rc<dyn Fn(Date) -> bool>;
 
-/// A WinUI `CalendarDatePicker`.
+/// A WinUI `CalendarDatePicker`: picks one date from a calendar in a flyout.
+///
+/// ```
+/// use gpui_winui_controls::date_time::CalendarDatePicker;
+///
+/// let arrival = CalendarDatePicker::new("arrival")
+///     .header("Arrival")
+///     .on_date_changed(|date, _, _| println!("{date:?}"));
+/// ```
 #[derive(IntoElement)]
 pub struct CalendarDatePicker {
     id: ElementId,
@@ -268,6 +276,8 @@ impl RenderOnce for CalendarDatePicker {
                     .clone()
                     .unwrap_or_else(|| self.placeholder.clone()),
             )
+            // `CalendarDatePickerAutomationPeer::Value`.
+            .aria_value(shown.clone())
             .aria_expanded(handle.is_open(cx))
             .on_click(move |_, window, cx| {
                 if face_handle.is_open(cx) {

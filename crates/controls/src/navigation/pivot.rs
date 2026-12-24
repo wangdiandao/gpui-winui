@@ -74,7 +74,7 @@ impl PivotItem {
     }
 }
 
-/// A WinUI `Pivot`.
+/// A WinUI `Pivot`: sections of a page, switched by their headers.
 ///
 /// The selection is controlled: pass [`Pivot::selected_index`] and update it from
 /// [`Pivot::on_selection_changed`].

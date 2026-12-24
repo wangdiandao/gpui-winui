@@ -204,6 +204,9 @@ impl ScrollViewHandle {
     /// Sets `ZoomFactor` before the first layout, as `ZoomToFactor` in a constructor
     /// does. Use [`Self::zoom_to`] afterwards.
     pub fn set_zoom_factor(&self, factor: f32) {
+        if factor.is_nan() {
+            return;
+        }
         let mut inner = self.inner.borrow_mut();
         inner.zoom = factor.clamp(inner.min_zoom, inner.max_zoom);
         inner.last_zoom = inner.zoom;
@@ -221,8 +224,11 @@ impl ScrollViewHandle {
         (inner.min_zoom, inner.max_zoom)
     }
 
-    /// Sets `MinZoomFactor` and `MaxZoomFactor`, clamping the current zoom factor.
+    /// Sets `MinZoomFactor` and `MaxZoomFactor`, clamping the current zoom factor. A
+    /// limit that is NaN counts as its default.
     pub fn set_zoom_range(&self, min: f32, max: f32) {
+        let min = if min.is_nan() { DEFAULT_MIN_ZOOM } else { min };
+        let max = if max.is_nan() { DEFAULT_MAX_ZOOM } else { max };
         let mut inner = self.inner.borrow_mut();
         inner.min_zoom = min;
         inner.max_zoom = max.max(min);
@@ -354,7 +360,9 @@ impl ScrollViewHandle {
         let (old, new) = {
             let mut inner = self.inner.borrow_mut();
             let old = inner.zoom;
-            inner.zoom = factor.clamp(inner.min_zoom, inner.max_zoom);
+            if !factor.is_nan() {
+                inner.zoom = factor.clamp(inner.min_zoom, inner.max_zoom);
+            }
             (old, inner.zoom)
         };
         if old > 0.0 && old != new {
@@ -385,6 +393,20 @@ impl ScrollViewHandle {
     }
 
     pub(crate) fn set_offset_raw(&self, offset: Point<f32>) {
+        let current = self.offset();
+        // A NaN would stick: keep the current offset.
+        let offset = point(
+            if offset.x.is_nan() {
+                current.x
+            } else {
+                offset.x
+            },
+            if offset.y.is_nan() {
+                current.y
+            } else {
+                offset.y
+            },
+        );
         self.scroll.set_offset(point(px(-offset.x), px(-offset.y)));
     }
 
@@ -477,6 +499,18 @@ mod tests {
             ScrollAnimation::stock(10_000.0).duration,
             Duration::from_millis(1000)
         );
+    }
+
+    #[test]
+    fn nan_leaves_the_view_alone() {
+        let handle = ScrollViewHandle::new();
+        handle.set_zoom_range(f32::NAN, f32::NAN);
+        assert_eq!(handle.zoom_range(), (DEFAULT_MIN_ZOOM, DEFAULT_MAX_ZOOM));
+        handle.set_zoom_factor(2.0);
+        handle.set_zoom_factor(f32::NAN);
+        assert_eq!(handle.zoom_factor(), 2.0);
+        handle.set_offset_raw(point(3.0, f32::NAN));
+        assert_eq!(handle.offset(), point(3.0, 0.0));
     }
 
     #[test]

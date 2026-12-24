@@ -230,6 +230,12 @@ macro_rules! text_properties {
 pub(crate) use text_properties;
 
 /// A WinUI `TextBlock`: a light-weight text element.
+///
+/// ```
+/// use gpui_winui_controls::text::TextBlock;
+///
+/// let greeting = TextBlock::new("Hello");
+/// ```
 #[derive(IntoElement)]
 pub struct TextBlock {
     text: SharedString,

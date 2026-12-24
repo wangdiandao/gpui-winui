@@ -30,6 +30,7 @@ use gpui_winui_core::{
 };
 use gpui_winui_theme::{CornerRadius, ResourceKey, Theme, Thickness, keys, styles};
 
+use super::accessible_name;
 use crate::{
     common::{
         animated_visual::{icon, state_name},
@@ -55,7 +56,7 @@ const CHEVRON_PADDING: f32 = 12.0;
 
 /// The `CommonStates` of `SplitButton` (`SplitButton::UpdateVisualStates`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SplitButtonState {
+enum SplitButtonState {
     /// `Normal`.
     Normal,
     /// `PrimaryPointerOver`.
@@ -90,28 +91,28 @@ pub enum SplitButtonState {
 
 /// Inputs of `SplitButton::UpdateVisualStates`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SplitButtonFlags {
+struct SplitButtonFlags {
     /// `IsEnabled` is false.
-    pub disabled: bool,
+    disabled: bool,
     /// The flyout is open.
-    pub flyout_open: bool,
+    flyout_open: bool,
     /// `IsChecked` (toggle split buttons only).
-    pub checked: bool,
+    checked: bool,
     /// Space or Enter is held.
-    pub key_down: bool,
+    key_down: bool,
     /// The primary part is pressed / under the pointer.
-    pub primary_pressed: bool,
+    primary_pressed: bool,
     /// The pointer is over the primary part.
-    pub primary_over: bool,
+    primary_over: bool,
     /// The secondary part is pressed.
-    pub secondary_pressed: bool,
+    secondary_pressed: bool,
     /// The pointer is over the secondary part.
-    pub secondary_over: bool,
+    secondary_over: bool,
 }
 
 impl SplitButtonState {
     /// The state `UpdateVisualStates` chooses.
-    pub fn from_flags(f: SplitButtonFlags) -> Self {
+    fn from_flags(f: SplitButtonFlags) -> Self {
         use SplitButtonState::*;
         if f.disabled {
             Disabled
@@ -153,26 +154,26 @@ impl SplitButtonState {
 
 /// The resources one visual state sets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SplitButtonKeys {
+struct SplitButtonKeys {
     /// `PrimaryBackgroundGrid.Background`.
-    pub primary_background: ResourceKey,
+    primary_background: ResourceKey,
     /// `SecondaryBackgroundGrid.Background`.
-    pub secondary_background: ResourceKey,
+    secondary_background: ResourceKey,
     /// `PrimaryButtonBorder.BorderBrush`.
-    pub primary_border: ResourceKey,
+    primary_border: ResourceKey,
     /// `SecondaryButtonBorder.BorderBrush`.
-    pub secondary_border: ResourceKey,
+    secondary_border: ResourceKey,
     /// `PrimaryButton.Foreground`.
-    pub primary_foreground: ResourceKey,
+    primary_foreground: ResourceKey,
     /// `SecondaryButton.Foreground`.
-    pub secondary_foreground: ResourceKey,
+    secondary_foreground: ResourceKey,
     /// `DividerBackgroundGrid.Background`.
-    pub divider: ResourceKey,
+    divider: ResourceKey,
 }
 
 impl SplitButtonState {
     /// The template's setters for this state over the style's defaults.
-    pub fn keys(self) -> SplitButtonKeys {
+    fn keys(self) -> SplitButtonKeys {
         use SplitButtonState::*;
         use keys::*;
         let mut k = SplitButtonKeys {
@@ -327,6 +328,10 @@ fn render_split(
     let secondary_pointer = pointer_state((id.clone(), "secondary-pointer"), window, cx);
     let key_state = window.use_keyed_state((id.clone(), "keys"), cx, |_, _| KeyState::default());
     let open = handle.is_some_and(|handle| handle.is_open(cx));
+    if key_state.read(cx).down && (parts.disabled || !focus.is_focused(window)) {
+        // The key is released elsewhere: do not stay pressed.
+        key_state.update(cx, |state, _| state.down = false);
+    }
     let primary = *primary_pointer.read(cx);
     let secondary = *secondary_pointer.read(cx);
     let state = SplitButtonState::from_flags(SplitButtonFlags {
@@ -340,6 +345,7 @@ fn render_split(
         secondary_over: secondary.hovered,
     });
     let k = state.keys();
+    let label = accessible_name(parts.accessibility_label, parts.content.as_ref());
     let radius = style
         .corner_radius("CornerRadius")
         .unwrap_or_default()
@@ -568,7 +574,7 @@ fn render_split(
             root = flyout_actions(root, handle.clone());
         }
     }
-    if let Some(label) = parts.accessibility_label {
+    if let Some(label) = label {
         root = root.aria_label(label);
     }
     if let Some(checked) = parts.checked {
@@ -648,7 +654,19 @@ fn parts(id: ElementId, checked: Option<bool>) -> Parts {
     }
 }
 
-/// A WinUI `SplitButton`.
+/// A WinUI `SplitButton`: a primary action next to a part that opens a flyout.
+///
+/// ```
+/// use gpui_winui_controls::{
+///     basic_input::SplitButton,
+///     dialogs_flyouts::{MenuFlyout, MenuFlyoutItem},
+/// };
+///
+/// let button = SplitButton::new("paste")
+///     .content("Paste")
+///     .on_click(|_, _| { /* paste */ })
+///     .flyout(MenuFlyout::new("paste-menu").item(MenuFlyoutItem::new("Paste as text")));
+/// ```
 #[derive(IntoElement)]
 pub struct SplitButton {
     parts: Parts,
@@ -674,6 +692,9 @@ impl RenderOnce for SplitButton {
 }
 
 /// A WinUI `ToggleSplitButton`: a split button whose primary part toggles `IsChecked`.
+///
+/// The button is controlled: pass the current state to [`checked`](Self::checked) and
+/// store the state that [`on_checked_change`](Self::on_checked_change) receives.
 #[derive(IntoElement)]
 pub struct ToggleSplitButton {
     parts: Parts,

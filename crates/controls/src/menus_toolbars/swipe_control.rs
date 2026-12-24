@@ -21,7 +21,7 @@ use std::{
 
 use gpui::{
     AnyElement, App, Bounds, ElementId, InteractiveElement, IntoElement, MouseButton,
-    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, RenderOnce, SharedString,
+    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, RenderOnce, Role, SharedString,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, canvas, div, px,
 };
 use gpui_base::{StyledExt, TestSupportExt, motion::Easing};
@@ -72,7 +72,7 @@ pub enum SwipeBehaviorOnInvoked {
 
 type Invoked = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// A WinUI `SwipeItem`.
+/// A WinUI `SwipeItem`: a command that a swipe reveals or invokes.
 #[derive(Clone)]
 pub struct SwipeItem {
     text: SharedString,
@@ -152,7 +152,7 @@ impl SwipeItem {
     }
 }
 
-/// A WinUI `SwipeItems` collection.
+/// A WinUI `SwipeItems` collection: the commands on one side of a [`SwipeControl`].
 #[derive(Clone, Default)]
 pub struct SwipeItems {
     mode: SwipeMode,
@@ -219,7 +219,7 @@ impl SwipeState {
     }
 }
 
-/// A WinUI `SwipeControl`.
+/// A WinUI `SwipeControl`: content that swipes sideways to show commands.
 #[derive(IntoElement)]
 pub struct SwipeControl {
     id: ElementId,
@@ -479,7 +479,10 @@ fn item_visual(
     if let Some(on_press) = on_press {
         let down = pressed.clone();
         let up = pressed.clone();
+        let up_out = pressed.clone();
         root = root
+            .role(Role::Button)
+            .aria_label(item.text.clone())
             .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                 down.update(cx, |p, cx| {
                     *p = true;
@@ -487,8 +490,14 @@ fn item_visual(
                 });
                 cx.stop_propagation();
             })
-            .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
+            .on_mouse_up(MouseButton::Left, move |_, _, cx| {
                 up.update(cx, |p, cx| {
+                    *p = false;
+                    cx.notify();
+                })
+            })
+            .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
+                up_out.update(cx, |p, cx| {
                     *p = false;
                     cx.notify();
                 })

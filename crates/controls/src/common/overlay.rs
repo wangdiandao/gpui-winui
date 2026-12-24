@@ -22,13 +22,14 @@ use std::{
 };
 
 use gpui::{
-    Anchor, AnyElement, App, Bounds, ElementId, Entity, FocusHandle, InteractiveElement,
-    IntoElement, ParentElement, Pixels, Point, RenderOnce, Role, StatefulInteractiveElement,
-    Styled, Subscription, Window, canvas, deferred, div, point, px, size,
+    Anchor, AnyElement, App, Bounds, DispatchPhase, ElementId, Entity, FocusHandle,
+    InteractiveElement, IntoElement, MouseMoveEvent, ParentElement, Pixels, Point, RenderOnce,
+    Role, StatefulInteractiveElement, Styled, Subscription, Window, canvas, deferred, div, point,
+    px, size,
 };
 use gpui_base::{
     Align, DeferredPopover, FocusTrapElement, GlobalState, POPUP_PRIORITY, Placement, Positioner,
-    motion::Easing,
+    TestSupportExt as _, motion::Easing,
 };
 use gpui_winui_core::{paint::Chrome, shadow::paint_theme_shadow};
 use gpui_winui_theme::{CornerRadius, StyleKey, Theme, ThemeVariant, Thickness, keys, styles};
@@ -48,6 +49,20 @@ const MENU_OPEN_DURATION: Duration = Duration::from_millis(250);
 const MENU_OPEN_SPLINE: (f32, f32, f32, f32) = (0.0, 0.0, 0.0, 1.0);
 /// `MenuPopupThemeTransition::s_OpacityChangeDuration`; the PVL popup fades over the same time.
 const OPACITY_CHANGE_DURATION: Duration = Duration::from_millis(83);
+
+/// The square of the 80 px that the pointer may move away from a flyout shown with
+/// `FlyoutShowMode::TransientWithDismissOnPointerMoveAway`.
+const MOVE_AWAY_DISTANCE_SQUARED: f32 = 6400.0;
+
+/// The squared distance from `point` to `bounds`; 0 inside them.
+fn distance_squared(point: Point<Pixels>, bounds: Bounds<Pixels>) -> f32 {
+    let outside = |value: Pixels, low: Pixels, high: Pixels| {
+        f32::from(low - value).max(f32::from(value - high)).max(0.0)
+    };
+    let x = outside(point.x, bounds.left(), bounds.right());
+    let y = outside(point.y, bounds.top(), bounds.bottom());
+    x * x + y * y
+}
 
 /// `FlyoutPlacementMode`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -115,7 +130,7 @@ pub enum FlyoutShowMode {
     Standard,
     /// Does not take focus.
     Transient,
-    /// Does not take focus, and closes when the pointer moves 80 px away from it.
+    /// Does not take focus, and closes when the pointer moves over 80 px away from it.
     TransientWithDismissOnPointerMoveAway,
 }
 
@@ -352,8 +367,11 @@ type OpenChange = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 /// A key handler on the popup that returns whether it handled the key.
 pub type KeyHandler = Rc<dyn Fn(&gpui::KeyDownEvent, &mut Window, &mut App) -> bool>;
 
+/// The bounds of a flyout's presenter in the last frame.
+type SurfaceBounds = Rc<Cell<Option<Bounds<Pixels>>>>;
+
 /// The retained state of one flyout.
-pub struct FlyoutState {
+struct FlyoutState {
     open: bool,
     position: Option<Point<Pixels>>,
     opened_by_keyboard: bool,
@@ -369,6 +387,7 @@ pub struct FlyoutState {
     surface: Rc<Cell<Option<Bounds<Pixels>>>>,
     resolved: Rc<Cell<Option<Placement>>>,
     owned: Rc<RefCell<Vec<Bounds<Pixels>>>>,
+    nested: Rc<RefCell<Vec<SurfaceBounds>>>,
     on_open_change: Option<OpenChange>,
     _deferred: Option<DeferredPopover>,
     /// Closes the flyout with Escape while focus is elsewhere (`Transient`).
@@ -392,6 +411,7 @@ impl FlyoutState {
             surface: Rc::default(),
             resolved: Rc::default(),
             owned: Rc::default(),
+            nested: Rc::default(),
             on_open_change: None,
             _deferred: None,
             _escape: None,
@@ -461,6 +481,15 @@ impl FlyoutHandle {
     /// Registrations last one frame.
     pub fn own_bounds(&self, bounds: Bounds<Pixels>, cx: &App) {
         self.0.read(cx).owned.borrow_mut().push(bounds);
+    }
+
+    /// [`FlyoutHandle::own_bounds`] for the presenter of `flyout` while it is open:
+    /// a flyout opened from inside this one.
+    pub(crate) fn own_flyout(&self, flyout: &FlyoutHandle, cx: &App) {
+        if flyout.is_open(cx) {
+            let surface = flyout.0.read(cx).surface.clone();
+            self.0.read(cx).nested.borrow_mut().push(surface);
+        }
     }
 
     /// Hides a light-dismiss flyout with an Escape that nothing else handled, wherever
@@ -770,6 +799,7 @@ impl RenderOnce for FlyoutHost {
             state.take_focus = take_focus;
             state.light_dismiss = light_dismiss;
             state.owned.borrow_mut().clear();
+            state.nested.borrow_mut().clear();
         });
         if let Some(open) = self.open
             && open != handle.is_open(cx)
@@ -963,6 +993,7 @@ impl RenderOnce for FlyoutHost {
         let state = handle.0.read(cx);
         let focus = state.focus.clone();
         let owned = state.owned.clone();
+        let nested = state.nested.clone();
         let surface_cell = state.surface.clone();
         let resolved_cell = state.resolved.clone();
         let dismiss = handle.clone();
@@ -971,6 +1002,7 @@ impl RenderOnce for FlyoutHost {
         let key_handler = self.on_key_down.clone();
         let mut panel = div()
             .id((self.id.clone(), "popup"))
+            .test_support()
             .role(self.role)
             .relative()
             .flex()
@@ -986,7 +1018,11 @@ impl RenderOnce for FlyoutHost {
                     cx.stop_propagation();
                     return;
                 }
-                if event.keystroke.key == "escape" && !event.keystroke.modifiers.modified() {
+                // `CPopupRoot::OnKeyDown`: Escape closes light-dismiss popups only.
+                if light_dismiss
+                    && event.keystroke.key == "escape"
+                    && !event.keystroke.modifiers.modified()
+                {
                     escape.hide(window, cx);
                     cx.stop_propagation();
                 }
@@ -995,11 +1031,38 @@ impl RenderOnce for FlyoutHost {
         if let Some(label) = self.accessibility_label.clone() {
             panel = panel.aria_label(label);
         }
+        if interactive && self.show_mode == FlyoutShowMode::TransientWithDismissOnPointerMoveAway {
+            let hide = handle.clone();
+            let (surface, owned) = (surface_cell.clone(), owned.clone());
+            panel = panel.child(
+                canvas(
+                    |_, _, _| {},
+                    move |_, _, window, _| {
+                        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                            let away = |bounds: &Bounds<Pixels>| {
+                                distance_squared(event.position, *bounds)
+                                    > MOVE_AWAY_DISTANCE_SQUARED
+                            };
+                            if phase == DispatchPhase::Capture
+                                && surface.get().is_some_and(|bounds| away(&bounds))
+                                && owned.borrow().iter().all(away)
+                            {
+                                hide.hide(window, cx);
+                            }
+                        });
+                    },
+                )
+                .absolute()
+                .size_0(),
+            );
+        }
         if interactive && light_dismiss {
             panel = panel.on_mouse_down_out(move |event, window, cx| {
                 if owned
                     .borrow()
                     .iter()
+                    .copied()
+                    .chain(nested.borrow().iter().filter_map(|surface| surface.get()))
                     .any(|bounds| bounds.contains(&event.position))
                 {
                     return;

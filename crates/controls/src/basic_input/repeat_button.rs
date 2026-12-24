@@ -16,6 +16,7 @@ use gpui::{
 use gpui_base::StyledExt as _;
 use gpui_winui_theme::{Thickness, keys};
 
+use super::accessible_name;
 use crate::common::{
     button_base::{ButtonChrome, ButtonKeys},
     pointer::track_pointer,
@@ -27,6 +28,8 @@ use crate::common::{
 const DEFAULT_DELAY: Duration = Duration::from_millis(250);
 /// `RepeatButton.Interval` default, in milliseconds.
 const DEFAULT_INTERVAL: Duration = Duration::from_millis(33);
+/// A repeat without a wait would never leave the timer.
+const MIN_WAIT: Duration = Duration::from_millis(1);
 
 const KEYS: ButtonKeys = ButtonKeys {
     target_type: "RepeatButton",
@@ -54,7 +57,16 @@ const KEYS: ButtonKeys = ButtonKeys {
 
 type ClickHandler = Rc<dyn Fn(&mut Window, &mut App) + 'static>;
 
-/// A WinUI `RepeatButton`: raises `Click` repeatedly while pressed.
+/// A WinUI `RepeatButton`: raises `Click` when pressed and again while it stays pressed.
+///
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// use gpui_winui_controls::basic_input::RepeatButton;
+///
+/// # fn view(increase: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
+/// RepeatButton::new("increase").content("Increase").on_click(increase)
+/// # }
+/// ```
 #[derive(IntoElement)]
 pub struct RepeatButton {
     id: ElementId,
@@ -96,15 +108,15 @@ impl RepeatButton {
         self
     }
 
-    /// Sets `Delay`: the wait after the press before repeating.
+    /// Sets `Delay`: the wait after the press before repeating, at least 1 ms.
     pub fn delay(mut self, delay: Duration) -> Self {
-        self.delay = delay;
+        self.delay = delay.max(MIN_WAIT);
         self
     }
 
-    /// Sets `Interval`: the time between repeats.
+    /// Sets `Interval`: the time between repeats, at least 1 ms.
     pub fn interval(mut self, interval: Duration) -> Self {
-        self.interval = interval;
+        self.interval = interval.max(MIN_WAIT);
         self
     }
 
@@ -182,11 +194,15 @@ impl RenderOnce for RepeatButton {
             ButtonChrome::resolve(&self.id, &KEYS, self.disabled, self.padding, window, cx);
         let theme = gpui_winui_core::theme(cx).clone();
         let timer = window.use_keyed_state((self.id.clone(), "repeat"), cx, |_, _| None);
+        if (self.disabled || self.on_click.is_none()) && timer.read(cx).is_some() {
+            // `OnIsEnabledChanged` stops the repeats.
+            timer.update(cx, |slot, _| *slot = None);
+        }
 
         let mut button = gpui_base::Button::new(self.id.clone())
             .track_focus(&chrome.focus)
             .disabled(self.disabled);
-        if let Some(label) = self.accessibility_label {
+        if let Some(label) = accessible_name(self.accessibility_label, self.content.as_ref()) {
             button = button.accessibility_label(label);
         }
         if let Some(handler) = self.on_click.clone() {

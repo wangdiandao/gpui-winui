@@ -78,7 +78,16 @@ pub(crate) const DATE_PICKER_KEYS: PickerKeys = PickerKeys {
 
 type DateHandler = Rc<dyn Fn(Option<Date>, &mut Window, &mut App)>;
 
-/// A WinUI `DatePicker`.
+/// A WinUI `DatePicker`: picks a month, day, and year in a flyout.
+///
+/// ```
+/// use gpui_winui_controls::date_time::{Date, DatePicker};
+///
+/// let birthday = DatePicker::new("birthday")
+///     .header("Birthday")
+///     .selected_date(Date::new(1990, 5, 17))
+///     .on_selected_date_changed(|date, _, _| println!("{date:?}"));
+/// ```
 #[derive(IntoElement)]
 pub struct DatePicker {
     id: ElementId,
@@ -393,6 +402,10 @@ impl RenderOnce for DatePicker {
             id: self.id,
             keys: DATE_PICKER_KEYS,
             accessibility_label: self.header.clone().unwrap_or_else(|| "DatePicker".into()),
+            value_text: value.map(|date| {
+                date.format("{month.full} {day.integer}, {year.full}")
+                    .into()
+            }),
             header: self.header,
             disabled: self.disabled,
             has_value: value.is_some(),

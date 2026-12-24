@@ -28,7 +28,7 @@ pub(crate) enum SeparatorState {
     Overflow,
 }
 
-/// A WinUI `AppBarSeparator`.
+/// A WinUI `AppBarSeparator`: a line between groups of app bar commands.
 #[derive(IntoElement)]
 pub struct AppBarSeparator {
     id: ElementId,

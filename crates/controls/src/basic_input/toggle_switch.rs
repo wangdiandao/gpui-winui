@@ -22,6 +22,7 @@ use gpui_winui_core::{
 };
 use gpui_winui_theme::{Brush, CornerRadius, Thickness, keys};
 
+use super::accessible_name;
 use crate::common::{
     pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
     presenter::{Content, chrome_layer_with_focus},
@@ -53,7 +54,19 @@ fn knob_size(state: CommonState) -> (f32, f32) {
 
 type ChangeHandler = Box<dyn Fn(bool, &mut Window, &mut App) + 'static>;
 
-/// A WinUI `ToggleSwitch`.
+/// A WinUI `ToggleSwitch`: turns one thing on or off.
+///
+/// The switch is controlled: pass the current state to [`is_on`](Self::is_on) and store
+/// the state that [`on_change`](Self::on_change) receives.
+///
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// use gpui_winui_controls::basic_input::ToggleSwitch;
+///
+/// # fn view(wifi: bool, set: impl Fn(bool, &mut Window, &mut App) + 'static) -> impl IntoElement {
+/// ToggleSwitch::new("wifi").header("Wi-Fi").is_on(wifi).on_change(set)
+/// # }
+/// ```
 #[derive(IntoElement)]
 pub struct ToggleSwitch {
     id: ElementId,
@@ -303,12 +316,24 @@ impl RenderOnce for ToggleSwitch {
         } else {
             self.off_content
         };
+        // `ToggleSwitchAutomationPeer::GetNameCore`: the header, then the shown content
+        // unless it is the default "On" or "Off", which the toggle state already says.
+        let label = self.accessibility_label.or_else(|| {
+            let custom = match &content {
+                Content::Text(text) if text == "On" || text == "Off" => None,
+                content => accessible_name(None, Some(content)),
+            };
+            match (accessible_name(None, self.header.as_ref()), custom) {
+                (Some(header), Some(content)) => Some(format!("{header} {content}").into()),
+                (header, content) => header.or(content),
+            }
+        });
 
         let mut switch = gpui_base::Switch::new(self.id.clone())
             .checked(self.is_on)
             .track_focus(&focus)
             .disabled(self.disabled);
-        if let Some(label) = self.accessibility_label {
+        if let Some(label) = label {
             switch = switch.accessibility_label(label);
         }
         if let Some(on_change) = self.on_change {

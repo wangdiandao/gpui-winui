@@ -42,7 +42,16 @@ pub enum PasswordRevealMode {
     Visible,
 }
 
-/// A WinUI `PasswordBox`.
+/// A WinUI `PasswordBox`: a text box that hides its content. Accessibility tools never
+/// receive the password.
+///
+/// ```
+/// use gpui_winui_controls::text::PasswordBox;
+///
+/// let password = PasswordBox::new("password")
+///     .header("Password")
+///     .on_password_changed(|password, _, _| println!("{} characters", password.len()));
+/// ```
 #[derive(IntoElement)]
 pub struct PasswordBox {
     id: ElementId,
@@ -242,16 +251,14 @@ impl RenderOnce for PasswordBox {
             .accessibility_label
             .clone()
             .or_else(|| self.header.clone());
-        let role = if masked {
-            gpui::Role::PasswordInput
-        } else {
-            gpui::Role::TextInput
-        };
         let placeholder = self.placeholder.clone();
         state.update(cx, |state, _| {
             state.set_editor_style(editor_style);
             state.set_accessibility(
-                InputAccessibility::new(Some(role))
+                // `PasswordBoxAutomationPeer`: always a password, whose value is never
+                // exposed, also while it is revealed on screen.
+                InputAccessibility::new(Some(gpui::Role::PasswordInput))
+                    .with_value_exposed(false)
                     .with_label(label)
                     .with_placeholder(placeholder),
             );

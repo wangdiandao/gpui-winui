@@ -48,7 +48,19 @@ pub enum PipsPagerWrapMode {
 
 type SelectHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
-/// A WinUI `PipsPager`.
+/// A WinUI `PipsPager`: moves through pages shown as a row of dots.
+///
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// use gpui_winui_controls::scrolling::PipsPager;
+///
+/// # fn view(page: usize, set: impl Fn(usize, &mut Window, &mut App) + 'static) -> impl IntoElement {
+/// PipsPager::new("photos")
+///     .number_of_pages(Some(5))
+///     .selected_page_index(page)
+///     .on_selected_index_changed(set)
+/// # }
+/// ```
 #[derive(IntoElement)]
 pub struct PipsPager {
     id: ElementId,
@@ -351,7 +363,10 @@ impl RenderOnce for PipsPager {
         let request = move |index: usize| {
             let on_change = on_change.clone();
             move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
-                if let Some(on_change) = &on_change {
+                // Setting `SelectedPageIndex` to its value raises nothing.
+                if index != selected
+                    && let Some(on_change) = &on_change
+                {
                     on_change(index, window, cx);
                 }
             }

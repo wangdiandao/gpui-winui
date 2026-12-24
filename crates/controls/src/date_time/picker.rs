@@ -123,6 +123,8 @@ pub(crate) struct Picker {
     pub has_value: bool,
     pub face: Vec<FaceColumn>,
     pub accessibility_label: SharedString,
+    /// The selected date or time, which the name of the flyout button ends with upstream.
+    pub value_text: Option<SharedString>,
     /// Called when the face is clicked, before the flyout opens.
     pub on_open: Action,
     /// Builds the presenter's columns for the current session.
@@ -226,6 +228,7 @@ impl Picker {
         let open = self.on_open.clone();
         let open_handle = handle.clone();
         let label = self.accessibility_label.clone();
+        let value_text = self.value_text.clone();
         let disabled = self.disabled;
         let expanded = handle.is_open(cx);
         let face_id = ElementId::from((self.id.clone(), "face"));
@@ -239,6 +242,7 @@ impl Picker {
                 .disabled(disabled)
                 .accessibility_label(label)
                 .aria_expanded(expanded)
+                .when_some(value_text, |button, value| button.aria_value(value))
                 .on_click(move |_, window, cx| {
                     open(window, cx);
                     open_handle.show(window, cx);
@@ -405,9 +409,10 @@ fn presenter_key_down(
     let keystroke = &event.keystroke;
     let key = keystroke.key.as_str();
     let modifiers = keystroke.modifiers;
-    // Alt+Up/Down, Enter, and Space confirm.
+    // Alt+Up/Down, Enter, and Space confirm. Enter and Space on the Accept or Dismiss
+    // button press that button instead.
     if (modifiers.alt && matches!(key, "up" | "down"))
-        || (!modifiers.modified() && matches!(key, "enter" | "space"))
+        || (!modifiers.modified() && matches!(key, "enter" | "space") && focused.is_some())
     {
         accept(window, cx);
         return true;
@@ -797,7 +802,9 @@ fn render_column(
     let mut element = div()
         .id(column_id.clone())
         .role(Role::ListBox)
-        .aria_label(SharedString::from(column.name))
+        .aria_label(SharedString::from(
+            column.name.trim_end_matches("LoopingSelector"),
+        ))
         .track_focus(focus)
         .relative()
         .overflow_hidden()

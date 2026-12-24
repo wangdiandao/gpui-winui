@@ -2,12 +2,14 @@
 
 mod support;
 
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, rc::Rc, time::Duration};
 
 use gpui::{Context, IntoElement, Render, TestAppContext, Window, div, prelude::*};
 use gpui_winui_controls::{
     basic_input::{HyperlinkButton, RepeatButton},
-    status_info::{InfoBadge, InfoBar, InfoBarSeverity, ProgressBar, ProgressRing},
+    status_info::{
+        InfoBadge, InfoBar, InfoBarSeverity, ProgressBar, ProgressRing, ToolTip, ToolTipService,
+    },
 };
 use support::{bounds, click, open, snapshot};
 
@@ -102,4 +104,72 @@ fn progress_bar_is_as_tall_as_its_min_height(cx: &mut TestAppContext) {
     let (_, cx) = open(cx, view);
     // ProgressBarMinHeight: the indicators fill this height.
     assert_eq!(bounds(cx, "progress").size.height, gpui::px(3.0));
+}
+
+#[gpui::test]
+fn progress_and_info_bars_name_their_status(cx: &mut TestAppContext) {
+    let cx = support::open_element(cx, |_, _| {
+        let bar = |id| ProgressBar::new(id).accessibility_label("Upload");
+        div()
+            .child(bar("plain").value(f64::NAN))
+            .child(bar("busy").indeterminate(true))
+            .child(bar("paused").indeterminate(true).show_paused(true))
+            .child(bar("error").show_paused(true).show_error(true))
+            .child(ProgressRing::new("ring"))
+            .child(
+                ProgressRing::new("idle")
+                    .indeterminate(false)
+                    .value(f64::NAN),
+            )
+            .child(InfoBar::new("bar").title("Saved").message("All changes."))
+    });
+    for (id, name) in [
+        ("plain", Some("Upload")),
+        ("busy", Some("Busy Upload")),
+        ("paused", Some("Paused Upload")),
+        ("error", Some("Error Upload")),
+        ("ring", Some("Busy")),
+        ("idle", None),
+        ("bar", Some("Saved All changes.")),
+    ] {
+        assert_eq!(snapshot(cx, id).label(), name, "{id}");
+    }
+}
+
+#[gpui::test]
+fn keyboard_focus_opens_a_tool_tip_until_it_moves_on(cx: &mut TestAppContext) {
+    use gpui_winui_controls::basic_input::Button;
+    let cx = support::open_element(cx, |_, _| {
+        div()
+            .p(gpui::px(100.0))
+            .child(ToolTipService::new(
+                "service",
+                ToolTip::new("Saves the file"),
+                Button::new("save").content("Save"),
+            ))
+            .child(Button::new("other").content("Other"))
+    });
+    let shown = |cx: &mut gpui::VisualTestContext| {
+        cx.executor().advance_clock(Duration::from_secs(2));
+        support::settle(cx);
+        support::try_snapshot(cx, "tooltip").is_some()
+    };
+    support::press(cx, "tab");
+    assert!(support::try_snapshot(cx, "tooltip").is_none(), "delayed");
+    assert!(shown(cx));
+    let (owner, tip) = (bounds(cx, "save"), bounds(cx, "tooltip"));
+    // 12 px above the owner, up to pixel rounding.
+    assert!((f32::from(owner.top() - tip.bottom()) - 12.0).abs() < 1.0);
+    support::press(cx, "tab");
+    assert!(!shown(cx));
+
+    // A press focuses the button too, without the keyboard.
+    click(cx, owner.center());
+    cx.simulate_mouse_move(
+        gpui::point(gpui::px(1.0), gpui::px(1.0)),
+        None,
+        Default::default(),
+    );
+    assert_eq!(snapshot(cx, "save").focused(), Some(true));
+    assert!(!shown(cx));
 }

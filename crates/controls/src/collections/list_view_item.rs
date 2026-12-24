@@ -18,7 +18,7 @@ use gpui::{
     canvas, div, prelude::FluentBuilder, px,
 };
 use gpui_base::{
-    TestSupportExt,
+    A11yDisabledExt, TestSupportExt,
     motion::{Easing, Transition, transition},
 };
 use gpui_winui_core::{focus::paint_focus_visual, paint::corners, text::TextSpec, theme};
@@ -671,6 +671,7 @@ impl RenderOnce for ListViewBaseItem {
                 .size_full(),
             )
         })
+        .a11y_disabled(disabled)
     }
 }
 

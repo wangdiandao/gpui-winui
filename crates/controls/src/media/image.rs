@@ -20,7 +20,7 @@ fn object_fit(stretch: Stretch) -> ObjectFit {
     }
 }
 
-/// A XAML `Image`.
+/// A XAML `Image`: a picture stretched into its element.
 #[derive(IntoElement)]
 pub struct Image {
     style: StyleRefinement,

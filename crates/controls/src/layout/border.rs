@@ -12,7 +12,7 @@ use gpui_winui_theme::{Brush, Color, CornerRadius, Thickness};
 
 use crate::common::presenter::chrome_layer;
 
-/// A XAML `Border`.
+/// A XAML `Border`: a background, border, and rounded corners around one child.
 #[derive(IntoElement)]
 pub struct Border {
     style: StyleRefinement,
