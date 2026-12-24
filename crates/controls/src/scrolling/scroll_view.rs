@@ -41,7 +41,20 @@ pub enum ContentOrientation {
     Both,
 }
 
-/// A WinUI `ScrollView`.
+/// A WinUI `ScrollView`: content that scrolls inside a viewport, with animated keyboard
+/// and programmatic scrolls and a content orientation.
+///
+/// ```
+/// use gpui::{div, prelude::*};
+/// use gpui_winui_controls::scrolling::{ScrollView, ScrollViewHandle};
+///
+/// // Keep the handle in the view that renders the scroll view.
+/// let handle = ScrollViewHandle::new();
+/// let page = ScrollView::new("page")
+///     .track_scroll(&handle)
+///     .size_full()
+///     .child(div().child("Content"));
+/// ```
 #[derive(IntoElement)]
 pub struct ScrollView {
     host: Host,
@@ -57,7 +70,7 @@ impl ScrollView {
         Self {
             host: Host {
                 id: id.into(),
-                handle: ScrollViewHandle::new(),
+                handle: None,
                 config: HostConfig {
                     horizontal_visibility: ScrollBarVisibility::Auto,
                     vertical_visibility: ScrollBarVisibility::Auto,
@@ -85,9 +98,10 @@ impl ScrollView {
     }
 
     /// Uses `handle` for offsets, zoom, and programmatic scrolls (`ScrollTo`,
-    /// `ScrollBy`, `ZoomTo`, `AddScrollVelocity`).
+    /// `ScrollBy`, `ZoomTo`, `AddScrollVelocity`). Without it the view retains its own
+    /// position.
     pub fn track_scroll(mut self, handle: &ScrollViewHandle) -> Self {
-        self.host.handle = handle.clone();
+        self.host.handle = Some(handle.clone());
         self
     }
 

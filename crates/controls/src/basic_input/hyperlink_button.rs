@@ -14,6 +14,7 @@ use gpui::{
 use gpui_base::StyledExt as _;
 use gpui_winui_theme::{Thickness, keys};
 
+use super::accessible_name;
 use crate::common::{
     button_base::{ButtonChrome, ButtonKeys},
     pointer::track_pointer,
@@ -48,6 +49,14 @@ const KEYS: ButtonKeys = ButtonKeys {
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
 /// A WinUI `HyperlinkButton`: a button that looks like a link.
+///
+/// ```
+/// use gpui_winui_controls::basic_input::HyperlinkButton;
+///
+/// let link = HyperlinkButton::new("docs")
+///     .content("WinUI documentation")
+///     .navigate_uri("https://learn.microsoft.com/windows/apps/winui/");
+/// ```
 #[derive(IntoElement)]
 pub struct HyperlinkButton {
     id: ElementId,
@@ -130,7 +139,7 @@ impl RenderOnce for HyperlinkButton {
             .role(gpui::Role::Link)
             .track_focus(&chrome.focus)
             .disabled(self.disabled);
-        if let Some(label) = self.accessibility_label {
+        if let Some(label) = accessible_name(self.accessibility_label, self.content.as_ref()) {
             button = button.accessibility_label(label);
         }
         let on_click = self.on_click;

@@ -7,7 +7,7 @@ use gpui::{
     VisualTestContext, Window, div, prelude::*, px,
 };
 use gpui_base::Root;
-use gpui_winui_controls::basic_input::{ComboBox, DropDownMetrics, drop_down_layout};
+use gpui_winui_controls::basic_input::ComboBox;
 use gpui_winui_core::text::TextSpec;
 use gpui_winui_theme::keys;
 
@@ -360,29 +360,17 @@ fn editable_commits_on_lost_focus(cx: &mut TestAppContext) {
     assert_eq!(view.read_with(cx, |view, _| view.text.clone()), "42");
 }
 
-#[test]
-fn an_editable_drop_down_stays_in_a_short_window() {
-    let metrics = DropDownMetrics {
-        item_count: 14,
-        item_height: 40.0,
-        content_margin: (4.0, 4.0),
-        border: (1.0, 1.0),
-        max_height: 504.0,
-        max_items: 15,
-        max_items_on_one_side: 7,
-        box_top: 300.0,
-        box_height: 32.0,
-        window_height: 500.0,
-    };
-    let above = drop_down_layout(metrics, None, true);
-    assert_eq!((above.top, above.height), (10.0, 290.0));
-    let below = drop_down_layout(
-        DropDownMetrics {
-            box_top: 100.0,
-            ..metrics
-        },
-        None,
-        true,
-    );
-    assert_eq!((below.top, below.height), (132.0, 330.0));
+/// `ComboBox::ProcessSearch`: typing selects the item that starts with the typed text, and
+/// the search starts over after a pause.
+#[gpui::test]
+fn typing_selects_a_matching_item(cx: &mut TestAppContext) {
+    let (log, _, cx) = open(cx);
+    key(cx, "tab");
+    key(cx, "r->r");
+    assert_eq!(log.borrow().last(), Some(&Some(2)));
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(1100));
+    key(cx, "g->g");
+    assert_eq!(log.borrow().last(), Some(&Some(1)));
+    assert_eq!(find(cx, "colors").and_then(|s| s.expanded()), Some(false));
 }

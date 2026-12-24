@@ -404,3 +404,56 @@ fn frozen_columns_stay_while_the_others_scroll(cx: &mut TestAppContext) {
         name_before.origin.x - px(50.0)
     );
 }
+
+/// An edit ends when its row is removed, so the table answers keys again, and a change of
+/// the rows keeps the scroll position.
+#[gpui::test]
+fn removing_the_edited_row_ends_the_edit(cx: &mut TestAppContext) {
+    let log = Rc::new(RefCell::new(Log::default()));
+    let view_log = log.clone();
+    let (view, cx) = open(cx, move || {
+        let mut host = Host::new(view_log);
+        host.read_only = false;
+        host
+    });
+    redraw(cx);
+    redraw(cx);
+    let row_bounds = bounds(cx, row(4));
+    let name_cell = point(row_bounds.left() + px(100.0), row_bounds.center().y);
+    cx.simulate_click(name_cell, Modifiers::none());
+    redraw(cx);
+    press(cx, "f2");
+    assert_eq!(log.borrow().began, vec![(4, 1)]);
+    view.update(cx, |host, cx| {
+        host.count = 4;
+        cx.notify();
+    });
+    redraw(cx);
+    redraw(cx);
+    click(cx, row(1), Modifiers::none());
+    press(cx, "down");
+    assert_eq!(log.borrow().selected, Some(2));
+    assert!(log.borrow().edits.is_empty());
+}
+
+#[gpui::test]
+fn a_change_of_the_row_count_keeps_the_scroll_position(cx: &mut TestAppContext) {
+    let log = Rc::new(RefCell::new(Log::default()));
+    let (view, cx) = open(cx, move || {
+        let mut host = Host::new(log);
+        host.count = 100;
+        host
+    });
+    redraw(cx);
+    click(cx, row(1), Modifiers::none());
+    press(cx, "end");
+    redraw(cx);
+    let top = bounds(cx, row(95)).top();
+    view.update(cx, |host, cx| {
+        host.count = 101;
+        cx.notify();
+    });
+    redraw(cx);
+    redraw(cx);
+    assert_eq!(bounds(cx, row(95)).top(), top);
+}

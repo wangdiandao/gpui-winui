@@ -9,7 +9,8 @@ use gpui::{
 use gpui_base::Root;
 use gpui_winui_controls::common::accelerator::KeyboardAccelerator;
 use gpui_winui_controls::text::{
-    AutoSuggestBox, NumberBox, PasswordBox, QuerySubmitted, TextBox, TextChangeReason,
+    AutoSuggestBox, NumberBox, PasswordBox, PasswordRevealMode, QuerySubmitted,
+    SpinButtonPlacement, TextBox, TextChangeReason,
 };
 use gpui_winui_theme::keys;
 
@@ -406,4 +407,100 @@ fn rich_text_block_raises_hyperlink_click(cx: &mut TestAppContext) {
     let first = gpui::point(bounds.origin.x + px(4.0), bounds.origin.y + line / 2.0);
     cx.simulate_click(first, Modifiers::none());
     assert_eq!(*clicked.borrow(), vec![0, 1, 0]);
+}
+
+/// Elements whose accessible name is `label`.
+fn labelled(cx: &mut VisualTestContext, label: &str) -> gpui_base::test_support::ElementSnapshot {
+    cx.update(|window, _| {
+        gpui_base::test_support::snapshots(window)
+            .into_iter()
+            .find(|element| element.label() == Some(label))
+            .unwrap_or_else(|| panic!("{label} is rendered"))
+    })
+}
+
+/// `NumberBox::OnValuePropertyChanged` and `CoerceValue`: a value outside the range moves
+/// to the nearest limit and raises `ValueChanged`.
+#[gpui::test]
+fn number_box_coerces_the_given_value(cx: &mut TestAppContext) {
+    let values = Rc::new(RefCell::new(Vec::<f64>::new()));
+    let log = values.clone();
+    let cx = open(cx, move |_, _| {
+        let log = log.clone();
+        NumberBox::new("number")
+            .minimum(0.0)
+            .maximum(10.0)
+            .value(25.0)
+            .on_value_changed(move |value, _, _| log.borrow_mut().push(value))
+            .into_any_element()
+    });
+    redraw(cx);
+    redraw(cx);
+    assert_eq!(*values.borrow(), [10.0]);
+    assert_eq!(find(cx, "number").value(), Some("10"));
+}
+
+/// A held spin button repeats up to the limit, and stays silent there.
+#[gpui::test]
+fn number_box_spin_buttons_are_named_and_stop_at_the_limit(cx: &mut TestAppContext) {
+    let values = Rc::new(RefCell::new(Vec::<f64>::new()));
+    let log = values.clone();
+    let cx = open(cx, move |_, _| {
+        let log = log.clone();
+        NumberBox::new("number")
+            .spin_button_placement(SpinButtonPlacement::Inline)
+            .minimum(0.0)
+            .maximum(3.0)
+            .value(0.0)
+            .on_value_changed(move |value, _, _| log.borrow_mut().push(value))
+            .into_any_element()
+    });
+    assert_eq!(labelled(cx, "Decrease").role(), Some(gpui::Role::Button));
+    let up = labelled(cx, "Increase").bounds().center();
+    let left = gpui::MouseButton::Left;
+    cx.simulate_mouse_move(up, None, Modifiers::none());
+    cx.simulate_mouse_down(up, left, Modifiers::none());
+    for _ in 0..30 {
+        redraw(cx);
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(100));
+    }
+    redraw(cx);
+    assert_eq!(*values.borrow(), [1.0, 2.0, 3.0]);
+    cx.simulate_mouse_up(up, left, Modifiers::none());
+}
+
+/// `PasswordBoxAutomationPeer` never hands out the password, also while it is shown.
+#[gpui::test]
+fn a_revealed_password_stays_private(cx: &mut TestAppContext) {
+    let cx = open(cx, |_, _| {
+        PasswordBox::new("pw")
+            .password("secret")
+            .reveal_mode(PasswordRevealMode::Visible)
+            .into_any_element()
+    });
+    let password = find(cx, "pw");
+    assert_eq!(password.role(), Some(gpui::Role::PasswordInput));
+    assert!(
+        password
+            .value()
+            .is_none_or(|value| !value.contains("secret"))
+    );
+}
+
+#[gpui::test]
+fn suggestions_are_named_options(cx: &mut TestAppContext) {
+    let cx = open(cx, |_, _| {
+        AutoSuggestBox::new("search")
+            .suggestions(["Alpha", "Beta"])
+            .into_any_element()
+    });
+    click(cx, "search");
+    cx.simulate_input("a");
+    redraw(cx);
+    key(cx, "down");
+    let alpha = labelled(cx, "Alpha");
+    assert_eq!(alpha.role(), Some(gpui::Role::ListBoxOption));
+    assert_eq!(alpha.selected(), Some(true));
+    assert_eq!(labelled(cx, "Beta").selected(), Some(false));
 }

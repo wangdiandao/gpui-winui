@@ -322,7 +322,20 @@ fn parse_channel(channel: Channel, text: &str, hsv: Hsv, alpha: u8) -> Option<(H
     Some((hsv.with_rgb(color), color.a))
 }
 
-/// A WinUI `ColorPicker`.
+/// A WinUI `ColorPicker`: picks a color from a spectrum, with sliders, or as text.
+///
+/// The picker is controlled: pass the current [`color`](Self::color) and store the color
+/// that [`on_change`](Self::on_change) receives.
+///
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// use gpui_winui_controls::basic_input::ColorPicker;
+/// use gpui_winui_theme::Color;
+///
+/// # fn view(accent: Color, set: impl Fn(Color, &mut Window, &mut App) + 'static) -> impl IntoElement {
+/// ColorPicker::new("accent").color(accent).alpha_enabled(true).on_change(set)
+/// # }
+/// ```
 #[derive(IntoElement)]
 pub struct ColorPicker {
     id: ElementId,
@@ -418,13 +431,16 @@ impl ColorPicker {
 }
 
 fn request(state: &Entity<PickerState>, hsv: Hsv, alpha: u8, window: &mut Window, cx: &mut App) {
-    let (color, handler) = state.update(cx, |state, cx| {
+    let color = hsv.to_rgb(alpha);
+    let (changed, handler) = state.update(cx, |state, cx| {
+        // The hue and saturation of a gray or black change without changing the color.
+        let changed = state.hsv.to_rgb(state.alpha) != color;
         state.hsv = hsv;
         state.alpha = alpha;
         cx.notify();
-        (hsv.to_rgb(alpha), state.handler.borrow().clone())
+        (changed, state.handler.borrow().clone())
     });
-    if let Some(handler) = handler {
+    if let Some(handler) = handler.filter(|_| changed) {
         handler(color, window, cx);
     }
 }
@@ -465,6 +481,29 @@ fn step_part(part: Drag, key: &str, large: bool, hsv: Hsv, alpha: u8) -> Option<
     })
 }
 
+/// What assistive technology reads for `part`: its text, its number, and its maximum.
+fn part_value(part: Drag, hsv: Hsv, alpha: u8) -> (String, f64, f64) {
+    let percent = |value: f32| f64::from((value * 100.0).round());
+    match part {
+        // `ColorSpectrumAutomationPeer::Value` reads the whole color; the number is the hue.
+        Drag::Spectrum => (
+            format!(
+                "Hue {}, Saturation {}, Value {}",
+                hsv.h.round(),
+                percent(hsv.s),
+                percent(hsv.v)
+            ),
+            f64::from(hsv.h.round()),
+            359.0,
+        ),
+        Drag::Value => (percent(hsv.v).to_string(), percent(hsv.v), 100.0),
+        Drag::Alpha => {
+            let value = percent(f32::from(alpha) / 255.0);
+            (format!("{value}%"), value, 100.0)
+        }
+    }
+}
+
 /// Makes `element` the tab stop of `part`.
 fn focusable(
     element: Stateful<Div>,
@@ -472,12 +511,21 @@ fn focusable(
     label: &'static str,
     focus: &FocusHandle,
     state: &Entity<PickerState>,
+    cx: &App,
 ) -> impl IntoElement + Styled + use<> {
+    let (text, number, max) = {
+        let state = state.read(cx);
+        part_value(part, state.hsv, state.alpha)
+    };
     let state = state.clone();
     element
         .track_focus(focus)
         .role(Role::Slider)
         .aria_label(label)
+        .aria_value(text)
+        .aria_numeric_value(number)
+        .aria_min_numeric_value(0.0)
+        .aria_max_numeric_value(max)
         .test_support()
         .on_key_down(move |event, window, cx| {
             let modifiers = event.keystroke.modifiers;
@@ -922,6 +970,7 @@ impl RenderOnce for ColorPicker {
             "Color picker",
             &spectrum_focus,
             &state,
+            cx,
         );
 
         // ColorPreviewRectangle over its checkered background.
@@ -1052,7 +1101,7 @@ impl RenderOnce for ColorPicker {
                     .inset_0()
                     .size_full(),
                 );
-            focusable(slider, part, label, focus, &state)
+            focusable(slider, part, label, focus, &state, cx)
         };
 
         let full = Hsv { v: 1.0, ..hsv }.to_rgb(255);
@@ -1079,7 +1128,6 @@ impl RenderOnce for ColorPicker {
 
         // Pointer input: press on a part starts a drag; moves anywhere follow it.
         let down_state = state.clone();
-        let drag_state = state.clone();
         let up_state = state.clone();
         let input_area = div()
             .id((id.clone(), "input"))
@@ -1113,7 +1161,11 @@ impl RenderOnce for ColorPicker {
                     } else {
                         return;
                     };
-                    down_state.update(cx, |state, _| state.drag = Some(drag));
+                    down_state.update(cx, |state, cx| {
+                        state.drag = Some(drag);
+                        // The next frame captures the pointer.
+                        cx.notify();
+                    });
                     apply_drag(
                         &down_state,
                         drag,
@@ -1126,24 +1178,6 @@ impl RenderOnce for ColorPicker {
                     );
                 },
             )
-            .on_mouse_move(move |event: &MouseMoveEvent, window, cx| {
-                let (drag, hsv, alpha) = {
-                    let state = drag_state.read(cx);
-                    (state.drag, state.hsv, state.alpha)
-                };
-                if let (Some(drag), true) = (drag, event.dragging()) {
-                    apply_drag(
-                        &drag_state,
-                        drag,
-                        event.position,
-                        shape,
-                        hsv,
-                        alpha,
-                        window,
-                        cx,
-                    );
-                }
-            })
             .on_mouse_up(MouseButton::Left, move |_: &MouseUpEvent, _, cx| {
                 up_state.update(cx, |state, _| state.drag = None);
             })
@@ -1180,8 +1214,8 @@ impl RenderOnce for ColorPicker {
                     }
                 });
                 let released = capture_state.clone();
-                window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-                    if phase == DispatchPhase::Bubble {
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Bubble && event.button == MouseButton::Left {
                         released.update(cx, |state, cx| {
                             state.drag = None;
                             cx.notify();
@@ -1279,6 +1313,7 @@ impl RenderOnce for ColorPicker {
                 let state = state.clone();
                 super::ComboBox::new((id.clone(), "ColorRepresentationComboBox"))
                     .width(COMBO_BOX_WIDTH)
+                    .accessibility_label("Color model")
                     .items(["RGB", "HSV"])
                     .selected_index(Some(usize::from(hsv_representation)))
                     .on_selection_change(move |index, _, cx| {

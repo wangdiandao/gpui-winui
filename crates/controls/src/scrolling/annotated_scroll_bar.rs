@@ -67,7 +67,22 @@ impl AnnotatedScrollBarLabel {
 type DetailHandler = Rc<dyn Fn(f32, &mut Window, &mut App) -> Option<SharedString>>;
 
 /// A WinUI `AnnotatedScrollBar` controlling the vertical offset of a
-/// [`ScrollViewHandle`] (`ScrollPresenter.VerticalScrollController`).
+/// [`ScrollViewHandle`] (`ScrollPresenter.VerticalScrollController`), with labels beside
+/// its rail.
+///
+/// ```
+/// use gpui::{ParentElement, div};
+/// use gpui_winui_controls::scrolling::{
+///     AnnotatedScrollBar, AnnotatedScrollBarLabel, ScrollView, ScrollViewHandle,
+/// };
+///
+/// let handle = ScrollViewHandle::new();
+/// let view = ScrollView::new("photos").child(div()).track_scroll(&handle);
+/// let bar = AnnotatedScrollBar::new("years", &handle).labels([
+///     AnnotatedScrollBarLabel::new("2025", 0.0),
+///     AnnotatedScrollBarLabel::new("2024", 1200.0),
+/// ]);
+/// ```
 #[derive(IntoElement)]
 pub struct AnnotatedScrollBar {
     id: ElementId,

@@ -21,7 +21,16 @@ use super::field::{
 };
 use crate::common::pointer::pointer_state;
 
-/// A WinUI `RichEditBox` (plain text).
+/// A WinUI `RichEditBox`: a text editor of several lines. It edits plain text only.
+///
+/// ```
+/// use gpui_winui_controls::text::RichEditBox;
+///
+/// let notes = RichEditBox::new("notes")
+///     .header("Notes")
+///     .height(200.0)
+///     .on_text_changed(|text, _, _| println!("{text}"));
+/// ```
 #[derive(IntoElement)]
 pub struct RichEditBox {
     id: ElementId,

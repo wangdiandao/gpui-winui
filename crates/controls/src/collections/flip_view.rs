@@ -51,7 +51,19 @@ const WHEEL_DELAY: Duration = Duration::from_millis(200);
 type FlipFn = Rc<dyn Fn(Direction, &mut Window, &mut App) -> bool>;
 type IndexChanged = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
-/// A `FlipView`.
+/// A `FlipView`: shows one item at a time and flips between them.
+///
+/// ```
+/// use gpui::{IntoElement, ParentElement, Styled, div, px};
+/// use gpui_winui_controls::collections::FlipView;
+///
+/// let pictures = FlipView::new("pictures", 3, |index, _, _| {
+///     div().child(format!("Picture {index}")).into_any_element()
+/// })
+/// .selected_index(0)
+/// .on_selection_changed(|index, _, _| println!("show {index}"))
+/// .h(px(200.0));
+/// ```
 #[derive(IntoElement)]
 pub struct FlipView {
     id: ElementId,

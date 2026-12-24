@@ -18,7 +18,21 @@ use gpui::{
 
 type ViewHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
-/// A WinUI `SemanticZoom`.
+/// A WinUI `SemanticZoom`: switches between a detailed and an overview view of the same
+/// content.
+///
+/// ```
+/// # use gpui::{App, IntoElement, Window};
+/// use gpui_winui_controls::scrolling::SemanticZoom;
+///
+/// # fn view(detail: bool, set: impl Fn(bool, &mut Window, &mut App) + 'static) -> impl IntoElement {
+/// SemanticZoom::new("contacts")
+///     .zoomed_in_view("Every contact")
+///     .zoomed_out_view("The letters")
+///     .is_zoomed_in_view_active(detail)
+///     .on_view_change(set)
+/// # }
+/// ```
 #[derive(IntoElement)]
 pub struct SemanticZoom {
     id: ElementId,

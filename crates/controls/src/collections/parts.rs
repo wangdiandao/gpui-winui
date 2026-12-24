@@ -3,8 +3,8 @@
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use gpui::{
-    AnyElement, App, Bounds, Div, Hsla, IntoElement, ParentElement, Pixels, SharedString, Styled,
-    Window, canvas, div, px,
+    AnyElement, App, Bounds, Div, Hsla, IntoElement, ListOffset, ListState, ParentElement, Pixels,
+    SharedString, Styled, Window, canvas, div, px,
 };
 use gpui_winui_core::{paint::hsla, text::TextSpec};
 use gpui_winui_theme::{ResourceKey, ResourceValue, Theme};
@@ -66,6 +66,21 @@ pub(crate) fn font_icon(
 
 pub(crate) use crate::common::layouts::{measured_width, width_probe};
 
+/// Scrolls `list` the least distance that brings item `index` into view.
+pub(crate) fn reveal_list_item(list: &ListState, index: usize) {
+    list.scroll_to_reveal_item(index);
+    // GPUI counts items it has never laid out as 0px high, so it stops short of an item
+    // behind them. Showing the item at the top also works near the end of the list, where
+    // the layout fills the viewport from the end.
+    let top = list.logical_scroll_top().item_ix;
+    if (top..=index).any(|index| list.bounds_for_item(index).is_none()) {
+        list.scroll_to(ListOffset {
+            item_ix: index,
+            offset_in_item: px(0.0),
+        });
+    }
+}
+
 /// Bounds of realized items in the last frame, for XY keyboard navigation and
 /// scrolling an item into view.
 #[derive(Clone, Default)]
@@ -89,6 +104,32 @@ impl ItemBounds {
     /// Records the bounds of item `index`.
     pub(crate) fn set(&self, index: usize, bounds: Bounds<Pixels>) {
         self.0.borrow_mut().insert(index, bounds);
+    }
+
+    /// Forgets the items from `count` on, which no longer exist.
+    pub(crate) fn truncate(&self, count: usize) {
+        self.0.borrow_mut().retain(|index, _| *index < count);
+    }
+
+    /// The item a page of `height` below (`dy` 1) or above (`dy` -1) `from`: the farthest
+    /// row within the page, and in it the item closest to the column of `from`.
+    pub(crate) fn page(&self, from: usize, dy: i32, height: Pixels) -> Option<usize> {
+        let farthest = {
+            let map = self.0.borrow();
+            let center = map.get(&from)?.center();
+            map.iter()
+                .filter_map(|(index, bounds)| {
+                    let c = bounds.center();
+                    let along = f32::from(c.y - center.y) * dy as f32;
+                    (along > 1.0 && along <= f32::from(height)).then(|| {
+                        let across = f32::from(c.x - center.x).abs();
+                        (*index, along, across)
+                    })
+                })
+                .max_by(|a, b| a.1.total_cmp(&b.1).then(b.2.total_cmp(&a.2)))
+                .map(|(index, ..)| index)
+        };
+        farthest.or_else(|| self.nearest(from, 0, dy))
     }
 
     /// The last known bounds of item `index`.

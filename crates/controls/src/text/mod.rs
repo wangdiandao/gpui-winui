@@ -12,9 +12,7 @@ mod text_box;
 
 pub use auto_suggest_box::{AutoSuggestBox, QuerySubmitted, TextChangeReason};
 pub use inline::{Inline, Run};
-pub use number_box::{
-    DecimalFormatter, NumberBox, SpinButtonPlacement, ValidationMode, evaluate_expression,
-};
+pub use number_box::{DecimalFormatter, NumberBox, SpinButtonPlacement, ValidationMode};
 pub use password_box::{PasswordBox, PasswordRevealMode};
 pub use rich_edit_box::RichEditBox;
 pub use rich_text_block::{Paragraph, RichTextBlock, TextHighlighter};
