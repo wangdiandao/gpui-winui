@@ -27,10 +27,11 @@ use gpui_winui_core::{
     theme,
     visual_state::CommonState,
 };
-use gpui_winui_icons::glyphs;
 use gpui_winui_theme::{Color, CornerRadius, ResourceKey, Theme, Thickness, keys, styles};
 
 use crate::common::{
+    animated_visual::{icon, state_name},
+    animated_visuals::CHEVRON_DOWN_SMALL,
     motion::key_spline_points,
     overlay::{
         FlyoutHandle, FlyoutHost, FlyoutShowMode, HostPresenter, OverlayMotion, PresenterChrome,
@@ -840,7 +841,6 @@ impl RenderOnce for ComboBox {
                     .into_any_element()
             }
         };
-        let symbol = TextSpec::symbol(&theme, GLYPH_SIZE);
         let glyph = div()
             .flex_none()
             .w(px(GLYPH_COLUMN_WIDTH))
@@ -848,11 +848,15 @@ impl RenderOnce for ComboBox {
             .flex()
             .items_center()
             .justify_end()
-            .font(symbol.font())
-            .text_size(symbol.size)
-            .line_height(symbol.line_height(window))
             .text_color(hsla(glyph_color))
-            .child(glyphs::CHEVRON_DOWN.char().to_string());
+            .child(icon(
+                (self.id.clone(), "chevron"),
+                &CHEVRON_DOWN_SMALL,
+                state_name(common),
+                GLYPH_SIZE,
+                window,
+                cx,
+            ));
 
         let width = self.width;
         let min_w = self.min_width.unwrap_or(min_width).max(min_width);
@@ -1186,12 +1190,34 @@ fn render_item(
     };
     let foreground = theme.color(keys.foreground[i]);
     let pill = selected.then(|| {
-        let scale = if common == CommonState::Pressed {
-            // `SelectedPressed` scales the pill to `ComboBoxItemPillMinScale`.
-            theme.double(keys::COMBO_BOX_ITEM_PILL_MIN_SCALE) as f32
-        } else {
-            1.0
-        };
+        let pressed = common == CommonState::Pressed;
+        // `SelectedPressed` scales the pill to `ComboBoxItemPillMinScale` over
+        // `ComboBoxItemScaleAnimationDuration`; the other states reset it at once.
+        let scale = gpui_winui_core::visual_state::transition_value(
+            (
+                combo.clone(),
+                SharedString::from(format!("combo-item-{index}-pill")),
+            ),
+            if pressed {
+                theme.double(keys::COMBO_BOX_ITEM_PILL_MIN_SCALE) as f32
+            } else {
+                1.0
+            },
+            if pressed {
+                gpui_winui_core::visual_state::duration(
+                    theme,
+                    keys::COMBO_BOX_ITEM_SCALE_ANIMATION_DURATION,
+                )
+            } else {
+                std::time::Duration::ZERO
+            },
+            gpui_winui_core::visual_state::KeySpline {
+                p1: (0.0, 0.0),
+                p2: (0.0, 1.0),
+            },
+            window,
+            cx,
+        );
         (
             theme.color(keys::COMBO_BOX_ITEM_PILL_FILL_BRUSH),
             theme.double(keys::COMBO_BOX_ITEM_PILL_WIDTH) as f32,

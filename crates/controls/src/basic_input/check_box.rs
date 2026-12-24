@@ -7,9 +7,8 @@
 //! `CheckGlyph`), vertically centered, and the `ContentPresenter` placed by
 //! `Padding`. One `CombinedStates` group (`UncheckedNormal` … `IndeterminateDisabled`)
 //! sets every brush; the resources follow the pattern
-//! `CheckBox<Part><CheckState><PointerState>`. The glyph is the template's
-//! `FallbackIconSource` (`CheckBoxCheckedGlyph`/`CheckBoxIndeterminateGlyph`); the
-//! Lottie `AnimatedAcceptVisualSource` is not played.
+//! `CheckBox<Part><CheckState><PointerState>`. The glyph is an `AnimatedIcon` of
+//! `AnimatedAcceptVisualSource`, which draws and erases the check mark.
 
 use gpui::{
     App, Div, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
@@ -27,9 +26,11 @@ use gpui_winui_theme::{Brush, CornerRadius, Theme, Thickness, keys};
 use crate::{
     basic_input::ToggleState,
     common::{
+        animated_visual::{icon, state_name},
+        animated_visuals::ACCEPT,
         pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
         presenter::{Content, chrome_layer_with_focus},
-        style::{StateKeys, StyleExt, string},
+        style::{StateKeys, StyleExt},
     },
 };
 
@@ -157,8 +158,6 @@ impl RenderOnce for CheckBox {
         let radius = style.corner_radius("CornerRadius").unwrap_or_default();
         let padding = style.thickness("Padding").unwrap_or_default();
         let text = TextSpec::control(&theme);
-        let glyph_size = theme.double(keys::CHECK_BOX_GLYPH_SIZE) as f32;
-        let symbol = TextSpec::symbol(&theme, glyph_size);
 
         // `NormalRectangle`: RadiusX/RadiusY bind to the top-left/bottom-right radius.
         let rectangle = Chrome {
@@ -168,35 +167,42 @@ impl RenderOnce for CheckBox {
             border_thickness: Thickness::uniform(stroke),
             corner_radius: CornerRadius::uniform(radius.top_left),
         };
-        let glyph = match self.state {
-            ToggleState::Unchecked => None,
-            ToggleState::Checked => Some(string(&theme, keys::CHECK_BOX_CHECKED_GLYPH)),
-            ToggleState::Indeterminate => Some(string(&theme, keys::CHECK_BOX_INDETERMINATE_GLYPH)),
-        };
+        // The `AnimatedIcon.State` of each `CombinedStates` state.
+        let icon_state = format!(
+            "{}{}",
+            state_name(common),
+            match self.state {
+                ToggleState::Unchecked => "Off",
+                ToggleState::Checked => "On",
+                ToggleState::Indeterminate => "Indeterminate",
+            }
+        );
+        let glyph = icon(
+            (self.id.clone(), "glyph"),
+            &ACCEPT,
+            &icon_state,
+            size,
+            window,
+            cx,
+        );
         // `CheckGlyph` Margin="0,1,0,-1"; the indeterminate states reset it to 0.
-        let glyph_offset = if self.state == ToggleState::Checked {
-            1.0
-        } else {
+        let glyph_offset = if self.state == ToggleState::Indeterminate {
             0.0
+        } else {
+            1.0
         };
         let check_box: Div = div()
             .relative()
             .flex_none()
             .size(px(size))
-            .flex()
-            .items_center()
-            .justify_center()
             .child(chrome_layer_with_focus(rectangle, None, &theme))
-            .children(glyph.map(|glyph| {
-                div()
-                    .mt(px(glyph_offset))
-                    .mb(px(-glyph_offset))
-                    .font(symbol.font())
-                    .text_size(symbol.size)
-                    .line_height(px(glyph_size))
-                    .text_color(hsla(brushes.glyph.representative_color()))
-                    .child(glyph)
-            }));
+            .child(
+                glyph
+                    .absolute()
+                    .left_0()
+                    .top(px(glyph_offset))
+                    .text_color(hsla(brushes.glyph.representative_color())),
+            );
 
         let next = self.state.toggled(self.three_state);
         let base_state = match self.state {

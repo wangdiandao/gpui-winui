@@ -20,14 +20,35 @@ use crate::common::{
 /// The animated visual sources this port provides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnimatedVisualSource {
+    /// `AnimatedAcceptVisualSource`.
+    Accept,
+    /// `AnimatedBackVisualSource`.
+    Back,
+    /// `AnimatedChevronDownSmallVisualSource`.
+    ChevronDownSmall,
+    /// `AnimatedChevronRightDownSmallVisualSource`.
+    ChevronRightDownSmall,
     /// `AnimatedChevronUpDownSmallVisualSource`.
     ChevronUpDownSmall,
+    /// `AnimatedFindVisualSource`.
+    Find,
+    /// `AnimatedGlobalNavigationButtonVisualSource`.
+    GlobalNavigationButton,
+    /// `AnimatedSettingsVisualSource`.
+    Settings,
 }
 
 impl AnimatedVisualSource {
-    fn visual(self) -> &'static AnimatedVisual {
+    pub(crate) fn visual(self) -> &'static AnimatedVisual {
         match self {
+            Self::Accept => &animated_visuals::ACCEPT,
+            Self::Back => &animated_visuals::BACK,
+            Self::ChevronDownSmall => &animated_visuals::CHEVRON_DOWN_SMALL,
+            Self::ChevronRightDownSmall => &animated_visuals::CHEVRON_RIGHT_DOWN_SMALL,
             Self::ChevronUpDownSmall => &animated_visuals::CHEVRON_UP_DOWN_SMALL,
+            Self::Find => &animated_visuals::FIND,
+            Self::GlobalNavigationButton => &animated_visuals::GLOBAL_NAVIGATION_BUTTON,
+            Self::Settings => &animated_visuals::SETTINGS,
         }
     }
 }

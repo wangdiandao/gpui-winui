@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use gpui::{
     App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
-    StatefulInteractiveElement, Styled, Window, div, px,
+    StatefulInteractiveElement, Styled, Window, px,
 };
 use gpui_winui_core::{
     paint::{Chrome, hsla},
@@ -26,6 +26,8 @@ use gpui_winui_theme::{Brush, Thickness, keys, styles};
 
 use crate::{
     common::{
+        animated_visual::{icon, state_name},
+        animated_visuals::CHEVRON_DOWN_SMALL,
         overlay::FlyoutHandle,
         pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
         presenter::{Content, Presenter},
@@ -37,11 +39,9 @@ use crate::{
 /// The template's `BrushTransition` duration.
 const BACKGROUND_TRANSITION: Duration = Duration::from_millis(83);
 /// `ChevronIcon` `Width`/`Height`.
-const CHEVRON_BOX: f32 = 12.0;
+const CHEVRON_SIZE: f32 = 12.0;
 /// `ChevronIcon` `Margin="8,0,0,0"`.
 const CHEVRON_MARGIN: f32 = 8.0;
-/// The fallback `FontIconSource` `FontSize`.
-const CHEVRON_GLYPH_SIZE: f32 = 8.0;
 
 const BACKGROUND: StateKeys = StateKeys {
     normal: keys::BUTTON_BACKGROUND,
@@ -192,23 +192,16 @@ fn render_button(
         }),
     };
 
-    let symbol = TextSpec::symbol(&theme, CHEVRON_GLYPH_SIZE);
-    let chevron = div()
-        .flex_none()
-        .size(px(CHEVRON_BOX))
-        .ml(px(CHEVRON_MARGIN))
-        .flex()
-        .items_center()
-        .justify_center()
-        .font(symbol.font())
-        .text_size(symbol.size)
-        .line_height(px(CHEVRON_BOX))
-        .text_color(hsla(CHEVRON.color(&theme, state)))
-        .child(
-            gpui_winui_icons::glyphs::CHEVRON_DOWN_SMALL
-                .char()
-                .to_string(),
-        );
+    let chevron = icon(
+        (parts.id.clone(), "chevron"),
+        &CHEVRON_DOWN_SMALL,
+        state_name(state),
+        CHEVRON_SIZE,
+        window,
+        cx,
+    )
+    .ml(px(CHEVRON_MARGIN))
+    .text_color(hsla(CHEVRON.color(&theme, state)));
 
     let mut button = gpui_base::Button::new(parts.id.clone())
         .track_focus(&focus)

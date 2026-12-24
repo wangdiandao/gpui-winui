@@ -47,6 +47,29 @@ The `date-time` controls exchange `Date` (year, month, day) and `Time` (hour, mi
 - **`CalendarDatePicker`** opens a `CalendarView` in a flyout below itself and closes it when a date is picked.
 - **`DatePicker`** and **`TimePicker`** open a picker flyout of `LoopingSelector` columns over themselves, with the highlighted row centered on the control, and commit the value with the accept button, Enter, or Space.
 
+<a id="动画图标"></a>
+
+## Animated icons
+
+Where a WinUI template uses `AnimatedIcon`, the control plays the same animated visual: the segments, key frames, and easing come from `controls/dev/AnimatedIcon/AnimatedVisuals`, and the icon's state follows the pointer and the control. A state that changes while a segment plays waits for it, the default `AnimatedIcon` queue behavior.
+
+| Animated visual | Controls |
+| --- | --- |
+| `AnimatedAcceptVisualSource` | CheckBox, ItemContainer selection check box |
+| `AnimatedBackVisualSource` | NavigationView and TitleBar back buttons |
+| `AnimatedChevronDownSmallVisualSource` | ComboBox, DropDownButton, SplitButton, ToggleSplitButton |
+| `AnimatedChevronUpDownSmallVisualSource` | Expander, NavigationViewItem |
+| `AnimatedGlobalNavigationButtonVisualSource` | NavigationView and TitleBar pane toggle buttons |
+| `AnimatedSettingsVisualSource` | NavigationView settings item |
+
+`AnimatedIcon` and `NavigationViewItem::animated_icon` take these sources, `AnimatedChevronRightDownSmallVisualSource`, and `AnimatedFindVisualSource`.
+
+<a id="navigationview-选中标识"></a>
+
+## NavigationView selection indicator
+
+When the selection moves, the item being left and the item being selected each show an indicator (`NavigationView::PlayIndicatorAnimations`). Over 600 ms both stretch from one item to the other and shrink again. The `CornerRadius` of the item's `LayoutRoot` clips its content, so each indicator shows only inside its own item and never crosses the items in between. Between items of different depth the indicators shrink and grow in place instead.
+
 <a id="tableview"></a>
 
 ## TableView

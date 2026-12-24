@@ -36,6 +36,8 @@ use gpui_winui_theme::{Brush, Color, ResourceKey, Theme, ThemeVariant, Thickness
 use gpui_base::TestSupportExt as _;
 
 use crate::common::{
+    animated_visual::{icon, state_name},
+    animated_visuals,
     pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
     style::StyleExt,
 };
@@ -291,12 +293,18 @@ fn bar_button(
     };
     let background = theme.brush(background);
     let radius = theme.corner_radius(keys::CONTROL_CORNER_RADIUS);
-    let symbol = TextSpec::symbol(&theme, BUTTON_GLYPH_SIZE);
-    let glyph = if back {
-        glyphs::BACK
-    } else {
-        glyphs::GLOBAL_NAV_BUTTON
-    };
+    let glyph = icon(
+        (id.clone(), "icon"),
+        if back {
+            &animated_visuals::BACK
+        } else {
+            &animated_visuals::GLOBAL_NAVIGATION_BUTTON
+        },
+        state_name(state),
+        BUTTON_GLYPH_SIZE,
+        window,
+        cx,
+    );
     let focus_theme = theme.clone();
     let chrome = canvas(
         |bounds, _, _| bounds,
@@ -338,7 +346,7 @@ fn bar_button(
         .occlude()
         .text_color(hsla(theme.color(foreground)))
         .child(chrome)
-        .child(glyph_box(glyph, &symbol, BUTTON_GLYPH_SIZE))
+        .child(glyph)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

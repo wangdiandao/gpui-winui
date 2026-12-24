@@ -19,7 +19,9 @@
 //! overlaying pane is light-dismissed; items with children expand inline on the
 //! left pane and in a flyout when the pane is closed compact or on top; the
 //! selection indicator stretches between items over 600 ms
-//! (`NavigationView::PlayIndicatorAnimations`).
+//! (`NavigationView::PlayIndicatorAnimations`), clipped to the items it leaves and
+//! enters. The settings gear, the back and pane toggle buttons, and the expand
+//! chevrons are `AnimatedIcon`s.
 
 use std::{
     cell::RefCell,
@@ -29,10 +31,10 @@ use std::{
 };
 
 use gpui::{
-    AnyElement, App, AppContext as _, Bounds, ContentMask, ElementId, Entity, FocusHandle,
-    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels, RenderOnce,
-    Role, SharedString, StatefulInteractiveElement, Styled, Window, anchored, canvas, deferred,
-    div, point, prelude::FluentBuilder as _, px, quad, size, transparent_black,
+    AnyElement, App, AppContext as _, Bounds, ContentMask, ElementId, Entity, FocusHandle, Hsla,
+    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, PathBuilder, Pixels,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, anchored, canvas,
+    deferred, div, point, prelude::FluentBuilder as _, px, quad, size, transparent_black,
 };
 use gpui_base::motion::Easing;
 use gpui_winui_core::{
@@ -48,10 +50,13 @@ use gpui_winui_theme::{
 };
 
 use crate::common::{
+    animated_visual::{icon, state_name},
+    animated_visuals,
     pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
     presenter::Content,
     style::StyleExt,
 };
+use crate::styles::AnimatedVisualSource;
 
 /// The key of the settings item in selection events.
 pub const SETTINGS_ITEM_KEY: &str = "Settings";
@@ -85,6 +90,8 @@ const PANE_FOOTER_BOTTOM_MARGIN: f32 = 4.0;
 const LEFT_CONTENT_RIGHT_MARGIN: f32 = 14.0;
 /// `ExpandCollapseChevron Width="40"`.
 const CHEVRON_WIDTH: f32 = 40.0;
+/// `ExpandCollapseChevronIcon` (`Width="12" Height="12"`).
+const CHEVRON_ICON_SIZE: f32 = 12.0;
 /// `InnerHeaderGrid Height="40"` of `NavigationViewItemHeader`.
 const ITEM_HEADER_HEIGHT: f32 = 40.0;
 /// `SeparatorLine.Height` in the `VerticalLine` state.
@@ -111,6 +118,9 @@ const INDICATOR_SPLIT: f32 = 0.333;
 const INDICATOR_FRAME1: (f32, f32, f32, f32) = (0.9, 0.1, 1.0, 0.2);
 /// `c_frame2point1`/`c_frame2point2` in `NavigationView.cpp`.
 const INDICATOR_FRAME2: (f32, f32, f32, f32) = (0.1, 0.9, 0.2, 1.0);
+/// The easing Composition gives key frames without one, as in
+/// `PlayIndicatorNonSameLevelAnimations`.
+const INDICATOR_DEFAULT_EASING: (f32, f32, f32, f32) = (0.41, 0.52, 0.0, 0.94);
 /// `SplitView` overlay transitions: `KeySpline="0.1,0.9 0.2,1.0"`, 0:0:0.35 to open
 /// and 0:0:0.12 to close.
 const OVERLAY_SPLINE: (f32, f32, f32, f32) = (0.1, 0.9, 0.2, 1.0);
@@ -222,6 +232,7 @@ pub struct NavigationViewItem {
     key: SharedString,
     content: Option<SharedString>,
     icon: Option<Glyph>,
+    animated_icon: Option<AnimatedVisualSource>,
     info_badge: Option<NavigationViewItemInfoBadge>,
     selects_on_invoked: bool,
     disabled: bool,
@@ -246,6 +257,7 @@ impl NavigationViewItem {
             key: key.into(),
             content: None,
             icon: None,
+            animated_icon: None,
             info_badge: None,
             selects_on_invoked: true,
             disabled: false,
@@ -264,6 +276,13 @@ impl NavigationViewItem {
     /// Sets `Icon` to a symbol glyph.
     pub fn icon(mut self, glyph: Glyph) -> Self {
         self.icon = Some(glyph);
+        self
+    }
+
+    /// Sets `Icon` to an `AnimatedIcon` of `source`; the item sets its
+    /// `AnimatedIcon.State` (`Normal`, `PointerOver`, and `Pressed`).
+    pub fn animated_icon(mut self, source: AnimatedVisualSource) -> Self {
+        self.animated_icon = Some(source);
         self
     }
 
@@ -648,6 +667,8 @@ enum Placement {
 #[derive(Clone, Debug)]
 struct IndicatorAnimation {
     from: Bounds<Pixels>,
+    /// `LayoutRoot` of the item being left.
+    from_item: Bounds<Pixels>,
     to: SharedString,
     start: Instant,
 }
@@ -714,7 +735,6 @@ struct Metrics {
     item_icon_box_height: f32,
     item_content_margin: Thickness,
     item_chevron_margin: Thickness,
-    item_chevron_glyph_size: f32,
     item_corner_radius: CornerRadius,
     item_disabled_opacity: f32,
     indicator_width: f32,
@@ -767,7 +787,6 @@ impl Metrics {
             item_content_margin: theme
                 .thickness(keys::NAVIGATION_VIEW_ITEM_CONTENT_PRESENTER_MARGIN),
             item_chevron_margin: theme.thickness(keys::NAVIGATION_VIEW_ITEM_EXPAND_CHEVRON_MARGIN),
-            item_chevron_glyph_size: double(keys::NAVIGATION_VIEW_ITEM_EXPANDED_GLYPH_FONT_SIZE),
             item_corner_radius: item_style
                 .corner_radius("CornerRadius")
                 .unwrap_or_else(|| theme.corner_radius(keys::CONTROL_CORNER_RADIUS)),
@@ -1151,6 +1170,11 @@ fn margined<E: Styled>(element: E, t: Thickness) -> E {
         .mb(px(t.bottom))
 }
 
+/// The key of an item's `LayoutRoot` bounds in `NavState::rects`.
+fn layout_root_key(key: &SharedString) -> SharedString {
+    format!("{key}\u{0}item").into()
+}
+
 fn glyph_box(glyph: Glyph, spec: &TextSpec, box_size: f32) -> gpui::Div {
     div()
         .flex_none()
@@ -1164,29 +1188,80 @@ fn glyph_box(glyph: Glyph, spec: &TextSpec, box_size: f32) -> gpui::Div {
         .child(glyph.char().to_string())
 }
 
-/// Paints a selection indicator rectangle.
-fn paint_indicator(bounds: Bounds<Pixels>, color: Color, radius: f32, window: &mut Window) {
-    let radius = radius.min(f32::from(bounds.size.width) / 2.0);
-    let radius = radius.min(f32::from(bounds.size.height) / 2.0);
-    window.paint_quad(quad(
-        bounds,
-        corners(CornerRadius::uniform(radius)),
-        hsla(color),
-        gpui::Edges::default(),
-        transparent_black(),
-        Default::default(),
-    ));
+/// Paints a selection indicator scaled by `stretch` along its length, which stretches
+/// its rounded ends too.
+fn paint_indicator(
+    bounds: Bounds<Pixels>,
+    color: Hsla,
+    radius: f32,
+    top: bool,
+    stretch: f32,
+    window: &mut Window,
+) {
+    let (width, height) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+    if width <= 0.0 || height <= 0.0 {
+        return;
+    }
+    let (across, along) = if top {
+        (height, width)
+    } else {
+        (width, height)
+    };
+    let radius = radius.min(across / 2.0);
+    if (stretch - 1.0).abs() < 1e-3 {
+        window.paint_quad(quad(
+            bounds,
+            corners(CornerRadius::uniform(radius)),
+            color,
+            gpui::Edges::default(),
+            transparent_black(),
+            Default::default(),
+        ));
+        return;
+    }
+    let end = (radius * stretch).min(along / 2.0);
+    let (rx, ry) = if top { (end, radius) } else { (radius, end) };
+    let (x0, y0) = (f32::from(bounds.origin.x), f32::from(bounds.origin.y));
+    let (x1, y1) = (x0 + width, y0 + height);
+    let at = |x: f32, y: f32| point(px(x), px(y));
+    let mut path = PathBuilder::fill();
+    let arc = |path: &mut PathBuilder, x, y| {
+        path.arc_to(at(rx, ry), px(0.0), false, true, at(x, y));
+    };
+    path.move_to(at(x0 + rx, y0));
+    path.line_to(at(x1 - rx, y0));
+    arc(&mut path, x1, y0 + ry);
+    path.line_to(at(x1, y1 - ry));
+    arc(&mut path, x1 - rx, y1);
+    path.line_to(at(x0 + rx, y1));
+    arc(&mut path, x0, y1 - ry);
+    path.line_to(at(x0, y0 + ry));
+    arc(&mut path, x0 + rx, y0);
+    path.close();
+    if let Ok(path) = path.build() {
+        window.paint_path(path, color);
+    }
 }
 
-/// The indicator rectangles to draw `t` into an animation from `from` to `to`
-/// (`NavigationView::PlayIndicatorAnimations` and
-/// `PlayIndicatorNonSameLevelAnimations`).
+/// One of the two selection indicators of an animation.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct IndicatorFrame {
+    bounds: Bounds<Pixels>,
+    /// The scale along the indicator's length.
+    stretch: f32,
+    opacity: f32,
+}
+
+/// The indicators of the item being left and of the item being selected, `t` into an
+/// animation from `from` to `to` (`NavigationView::PlayIndicatorAnimations` and
+/// `PlayIndicatorNonSameLevelAnimations`). Each is visible only inside its own item:
+/// the `CornerRadius` of the item's `LayoutRoot` clips it.
 fn indicator_frames(
     from: Bounds<Pixels>,
     to: Bounds<Pixels>,
     top: bool,
     t: f32,
-) -> Vec<Bounds<Pixels>> {
+) -> [IndicatorFrame; 2] {
     let (fx, fy, tx, ty) = (
         f32::from(from.origin.x),
         f32::from(from.origin.y),
@@ -1197,6 +1272,7 @@ fn indicator_frames(
     if !same_level {
         // The outgoing indicator scales to 0 and the incoming one scales from 0,
         // along the item axis, toward/away from the other item.
+        let t = spline(INDICATOR_DEFAULT_EASING, t);
         let below = ty > fy;
         let scale = |bounds: Bounds<Pixels>, s: f32, from_top: bool| {
             let h = f32::from(bounds.size.height) * s;
@@ -1205,24 +1281,28 @@ fn indicator_frames(
             } else {
                 f32::from(bounds.origin.y) + f32::from(bounds.size.height) - h
             };
-            Bounds {
-                origin: point(bounds.origin.x, px(y)),
-                size: size(bounds.size.width, px(h)),
+            IndicatorFrame {
+                bounds: Bounds {
+                    origin: point(bounds.origin.x, px(y)),
+                    size: size(bounds.size.width, px(h)),
+                },
+                stretch: s,
+                opacity: 1.0,
             }
         };
-        return vec![scale(from, 1.0 - t, !below), scale(to, t, below)];
+        return [scale(from, 1.0 - t, !below), scale(to, t, below)];
     }
     let (p, n, len, cross) = if top {
         (fx, tx, f32::from(to.size.width), to.origin.y)
     } else {
         (fy, ty, f32::from(to.size.height), to.origin.x)
     };
-    let (start, end) = if t < INDICATOR_SPLIT {
+    let (start, end, opacity) = if t < INDICATOR_SPLIT {
         let e = spline(INDICATOR_FRAME1, t / INDICATOR_SPLIT);
         if n > p {
-            (p, p + len + (n - p) * e)
+            (p, p + len + (n - p) * e, 1.0)
         } else {
-            (p - (p - n) * e, p + len)
+            (p - (p - n) * e, p + len, 1.0)
         }
     } else {
         let e = spline(
@@ -1230,9 +1310,9 @@ fn indicator_frames(
             (t - INDICATOR_SPLIT) / (1.0 - INDICATOR_SPLIT),
         );
         if n > p {
-            (p + (n - p) * e, n + len)
+            (p + (n - p) * e, n + len, 1.0 - e)
         } else {
-            (n, p + len - (p - n) * e)
+            (n, p + len - (p - n) * e, 1.0 - e)
         }
     };
     let bounds = if top {
@@ -1246,7 +1326,12 @@ fn indicator_frames(
             size: size(to.size.width, px(end - start)),
         }
     };
-    vec![bounds]
+    let frame = |opacity| IndicatorFrame {
+        bounds,
+        stretch: (end - start) / len,
+        opacity,
+    };
+    [frame(opacity), frame(1.0)]
 }
 
 /// Renders one menu entry (and its expanded children) into `out`.
@@ -1401,7 +1486,8 @@ fn render_item(
     ));
 
     let is_settings = item.key.as_ref() == SETTINGS_ITEM_KEY;
-    let content_only = item.icon.is_none();
+    let has_icon = item.icon.is_some() || item.animated_icon.is_some();
+    let content_only = !has_icon;
     let icon_only = item.content.is_none() || (top && is_settings);
 
     // `LayoutRoot`: background, corner radius, focus visual, and the indicator.
@@ -1449,9 +1535,7 @@ fn render_item(
                 rects
                     .borrow_mut()
                     .insert(key.clone(), indicator_rect(bounds).0);
-                rects
-                    .borrow_mut()
-                    .insert(format!("{key}\u{0}item").into(), bounds);
+                rects.borrow_mut().insert(layout_root_key(key), bounds);
             }
             bounds
         },
@@ -1466,7 +1550,7 @@ fn render_item(
             .paint(bounds, window);
             if draw_indicator {
                 let (rect, r) = indicator_rect(bounds);
-                paint_indicator(rect, indicator_color, r, window);
+                paint_indicator(rect, hsla(indicator_color), r, top, 1.0, window);
             }
             if focused {
                 paint_focus_visual(bounds, radius, Thickness::default(), &focus_theme, window);
@@ -1485,12 +1569,21 @@ fn render_item(
             m.item_icon_box_height
         },
     );
-    let chevron_spec = TextSpec::symbol(theme, m.item_chevron_glyph_size);
-    let chevron_glyph = if expanded {
-        glyphs::CHEVRON_UP
-    } else {
-        glyphs::CHEVRON_DOWN
-    };
+    // `ExpandCollapseChevronIcon`: the `PointerChevronStates` set `AnimatedIcon.State`.
+    let chevron = has_children.then(|| {
+        icon(
+            (item_id.clone(), "chevron-icon"),
+            &animated_visuals::CHEVRON_UP_DOWN_SMALL,
+            &format!(
+                "{}{}",
+                state_name(state),
+                if expanded { "On" } else { "Off" }
+            ),
+            CHEVRON_ICON_SIZE,
+            window,
+            cx,
+        )
+    });
     let chevron_color = hsla(theme.color(match state {
         CommonState::PointerOver => keys::NAVIGATION_VIEW_ITEM_FOREGROUND_POINTER_OVER,
         CommonState::Pressed => keys::NAVIGATION_VIEW_ITEM_FOREGROUND_PRESSED,
@@ -1504,18 +1597,33 @@ fn render_item(
             .value(badge.value)
             .opacity(badge.opacity)
     });
+    let icon_size = if top {
+        TOP_ICON_SIZE
+    } else {
+        m.item_icon_box_height
+    };
+    let item_icon = match (item.animated_icon, item.icon) {
+        (Some(source), _) => Some(icon(
+            (item_id.clone(), "icon"),
+            source.visual(),
+            state_name(state),
+            icon_size,
+            window,
+            cx,
+        )),
+        (None, Some(glyph)) => Some(glyph_box(glyph, &symbol, icon_size)),
+        (None, None) => None,
+    };
     let mut row = div().relative().flex().flex_row().items_center();
     if top {
         row = row.h_full();
-        if let Some(glyph) = item.icon {
-            row = row.child(
-                glyph_box(glyph, &symbol, TOP_ICON_SIZE).ml(px(if icon_only {
-                    // `IconOnly`: `IconBox.Margin="10,0"`.
-                    10.0
-                } else {
-                    TOP_ICON_LEFT_MARGIN
-                })),
-            );
+        if let Some(item_icon) = item_icon {
+            row = row.child(item_icon.ml(px(if icon_only {
+                // `IconOnly`: `IconBox.Margin="10,0"`.
+                10.0
+            } else {
+                TOP_ICON_LEFT_MARGIN
+            })));
             if icon_only {
                 row = row.mr(px(10.0));
             }
@@ -1528,16 +1636,20 @@ fn render_item(
             };
             row = row.child(margined(div().whitespace_nowrap(), margin).child(content));
         }
-        if has_children {
+        if let Some(chevron) = chevron {
             let margin = if content_only {
                 m.top_content_only_chevron_margin
             } else {
                 m.top_chevron_margin
             };
             row = row.child(margined(
-                glyph_box(chevron_glyph, &chevron_spec, m.item_chevron_glyph_size)
+                div()
+                    .flex_none()
                     .w(px(CHEVRON_WIDTH))
-                    .text_color(chevron_color),
+                    .flex()
+                    .justify_center()
+                    .text_color(chevron_color)
+                    .child(chevron),
                 margin,
             ));
         }
@@ -1564,14 +1676,14 @@ fn render_item(
                 LEFT_CONTENT_RIGHT_MARGIN
             }));
         let icon_column = m.smaller_width();
-        if let Some(glyph) = item.icon {
+        if let Some(item_icon) = item_icon {
             row = row.child(
                 div()
                     .flex_none()
                     .w(px(icon_column))
                     .flex()
                     .justify_center()
-                    .child(glyph_box(glyph, &symbol, m.item_icon_box_height)),
+                    .child(item_icon),
             );
         } else {
             // `IconCollapsed`: `IconColumn.Width` 8.
@@ -1587,7 +1699,7 @@ fn render_item(
                 // Grid.Column="2", VerticalAlignment="Center".
                 row = row.child(div().flex_none().child(badge));
             }
-            if has_children {
+            if let Some(chevron) = chevron {
                 let frame_for_chevron = frame.clone();
                 let key = item.key.clone();
                 row = row.child(margined(
@@ -1600,11 +1712,7 @@ fn render_item(
                         .items_center()
                         .justify_center()
                         .text_color(chevron_color)
-                        .child(glyph_box(
-                            chevron_glyph,
-                            &chevron_spec,
-                            m.item_chevron_glyph_size,
-                        ))
+                        .child(chevron)
                         // `OnExpandCollapseChevronPointerReleased` toggles without selecting.
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(move |_, _, cx| {
@@ -1860,7 +1968,29 @@ fn pane_button(
     let (bg, fg) = button_keys(state, back);
     let background = theme.brush(bg);
     let radius = theme.corner_radius(keys::CONTROL_CORNER_RADIUS);
-    let symbol = TextSpec::symbol(&theme, BUTTON_GLYPH_SIZE);
+    // `NavigationBackButtonNormalStyle` and `PaneToggleButtonStyle` animate their icons.
+    let animated = if back {
+        Some(&animated_visuals::BACK)
+    } else if glyph == glyphs::GLOBAL_NAV_BUTTON {
+        Some(&animated_visuals::GLOBAL_NAVIGATION_BUTTON)
+    } else {
+        None
+    };
+    let glyph = match animated {
+        Some(visual) => icon(
+            (id.clone(), "icon"),
+            visual,
+            state_name(state),
+            BUTTON_GLYPH_SIZE,
+            window,
+            cx,
+        ),
+        None => glyph_box(
+            glyph,
+            &TextSpec::symbol(&theme, BUTTON_GLYPH_SIZE),
+            BUTTON_GLYPH_SIZE,
+        ),
+    };
     let focus_theme = theme.clone();
     let chrome = canvas(
         |bounds, _, _| bounds,
@@ -1898,7 +2028,14 @@ fn pane_button(
         .items_center()
         .text_color(hsla(theme.color(fg)))
         .child(chrome)
-        .child(glyph_box(glyph, &symbol, BUTTON_GLYPH_SIZE).w(px(icon_column)));
+        .child(
+            div()
+                .flex_none()
+                .w(px(icon_column))
+                .flex()
+                .justify_center()
+                .child(glyph),
+        );
     if let Some((title, spec)) = title {
         inner = inner.child(
             div()
@@ -2062,16 +2199,19 @@ impl RenderOnce for NavigationView {
         });
         let animation = state.update(cx, |state, _| {
             if state.indicator != indicator {
-                let from = state
-                    .indicator
-                    .as_ref()
-                    .and_then(|key| state.rects.borrow().get(key).copied());
+                let from = state.indicator.as_ref().and_then(|key| {
+                    let rects = state.rects.borrow();
+                    Some((*rects.get(key)?, *rects.get(&layout_root_key(key))?))
+                });
                 state.animation = match (from, &indicator) {
-                    (Some(from), Some(to)) if !reduce_motion => Some(IndicatorAnimation {
-                        from,
-                        to: to.clone(),
-                        start: Instant::now(),
-                    }),
+                    (Some((from, from_item)), Some(to)) if !reduce_motion => {
+                        Some(IndicatorAnimation {
+                            from,
+                            from_item,
+                            to: to.clone(),
+                            start: Instant::now(),
+                        })
+                    }
                     _ => None,
                 };
                 state.indicator = indicator.clone();
@@ -2125,7 +2265,8 @@ impl RenderOnce for NavigationView {
 
         let settings_item = self.settings_visible.then(|| {
             NavigationViewItem::new(SETTINGS_ITEM_KEY, "Settings")
-                .icon(glyphs::SETTINGS)
+                // `CreateAndHookEventsToSettings`.
+                .animated_icon(AnimatedVisualSource::Settings)
                 .accessibility_label("Settings")
         });
 
@@ -2771,24 +2912,30 @@ fn finish(
                 |_, _, _| {},
                 move |_, _, window, _| {
                     let rects = rects.borrow();
-                    let Some(to) = rects.get(&animation.to).copied() else {
+                    let (Some(to), Some(to_item)) = (
+                        rects.get(&animation.to).copied(),
+                        rects.get(&layout_root_key(&animation.to)).copied(),
+                    ) else {
                         return;
                     };
                     let clip = rects.get("\u{0}clip").copied();
                     let t = (animation.start.elapsed().as_secs_f32()
                         / INDICATOR_DURATION.as_secs_f32())
                     .min(1.0);
-                    let paint = |window: &mut Window| {
-                        for bounds in indicator_frames(animation.from, to, top, t) {
-                            paint_indicator(bounds, color, radius, window);
-                        }
-                    };
-                    match clip {
-                        Some(bounds) => window
-                            .with_content_mask(Some(ContentMask { bounds }), |window| {
-                                paint(window)
-                            }),
-                        None => paint(window),
+                    let frames = indicator_frames(animation.from, to, top, t);
+                    for (frame, item) in frames.into_iter().zip([animation.from_item, to_item]) {
+                        let bounds = clip.map_or(item, |clip| clip.intersect(&item));
+                        window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                            let color = hsla(color).opacity(frame.opacity);
+                            paint_indicator(
+                                frame.bounds,
+                                color,
+                                radius,
+                                top,
+                                frame.stretch,
+                                window,
+                            );
+                        });
                     }
                 },
             )
@@ -2838,20 +2985,36 @@ mod tests {
     fn indicator_stretches_then_shrinks() {
         let from = rect(10.0);
         let to = rect(110.0);
-        // At the split key frame the indicator spans both items.
-        let mid = indicator_frames(from, to, false, INDICATOR_SPLIT);
-        assert_eq!(mid.len(), 1);
-        assert_eq!(mid[0].origin.y, px(10.0));
-        assert_eq!(mid[0].origin.y + mid[0].size.height, px(126.0));
-        // At the end it is on the target item.
-        let end = indicator_frames(from, to, false, 1.0);
-        assert_eq!(end[0], to);
+        // At the split key frame both indicators span both items.
+        let [outgoing, incoming] = indicator_frames(from, to, false, INDICATOR_SPLIT);
+        assert_eq!(outgoing, incoming);
+        assert_eq!(incoming.bounds.origin.y, px(10.0));
+        assert_eq!(incoming.bounds.bottom(), px(126.0));
+        assert_eq!(incoming.stretch, 116.0 / 16.0);
+        // At the end the incoming one is at rest and the outgoing one has faded out.
+        let [outgoing, incoming] = indicator_frames(from, to, false, 1.0);
+        assert_eq!((incoming.bounds, incoming.stretch), (to, 1.0));
+        assert_eq!((incoming.opacity, outgoing.opacity), (1.0, 0.0));
     }
 
     #[test]
     fn indicator_moves_up() {
-        let end = indicator_frames(rect(110.0), rect(10.0), false, 1.0);
-        assert_eq!(end[0], rect(10.0));
+        let [_, incoming] = indicator_frames(rect(110.0), rect(10.0), false, 1.0);
+        assert_eq!(incoming.bounds, rect(10.0));
+    }
+
+    #[test]
+    fn indicators_of_different_depths_stay_in_place() {
+        let mut child = rect(110.0);
+        child.origin.x = px(35.0);
+        let [outgoing, incoming] = indicator_frames(rect(10.0), child, false, 0.0);
+        assert_eq!((outgoing.stretch, incoming.stretch), (1.0, 0.0));
+        // Moving down, the outgoing one shrinks to its bottom and the incoming one
+        // grows from its top, fast at first.
+        let [outgoing, incoming] = indicator_frames(rect(10.0), child, false, 0.4);
+        assert_eq!(outgoing.bounds.bottom(), px(26.0));
+        assert_eq!(incoming.bounds.origin, child.origin);
+        assert!(incoming.stretch > 0.7);
     }
 
     #[test]

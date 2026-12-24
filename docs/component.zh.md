@@ -47,6 +47,29 @@
 - **`CalendarDatePicker`** 在自身下方的浮出控件中打开 `CalendarView`，选取日期后关闭。
 - **`DatePicker`** 与 **`TimePicker`** 在自身上方打开由 `LoopingSelector` 列组成的选取器浮出控件，高亮行居中于控件，通过确认按钮、Enter 或 Space 提交值。
 
+<a id="animated-icons"></a>
+
+## 动画图标
+
+凡 WinUI 模板使用 `AnimatedIcon` 之处，控件都播放同一个动画视觉：片段、关键帧与缓动来自 `controls/dev/AnimatedIcon/AnimatedVisuals`，图标状态跟随指针与控件状态。片段播放期间发生的状态变化会等待该片段结束，这是 `AnimatedIcon` 的默认排队行为。
+
+| 动画视觉 | 控件 |
+| --- | --- |
+| `AnimatedAcceptVisualSource` | CheckBox、ItemContainer 的选择复选框 |
+| `AnimatedBackVisualSource` | NavigationView 与 TitleBar 的后退按钮 |
+| `AnimatedChevronDownSmallVisualSource` | ComboBox、DropDownButton、SplitButton、ToggleSplitButton |
+| `AnimatedChevronUpDownSmallVisualSource` | Expander、NavigationViewItem |
+| `AnimatedGlobalNavigationButtonVisualSource` | NavigationView 与 TitleBar 的窗格切换按钮 |
+| `AnimatedSettingsVisualSource` | NavigationView 的设置项 |
+
+`AnimatedIcon` 与 `NavigationViewItem::animated_icon` 接受以上各源，以及 `AnimatedChevronRightDownSmallVisualSource` 与 `AnimatedFindVisualSource`。
+
+<a id="navigationview-selection-indicator"></a>
+
+## NavigationView 选中标识
+
+选择变化时，原选中项与新选中项各显示一个标识（`NavigationView::PlayIndicatorAnimations`）。两者在 600 毫秒内从一项拉伸到另一项，再收缩回原长。项的 `LayoutRoot` 设有 `CornerRadius`，会裁剪其内容，因此每个标识只在自己的项内可见，不会越过中间的项。在不同层级的项之间，两个标识改为在原位收缩与伸长。
+
 <a id="tableview"></a>
 
 ## TableView
