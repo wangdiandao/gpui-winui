@@ -6,8 +6,8 @@ use gpui::{
     AppContext, Context, ElementId, IntoElement, Render, TestAppContext, VisualTestContext, Window,
     div, prelude::*, px,
 };
-use gpui_base::Root;
-use gpui_winui_controls::windowing::TitleBar;
+use gpui_base::{Root, TestSupportExt as _};
+use gpui_winui_controls::windowing::{TitleBar, TitleBarContentAlignment};
 use gpui_winui_theme::keys;
 
 struct View {
@@ -92,6 +92,62 @@ fn back_and_pane_toggle_raise_requests(cx: &mut TestAppContext) {
     assert_eq!(toggle.label(), Some("Navigation"));
     cx.simulate_click(toggle.bounds().center(), gpui::Modifiers::none());
     assert_eq!(*log.borrow(), vec!["back", "toggle"]);
+}
+
+/// Pointer presses that reach the bar's background, which drag the window.
+struct DragView {
+    drag_region: bool,
+    presses: Rc<RefCell<usize>>,
+}
+
+impl Render for DragView {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let presses = self.presses.clone();
+        div()
+            .w_full()
+            .on_mouse_down(gpui::MouseButton::Left, move |_, _, _| {
+                *presses.borrow_mut() += 1
+            })
+            .child(
+                TitleBar::new("bar")
+                    .content_alignment(TitleBarContentAlignment::Stretch)
+                    .content_is_drag_region(self.drag_region)
+                    .content(div().w_full().child(TitleBar::interactive(
+                        div().id("search").test_support().w(px(100.0)).h(px(20.0)),
+                    ))),
+            )
+    }
+}
+
+fn drag_presses(cx: &mut TestAppContext, drag_region: bool) -> (usize, usize) {
+    cx.update(gpui_winui_core::init);
+    let presses = Rc::new(RefCell::new(0));
+    let view_presses = presses.clone();
+    let (_root, cx) = cx.add_window_view(move |window, cx| {
+        let view = cx.new(|_| DragView {
+            drag_region,
+            presses: view_presses,
+        });
+        Root::new(view, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let search = find(cx, "search".into()).bounds();
+    assert_eq!(search.size.width, px(100.0));
+    cx.simulate_click(search.center(), gpui::Modifiers::none());
+    let on_control = *presses.borrow();
+    let beside = search.center() + gpui::point(px(150.0), px(0.0));
+    cx.simulate_click(beside, gpui::Modifiers::none());
+    (on_control, *presses.borrow() - on_control)
+}
+
+#[gpui::test]
+fn content_is_interactive_by_default(cx: &mut TestAppContext) {
+    assert_eq!(drag_presses(cx, false), (0, 0));
+}
+
+#[gpui::test]
+fn drag_region_content_excludes_only_interactive_elements(cx: &mut TestAppContext) {
+    assert_eq!(drag_presses(cx, true), (0, 1));
 }
 
 #[gpui::test]
