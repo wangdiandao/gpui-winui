@@ -126,9 +126,10 @@ impl Render for SplitViewPage {
         let body = TextSpec::ramp(&theme, TypeRamp::Body);
         let symbol = TextSpec::symbol(&theme, 20.0);
         let base_text = |text: &'static str, window: &Window| {
-            // TextWrapping defaults to NoWrap.
+            // `BaseTextBlockStyle` sets `TextWrapping="Wrap"`
+            // (`TextBlock_themeresources.xaml`): "SPLITVIEW CONTENT" wraps in the
+            // content area that the open pane leaves.
             div()
-                .whitespace_nowrap()
                 .font(base.font())
                 .text_size(base.size)
                 .line_height(base.line_height(window))

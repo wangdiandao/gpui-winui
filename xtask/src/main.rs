@@ -19,7 +19,7 @@ const USAGE: &str = "Usage:
   cargo xtask vendor-xaml <microsoft-ui-xaml-checkout>
   cargo xtask icons [--check]
   cargo xtask vendor-gallery <WinUI-Gallery-checkout>
-  cargo xtask parity <item-id> [--size WxH] [--keep]";
+  cargo xtask parity <item-id>... [--theme light|dark|system] [--size WxH] [--keep]";
 
 fn main() -> ExitCode {
     match run() {

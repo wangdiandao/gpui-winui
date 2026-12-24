@@ -1,7 +1,12 @@
-//! `cargo xtask parity <item-id> [--size WxH] [--keep]`: opens the same item page in
-//! this repository's Gallery and in the installed WinUI 3 Gallery, sizes both
-//! windows identically, captures them with `agent-desktop`, and writes
-//! `ours.png`, `winui.png`, `side-by-side.png`, and `diff.png` to a temporary directory.
+//! `cargo xtask parity <item-id>... [--theme light|dark|system] [--size WxH] [--keep]`:
+//! opens the same item page in this repository's Gallery and in the installed WinUI 3
+//! Gallery, sizes both windows identically, captures them with `agent-desktop`, and
+//! writes `ours.png`, `winui.png`, `side-by-side.png`, and `diff.png` to a temporary
+//! directory per item and theme.
+//!
+//! `--theme` passes `--theme` to this repository's Gallery and sets the WinUI 3
+//! Gallery's own Settings > App theme before the items are captured; the WinUI 3
+//! Gallery keeps that setting, so finish with `--theme system` to restore its default.
 
 use std::{
     env, fs,
@@ -19,10 +24,48 @@ use crate::Result;
 const OUR_APP: &str = "gpui-winui-gallery.exe";
 const WINUI_APP: &str = "WinUIGallery.exe";
 
+const WINUI_AUMID: &str = "shell:AppsFolder\\Microsoft.WinUI3ControlsGallery_8wekyb3d8bbwe!App";
+
+#[derive(Clone, Copy, PartialEq)]
+enum Theme {
+    Light,
+    Dark,
+    System,
+}
+
+impl Theme {
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            "light" => Ok(Self::Light),
+            "dark" => Ok(Self::Dark),
+            "system" => Ok(Self::System),
+            _ => Err("--theme needs light, dark, or system".into()),
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Light => "light",
+            Self::Dark => "dark",
+            Self::System => "system",
+        }
+    }
+
+    /// The `themeMode` ComboBox item in the WinUI 3 Gallery's `SettingsPage.xaml`.
+    fn winui_option(self) -> &'static str {
+        match self {
+            Self::Light => "Light",
+            Self::Dark => "Dark",
+            Self::System => "Use system setting",
+        }
+    }
+}
+
 pub(crate) fn run(args: &[&str]) -> Result {
-    let mut item = None;
+    let mut items = Vec::new();
     let mut size = (1400u32, 900u32);
     let mut keep = false;
+    let mut theme = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match *arg {
@@ -31,11 +74,24 @@ pub(crate) fn run(args: &[&str]) -> Result {
                 let (w, h) = value.split_once('x').ok_or("--size needs WxH")?;
                 size = (w.parse()?, h.parse()?);
             }
+            "--theme" => theme = Some(Theme::parse(iter.next().ok_or("--theme needs a value")?)?),
             "--keep" => keep = true,
-            other => item = Some(other.to_owned()),
+            other => items.push(other.to_owned()),
         }
     }
-    let item = item.ok_or("usage: cargo xtask parity <item-id> [--size WxH] [--keep]")?;
+    if items.is_empty() && theme.is_none() {
+        return Err(
+            "usage: cargo xtask parity <item-id>... [--theme light|dark|system] [--size WxH] [--keep]"
+                .into(),
+        );
+    }
+
+    if let Some(theme) = theme {
+        set_winui_theme(theme)?;
+    }
+    if items.is_empty() {
+        return Ok(());
+    }
 
     let status = Command::new(env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
         .args(["build", "-q", "-p", "gpui-winui-gallery"])
@@ -48,38 +104,61 @@ pub(crate) fn run(args: &[&str]) -> Result {
         .unwrap_or_else(|_| PathBuf::from("target"));
     let exe = target.join("debug").join(OUR_APP);
 
-    let _ = Command::new("taskkill")
-        .args(["/IM", OUR_APP, "/F"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    let mut ours: Child = Command::new(&exe)
-        .args(["--item", &item, "--size", &format!("{}x{}", size.0, size.1)])
+    let last = items.len() - 1;
+    for (index, item) in items.iter().enumerate() {
+        match capture(&exe, item, size, theme, keep && index == last) {
+            Ok((out, ratio)) => {
+                println!(
+                    "{item}: {:.1}% differing pixels, {}",
+                    ratio * 100.0,
+                    out.display()
+                );
+            }
+            Err(error) => println!("{item}: failed: {error}"),
+        }
+    }
+    Ok(())
+}
+
+fn capture(
+    exe: &PathBuf,
+    item: &str,
+    size: (u32, u32),
+    theme: Option<Theme>,
+    keep: bool,
+) -> Result<(PathBuf, f64)> {
+    kill(OUR_APP);
+    let mut command = Command::new(exe);
+    command.args(["--item", item, "--size", &format!("{}x{}", size.0, size.1)]);
+    if let Some(theme @ (Theme::Light | Theme::Dark)) = theme {
+        command.args(["--theme", theme.name()]);
+    }
+    let mut ours: Child = command
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()?;
     // Each deep link starts a new WinUI 3 Gallery instance; close old ones so the
     // captured window shows this item.
-    let _ = Command::new("taskkill")
-        .args(["/IM", WINUI_APP, "/F"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
+    kill(WINUI_APP);
     thread::sleep(Duration::from_millis(500));
     // `Home` opens the start page: launch the app instead of deep-linking an item.
-    let target = if item == "Home" {
-        "shell:AppsFolder\\Microsoft.WinUI3ControlsGallery_8wekyb3d8bbwe!App".to_owned()
+    let link = if item == "Home" {
+        WINUI_AUMID.to_owned()
     } else {
         format!("winui3gallery://item/{item}")
     };
     Command::new("explorer.exe")
-        .arg(target)
+        .arg(link)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()?;
     thread::sleep(Duration::from_secs(6));
 
-    let out = env::temp_dir().join("gpui-winui-parity").join(&item);
+    let folder = match theme {
+        Some(theme) => format!("{item}-{}", theme.name()),
+        None => item.to_owned(),
+    };
+    let out = env::temp_dir().join("gpui-winui-parity").join(folder);
     fs::create_dir_all(&out)?;
     let mut shots = Vec::new();
     for (app, name) in [(OUR_APP, "ours.png"), (WINUI_APP, "winui.png")] {
@@ -109,9 +188,50 @@ pub(crate) fn run(args: &[&str]) -> Result {
     side_by_side(&ours_image, &winui_image).save(out.join("side-by-side.png"))?;
     let (diff, ratio) = difference(&ours_image, &winui_image);
     diff.save(out.join("diff.png"))?;
-    println!("{}", out.display());
-    println!("differing pixels: {:.1}%", ratio * 100.0);
+    Ok((out, ratio))
+}
+
+fn kill(app: &str) {
+    let _ = Command::new("taskkill")
+        .args(["/IM", app, "/F"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
+
+/// Opens the WinUI 3 Gallery's Settings page and selects the App theme, which the
+/// Gallery stores in its local settings and applies to later launches.
+fn set_winui_theme(theme: Theme) -> Result {
+    kill(WINUI_APP);
+    thread::sleep(Duration::from_millis(500));
+    Command::new("explorer.exe")
+        .arg(WINUI_AUMID)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?;
+    let settings = wait_for_ref("option", "Settings")?;
+    desktop(&["select", &settings, "Settings"])?;
+    let combo = wait_for_ref("combobox", "App theme")?;
+    desktop(&["select", &combo, theme.winui_option()])?;
+    thread::sleep(Duration::from_millis(1000));
+    kill(WINUI_APP);
     Ok(())
+}
+
+fn wait_for_ref(role: &str, name: &str) -> Result<String> {
+    for _ in 0..60 {
+        if let Ok(found) = desktop(&["find", "--app", WINUI_APP, "--role", role, "--name", name])
+            && let Some(id) = found["data"]["matches"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find_map(|m| m["ref_id"].as_str())
+        {
+            return Ok(id.to_owned());
+        }
+        thread::sleep(Duration::from_millis(500));
+    }
+    Err(format!("no {role} named {name} in {WINUI_APP}").into())
 }
 
 fn desktop(args: &[&str]) -> Result<Value> {

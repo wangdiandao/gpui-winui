@@ -67,4 +67,6 @@ cargo test --locked --workspace --all-features
 
 The installed WinUI 3 Gallery 3.0.4 from the Microsoft Store is the visual baseline. `cargo xtask parity <item-id>` (Windows, with `agent-desktop` installed) opens the same page in both galleries at the same window size and theme, captures both windows with `agent-desktop`, and writes a side-by-side image and a difference image to a temporary directory. Results are reported in the pull request; images are not committed.
 
+`cargo xtask parity <item-id>... --theme light|dark` compares several pages in one theme: it passes `--theme` to this repository's Gallery and selects the same App theme on the WinUI 3 Gallery's Settings page. The WinUI 3 Gallery keeps that setting, so run `cargo xtask parity --theme system` afterwards to restore its default. Images are written to `%TEMP%\gpui-winui-parity\<item-id>-<theme>`.
+
 A page passes when structure, wording, layout, and states match. Differences that come only from GPUI's text rasterization are acceptable and are noted in the pull request.

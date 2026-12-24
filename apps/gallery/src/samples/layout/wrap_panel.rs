@@ -138,10 +138,14 @@ impl Render for WrapPanelPage {
                 )
                 // OrientationGroup_SelectionChanged: LayoutHost.Height is 360 when
                 // vertical, 200 otherwise.
+                // LayoutHost keeps the default `VerticalAlignment="Stretch"`, so its
+                // fixed Height is centered in the taller example area.
                 .example(
-                    host(&theme)
-                        .h(px(if self.vertical { 360.0 } else { 200.0 }))
-                        .child(basic),
+                    div().flex_1().flex().flex_col().justify_center().child(
+                        host(&theme)
+                            .h(px(if self.vertical { 360.0 } else { 200.0 }))
+                            .child(basic),
+                    ),
                 )
                 .options({
                     let orientation = entity.clone();

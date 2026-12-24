@@ -351,7 +351,14 @@ impl Shell {
         for group in groups {
             let children: Vec<NavigationViewMenuItem> = ported(group)
                 .map(|item| {
-                    NavigationViewItem::new(item.unique_id.clone(), item.title.clone()).into()
+                    let nav = NavigationViewItem::new(item.unique_id.clone(), item.title.clone());
+                    // `AutomationProperties.Name` names experimental items "<Title>, Experimental".
+                    if item.is_experimental {
+                        nav.accessibility_label(format!("{}, Experimental", item.title))
+                            .into()
+                    } else {
+                        nav.into()
+                    }
                 })
                 .collect();
             if children.is_empty() {
