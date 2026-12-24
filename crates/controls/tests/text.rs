@@ -345,13 +345,15 @@ fn rich_text_block_raises_hyperlink_click(cx: &mut TestAppContext) {
 
     let clicked = Rc::new(RefCell::new(Vec::new()));
     let log = clicked.clone();
+    let selectable = Rc::new(std::cell::Cell::new(false));
+    let selection = selectable.clone();
     let cx = open(cx, move |_, _| {
         let log = log.clone();
         div()
             .debug_selector(|| "links".into())
             .child(
                 RichTextBlock::new("links")
-                    .text_selection_enabled(false)
+                    .text_selection_enabled(selection.get())
                     .paragraph(Paragraph::new([Inline::hyperlink("first", "")]))
                     .paragraph(Paragraph::new([Inline::hyperlink("second", "")]))
                     .on_hyperlink_click(move |index, _, _| log.borrow_mut().push(index)),
@@ -369,4 +371,11 @@ fn rich_text_block_raises_hyperlink_click(cx: &mut TestAppContext) {
         cx.simulate_click(point, Modifiers::none());
     }
     assert_eq!(*clicked.borrow(), vec![0, 1]);
+    // Selectable text keeps its hyperlinks.
+    selectable.set(true);
+    cx.update(|window, _| window.refresh());
+    redraw(cx);
+    let first = gpui::point(bounds.origin.x + px(4.0), bounds.origin.y + line / 2.0);
+    cx.simulate_click(first, Modifiers::none());
+    assert_eq!(*clicked.borrow(), vec![0, 1, 0]);
 }

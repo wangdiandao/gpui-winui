@@ -5,9 +5,6 @@
 //! microsoft-ui-xaml `winui3/release/2.5.4-experimental`). Content is a list of
 //! `Paragraph`s of inlines. Text selection is enabled by default and spans all
 //! paragraphs; `TextHighlighters` paint backgrounds behind character ranges.
-//!
-//! Hyperlinks are clickable only while text selection is disabled: `gpui-base`'s
-//! selectable text does not report clicks on ranges.
 
 use std::ops::Range;
 
@@ -87,8 +84,7 @@ impl RichTextBlock {
     }
 
     /// `Hyperlink.Click`, with the index of the clicked hyperlink in the block
-    /// (in document order). Hyperlinks are clickable while text selection is
-    /// disabled. A hyperlink with an empty `NavigateUri` only raises `Click`.
+    /// (in document order). A hyperlink with an empty `NavigateUri` only raises `Click`.
     pub fn on_hyperlink_click(
         mut self,
         handler: impl Fn(usize, &mut Window, &mut App) + 'static,
@@ -205,25 +201,15 @@ impl RenderOnce for RichTextBlock {
                 SharedString::from(format!("paragraph-{index}")),
             )
                 .into();
-            let selection = self
-                .selection
-                .as_ref()
-                .map(|_| (id.clone(), self.selection_highlight, handle.clone()));
+            let selection = handle.clone().map(|handle| {
+                (
+                    id.clone(),
+                    self.selection_highlight,
+                    Some((handle, index as u64)),
+                )
+            });
             let margin = paragraph.margin;
-            let content = if let Some((id, color, handle)) = selection {
-                let mut text = match handle {
-                    Some(handle) => gpui_base::SelectableText::with_handle(id, handle, flat.text)
-                        .document_order(index as u64),
-                    None => gpui_base::SelectableText::new(id, flat.text),
-                };
-                text = text.highlights(flat.highlights);
-                if let Some(color) = color {
-                    text = text.selection_color(hsla(color));
-                }
-                text.into_any_element()
-            } else {
-                render_flat(flat, None, move || id, on_link_click)
-            };
+            let content = render_flat(flat, selection, move || id, on_link_click);
             block = block.child(
                 div()
                     .ml(px(margin.left))
