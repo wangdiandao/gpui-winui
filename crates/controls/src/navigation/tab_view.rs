@@ -681,6 +681,7 @@ impl RenderOnce for TabView {
                     .flex_1()
                     .min_w_0()
                     .overflow_x_scroll()
+                    .restrict_scroll_to_axis()
                     .track_scroll(&scroll)
                     .flex()
                     .flex_row()

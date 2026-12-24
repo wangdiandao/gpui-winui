@@ -34,6 +34,7 @@ use super::{
 use crate::common::{
     bring_into_view::focus_into_view_probes,
     pointer::{keyboard_focused, retained_focus},
+    wheel::contain_wheel,
 };
 
 /// `ScrollViewerLineDelta` (`ScrollContentPresenter_Partial.cpp`): the arrow-key and
@@ -201,7 +202,7 @@ where
     });
     let show_vertical = scrollable_y > 0.0;
     let show_horizontal = scrollable_x > 0.0;
-    let root = root.relative();
+    let root = contain_wheel(root.relative(), vertical);
     if !show_vertical && !show_horizontal {
         return root;
     }
@@ -381,7 +382,11 @@ impl Host {
             .track_scroll(handle.scroll_handle());
         presenter = match (scroll_x, scroll_y) {
             (true, true) => presenter.overflow_scroll(),
-            (true, false) => presenter.overflow_x_scroll().overflow_y_hidden(),
+            (true, false) => presenter
+                .overflow_x_scroll()
+                .overflow_y_hidden()
+                // The vertical wheel scrolls the viewer around this one.
+                .restrict_scroll_to_axis(),
             (false, true) => presenter.overflow_y_scroll().overflow_x_hidden(),
             (false, false) => presenter.overflow_hidden(),
         };
@@ -415,7 +420,8 @@ impl Host {
             .when_some(config.background.clone(), |el, background| {
                 el.bg(gpui_winui_core::paint::background(&background))
             })
-            .child(before_content)
+            .child(before_content);
+        root = contain_wheel(root, &handle)
             .child(presenter)
             .child(after_content);
         if let Some(label) = accessibility_label {

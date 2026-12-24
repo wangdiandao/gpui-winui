@@ -11,8 +11,8 @@ use std::{collections::HashMap, rc::Rc};
 
 use gpui::{
     AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement, ParentElement,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window,
-    canvas, div, prelude::FluentBuilder, px,
+    RenderOnce, Role, ScrollHandle, SharedString, StatefulInteractiveElement, StyleRefinement,
+    Styled, Window, canvas, div, prelude::FluentBuilder, px,
 };
 use gpui_base::TestSupportExt;
 use gpui_winui_core::{focus::paint_focus_visual, text::TextSpec, theme};
@@ -26,6 +26,7 @@ use super::{
 use crate::common::{
     pointer::{keyboard_focused, pointer_state, track_pointer},
     style::StyleExt,
+    wheel::contain_wheel,
 };
 
 /// A `ListBox`.
@@ -151,6 +152,10 @@ impl RenderOnce for ListBox {
             current: None,
             anchor: None,
         });
+        let scroll = window
+            .use_keyed_state((self.id.clone(), "scroll"), cx, |_, _| ScrollHandle::new())
+            .read(cx)
+            .clone();
         let mut selection = SelectionState::new(self.selected.iter().copied());
         selection.coerce(self.mode, self.count);
         let shared = Rc::new(Shared {
@@ -308,6 +313,8 @@ impl RenderOnce for ListBox {
             .flex()
             .flex_col()
             .overflow_y_scroll()
+            .track_scroll(&scroll)
+            .map(|list| contain_wheel(list, &scroll))
             .bg(gpui_winui_core::paint::hsla(
                 style
                     .brush("Background")

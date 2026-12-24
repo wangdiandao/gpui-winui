@@ -1081,7 +1081,10 @@ mod tests {
         let Brush::Acrylic(background) = &chrome.chrome.background else {
             panic!("the menu has no backdrop: {:?}", chrome.chrome.background);
         };
-        assert_eq!(background.fallback.a, 0xFF, "the page shows through the menu");
+        assert_eq!(
+            background.fallback.a, 0xFF,
+            "the page shows through the menu"
+        );
     }
 
     #[test]

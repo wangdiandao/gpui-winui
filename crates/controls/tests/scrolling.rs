@@ -287,3 +287,77 @@ fn pager_auto_mode_selects_pages_with_a_combo_box(cx: &mut TestAppContext) {
     cx.simulate_click(fourth.bounds().center(), Modifiers::none());
     assert_eq!(selected.get(), 3);
 }
+
+/// The wheel scrolls the inner viewer, and the outer one once the inner one is at its end.
+#[gpui::test]
+fn wheel_scrolls_the_innermost_viewer(cx: &mut TestAppContext) {
+    struct Nested(ScrollViewHandle, ScrollViewHandle);
+    impl Render for Nested {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().child(
+                ScrollViewer::new("outer")
+                    .track_scroll(&self.0)
+                    .w(px(VIEWPORT))
+                    .h(px(VIEWPORT))
+                    .child(
+                        ScrollViewer::new("inner")
+                            .track_scroll(&self.1)
+                            .w_full()
+                            .h(px(VIEWPORT))
+                            .child(div().h(px(VIEWPORT + 100.0))),
+                    )
+                    .child(div().h(px(CONTENT))),
+            )
+        }
+    }
+    let (outer, inner) = (ScrollViewHandle::new(), ScrollViewHandle::new());
+    let view = (outer.clone(), inner.clone());
+    let cx = open(cx, move || Nested(view.0, view.1));
+    let mut wheel = |y: f32| {
+        cx.simulate_event(gpui::ScrollEvent {
+            position: point(px(50.0), px(50.0)),
+            delta: gpui::ScrollDelta::Pixels(point(px(0.0), px(y))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        (inner.vertical_offset(), outer.vertical_offset())
+    };
+    assert_eq!(wheel(-60.0), (60.0, 0.0));
+    assert_eq!(wheel(-60.0), (100.0, 0.0));
+    assert_eq!(wheel(-60.0), (100.0, 60.0));
+    assert_eq!(wheel(30.0), (70.0, 60.0));
+}
+
+#[cfg(feature = "collections")]
+#[gpui::test]
+fn wheel_over_a_list_does_not_scroll_the_page(cx: &mut TestAppContext) {
+    use gpui_winui_controls::collections::ListView;
+    struct Page(ScrollViewHandle);
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().child(
+                ScrollViewer::new("page")
+                    .track_scroll(&self.0)
+                    .w(px(VIEWPORT))
+                    .h(px(VIEWPORT))
+                    .child(
+                        ListView::new("list", 50, |ix, _, _| {
+                            div().h(px(40.0)).child(format!("{ix}")).into_any_element()
+                        })
+                        .h(px(VIEWPORT)),
+                    )
+                    .child(div().h(px(CONTENT))),
+            )
+        }
+    }
+    let page = ScrollViewHandle::new();
+    let handle = page.clone();
+    let cx = open(cx, move || Page(handle));
+    cx.simulate_event(gpui::ScrollEvent {
+        position: point(px(50.0), px(50.0)),
+        delta: gpui::ScrollDelta::Pixels(point(px(0.0), px(-60.0))),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    assert_eq!(page.vertical_offset(), 0.0);
+}

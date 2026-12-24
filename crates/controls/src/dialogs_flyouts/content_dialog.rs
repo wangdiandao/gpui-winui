@@ -17,9 +17,7 @@ use std::{rc::Rc, time::Instant};
 use gpui::{
     AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, canvas, deferred,
-    div, point,
-    prelude::FluentBuilder as _,
-    px,
+    div, point, prelude::FluentBuilder as _, px,
 };
 use gpui_base::{FocusTrapElement, Positioner};
 use gpui_winui_core::{
@@ -522,7 +520,13 @@ impl RenderOnce for ContentDialog {
 /// has the bottom ones.
 fn top_radius(radius: CornerRadius, border: Thickness, bottom: bool) -> CornerRadius {
     let inner = |radius: f32, border: f32| (radius - border).max(0.0);
-    let bottom = |radius: f32| if bottom { inner(radius, border.bottom) } else { 0.0 };
+    let bottom = |radius: f32| {
+        if bottom {
+            inner(radius, border.bottom)
+        } else {
+            0.0
+        }
+    };
     CornerRadius::new(
         inner(radius.top_left, border.top),
         inner(radius.top_right, border.top),
@@ -553,9 +557,6 @@ mod tests {
             top_radius(radius, border, false),
             CornerRadius::new(7.0, 7.0, 0.0, 0.0)
         );
-        assert_eq!(
-            top_radius(radius, border, true),
-            CornerRadius::uniform(7.0)
-        );
+        assert_eq!(top_radius(radius, border, true), CornerRadius::uniform(7.0));
     }
 }

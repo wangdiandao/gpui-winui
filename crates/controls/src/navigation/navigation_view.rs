@@ -54,6 +54,7 @@ use crate::common::{
     pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
     presenter::Content,
     style::StyleExt,
+    wheel::contain_wheel,
 };
 
 /// The key of the settings item in selection events.
@@ -3069,6 +3070,7 @@ impl RenderOnce for NavigationView {
                                     .min_h_0()
                                     .overflow_y_scroll()
                                     .track_scroll(&scroll)
+                                    .map(|pane| contain_wheel(pane, &scroll))
                                     .role(Role::List)
                                     .children(items),
                             )

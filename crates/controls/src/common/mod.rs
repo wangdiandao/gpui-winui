@@ -13,6 +13,7 @@ pub mod presenter;
 pub mod slide;
 pub mod stretch;
 pub mod style;
+pub(crate) mod wheel;
 
 /// Re-renders the views reading `state` once the frame being drawn is finished.
 ///

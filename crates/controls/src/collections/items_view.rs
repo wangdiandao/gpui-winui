@@ -18,6 +18,8 @@ use gpui::{
 };
 use gpui_base::TestSupportExt;
 
+use crate::common::wheel::contain_wheel;
+
 use super::{
     item_container::ItemContainer,
     layout::{Layout, Orientation},
@@ -421,6 +423,7 @@ impl RenderOnce for ItemsView {
             .relative()
             .flex()
             .flex_col()
+            .map(|root| contain_wheel(root, &scroll))
             .child(
                 div()
                     .id((self.id.clone(), "scroll"))
