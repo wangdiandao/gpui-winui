@@ -25,7 +25,7 @@ use gpui_winui_theme::{Color, Thickness};
 
 use super::{
     list_view_item::{ItemKind, ListViewBaseItem},
-    parts::{ContentAlignment, IndexHandler, ItemBounds, ItemTemplate},
+    parts::{ContentAlignment, IndexHandler, ItemBounds, ItemTemplate, reveal_list_item},
     selection::{Gesture, SelectionChangedEvent, SelectionMode, SelectionState},
 };
 use crate::common::{style::StyleExt, virtual_grid::VirtualGrid};
@@ -97,9 +97,9 @@ impl ListViewScrollHandle {
             return;
         }
         let Some(list) = &inner.list else { return };
-        let index = index + inner.leading;
+        let index = index.saturating_add(inner.leading);
         match alignment {
-            ScrollIntoViewAlignment::Default => list.scroll_to_reveal_item(index),
+            ScrollIntoViewAlignment::Default => reveal_list_item(list, index),
             ScrollIntoViewAlignment::Leading => list.scroll_to(ListOffset {
                 item_ix: index,
                 offset_in_item: px(0.0),
@@ -122,7 +122,7 @@ impl ListViewScrollHandle {
         let inner = self.0.borrow();
         if let Some(list) = &inner.list {
             list.scroll_to(ListOffset {
-                item_ix: position.item + inner.leading,
+                item_ix: position.item.saturating_add(inner.leading),
                 offset_in_item: position.offset,
             });
         }
@@ -160,7 +160,25 @@ impl BaseState {
     }
 }
 
-/// Creates `ListView`s.
+/// Creates `ListView`s: a scrolling vertical list of selectable items.
+///
+/// The selection is controlled: apply the changes [`ListViewBase::on_selection_changed`]
+/// reports and pass them back with [`ListViewBase::selected`].
+///
+/// ```
+/// use gpui::{IntoElement, ParentElement, Styled, div, px};
+/// use gpui_winui_controls::collections::{ListView, SelectionMode};
+///
+/// let mail = ["Invoice", "Meeting notes"];
+/// let list = ListView::new("mail", mail.len(), move |index, _, _| {
+///     div().child(mail[index]).into_any_element()
+/// })
+/// .selection_mode(SelectionMode::Extended)
+/// .selected([0])
+/// .on_selection_changed(|event, _, _| println!("{:?}", event.selected))
+/// .item_label(move |index| mail[index].into())
+/// .h(px(200.0));
+/// ```
 pub struct ListView;
 
 impl ListView {
@@ -175,7 +193,20 @@ impl ListView {
     }
 }
 
-/// Creates `GridView`s.
+/// Creates `GridView`s: selectable items of one size in rows that wrap.
+///
+/// ```
+/// use gpui::{IntoElement, ParentElement, Styled, div, px};
+/// use gpui_winui_controls::collections::GridView;
+///
+/// let photos = GridView::new("photos", 12, |index, _, _| {
+///     div().size(px(96.0)).child(format!("Photo {index}")).into_any_element()
+/// })
+/// .maximum_columns(4)
+/// .item_click_enabled(true)
+/// .on_item_click(|index, _, _| println!("open photo {index}"))
+/// .h(px(300.0));
+/// ```
 pub struct GridView;
 
 impl GridView {
@@ -470,7 +501,7 @@ impl Shared {
         let focus = self.state.update(cx, |state, cx| {
             state.current = Some(index);
             if let Some((list, ..)) = &state.list {
-                list.scroll_to_reveal_item(index + self.leading);
+                reveal_list_item(list, index + self.leading);
             } else if let Some(bounds) = state.bounds.get(index) {
                 reveal(&state.scroll, bounds);
             }
@@ -681,13 +712,14 @@ impl RenderOnce for ListViewBase {
             state: state.clone(),
             leading,
         });
-        // Forget focus handles of removed items.
+        // Forget removed items.
         state.update(cx, |state, _| {
             let count = self.count;
             state.focus.retain(|index, _| *index < count);
-            if state.current.is_some_and(|current| current >= count) {
-                state.current = None;
-            }
+            state.bounds.truncate(count);
+            state.group_bounds.truncate(count);
+            state.current = state.current.filter(|&current| current < count);
+            state.anchor = state.anchor.filter(|&anchor| anchor < count);
         });
 
         let key_shared = shared.clone();
@@ -727,10 +759,14 @@ impl RenderOnce for ListViewBase {
                         if *count != total {
                             let follow = self.items_alignment == ItemsAlignment::Bottom
                                 && list.is_scrolled_to_end().unwrap_or(true);
+                            // Splicing every item scrolls back to the first one.
+                            let top = list.logical_scroll_top();
                             list.splice(0..*count, total);
                             *count = total;
                             if follow {
                                 list.scroll_to_end();
+                            } else {
+                                list.scroll_to(top);
                             }
                         }
                         list.clone()
@@ -749,6 +785,7 @@ impl RenderOnce for ListViewBase {
                     let mut inner = handle.0.borrow_mut();
                     inner.list = Some(list_state.clone());
                     inner.leading = leading;
+                    inner.grid = None;
                 }
                 let header = self.header.clone();
                 let footer = self.footer.clone();

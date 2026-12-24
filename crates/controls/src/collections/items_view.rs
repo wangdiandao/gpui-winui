@@ -122,7 +122,21 @@ impl ViewState {
     }
 }
 
-/// An `ItemsView`.
+/// An `ItemsView`: selectable and invokable items arranged by a [`Layout`].
+///
+/// ```
+/// use gpui::{IntoElement, ParentElement, Styled, div, px};
+/// use gpui_winui_controls::collections::{ItemsView, Layout, UniformGridLayout};
+///
+/// let photos = ItemsView::new("photos", 100, |index, _, _| {
+///     div().size_full().child(format!("Photo {index}")).into_any_element()
+/// })
+/// .layout(Layout::UniformGrid(UniformGridLayout::default()))
+/// .item_invoked_enabled(true)
+/// .on_item_invoked(|index, _, _| println!("open photo {index}"))
+/// .item_label(|index| format!("Photo {index}").into())
+/// .h(px(300.0));
+/// ```
 #[derive(IntoElement)]
 pub struct ItemsView {
     id: ElementId,
@@ -305,6 +319,15 @@ impl Shared {
             "down" => bounds.nearest(current, 0, 1),
             "home" => Some(0),
             "end" => Some(self.count - 1),
+            "pageup" | "pagedown" => {
+                let height = self.state.read(cx).scroll.bounds().size.height;
+                let dy = if event.keystroke.key == "pageup" {
+                    -1
+                } else {
+                    1
+                };
+                bounds.page(current, dy, height)
+            }
             // Unmodified Space and Enter reach the item as a keyboard click.
             "space" if modifiers.modified() => {
                 self.select(current, modifiers, window, cx);
@@ -366,9 +389,9 @@ impl RenderOnce for ItemsView {
         let count = self.count;
         state.update(cx, |state, _| {
             state.focus.retain(|index, _| *index < count);
-            if state.current.is_some_and(|current| current >= count) {
-                state.current = None;
-            }
+            state.bounds.truncate(count);
+            state.current = state.current.filter(|&current| current < count);
+            state.anchor = state.anchor.filter(|&anchor| anchor < count);
         });
         let (current, bounds, scroll) = {
             let state = state.read(cx);
@@ -411,7 +434,8 @@ impl RenderOnce for ItemsView {
                         }) => on_click.invoke(index, window, cx),
                         _ => {
                             on_click.select(index, event.modifiers(), window, cx);
-                            if event.click_count() >= 2 {
+                            // `DoubleTapped` is raised for every second click.
+                            if event.click_count().is_multiple_of(2) {
                                 on_click.invoke(index, window, cx);
                             }
                         }

@@ -45,7 +45,7 @@ use gpui_winui_core::{
 };
 use gpui_winui_theme::{Color, CornerRadius, ResourceKey, Theme, Thickness, keys};
 
-use super::parts::font_icon;
+use super::parts::{font_icon, reveal_list_item};
 use crate::{
     common::{
         notify_after_draw,
@@ -266,7 +266,8 @@ enum Cell {
     Template(CellTemplate),
 }
 
-/// A `TableViewTextColumn` or `TableViewTemplateColumn`.
+/// A column of a [`TableView`]: a `TableViewTextColumn` ([`Self::text`]) or a
+/// `TableViewTemplateColumn` ([`Self::template`]).
 #[derive(Clone)]
 pub struct TableViewColumn {
     header: SharedString,
@@ -534,7 +535,30 @@ type EditEndingHandler = Rc<dyn Fn(&TableViewCellEditEndingEvent, &mut Window, &
 type GroupHandler = Rc<dyn Fn(usize, bool, &mut Window, &mut App)>;
 type EmptyTemplate = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
-/// A WinUI `TableView`.
+/// A WinUI `TableView`: rows of cells under resizable, sortable column headers.
+///
+/// Rows are item indices. The selection, the sort order, the group expansion, and the
+/// cell values are controlled: apply what the callbacks report.
+///
+/// ```
+/// use gpui_winui_controls::{
+///     collections::{TableView, TableViewColumn},
+///     layout::GridLength,
+/// };
+///
+/// let people = ["Ada", "Grace"];
+/// let table = TableView::new(
+///     "people",
+///     [
+///         TableViewColumn::text("ID", |item| item.to_string().into()),
+///         TableViewColumn::text("Name", move |item| people[item].into())
+///             .width(GridLength::Star(1.0)),
+///     ],
+/// )
+/// .items(0..people.len())
+/// .selected(Some(0))
+/// .on_selection_changed(|item, _, _| println!("{item:?}"));
+/// ```
 #[derive(IntoElement)]
 pub struct TableView {
     id: ElementId,
@@ -828,7 +852,7 @@ impl Shared {
         let focus = self.state.update(cx, |state, cx| {
             state.current_row = Some(row);
             if let Some((list, _)) = &state.list {
-                list.scroll_to_reveal_item(row);
+                reveal_list_item(list, row);
             }
             state.row_focus(row, cx)
         });
@@ -1962,14 +1986,22 @@ fn resolve_widths(
         let clamped = pool.iter().position(|&(index, factor)| {
             let desired = unit * factor;
             let column = &columns[index];
-            let lo = if factor > 0.0 { column.min_width } else { 0.0 };
+            let lo = if factor > 0.0 {
+                column.min_width.max(0.0)
+            } else {
+                0.0
+            };
             desired != desired.clamp(lo, column.max_width.max(lo))
         });
         match clamped {
             Some(position) => {
                 let (index, factor) = pool.remove(position);
                 let column = &columns[index];
-                let lo = if factor > 0.0 { column.min_width } else { 0.0 };
+                let lo = if factor > 0.0 {
+                    column.min_width.max(0.0)
+                } else {
+                    0.0
+                };
                 let width = (unit * factor).clamp(lo, column.max_width.max(lo));
                 widths[index] = width;
                 available = (available - width).max(0.0);
@@ -2080,18 +2112,29 @@ impl RenderOnce for TableView {
                 state.widths.clear();
                 state.headers.clear();
                 state.resize = None;
+                state.edit = None;
+                state.current_column = None;
             }
             state.rows.retain(|row, _| *row < row_count);
             if state.current_row.is_some_and(|row| row >= row_count) {
                 state.current_row = None;
             }
-            if self.read_only {
+            // An edit ends with its cell: an edit left open would keep every key.
+            if self.read_only
+                || state
+                    .edit
+                    .as_ref()
+                    .is_some_and(|edit| !rows.contains(&RowKind::Item(edit.item)))
+            {
                 state.edit = None;
             }
             let list = match &state.list {
                 Some((list, previous)) if *previous == signature => list.clone(),
                 Some((list, _)) => {
+                    // Resetting scrolls to the first row.
+                    let top = list.logical_scroll_top();
                     list.reset(row_count);
+                    list.scroll_to(top);
                     let list = list.clone();
                     state.list = Some((list.clone(), signature));
                     list
