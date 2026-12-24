@@ -337,6 +337,43 @@ pub(crate) fn resolve_tracks(
     sizes
 }
 
+/// Makes the content of the tracks a child spans large enough for the child. The star
+/// tracks take what is missing, as they do when the grid is laid out, else the auto ones.
+fn grow_for_span(
+    definitions: &[GridLength],
+    content: &mut [f32],
+    start: usize,
+    count: usize,
+    spacing: f32,
+    child: f32,
+) {
+    if count < 2 {
+        return;
+    }
+    let sizes = resolve_tracks(definitions, content, spacing, None);
+    let missing = child - span(&sizes, start, count, spacing);
+    if missing <= 0.0 {
+        return;
+    }
+    let tracks = start..start + count;
+    let weight = |star: bool, i: usize| match definitions[i] {
+        GridLength::Star(w) if star => w,
+        GridLength::Auto if !star => 1.0,
+        _ => 0.0,
+    };
+    for star in [true, false] {
+        let total: f32 = tracks.clone().map(|i| weight(star, i)).sum();
+        if total > 0.0 {
+            for i in tracks {
+                if weight(star, i) > 0.0 {
+                    content[i] = sizes[i] + missing * weight(star, i) / total;
+                }
+            }
+            return;
+        }
+    }
+}
+
 fn offsets(sizes: &[f32], spacing: f32) -> Vec<f32> {
     let mut offset = 0.0;
     sizes
@@ -385,7 +422,7 @@ impl Element for GridElement {
         global_id: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         window: &mut Window,
-        cx: &mut App,
+        _: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
         let desired = window.with_element_state(
             global_id.expect("Grid has an id"),
@@ -396,16 +433,24 @@ impl Element for GridElement {
         );
         let mut style = Style::default();
         style.refine(&self.style);
-        if let Some(desired) = desired {
-            // An auto-sized grid takes its measured size (from the previous frame).
-            if style.size.width == gpui::Length::Auto {
-                style.min_size.width = desired.width.into();
-            }
-            if style.size.height == gpui::Length::Auto {
-                style.min_size.height = desired.height.into();
-            }
+        // An auto-sized grid takes its measured size (from the previous frame), but no
+        // more than the width it is given: text in its tracks then wraps.
+        let desired = desired.unwrap_or_default();
+        if style.size.height == gpui::Length::Auto {
+            style.min_size.height = desired.height.into();
         }
-        (window.request_layout(style, None, cx), ())
+        let layout_id = window.request_measured_layout(style, move |known, available, _, _| {
+            let width = match available.width {
+                AvailableSpace::Definite(width) => desired.width.min(width),
+                AvailableSpace::MinContent => px(0.0),
+                AvailableSpace::MaxContent => desired.width,
+            };
+            size(
+                known.width.unwrap_or(width),
+                known.height.unwrap_or(desired.height),
+            )
+        });
+        (layout_id, ())
     }
 
     fn prepaint(
@@ -442,6 +487,7 @@ impl Element for GridElement {
                 })
         };
         let mut placements = Vec::with_capacity(self.items.len());
+        let mut measured_sizes = Vec::with_capacity(self.items.len());
         for item in &mut self.items {
             let (column, row, column_span, row_span) = {
                 let c = item.column.min(columns.len() - 1);
@@ -467,14 +513,62 @@ impl Element for GridElement {
             if column_span == 1 {
                 column_content[column] = column_content[column].max(f32::from(measured.width));
             }
-            if row_span == 1 {
-                row_content[row] = row_content[row].max(f32::from(measured.height));
-            }
             placements.push((column, row, column_span, row_span));
+            measured_sizes.push(measured);
+        }
+        for ((column, _, column_span, _), measured) in placements.iter().zip(&measured_sizes) {
+            grow_for_span(
+                &columns,
+                &mut column_content,
+                *column,
+                *column_span,
+                self.column_spacing,
+                f32::from(measured.width),
+            );
         }
         let explicit_width = self.style.size.width.is_some();
         let explicit_height = self.style.size.height.is_some();
         let desired_columns = resolve_tracks(&columns, &column_content, self.column_spacing, None);
+        let column_sizes = resolve_tracks(
+            &columns,
+            &column_content,
+            self.column_spacing,
+            Some(inner_width.max(0.0)),
+        );
+        // The rows fit the children at the width of their columns, where text may wrap.
+        for ((item, (column, row, column_span, row_span)), measured) in self
+            .items
+            .iter_mut()
+            .zip(&placements)
+            .zip(&mut measured_sizes)
+        {
+            let width = px(span(
+                &column_sizes,
+                *column,
+                *column_span,
+                self.column_spacing,
+            ));
+            if width < measured.width && fixed(&rows, *row, *row_span, self.row_spacing).is_none() {
+                *measured = item.element.layout_as_root(
+                    size(AvailableSpace::Definite(width), AvailableSpace::MaxContent),
+                    window,
+                    cx,
+                );
+            }
+            if *row_span == 1 {
+                row_content[*row] = row_content[*row].max(f32::from(measured.height));
+            }
+        }
+        for ((_, row, _, row_span), measured) in placements.iter().zip(&measured_sizes) {
+            grow_for_span(
+                &rows,
+                &mut row_content,
+                *row,
+                *row_span,
+                self.row_spacing,
+                f32::from(measured.height),
+            );
+        }
         let desired_rows = resolve_tracks(&rows, &row_content, self.row_spacing, None);
         let desired = size(
             px(
@@ -483,12 +577,6 @@ impl Element for GridElement {
                     + padding.right,
             ),
             px(span(&desired_rows, 0, rows.len(), self.row_spacing) + padding.top + padding.bottom),
-        );
-        let column_sizes = resolve_tracks(
-            &columns,
-            &column_content,
-            self.column_spacing,
-            Some(inner_width.max(0.0)),
         );
         let row_sizes = resolve_tracks(
             &rows,
@@ -501,10 +589,11 @@ impl Element for GridElement {
             |state: Option<GridState>, _| {
                 let mut state = state.unwrap_or_default();
                 let next = Some(desired);
-                let changed = state.desired != next
-                    && ((!explicit_width && desired.width > bounds.size.width)
-                        || (!explicit_height && desired.height > bounds.size.height)
-                        || state.desired.is_none());
+                let differs = |a: Pixels, b: Pixels| (a - b).abs() > px(0.5);
+                let changed = state.desired.is_none_or(|last| {
+                    (!explicit_width && differs(last.width, desired.width))
+                        || (!explicit_height && differs(last.height, desired.height))
+                });
                 state.desired = next;
                 (changed, state)
             },
@@ -587,5 +676,16 @@ mod tests {
         assert_eq!(sizes, vec![50.0, 30.0, 40.0, 80.0]);
         let desired = resolve_tracks(&defs, &[0.0, 30.0, 20.0, 10.0], 0.0, None);
         assert_eq!(desired, vec![50.0, 30.0, 20.0, 40.0]);
+    }
+
+    #[test]
+    fn spanned_tracks_fit_the_child() {
+        let defs = GridLength::parse_list("Auto, Auto, *");
+        let mut content = [30.0, 30.0, 0.0];
+        grow_for_span(&defs, &mut content, 0, 3, 10.0, 200.0);
+        assert_eq!(content, [30.0, 30.0, 120.0]);
+        let mut content = [30.0, 30.0, 0.0];
+        grow_for_span(&defs, &mut content, 0, 2, 10.0, 90.0);
+        assert_eq!(content, [40.0, 40.0, 0.0]);
     }
 }
