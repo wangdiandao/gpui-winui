@@ -33,3 +33,15 @@ fn split_button_text_is_editable(cx: &mut TestAppContext) {
     redraw(cx);
     assert_eq!(find(cx, "myRichEditBox").value(), Some("Hello"));
 }
+
+/// `ButtonPage`: `TextWrapping="WrapWholeWords"` content wraps inside `MaxWidth="240"`.
+#[gpui::test]
+fn wrapping_buttons_grow_in_height(cx: &mut TestAppContext) {
+    let cx = open(cx, "Button", size(px(900.0), px(2000.0)));
+    let single_line = bounds(cx, "wrap-stretch-1").size.height;
+    for id in ["wrap-1", "wrap-2"] {
+        let bounds = bounds(cx, id);
+        assert!(bounds.size.width <= px(240.0));
+        assert!(bounds.size.height > single_line, "{id} {bounds:?}");
+    }
+}
