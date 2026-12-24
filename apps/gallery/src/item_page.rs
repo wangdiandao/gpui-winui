@@ -73,27 +73,23 @@ impl Render for ItemPage {
             .children(experimental)
             .child(header)
             .child(
-                // `SetControlExamplesTheme`: the theme toggle shows the page in the
-                // requested theme until the app theme changes again.
-                ThemeScope::new(
-                    ScrollViewer::new("svPanel")
-                        .track_scroll(&self.scroll)
-                        .flex_1()
-                        .min_h_0()
-                        .child(
-                            div()
-                                .px(px(36.0))
-                                .pb(px(36.0))
-                                .children(description)
-                                .children(self.content.clone()),
+                ScrollViewer::new("svPanel")
+                    .track_scroll(&self.scroll)
+                    .flex_1()
+                    .min_h_0()
+                    .child(
+                        div().px(px(36.0)).pb(px(36.0)).children(description).child(
+                            // `SetControlExamplesTheme`: the theme button shows the examples
+                            // in the requested theme until the app theme changes again.
+                            // `ControlExample` keeps its heading and source in the app theme.
+                            ThemeScope::new(div().children(self.content.clone())).requested_theme(
+                                self.header
+                                    .read(cx)
+                                    .sample_theme()
+                                    .unwrap_or(RequestedTheme::Default),
+                            ),
                         ),
-                )
-                .requested_theme(
-                    self.header
-                        .read(cx)
-                        .sample_theme()
-                        .unwrap_or(RequestedTheme::Default),
-                ),
+                    ),
             )
     }
 }
