@@ -2,6 +2,8 @@
 
 English | [中文](README.zh.md)
 
+<img src="assets/icon/gpui-winui.svg" width="96" height="96" alt="GPUI WinUI icon">
+
 GPUI WinUI is a WinUI 3 control library for [GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui) applications written in Rust. It reproduces the WinUI 3 controls and the WinUI 3 Gallery on top of GPUI Kit's `gpui-base`.
 
 > **Status:** the rewrite tracked in [#27](https://github.com/wangdiandao/gpui-winui/issues/27) has ported the theme resources, the core rendering, every control family, and the WinUI 3 Gallery shell and control pages, each compared with the WinUI 3 Gallery in Light and Dark. See [Implementation status](docs/component.md#implementation-status).

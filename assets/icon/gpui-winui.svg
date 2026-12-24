@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <title>GPUI WinUI</title>
+  <defs>
+    <linearGradient id="window" x1="8" y1="3" x2="27" y2="36" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0078D4"/>
+      <stop offset="1" stop-color="#003E92"/>
+    </linearGradient>
+    <linearGradient id="acrylic" x1="17" y1="12" x2="37" y2="46" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#99EBFF"/>
+      <stop offset=".45" stop-color="#4CC2FF"/>
+      <stop offset="1" stop-color="#0091F8"/>
+    </linearGradient>
+    <linearGradient id="thumb" x1="26" y1="24" x2="31" y2="33" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0078D4"/>
+      <stop offset="1" stop-color="#003E92"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="#001A68" flood-opacity=".45"/>
+    </filter>
+    <clipPath id="sheet"><rect x="10" y="12" width="36" height="33" rx="5"/></clipPath>
+    <filter id="blur"><feGaussianBlur stdDeviation="1.5"/></filter>
+  </defs>
+  <rect x="2" y="3" width="34" height="32" rx="5" fill="url(#window)"/>
+  <rect x="10" y="12" width="36" height="33" rx="5" fill="url(#acrylic)" filter="url(#shadow)"/>
+  <g clip-path="url(#sheet)">
+    <rect x="2" y="3" width="34" height="32" rx="5" fill="#0067C0" fill-opacity=".2" filter="url(#blur)"/>
+  </g>
+  <rect x="10.5" y="12.5" width="35" height="32" rx="4.5" fill="none" stroke="#FFF" stroke-opacity=".4"/>
+  <path d="M28 28.5H39.5" stroke="#FFF" stroke-width="4" stroke-linecap="round"/>
+  <path d="M16.5 28.5H28" stroke="#003E92" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="28" cy="28.5" r="8.5" fill="#FFF" filter="url(#shadow)"/>
+  <circle cx="28" cy="28.5" r="5" fill="url(#thumb)"/>
+</svg>

@@ -2,6 +2,8 @@
 
 [English](README.md) | 中文
 
+<img src="assets/icon/gpui-winui.svg" width="96" height="96" alt="GPUI WinUI 图标">
+
 GPUI WinUI 是面向 Rust [GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui) 应用的 WinUI 3 控件库，基于 GPUI Kit 的 `gpui-base` 复刻 WinUI 3 控件与 WinUI 3 Gallery。
 
 > **状态：**[#27](https://github.com/wangdiandao/gpui-winui/issues/27) 跟踪的重写已移植主题资源、核心渲染、全部控件族，以及 WinUI 3 Gallery 外壳与控件页面，并逐页在浅色与深色主题下与 WinUI 3 Gallery 对照。参见[实现状态](docs/component.zh.md#实现状态)。
