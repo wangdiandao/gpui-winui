@@ -146,13 +146,15 @@ impl KeySpline {
     }
 }
 
-/// Parses a XAML `TimeSpan` such as `00:00:00.250` or `0:0:0.083`.
+/// Parses a XAML `TimeSpan` such as `00:00:00.250` or `0:0:0.083`. Returns `None`
+/// for text that is not a time, or a time a [`Duration`] cannot hold.
 pub fn parse_time_span(text: &str) -> Option<Duration> {
     let mut seconds = 0.0f64;
     for part in text.trim().split(':') {
         seconds = seconds * 60.0 + part.trim().parse::<f64>().ok()?;
     }
-    (seconds >= 0.0).then(|| Duration::from_secs_f64(seconds))
+    // Rejects negative, infinite, and overflowing values.
+    Duration::try_from_secs_f64(seconds).ok()
 }
 
 /// The `x:String` duration resource `key`, such as `ControlFastAnimationDuration`.
@@ -198,6 +200,9 @@ mod tests {
             parse_time_span("0:0:1.5"),
             Some(Duration::from_millis(1500))
         );
+        for invalid in ["", "-1", "inf", "nan", "1e300", "soon"] {
+            assert_eq!(parse_time_span(invalid), None, "{invalid}");
+        }
         assert_eq!(
             KeySpline::parse("0,0,0,1"),
             Some(KeySpline {

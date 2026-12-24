@@ -22,4 +22,5 @@ English | [中文](index.zh.md)
 ## Engineering
 
 - [Development](development.md) covers the workflow, checks, testing layers, and Gallery parity verification.
+- [Versioning and releases](release.md) describes the version policy, the changelog, and how a release is published.
 - [Contributing](../CONTRIBUTING.md) covers issues, pull requests, and upstream collaboration.
