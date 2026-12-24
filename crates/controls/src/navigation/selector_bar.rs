@@ -102,7 +102,7 @@ impl SelectorBarItem {
 
 /// A WinUI `SelectorBar`: a row of items with single selection.
 ///
-/// The selection is controlled: pass [`SelectorBar::selected`] and update it from
+/// The selection is controlled: pass [`SelectorBar::selected_index`] and update it from
 /// [`SelectorBar::on_selection_changed`].
 #[derive(IntoElement)]
 pub struct SelectorBar {
@@ -136,7 +136,7 @@ impl SelectorBar {
     }
 
     /// Sets the index of the selected item (`SelectedItem`).
-    pub fn selected(mut self, index: Option<usize>) -> Self {
+    pub fn selected_index(mut self, index: Option<usize>) -> Self {
         self.selected = index;
         self
     }

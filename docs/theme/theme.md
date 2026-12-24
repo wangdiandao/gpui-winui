@@ -26,7 +26,7 @@ A `Theme` is created for one variant (`Light`, `Dark`, or `HighContrast`) and a 
 
 References to keys that WinUI obtains from the system are resolved from `SystemInputs`:
 
-- **Accent colors:** `SystemAccentColor` and its `Light1`–`Light3` and `Dark1`–`Dark3` shades. On Windows they are read from the system; elsewhere the Windows default ramp is used.
+- **Accent colors:** `SystemAccentColor` and its `Light1`–`Light3` and `Dark1`–`Dark3` shades. On Windows they are read from the system; elsewhere the Windows default ramp is used. An application with its own brand color replaces them with `set_accent_colors`, as redefining the resources in `App.xaml` does; `None` follows the system again.
 - **High Contrast colors:** the `SystemColor*Color` keys. On Windows they are read from the active contrast theme.
 - **Fonts:** `XamlAutoFontFamily` resolves to Segoe UI Variable with the system's fallback fonts, as on Windows 11.
 

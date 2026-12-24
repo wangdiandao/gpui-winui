@@ -19,7 +19,7 @@ use gpui_winui_theme::Thickness;
 use super::accessible_name;
 use crate::common::{
     button_base::{ButtonChrome, ButtonKeys},
-    pointer::track_pointer,
+    pointer::{handle_enter, track_pointer},
     presenter::Content,
     style::StateKeys,
 };
@@ -224,7 +224,7 @@ impl RenderOnce for ToggleButton {
         if let Some(on_change) = self.on_change {
             toggle = toggle.on_click(move |_, window, cx| on_change(next, window, cx));
         }
-        let toggle = track_pointer(toggle, &chrome.pointer);
+        let toggle = handle_enter(track_pointer(toggle, &chrome.pointer));
         chrome
             .presenter
             .apply(toggle, &theme, window)

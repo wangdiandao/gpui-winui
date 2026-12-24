@@ -44,7 +44,7 @@ impl ProgressRingPage {
         .placeholder("Pick a color")
         .items(BACKGROUNDS.map(|(name, _)| name))
         .selected_index(self.backgrounds[slot])
-        .on_selection_change(move |index, _, cx| {
+        .on_selection_changed(move |index, _, cx| {
             entity.update(cx, |page, cx| {
                 page.backgrounds[slot] = index;
                 cx.notify();

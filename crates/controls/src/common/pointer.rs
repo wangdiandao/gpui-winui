@@ -7,8 +7,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AccessibleAction, App, DispatchPhase, ElementId, Entity, IntoElement, MouseButton,
-    MouseMoveEvent, ParentElement, StatefulInteractiveElement, Styled, Window, canvas,
+    AccessibleAction, App, DispatchPhase, ElementId, Entity, InteractiveElement, IntoElement,
+    MouseButton, MouseMoveEvent, ParentElement, StatefulInteractiveElement, Styled, Window, canvas,
 };
 use gpui_winui_core::visual_state::CommonState;
 
@@ -50,6 +50,19 @@ pub fn track_pointer<E: StatefulInteractiveElement + ParentElement>(
     state: &Entity<PointerState>,
 ) -> E {
     track_pointer_with_hover(element, state, |_, _, _| {})
+}
+
+/// Marks an unmodified Enter as handled, as `ButtonBase::OnKeyDown` does, so that an
+/// ancestor such as a `ContentDialog` with a default button does not act on it too.
+///
+/// GPUI arms the click before it calls the element's own key listeners, so the button
+/// is still clicked.
+pub(crate) fn handle_enter<E: InteractiveElement>(button: E) -> E {
+    button.on_key_down(|event, _, cx| {
+        if event.keystroke.key == "enter" && !event.keystroke.modifiers.modified() {
+            cx.stop_propagation();
+        }
+    })
 }
 
 /// [`track_pointer`] that also reports hover changes to `on_hover`, for
@@ -163,8 +176,6 @@ pub fn keyboard_focused(focus: &gpui::FocusHandle, window: &Window) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use gpui::InteractiveElement as _;
-
     use super::*;
 
     /// UI Automation asks an element with an expanded state to expand, never to click.

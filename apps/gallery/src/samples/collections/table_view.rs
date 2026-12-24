@@ -308,7 +308,7 @@ impl TableViewPage {
                             .header("Selection mode")
                             .items(["Single", "None"])
                             .selected_index(Some(self.selection_mode))
-                            .on_selection_change(move |index, _, cx| {
+                            .on_selection_changed(move |index, _, cx| {
                                 if let Some(index) = index {
                                     mode.update(cx, |page, cx| {
                                         page.selection_mode = index;
@@ -475,7 +475,7 @@ impl TableViewPage {
                         .header("Group by")
                         .items(["None", "Category"])
                         .selected_index(Some(self.group_by))
-                        .on_selection_change(move |index, _, cx| {
+                        .on_selection_changed(move |index, _, cx| {
                             if let Some(index) = index {
                                 group_entity.update(cx, |page, cx| {
                                     page.group_by = index;
@@ -772,7 +772,7 @@ impl TableViewPage {
                 .child(
                     InfoBar::new("ValidationInfoBar")
                         .closable(false)
-                        .is_open(self.validation.is_some())
+                        .open(self.validation.is_some())
                         .severity(InfoBarSeverity::Error)
                         .title("Invalid value")
                         .message(self.validation.clone().unwrap_or_default()),
@@ -907,7 +907,7 @@ impl TableViewPage {
                         .header("Density")
                         .items(["Compact", "Standard", "Comfortable"])
                         .selected_index(Some(self.density))
-                        .on_selection_change(move |index, _, cx| {
+                        .on_selection_changed(move |index, _, cx| {
                             if let Some(index) = index {
                                 density.update(cx, |page, cx| {
                                     page.density = index;
@@ -922,7 +922,7 @@ impl TableViewPage {
                         .header("Grid lines")
                         .items(["All", "Horizontal", "Vertical", "None"])
                         .selected_index(Some(self.grid_lines))
-                        .on_selection_change(move |index, _, cx| {
+                        .on_selection_changed(move |index, _, cx| {
                             if let Some(index) = index {
                                 grid_lines.update(cx, |page, cx| {
                                     page.grid_lines = index;

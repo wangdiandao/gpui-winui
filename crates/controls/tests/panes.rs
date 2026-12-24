@@ -126,7 +126,7 @@ fn an_arrow_onto_the_selected_item_raises_no_change(cx: &mut TestAppContext) {
         let log = log.clone();
         SelectorBar::new("bar")
             .items([SelectorBarItem::new("a"), SelectorBarItem::new("b")])
-            .selected(Some(1))
+            .selected_index(Some(1))
             .on_selection_changed(move |index, _, _| log.borrow_mut().push(index))
     });
     let first = bounds(cx, (ElementId::from("bar"), "item-0")).center();

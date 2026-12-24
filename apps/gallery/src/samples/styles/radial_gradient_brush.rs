@@ -137,7 +137,7 @@ impl Render for RadialGradientBrushPage {
                     .header("MappingMode")
                     .items(MAPPING_MODES)
                     .selected_index(Some(usize::from(self.absolute)))
-                    .on_selection_change(move |index, _, cx| {
+                    .on_selection_changed(move |index, _, cx| {
                         mapping.update(cx, |page, cx| {
                             page.absolute = index == Some(1);
                             page.initialize_sliders();
@@ -159,7 +159,7 @@ impl Render for RadialGradientBrushPage {
                         .header("SpreadMethod")
                         .items(SPREAD_METHODS)
                         .selected_index(Some(self.spread))
-                        .on_selection_change(move |index, _, cx| {
+                        .on_selection_changed(move |index, _, cx| {
                             spread.update(cx, |page, cx| {
                                 page.spread = index.unwrap_or(0);
                                 cx.notify();

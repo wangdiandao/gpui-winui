@@ -42,7 +42,7 @@ impl Render for View {
                     .title("Title")
                     .message("Message")
                     .severity(InfoBarSeverity::Warning)
-                    .is_open(self.open)
+                    .open(self.open)
                     .on_close(move |_, cx| {
                         close.update(cx, |view, cx| {
                             view.open = false;

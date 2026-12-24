@@ -31,8 +31,8 @@ pub use gpui_winui_theme as resources;
 pub use root::{SystemBackdrop, WinUiRoot, mica_supported};
 pub use system::{LocalTime, high_contrast_enabled, local_time, read_system_inputs};
 pub use theme::{
-    RequestedTheme, ThemeScope, WinUiTheme, density, requested_theme, set_density,
-    set_requested_theme, sync_system, theme,
+    RequestedTheme, ThemeScope, WinUiTheme, accent_colors, density, requested_theme,
+    set_accent_colors, set_density, set_requested_theme, sync_system, theme,
 };
 
 /// Initializes `gpui-base` and installs the WinUI theme. Call once before opening windows.

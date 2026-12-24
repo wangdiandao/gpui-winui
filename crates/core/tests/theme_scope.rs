@@ -11,9 +11,9 @@ use gpui::{
 };
 use gpui_base::Root;
 use gpui_winui_core::{
-    RequestedTheme, ThemeScope, WinUiTheme,
-    resources::{Density, ThemeVariant},
-    set_requested_theme, theme,
+    RequestedTheme, ThemeScope, WinUiTheme, accent_colors, read_system_inputs,
+    resources::{AccentColors, Color, Density, ThemeVariant},
+    set_accent_colors, set_requested_theme, theme,
 };
 
 type Seen = Rc<RefCell<Vec<(&'static str, ThemeVariant, Density)>>>;
@@ -122,4 +122,25 @@ fn observers_of_the_theme_hear_changes_but_not_scopes(cx: &mut TestAppContext) {
     assert_eq!(changes.get(), 0);
     cx.update(|_, cx| set_requested_theme(RequestedTheme::Dark, cx));
     assert_eq!(changes.get(), 1);
+}
+
+#[gpui::test]
+fn application_accent_replaces_the_system_accent(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_winui_core::init(cx);
+        let accent = AccentColors {
+            accent: Color::from_argb(0xFF12_3456),
+            ..Default::default()
+        };
+        set_accent_colors(Some(accent), cx);
+        assert_eq!(accent_colors(cx), Some(accent));
+        assert_eq!(theme(cx).inputs().accent, accent);
+
+        // Other changes keep it.
+        set_requested_theme(RequestedTheme::Dark, cx);
+        assert_eq!(theme(cx).inputs().accent, accent);
+
+        set_accent_colors(None, cx);
+        assert_eq!(theme(cx).inputs().accent, read_system_inputs().accent);
+    });
 }

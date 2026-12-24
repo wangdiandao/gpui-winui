@@ -59,7 +59,7 @@ impl Render for ItemPage {
                 .severity(InfoBarSeverity::Warning)
                 .closable(false)
                 .w_full()
-                .is_open(true)
+                .open(true)
         });
         div()
             .size_full()

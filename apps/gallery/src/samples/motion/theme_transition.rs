@@ -182,6 +182,10 @@ impl Render for ThemeTransitionPage {
                 .child(content_items[ix].clone())
                 .into_any_element()
         })
+        .item_label({
+            let items = self.content.clone();
+            move |ix| items[ix].clone()
+        })
         .selection_mode(SelectionMode::Single);
 
         let delete_shift = self.delete_shift.sample(window, cx);
@@ -195,6 +199,7 @@ impl Render for ThemeTransitionPage {
                 )
             })
             .collect();
+        let labels: Vec<SharedString> = items.iter().map(|(text, _)| text.clone()).collect();
         let add_remove = ListView::new("AddRemoveListView", items.len(), move |ix, _, _| {
             div()
                 .relative()
@@ -202,7 +207,8 @@ impl Render for ThemeTransitionPage {
                 .opacity(items[ix].1)
                 .child(items[ix].0.clone())
                 .into_any_element()
-        });
+        })
+        .item_label(move |ix| labels[ix].clone());
 
         // ExamplePopup: Margin="-75", an ellipse with a text and a close button.
         let segoe = TextSpec::ramp(&theme, TypeRamp::Body);

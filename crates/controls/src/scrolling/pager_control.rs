@@ -590,7 +590,7 @@ impl RenderOnce for PagerControl {
                             .accessibility_label(label)
                             .items(combo_box_pages(pages, selected))
                             .selected_index(Some(selected))
-                            .on_selection_change(move |index, window, cx| {
+                            .on_selection_changed(move |index, window, cx| {
                                 if let Some(index) = index {
                                     change(index, window, cx);
                                 }

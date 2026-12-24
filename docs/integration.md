@@ -107,7 +107,7 @@ fn main() {
 }
 ```
 
-- `gpui_winui::init` initializes `gpui-base` and installs the theme. Call it once, before opening a window. The theme follows the system light or dark setting and, on Windows, the accent colors and contrast themes; `set_requested_theme` and `set_density` override the variant and density.
+- `gpui_winui::init` initializes `gpui-base` and installs the theme. Call it once, before opening a window. The theme follows the system light or dark setting and, on Windows, the accent colors and contrast themes; `set_requested_theme`, `set_density`, and `set_accent_colors` override the variant, density, and accent colors.
 - `WinUiRoot::open_window` wraps the view in `gpui-base`'s root, which hosts popups and dialogs. Open every window with it. The window uses the requested system backdrop when the platform supports it (Mica needs Windows 11 22H2 or later) and the `SolidBackgroundFillColorBaseBrush` brush otherwise.
 - The root sets the default text style: Segoe UI Variable at the Body size in `TextFillColorPrimaryBrush`.
 - Controls are controlled: they report a change through a callback, and the view stores the new value, calls `cx.notify()`, and passes the value back when it renders.

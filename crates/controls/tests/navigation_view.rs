@@ -277,14 +277,24 @@ struct Menu {
     mode: NavigationViewPaneDisplayMode,
     selected: SharedString,
     expanded: Rc<RefCell<Vec<String>>>,
+    /// The `IsPaneOpen` the application stores, if it does.
+    pane_open: Option<bool>,
 }
 
 impl Render for Menu {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let entity = cx.entity();
         let expanded = self.expanded.clone();
+        let pane = entity.clone();
         NavigationView::new("nav")
             .pane_display_mode(self.mode)
+            .when_some(self.pane_open, |view, open| view.pane_open(open))
+            .on_pane_open_change(move |open, _, cx| {
+                pane.update(cx, |menu, cx| {
+                    menu.pane_open = menu.pane_open.map(|_| open);
+                    cx.notify();
+                })
+            })
             .menu_items((0..30).map(|index| {
                 let item =
                     NavigationViewItem::new(format!("item-{index}"), format!("Item {index}"));
@@ -320,6 +330,7 @@ fn open_menu(
             mode,
             selected: "item-0".into(),
             expanded: Rc::default(),
+            pane_open: None,
         });
         menu = Some(view.clone());
         Root::new(view, window, cx)
@@ -340,6 +351,23 @@ fn flyout_id(key: &str) -> ElementId {
 
 fn focused(cx: &mut VisualTestContext, id: &ElementId) -> bool {
     find(cx, id).and_then(|s| s.focused()) == Some(true)
+}
+
+#[gpui::test]
+fn a_mode_change_updates_the_stored_pane_state(cx: &mut TestAppContext) {
+    let (menu, cx) = open_menu(cx, NavigationViewPaneDisplayMode::Auto);
+    menu.update(cx, |menu, cx| {
+        menu.pane_open = Some(false);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    cx.simulate_resize(size(px(1600.0), px(600.0)));
+    cx.run_until_parked();
+    assert_eq!(menu.read_with(cx, |menu, _| menu.pane_open), Some(true));
+    cx.simulate_resize(size(px(900.0), px(600.0)));
+    cx.run_until_parked();
+    // The pane does not stay open over the content.
+    assert_eq!(menu.read_with(cx, |menu, _| menu.pane_open), Some(false));
 }
 
 #[gpui::test]

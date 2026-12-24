@@ -368,7 +368,7 @@ impl Render for AppWindowTitleBarPage {
                                 .width(200.0)
                                 .items(TitleBarHeightOption::ALL.map(TitleBarHeightOption::name))
                                 .selected_index(Some(self.height))
-                                .on_selection_change(move |index, _, cx| {
+                                .on_selection_changed(move |index, _, cx| {
                                     height.update(cx, |page, cx| {
                                         page.height = index.unwrap_or(0);
                                         cx.notify();
@@ -397,7 +397,7 @@ impl Render for AppWindowTitleBarPage {
                         .width(200.0)
                         .items(TitleBarTheme::ALL.map(TitleBarTheme::name))
                         .selected_index(Some(self.theme))
-                        .on_selection_change(move |index, _, cx| {
+                        .on_selection_changed(move |index, _, cx| {
                             theme.update(cx, |page, cx| {
                                 page.theme = index.unwrap_or(1);
                                 cx.notify();

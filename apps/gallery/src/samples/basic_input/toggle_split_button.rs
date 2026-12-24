@@ -58,7 +58,7 @@ impl Render for ToggleSplitButtonPage {
                 .accessibility_label(self.name.clone())
                 .checked(self.checked)
                 .content(symbol_icon(self.symbol, cx))
-                .on_checked_change(move |checked, _, cx| {
+                .on_change(move |checked, _, cx| {
                     toggled.update(cx, |page, cx| {
                         page.checked = checked;
                         cx.notify();

@@ -13,7 +13,7 @@ mod ui_command;
 pub use app_bar::{AppBarIcon, CommandBarDefaultLabelPosition};
 pub use app_bar_button::AppBarButton;
 pub use app_bar_separator::AppBarSeparator;
-pub use app_bar_toggle_button::{AppBarToggleButton, next_toggle_state};
+pub use app_bar_toggle_button::AppBarToggleButton;
 pub use command_bar::{
     AppBarClosedDisplayMode, CommandBar, CommandBarElement, CommandBarOverflowButtonVisibility,
 };

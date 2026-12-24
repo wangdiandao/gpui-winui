@@ -159,6 +159,7 @@ impl Render for SwipeControlPage {
         let items = Rc::new(self.items.clone());
         let list_entity = entity.clone();
         let list_theme = theme.clone();
+        let labels = items.clone();
         let example3 = ListView::new("lv", items.len(), move |index, window, _| {
             let text = items[index].clone();
             let delete_entity = list_entity.clone();
@@ -208,6 +209,7 @@ impl Render for SwipeControlPage {
                 )
                 .into_any_element()
         })
+        .item_label(move |index| labels[index].clone())
         .item_padding(Thickness::default())
         .w(px(800.0))
         // XAML clips the list at the edge of the example.

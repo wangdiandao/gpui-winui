@@ -76,7 +76,7 @@ fn option_combo(
         .stretch(true)
         .items(items.iter().copied())
         .selected_index(Some(selected))
-        .on_selection_change(move |index, _, cx| {
+        .on_selection_changed(move |index, _, cx| {
             if let Some(index) = index {
                 page.update(cx, |page, cx| {
                     set(page, index);

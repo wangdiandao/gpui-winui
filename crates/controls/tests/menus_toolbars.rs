@@ -58,7 +58,7 @@ impl Render for View {
                     .child(
                         AppBarToggleButton::new("shuffle")
                             .label("Shuffle")
-                            .is_checked(self.checked)
+                            .checked(self.checked)
                             .three_state(true)
                             .on_change(move |checked, _, cx| {
                                 toggle_log.borrow_mut().push(format!("{checked:?}"));

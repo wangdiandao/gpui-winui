@@ -234,6 +234,10 @@ impl ListViewPage {
         ListView::new(id, contacts.len(), move |ix, window, cx| {
             contact_template(&data[ix], window, cx)
         })
+        .item_label({
+            let contacts = contacts.clone();
+            move |ix| contacts[ix].name()
+        })
         .border(strong_stroke(cx), 1.0)
         .selected(selected)
         .on_selection_changed(on_change)
@@ -251,6 +255,10 @@ impl Render for ListViewPage {
             let data = self.contacts.clone();
             ListView::new("BaseExample", data.len(), move |ix, _, _| {
                 div().my(px(5.0)).child(data[ix].name()).into_any_element()
+            })
+            .item_label({
+                let contacts = self.contacts.clone();
+                move |ix| contacts[ix].name()
             })
             .w(px(350.0))
             .h(px(400.0))
@@ -298,7 +306,7 @@ impl Render for ListViewPage {
                     .header("SelectionMode")
                     .items(["None", "Single", "Multiple", "Extended"])
                     .selected_index(Some(self.selection_mode))
-                    .on_selection_change(move |index, _, cx| {
+                    .on_selection_changed(move |index, _, cx| {
                         // SelectionModeComboBox_SelectionChanged.
                         if let Some(index) = index {
                             entity.update(cx, |page, cx| {
@@ -354,6 +362,10 @@ impl Render for ListViewPage {
             let data = grouped.clone();
             ListView::new("GroupedListViewCtrl", data.len(), move |ix, window, cx| {
                 contact_template(&data[ix], window, cx)
+            })
+            .item_label({
+                let contacts = grouped.clone();
+                move |ix| contacts[ix].name()
             })
             .group_header(move |ix, window, cx| {
                 let key = group_data[ix].last_name[..1].to_uppercase();
@@ -411,6 +423,7 @@ impl Render for ListViewPage {
         );
         let message_list = {
             let data = messages.clone();
+            let labels = data.clone();
             ListView::new("InvertedListView", data.len(), move |ix, _, cx| {
                 let theme = active_theme(cx);
                 let (msg, time, right) = data[ix].clone();
@@ -434,6 +447,7 @@ impl Render for ListViewPage {
                     )
                     .into_any_element()
             })
+            .item_label(move |ix| labels[ix].0.clone())
             .h(px(400.0))
             .border(stroke, 1.0)
             .selection_mode(SelectionMode::None)
@@ -463,6 +477,7 @@ impl Render for ListViewPage {
         let images = {
             let (selected, on_change) = self.bind("Control4", &entity);
             let data = self.objects.clone();
+            let labels = data.clone();
             ListView::new("Control4", data.len(), move |ix, window, cx| {
                 let item = &data[ix];
                 div()
@@ -502,6 +517,7 @@ impl Render for ListViewPage {
                     )
                     .into_any_element()
             })
+            .item_label(move |ix| labels[ix].title.clone())
             .h(px(400.0))
             .min_w(px(550.0))
             .border(stroke, 1.0)
@@ -534,6 +550,10 @@ impl Render for ListViewPage {
                         .context_target(contact_template(&data[ix], window, cx))
                         .into_any_element()
                 })
+                .item_label({
+                    let contacts = self.context_contacts.clone();
+                    move |ix| contacts[ix].name()
+                })
                 .w(px(400.0))
                 .h(px(400.0))
                 .selected(selected)
@@ -546,9 +566,11 @@ impl Render for ListViewPage {
                            page: &Self| {
             let (selected, on_change) = page.bind(id, &entity);
             let data = data.clone();
+            let labels = data.clone();
             ListView::new(id, data.len(), move |ix, _, _| {
                 div().my(px(8.0)).child(data[ix].clone()).into_any_element()
             })
+            .item_label(move |ix| labels[ix].clone())
             .w(px(400.0))
             .h(px(220.0))
             .border(stroke, 1.0)
@@ -758,7 +780,7 @@ impl Render for ListViewPage {
                                 .header("Alignment")
                                 .items(["Default", "Leading"])
                                 .selected_index(Some(self.scroll_alignment))
-                                .on_selection_change(move |index, _, cx| {
+                                .on_selection_changed(move |index, _, cx| {
                                     if let Some(index) = index {
                                         alignment_entity.update(cx, |page, cx| {
                                             page.scroll_alignment = index;
