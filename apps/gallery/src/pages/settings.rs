@@ -16,7 +16,6 @@ use gpui_winui::{
 };
 
 use crate::{
-    catalog::GALLERY_ROOT,
     project::{APP_TITLE_NAME, REPOSITORY, VERSION, file_url},
     settings,
     ui::{SettingsCard, ramp_text},
@@ -176,14 +175,9 @@ impl Render for SettingsPage {
         );
 
         // About: the SettingsExpander header.
-        let badge = if window.scale_factor() > 1.0 {
-            "Assets/Tiles/BadgeLogo.scale-200.png"
-        } else {
-            "Assets/Tiles/BadgeLogo.scale-100.png"
-        };
         let mut about_header = SettingsCard::new("aboutHeader", APP_TITLE_NAME);
         about_header.header_icon = Some(
-            img(std::path::Path::new(GALLERY_ROOT).join(badge))
+            img(crate::project::icon(20.0, window.scale_factor()))
                 .size(px(20.0))
                 .into_any_element(),
         );
