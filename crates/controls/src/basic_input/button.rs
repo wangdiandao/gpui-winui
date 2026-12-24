@@ -16,7 +16,7 @@ use gpui_winui_theme::{CornerRadius, Thickness, keys, styles};
 use super::accessible_name;
 use crate::common::{
     button_base::{ButtonChrome, ButtonKeys},
-    pointer::track_pointer,
+    pointer::{handle_enter, track_pointer},
     presenter::Content,
     style::StateKeys,
 };
@@ -299,7 +299,7 @@ impl RenderOnce for Button {
         if let Some(on_click) = self.on_click {
             button = button.on_click(move |event, window, cx| on_click(event, window, cx));
         }
-        let button = track_pointer(button, &chrome.pointer);
+        let button = handle_enter(track_pointer(button, &chrome.pointer));
         let button = chrome.presenter.apply(button, &theme, window);
         let button = if self.stretch {
             button.flex_1().w_full()

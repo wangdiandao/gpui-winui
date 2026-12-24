@@ -628,7 +628,7 @@ impl ColorPage {
                 .message("This is body text. Windows 11 is faster and more intuitive.")
                 .severity(InfoBarSeverity::Error)
                 .closable(false)
-                .is_open(true)
+                .open(true)
                 .into_any_element(),
             _ => return None,
         };
@@ -940,7 +940,7 @@ impl Render for ColorPage {
                 div().ml(px(-12.0)).child(app_themed(
                     SelectorBar::new("PageSelector")
                         .items(SECTIONS.iter().map(|(name, _)| SelectorBarItem::new(*name)))
-                        .selected(Some(self.selected))
+                        .selected_index(Some(self.selected))
                         .on_selection_changed(move |index, _, cx| {
                             entity.update(cx, |page, cx| {
                                 let transition = NavigationTransition::slide(page.selected, index);

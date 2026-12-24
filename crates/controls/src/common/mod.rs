@@ -1,5 +1,8 @@
 //! Building blocks shared by control ports.
 
+// Some helpers are used by only a few control groups.
+#![cfg_attr(not(feature = "full"), allow(dead_code))]
+
 pub mod accelerator;
 pub mod animated_visual;
 pub mod animated_visuals;

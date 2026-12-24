@@ -45,7 +45,7 @@ impl Render for View {
                     .content("List")
                     .checked(self.checked)
                     .on_click(move |_, _| toggle_click.borrow_mut().push("toggle".into()))
-                    .on_checked_change(move |checked, _, cx| {
+                    .on_change(move |checked, _, cx| {
                         entity.update(cx, |view, cx| {
                             view.checked = checked;
                             cx.notify();

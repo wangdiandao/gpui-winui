@@ -108,7 +108,7 @@ impl Render for SettingsPage {
                 .selected_index(Some(theme_index))
                 .min_width(120.0)
                 .accessibility_label("App theme")
-                .on_selection_change(|index, _, cx| {
+                .on_selection_changed(|index, _, cx| {
                     let (name, theme) = match index.unwrap_or(2) {
                         0 => ("Light", RequestedTheme::Light),
                         1 => ("Dark", RequestedTheme::Dark),
@@ -129,7 +129,7 @@ impl Render for SettingsPage {
                 .selected_index(Some(usize::from(stored.navigation_top)))
                 .min_width(120.0)
                 .accessibility_label("Navigation style")
-                .on_selection_change(|index, window, cx| {
+                .on_selection_changed(|index, window, cx| {
                     settings::update(cx, |settings| settings.navigation_top = index == Some(1));
                     window.refresh();
                 })

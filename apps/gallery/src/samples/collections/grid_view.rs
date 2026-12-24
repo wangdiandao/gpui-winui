@@ -234,7 +234,7 @@ impl GridViewPage {
         set: fn(&mut Self, f64),
     ) -> impl IntoElement {
         let entity = entity.clone();
-        div().mb(px(16.0)).max_w(px(250.0)).child(
+        div().mb(px(16.0)).max_w(px(208.0)).child(
             NumberBox::new(id)
                 .header(header)
                 .accessibility_label(header)
@@ -294,6 +294,10 @@ impl Render for GridViewPage {
             let row = self.row_space as i32 as f32;
             GridView::new("StyledGrid", data.len(), move |ix, window, cx| {
                 image_overlay_template(&data[ix], overlay_height, window, cx)
+            })
+            .item_label({
+                let items = self.items.clone();
+                move |ix| items[ix].title.clone().into()
             })
             .item_margin(Thickness::new(column, row, column, row))
             .maximum_columns(self.wrap_item_count as usize)
@@ -427,7 +431,7 @@ impl Render for GridViewPage {
                         .header("SelectionMode")
                         .items(SELECTION_MODES)
                         .selected_index(Some(self.selection_mode))
-                        .on_selection_change(move |index, _, cx| {
+                        .on_selection_changed(move |index, _, cx| {
                             let Some(index) = index else { return };
                             // SelectionModeComboBox_SelectionChanged.
                             mode_entity.update(cx, |page, cx| {

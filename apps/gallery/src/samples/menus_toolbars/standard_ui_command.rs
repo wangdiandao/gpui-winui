@@ -97,6 +97,7 @@ impl Render for StandardUICommandPage {
         let items = Rc::new(self.items.clone());
         let template_command = command.clone();
         let template_entity = entity.clone();
+        let labels = items.clone();
         let list = ListView::new("ListViewRight", items.len(), move |index, window, cx| {
             let text = items[index].clone();
             let parameter: Rc<dyn std::any::Any> = Rc::new(text.clone());
@@ -182,6 +183,7 @@ impl Render for StandardUICommandPage {
                 .child(swipe)
                 .into_any_element()
         })
+        .item_label(move |index| labels[index].clone().into())
         .selection_mode(SelectionMode::Single)
         .item_click_enabled(true)
         .selected(self.selected)

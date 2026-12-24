@@ -19,7 +19,7 @@ use crate::common::accelerator::{self, KeyboardAccelerator};
 type ChangeHandler = Rc<dyn Fn(Option<bool>, &mut Window, &mut App)>;
 
 /// The `IsChecked` value `ToggleButton::OnToggle` moves to from `current`.
-pub fn next_toggle_state(current: Option<bool>, three_state: bool) -> Option<bool> {
+fn next_toggle_state(current: Option<bool>, three_state: bool) -> Option<bool> {
     match current {
         Some(true) if three_state => None,
         Some(true) => Some(false),
@@ -82,15 +82,9 @@ impl AppBarToggleButton {
         self
     }
 
-    /// `IsChecked`.
-    pub fn checked(mut self, checked: bool) -> Self {
-        self.checked = Some(checked);
-        self
-    }
-
-    /// `IsChecked`, where `None` is the indeterminate state.
-    pub fn is_checked(mut self, checked: Option<bool>) -> Self {
-        self.checked = checked;
+    /// `IsChecked`: `true`, `false`, or `None` for the indeterminate state.
+    pub fn checked(mut self, checked: impl Into<Option<bool>>) -> Self {
+        self.checked = checked.into();
         self
     }
 

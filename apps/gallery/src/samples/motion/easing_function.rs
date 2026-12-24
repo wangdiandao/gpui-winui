@@ -178,7 +178,7 @@ impl Render for EasingFunctionPage {
                 .items(EASING_FUNCTIONS.iter().map(|(name, _)| *name))
                 .selected_index(Some(self.easing))
                 .accessibility_label("Easing type")
-                .on_selection_change(move |index, _, cx| {
+                .on_selection_changed(move |index, _, cx| {
                     entity.update(cx, |page, cx| {
                         page.easing = index.unwrap_or(0);
                         cx.notify();

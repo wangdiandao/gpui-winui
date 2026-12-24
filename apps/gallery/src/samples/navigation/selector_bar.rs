@@ -264,7 +264,7 @@ impl Render for SelectorBarPage {
             .item(SelectorBarItem::new("Recent").icon(CLOCK))
             .item(SelectorBarItem::new("Shared").icon(SHARE))
             .item(SelectorBarItem::new("Favorites").icon(FAVORITE))
-            .selected(self.selected1)
+            .selected_index(self.selected1)
             .on_selection_changed(set(|page, index, _| page.selected1 = Some(index)));
 
         let example2 = div()
@@ -274,7 +274,7 @@ impl Render for SelectorBarPage {
             .child(
                 SelectorBar::new("SelectorBar2")
                     .items((1..=5).map(|i| SelectorBarItem::new(format!("Page{i}"))))
-                    .selected(Some(self.selected2))
+                    .selected_index(Some(self.selected2))
                     .on_selection_changed(set(|page, index, cx| {
                         // `SelectorBar2_SelectionChanged`.
                         let transition = NavigationTransition::slide(page.selected2, index);
@@ -306,7 +306,7 @@ impl Render for SelectorBarPage {
                     .item(SelectorBarItem::new("Pink"))
                     .item(SelectorBarItem::new("Plum"))
                     .item(SelectorBarItem::new("PowderBlue"))
-                    .selected(Some(self.selected3))
+                    .selected_index(Some(self.selected3))
                     .on_selection_changed(set(|page, index, _| page.selected3 = index)),
             )
             .child(

@@ -135,7 +135,7 @@ impl SearchResultsPage {
                 div().w_full().max_w(px(500.0)).child(
                     InfoBar::new("searchTips")
                         .title("Search tips")
-                        .is_open(true)
+                        .open(true)
                         .foreground(theme.color(keys::ACCENT_TEXT_FILL_COLOR_PRIMARY_BRUSH))
                         .closable(false)
                         .icon(Glyph::new('\u{EA80}'))

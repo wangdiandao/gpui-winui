@@ -238,7 +238,7 @@ impl Render for WindowingPage {
                                     .message(message)
                                     .severity(InfoBarSeverity::Error)
                                     .closable(true)
-                                    .is_open(true)
+                                    .open(true)
                                     .on_close(move |_, cx| {
                                         close.update(cx, |page, cx| {
                                             page.validation = None;

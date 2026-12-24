@@ -33,7 +33,7 @@ impl Render for View {
                     .placeholder("Pick a color")
                     .width(200.0)
                     .items(["Blue", "Green", "Red", "Yellow"])
-                    .on_selection_change(move |index, _, _| log.borrow_mut().push(index)),
+                    .on_selection_changed(move |index, _, _| log.borrow_mut().push(index)),
             )
             .child(
                 ComboBox::new("sizes")
@@ -265,7 +265,7 @@ impl Render for Editable {
                 .items(["8", "9", "10"])
                 .selected_index(self.index)
                 .text(self.text.clone())
-                .on_selection_change(move |index, _, cx| {
+                .on_selection_changed(move |index, _, cx| {
                     page.update(cx, |page, cx| {
                         page.index = index;
                         cx.notify();

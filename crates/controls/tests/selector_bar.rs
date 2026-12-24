@@ -21,7 +21,7 @@ impl Render for View {
                 .item(SelectorBarItem::new("Shared").disabled(true))
                 .item(SelectorBarItem::new("Favorites"))
                 .item(SelectorBarItem::new("Archive"))
-                .selected(self.selected)
+                .selected_index(self.selected)
                 .on_selection_changed(move |index, _, cx| {
                     entity.update(cx, |view, cx| {
                         view.selected = Some(index);

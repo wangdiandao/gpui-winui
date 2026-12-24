@@ -196,7 +196,7 @@ impl Render for BackdropWindow {
             .header("Current backdrop ")
             .items(self.allowed.iter().map(|kind| kind.name()))
             .selected_index(Some(self.selected))
-            .on_selection_change(move |index, window, cx| {
+            .on_selection_changed(move |index, window, cx| {
                 page.update(cx, |this, cx| {
                     this.selected = index.unwrap_or(0);
                     let kind = this.allowed[this.selected];
@@ -209,7 +209,7 @@ impl Render for BackdropWindow {
             .header("Window theme ")
             .items(["Use system setting", "Light", "Dark"])
             .selected_index(Some(self.theme))
-            .on_selection_change(move |index, _, cx| {
+            .on_selection_changed(move |index, _, cx| {
                 page.update(cx, |this, cx| {
                     this.theme = index.unwrap_or(0);
                     cx.notify();

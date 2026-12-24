@@ -1316,7 +1316,7 @@ impl RenderOnce for ColorPicker {
                     .accessibility_label("Color model")
                     .items(["RGB", "HSV"])
                     .selected_index(Some(usize::from(hsv_representation)))
-                    .on_selection_change(move |index, _, cx| {
+                    .on_selection_changed(move |index, _, cx| {
                         state.update(cx, |state, cx| {
                             state.hsv_representation = index == Some(1);
                             cx.notify();

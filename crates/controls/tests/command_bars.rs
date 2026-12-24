@@ -161,9 +161,7 @@ fn an_overflow_button_with_a_flyout_keeps_the_bar_open(cx: &mut TestAppContext) 
 #[gpui::test]
 fn an_indeterminate_app_bar_toggle_is_mixed(cx: &mut TestAppContext) {
     let cx = open_element(cx, |_, _| {
-        AppBarToggleButton::new("toggle")
-            .label("t")
-            .is_checked(None)
+        AppBarToggleButton::new("toggle").label("t").checked(None)
     });
     assert_eq!(snapshot(cx, "toggle").indeterminate(), Some(true));
 }

@@ -64,7 +64,7 @@ impl Render for SystemBackdropElementPage {
                     .header("Backdrop Type")
                     .items(BACKDROPS.map(|(name, _)| name))
                     .selected_index(Some(self.backdrop))
-                    .on_selection_change(move |index, _, cx| {
+                    .on_selection_changed(move |index, _, cx| {
                         page.update(cx, |page, cx| {
                             page.backdrop = index.unwrap_or(0);
                             cx.notify();

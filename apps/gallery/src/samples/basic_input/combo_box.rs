@@ -67,7 +67,7 @@ impl Render for ComboBoxPage {
             .placeholder("Pick a color")
             .items(COLORS)
             .selected_index(self.color)
-            .on_selection_change(move |index, _, cx| {
+            .on_selection_changed(move |index, _, cx| {
                 page.update(cx, |page, cx| {
                     page.color = index;
                     cx.notify();
@@ -85,7 +85,7 @@ impl Render for ComboBoxPage {
             .header("Font")
             .items(FONTS)
             .selected_index(self.font)
-            .on_selection_change(move |index, _, cx| {
+            .on_selection_changed(move |index, _, cx| {
                 page.update(cx, |page, cx| {
                     page.font = index;
                     cx.notify();
@@ -108,7 +108,7 @@ impl Render for ComboBoxPage {
             .items(FONT_SIZES.map(format_size))
             .selected_index(self.size_index)
             .text(format_size(self.size))
-            .on_selection_change({
+            .on_selection_changed({
                 let page = entity.clone();
                 move |index, _, cx| {
                     if let Some(index) = index {

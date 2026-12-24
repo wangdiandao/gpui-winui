@@ -1,7 +1,12 @@
 //! WinUI 3 Gallery, ported to GPUI WinUI.
 //!
 //! Arguments: `--item <UniqueId>` opens an item page, `--theme light|dark` sets the
-//! requested theme, `--size <width>x<height>` sets the window size.
+//! requested theme, `--default-accent` uses the default Windows accent colors instead of
+//! the system's, `--size <width>x<height>` sets the window size.
+
+#[doc = include_str!("../../../README.md")]
+#[cfg(doctest)]
+pub struct ReadmeDoctests;
 
 pub mod catalog;
 pub mod control_example;
@@ -27,6 +32,7 @@ use gpui_winui::{RequestedTheme, SystemBackdrop, WinUiRoot, set_requested_theme}
 struct Args {
     item: Option<String>,
     theme: Option<RequestedTheme>,
+    default_accent: bool,
     size: (f32, f32),
 }
 
@@ -34,6 +40,7 @@ fn args() -> Args {
     let mut args = Args {
         item: None,
         theme: None,
+        default_accent: false,
         size: (1400.0, 900.0),
     };
     let mut iter = std::env::args().skip(1);
@@ -47,6 +54,7 @@ fn args() -> Args {
                     _ => None,
                 }
             }
+            "--default-accent" => args.default_accent = true,
             "--size" => {
                 let parsed = iter.next().and_then(|s| {
                     let (w, h) = s.split_once('x')?;
@@ -70,6 +78,9 @@ pub fn run() {
         settings::init(cx);
         if let Some(theme) = args.theme {
             set_requested_theme(theme, cx);
+        }
+        if args.default_accent {
+            gpui_winui::set_accent_colors(Some(Default::default()), cx);
         }
         let bounds = Bounds::centered(None, size(px(args.size.0), px(args.size.1)), cx);
         let item = args.item.clone();

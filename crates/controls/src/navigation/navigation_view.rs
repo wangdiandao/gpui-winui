@@ -333,7 +333,7 @@ impl NavigationViewItem {
     }
 
     /// Sets `ToolTipService.ToolTip`.
-    pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
+    pub fn tool_tip(mut self, tooltip: impl Into<SharedString>) -> Self {
         self.tooltip = Some(tooltip.into());
         self
     }
@@ -2546,7 +2546,7 @@ fn overflow_button(
 }
 
 impl RenderOnce for NavigationView {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = theme(cx).clone();
         let metrics = Metrics::new(&theme);
         let state = window.use_keyed_state((self.id.clone(), "state"), cx, |_, _| NavState::new());
@@ -2600,11 +2600,23 @@ impl RenderOnce for NavigationView {
             }
             previous
         });
-        if previous_mode.is_some()
-            && previous_mode != Some(display_mode)
-            && let Some(handler) = self.on_display_mode_changed.clone()
-        {
+        let mode_changed = previous_mode.is_some() && previous_mode != Some(display_mode);
+        if mode_changed && let Some(handler) = self.on_display_mode_changed.clone() {
             window.defer(cx, move |window, cx| handler(display_mode, window, cx));
+        }
+        // The new mode opened or closed the pane: an application that stores
+        // `IsPaneOpen` has to follow, and its old value does not apply to this frame.
+        if mode_changed
+            && !top
+            && let Some(stored) = self.pane_open
+        {
+            let open = display_mode == NavigationViewDisplayMode::Expanded;
+            if stored != open {
+                self.pane_open = Some(open);
+                if let Some(handler) = self.on_pane_open_change.clone() {
+                    window.defer(cx, move |window, cx| handler(open, window, cx));
+                }
+            }
         }
 
         let pane_open = !top

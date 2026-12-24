@@ -108,9 +108,9 @@ pub use gpui_winui_controls::text::*;
 pub use gpui_winui_controls::windowing::*;
 pub use gpui_winui_core::{
     AppWindow, LocalTime, PixelRect, RequestedTheme, Root, SystemBackdrop, ThemeScope, WinUiRoot,
-    WinUiTheme, density, focus, high_contrast_enabled, init, local_time, mica_supported, paint,
-    read_system_inputs, requested_theme, set_density, set_requested_theme, shadow, sync_system,
-    text, theme as active_theme, visual_state,
+    WinUiTheme, accent_colors, density, focus, high_contrast_enabled, init, local_time,
+    mica_supported, paint, read_system_inputs, requested_theme, set_accent_colors, set_density,
+    set_requested_theme, shadow, sync_system, text, theme as active_theme, visual_state,
 };
 pub use gpui_winui_icons as icons;
 pub use gpui_winui_theme as theme;

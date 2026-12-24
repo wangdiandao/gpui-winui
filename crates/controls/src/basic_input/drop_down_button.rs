@@ -30,7 +30,10 @@ use crate::{
         animated_visual::{icon, state_name},
         animated_visuals::CHEVRON_DOWN_SMALL,
         overlay::FlyoutHandle,
-        pointer::{flyout_actions, keyboard_focused, pointer_state, retained_focus, track_pointer},
+        pointer::{
+            flyout_actions, handle_enter, keyboard_focused, pointer_state, retained_focus,
+            track_pointer,
+        },
         presenter::{Content, Presenter},
         style::{StateKeys, StyleExt},
     },
@@ -237,7 +240,7 @@ fn render_button(
             handle.show(window, cx);
         }
     });
-    let button = track_pointer(button, &pointer);
+    let button = handle_enter(track_pointer(button, &pointer));
     presenter
         .apply(button, &theme, window)
         // `HorizontalAlignment="Left"`: size to content.

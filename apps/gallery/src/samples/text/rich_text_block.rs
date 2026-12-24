@@ -96,7 +96,7 @@ impl Render for RichTextBlockPage {
                         .header("Text highlighting color")
                         .items(HIGHLIGHTS.map(|(name, _)| name))
                         .selected_index(selected)
-                        .on_selection_change(move |index, _, cx| {
+                        .on_selection_changed(move |index, _, cx| {
                             if let Some(index) = index {
                                 entity.update(cx, |page, cx| {
                                     page.highlight = HIGHLIGHTS[index].1;

@@ -106,6 +106,17 @@ jobs:
           key: ${{ matrix.target }}
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
+      - name: Check each control group alone
+        if: matrix.name == 'Linux x64'
+        run: |
+          cargo check --locked -p gpui-winui --no-default-features
+          for feature in basic-input text collections date-time dialogs-flyouts menus-toolbars \
+            navigation status-info scrolling layout media styles windowing; do
+            echo "::group::$feature"
+            cargo check --locked -p gpui-winui --no-default-features --features "$feature"
+            echo "::endgroup::"
+          done
+
       - name: Check Clippy
         run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 
