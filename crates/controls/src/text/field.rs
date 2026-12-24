@@ -438,8 +438,12 @@ impl Field {
             + px(padding.left + padding.right + border.left + border.right + self.reserve_right);
         let content = div()
             .relative()
-            .flex_1()
-            .min_w(content_min)
+            // As wide as its text, up to the width the control gets: longer text scrolls
+            // or wraps.
+            .flex_grow(1.0)
+            .flex_shrink(1.0)
+            .flex_basis(content_min)
+            .min_w_0()
             // ContentElement: Margin = BorderThickness, Padding = Padding.
             .pl(px(border.left + padding.left))
             .pr(px(border.right + padding.right + self.reserve_right))
@@ -515,6 +519,7 @@ impl Field {
             .flex()
             .flex_col()
             .flex_none()
+            .max_w_full()
             .min_w(px(self.min_width.unwrap_or(style.min_width)))
             .font(control.font())
             .text_size(control.size)

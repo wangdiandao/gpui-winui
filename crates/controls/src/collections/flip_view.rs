@@ -4,10 +4,14 @@
 //! and `DefaultFlipViewItemStyle` (`FlipViewItem_themeresources.xaml`) at microsoft-ui-xaml
 //! `winui3/release/2.5.4-experimental`: a `Grid` with a snapping `ScrollViewer` that
 //! shows one item at a time, and previous/next buttons (16x38, or 38x16 when vertical)
-//! that appear while the pointer is over the control. Arrow keys flip, as `FlipView`
-//! handles them.
+//! that appear while the pointer is over the control. Arrow keys, Page Up/Down, Home/End,
+//! and the mouse wheel flip, as `FlipView` and `Selector` handle them.
 
-use std::{rc::Rc, time::Duration};
+use std::{
+    cell::Cell,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, MouseButton, ParentElement,
@@ -18,15 +22,15 @@ use gpui_base::{
     TestSupportExt,
     motion::{Easing, Transition, transition},
 };
-use gpui_winui_core::{paint::hsla, theme};
-use gpui_winui_theme::{Color, Theme, keys};
+use gpui_winui_core::{focus::paint_focus_visual, paint::hsla, theme};
+use gpui_winui_theme::{Color, Theme, Thickness, keys};
 
 use super::{
     layout::Orientation,
     parts::{ItemTemplate, color, font_icon, measured_width, width_probe},
 };
 use crate::common::{
-    pointer::{PointerState, pointer_state, retained_focus, track_pointer},
+    pointer::{PointerState, keyboard_focused, pointer_state, retained_focus, track_pointer},
     style::StyleExt,
 };
 
@@ -38,7 +42,12 @@ const BUTTON_MARGIN: f32 = 1.0;
 const BUTTON_THICKNESS: f32 = 16.0;
 const BUTTON_LENGTH: f32 = 38.0;
 
-type FlipFn = Rc<dyn Fn(Direction, &mut Window, &mut App)>;
+/// `FLIP_VIEW_DISTINCT_SCROLL_WHEEL_DELAY_MS`: the pause after which the wheel flips again
+/// in the same direction.
+const WHEEL_DELAY: Duration = Duration::from_millis(200);
+
+/// Flips and returns whether there was an item to flip to.
+type FlipFn = Rc<dyn Fn(Direction, &mut Window, &mut App) -> bool>;
 type IndexChanged = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 /// A `FlipView`.
@@ -162,6 +171,7 @@ impl RenderOnce for FlipView {
         );
 
         let on_change = self.on_selection_changed.clone();
+        let edge_change = self.on_selection_changed.clone();
         let flip: FlipFn = Rc::new(
             move |direction: Direction, window: &mut Window, cx: &mut App| {
                 let target = match direction {
@@ -171,6 +181,7 @@ impl RenderOnce for FlipView {
                 if let (Some(target), Some(handler)) = (target, &on_change) {
                     handler(target, window, cx);
                 }
+                target.is_some()
             },
         );
 
@@ -203,6 +214,15 @@ impl RenderOnce for FlipView {
             .children(items);
 
         let key_flip = flip.clone();
+        let wheel_flip = flip.clone();
+        // `m_lastScrollWheelTime` and the direction of `m_lastScrollWheelDelta`.
+        let wheel = window
+            .use_keyed_state((self.id.clone(), "wheel"), cx, |_, _| {
+                Rc::new(Cell::new(None::<(Instant, Option<bool>)>))
+            })
+            .read(cx)
+            .clone();
+        let focus_visual = keyboard_focused(&focus, window).then(|| theme.clone());
         let mut base = div();
         *base.style() = self.style;
         let root = base
@@ -215,10 +235,49 @@ impl RenderOnce for FlipView {
                 let direction = match (event.keystroke.key.as_str(), horizontal) {
                     ("left", true) | ("up", false) | ("pageup", _) => Direction::Previous,
                     ("right", true) | ("down", false) | ("pagedown", _) => Direction::Next,
+                    ("home" | "end", _) => {
+                        let last = count.saturating_sub(1);
+                        let target = if event.keystroke.key == "home" {
+                            0
+                        } else {
+                            last
+                        };
+                        if let (true, Some(handler)) = (target != selected, &edge_change) {
+                            handler(target, window, cx);
+                        }
+                        cx.stop_propagation();
+                        return;
+                    }
                     _ => return,
                 };
                 key_flip(direction, window, cx);
                 cx.stop_propagation();
+            })
+            .on_scroll(move |event, window, cx| {
+                // `OnPointerWheelChanged`: one flip per wheel gesture; past the first and
+                // last items the wheel scrolls the parent.
+                let delta = event.delta.pixel_delta(px(16.0)).y;
+                if event.modifiers.control || delta == px(0.0) {
+                    return;
+                }
+                let next = delta < px(0.0);
+                let (elapsed, flipped) = wheel.get().map_or((true, None), |(time, flipped)| {
+                    (time.elapsed() > WHEEL_DELAY, flipped)
+                });
+                let can_flip = elapsed || flipped != Some(next);
+                let direction = if next {
+                    Direction::Next
+                } else {
+                    Direction::Previous
+                };
+                let moved = can_flip && wheel_flip(direction, window, cx);
+                wheel.set(Some((
+                    Instant::now(),
+                    if moved { Some(next) } else { flipped },
+                )));
+                if moved || !can_flip {
+                    cx.stop_propagation();
+                }
             });
         let root = track_pointer(root, &hover);
         root.relative()
@@ -247,6 +306,19 @@ impl RenderOnce for FlipView {
                 .size_full()
             })
             .child(strip)
+            .when_some(focus_visual, |root, theme| {
+                root.child(
+                    gpui::canvas(
+                        |_, _, _| {},
+                        move |bounds, _, window, _| {
+                            paint_focus_visual(bounds, radius, Thickness::default(), &theme, window)
+                        },
+                    )
+                    .absolute()
+                    .inset_0()
+                    .size_full(),
+                )
+            })
             .when(hovered && selected > 0, |root| {
                 root.child(nav_button(
                     &self.id,
@@ -354,7 +426,9 @@ fn nav_button(
             color(theme, foreground),
         ))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_click(move |_, window, cx| flip(direction, window, cx));
+        .on_click(move |_, window, cx| {
+            flip(direction, window, cx);
+        });
     let button = track_pointer(button, &pointer);
     let slot = div().absolute().inset_0().flex().p(px(BUTTON_MARGIN));
     let slot = match (horizontal, direction) {

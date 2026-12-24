@@ -468,9 +468,16 @@ impl Resolver<'_> {
         if depth > MAX_DEPTH {
             return None;
         }
-        let def = STYLE_DEFS[index]
-            .iter()
-            .find(|def| self.layer_active(def.layer))?;
+        let active = || {
+            STYLE_DEFS[index]
+                .iter()
+                .filter(|def| self.layer_active(def.layer))
+        };
+        // An empty style changes nothing, so it must not hide the default style of a
+        // lower layer (`Deprecated_themeresources.xaml` has one for `ProgressBar`).
+        let def = active()
+            .find(|def| def.based_on.is_some() || !def.setters.is_empty())
+            .or_else(|| active().next())?;
         let mut setters = match def.based_on {
             Some(base) => {
                 let base = STYLE_NAMES.binary_search(&base).ok()?;

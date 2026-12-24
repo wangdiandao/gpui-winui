@@ -270,6 +270,33 @@ fn flip_view_flips_with_arrow_keys(cx: &mut TestAppContext) {
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
     assert_eq!(*index.borrow(), 1);
+    // `Selector`: Home and End go to the first and last items.
+    for (key, expected) in [("end", 2), ("home", 0)] {
+        cx.simulate_keystrokes(key);
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        assert_eq!(*index.borrow(), expected);
+    }
+}
+
+#[gpui::test]
+fn flip_view_flips_once_per_wheel_gesture(cx: &mut TestAppContext) {
+    cx.update(gpui_winui_core::init);
+    let index = Rc::new(RefCell::new(0));
+    let view_index = index.clone();
+    let (_root, cx) = cx.add_window_view(move |window, cx| {
+        let view = cx.new(|_| FlipHost { index: view_index });
+        Root::new(view, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for (lines, expected) in [(-3.0, 1), (-3.0, 1), (3.0, 0)] {
+        cx.simulate_event(gpui::ScrollEvent {
+            position: gpui::point(px(100.0), px(50.0)),
+            delta: gpui::ScrollDelta::Lines(gpui::point(0.0, lines)),
+            ..Default::default()
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        assert_eq!(*index.borrow(), expected);
+    }
 }
 
 struct TreeHost {
@@ -346,6 +373,53 @@ fn tree_view_expands_with_keys_and_selects(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("left");
     redraw(cx);
     assert!(find(cx, "a1").is_none());
+
+    // Collapsing with the chevron while a child has the focus: the node takes it.
+    cx.simulate_keystrokes("right right");
+    redraw(cx);
+    assert_eq!(find(cx, "a1").and_then(|node| node.focused()), Some(true));
+    let row = find(cx, "a").expect("root node").bounds();
+    let chevron = gpui::point(row.left() + px(16.0), row.center().y);
+    cx.simulate_click(chevron, gpui::Modifiers::none());
+    redraw(cx);
+    assert!(find(cx, "a1").is_none());
+    assert_eq!(find(cx, "a").and_then(|node| node.focused()), Some(true));
+}
+
+/// `SelectionMode="Multiple"`: a click on a row only invokes it; Space and the check box
+/// select it.
+#[gpui::test]
+fn tree_view_multiple_selection_uses_the_check_box(cx: &mut TestAppContext) {
+    cx.update(gpui_winui_core::init);
+    let selected = Rc::new(RefCell::new(Vec::new()));
+    let view_selected = selected.clone();
+    let (_root, cx) = cx.add_window_view(move |window, cx| {
+        let view = cx.new(|_| TreeHost {
+            selected: view_selected,
+            mode: SelectionMode::Multiple,
+        });
+        Root::new(view, window, cx)
+    });
+    let redraw = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.run_until_parked();
+    };
+    cx.update(|window, _| window.activate_window());
+    redraw(cx);
+    let row = cx
+        .update(|window, _| gpui_base::test_support::find(window, &[], &node("b")))
+        .expect("the node is rendered")
+        .bounds();
+    cx.simulate_click(row.center(), gpui::Modifiers::none());
+    redraw(cx);
+    assert!(selected.borrow().is_empty());
+    cx.simulate_keystrokes("space");
+    redraw(cx);
+    assert_eq!(*selected.borrow(), vec![SharedString::from("b")]);
+    let check_box = gpui::point(row.left() + px(20.0), row.center().y);
+    cx.simulate_click(check_box, gpui::Modifiers::none());
+    redraw(cx);
+    assert!(selected.borrow().is_empty());
 }
 
 struct GroupedGrid {

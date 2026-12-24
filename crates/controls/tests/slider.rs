@@ -153,3 +153,42 @@ fn tick_placement_defaults_to_inline() {
     // `Slider.TickPlacement` defaults to `Inline`.
     assert_eq!(TickPlacement::default(), TickPlacement::Inline);
 }
+
+struct Captioned {
+    rating: Option<f64>,
+}
+
+impl Render for Captioned {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        div().flex().items_start().child(
+            RatingControl::new("rating")
+                .caption("Your rating")
+                .value(self.rating)
+                .on_change(move |value, _, cx| {
+                    entity.update(cx, |view, cx| {
+                        view.rating = value;
+                        cx.notify();
+                    })
+                }),
+        )
+    }
+}
+
+/// The caption is not part of the items: clicking it changes nothing, and dragging off
+/// the left side of the items clears the rating.
+#[gpui::test]
+fn rating_ignores_its_caption_and_clears_on_a_drag(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, || Captioned { rating: Some(2.0) });
+    let bounds = support::bounds(cx, "rating");
+    click(cx, point(bounds.right() - px(4.0), bounds.center().y));
+    assert_eq!(view.read_with(cx, |v, _| v.rating), Some(2.0));
+
+    let none = gpui::Modifiers::none();
+    let star = point(bounds.left() + px(8.0), bounds.center().y);
+    cx.simulate_mouse_down(star, gpui::MouseButton::Left, none);
+    support::redraw(cx);
+    cx.simulate_mouse_up(point(px(-10.0), star.y), gpui::MouseButton::Left, none);
+    support::redraw(cx);
+    assert_eq!(view.read_with(cx, |v, _| v.rating), None);
+}

@@ -118,6 +118,48 @@ impl Range {
         snapped.clamp(self.minimum, self.maximum.max(self.minimum))
     }
 
+    /// `Slider::Step`: the value one `change` away, on a multiple of the change. With
+    /// `SnapsTo="Ticks"` the arrow keys move by `TickFrequency` and `LargeChange`
+    /// rounds to a multiple of it.
+    fn step(&self, value: f64, small: f64, large: f64, use_small: bool, forward: bool) -> f64 {
+        let tick = self.tick_frequency;
+        let delta = match (self.snaps_to, use_small) {
+            (SnapsTo::Ticks, true) => tick,
+            (SnapsTo::Ticks, false) if tick > 0.0 => (large / tick).round() * tick,
+            (SnapsTo::StepValues, true) => small,
+            (_, false) => large,
+        };
+        let maximum = self.maximum.max(self.minimum);
+        if delta <= 0.0 {
+            return value;
+        }
+        let steps = value / delta;
+        // Backward from an off-step maximum: the last step before it, so none is skipped.
+        if !forward && value == maximum && (steps - steps.round()).abs() > 1e-9 {
+            return (steps.floor() * delta).max(self.minimum);
+        }
+        // `GetClosestStep`.
+        let target = if forward {
+            value + delta
+        } else {
+            value - delta
+        };
+        let steps = target / delta;
+        let steps = if (steps - steps.round()).abs() < 1e-9 {
+            steps.round()
+        } else {
+            steps
+        };
+        let next = (steps.ceil() * delta).min(maximum);
+        let previous = (steps.floor() * delta).max(self.minimum);
+        if next - target < target - previous {
+            next
+        } else {
+            previous
+        }
+        .clamp(self.minimum, maximum)
+    }
+
     fn at(&self, fraction: f32) -> f64 {
         self.snap(self.minimum + f64::from(fraction.clamp(0.0, 1.0)) * self.span())
     }
@@ -755,18 +797,17 @@ impl RenderOnce for Slider {
                 };
                 // Slider::OnKeyDown: arrows step SmallChange (the other way when
                 // IsDirectionReversed), Page keys LargeChange.
-                let step = if reversed { -small } else { small };
+                let step = |use_small, forward| range.step(value, small, large, use_small, forward);
                 let next = match event.keystroke.key.as_str() {
-                    "left" | "down" => value - step,
-                    "right" | "up" => value + step,
-                    "pagedown" => value - large,
-                    "pageup" => value + large,
+                    "left" | "down" => step(true, reversed),
+                    "right" | "up" => step(true, !reversed),
+                    "pagedown" => step(false, false),
+                    "pageup" => step(false, true),
                     "home" => range.minimum,
                     "end" => range.maximum,
                     _ => return,
                 };
                 cx.stop_propagation();
-                let next = range.snap(next);
                 if next != value {
                     on_change(next, window, cx);
                 }
@@ -803,5 +844,28 @@ mod tests {
         range.snaps_to = SnapsTo::Ticks;
         assert_eq!(range.snap(14.0), 20.0);
         assert_eq!(range.snap(140.0), 100.0);
+    }
+
+    #[test]
+    fn keys_step_as_slider_step_does() {
+        let mut range = Range {
+            minimum: 0.0,
+            maximum: 100.0,
+            step_frequency: 10.0,
+            tick_frequency: 20.0,
+            snaps_to: SnapsTo::Ticks,
+        };
+        // Ticks: SmallChange is ignored and LargeChange rounds to a multiple of the ticks.
+        assert_eq!(range.step(0.0, 1.0, 10.0, true, true), 20.0);
+        assert_eq!(range.step(40.0, 1.0, 10.0, true, false), 20.0);
+        assert_eq!(range.step(40.0, 1.0, 50.0, false, true), 100.0);
+        // The last tick before an off-tick maximum is not skipped.
+        range.maximum = 90.0;
+        assert_eq!(range.step(90.0, 1.0, 10.0, true, false), 80.0);
+        // StepValues: keys move by SmallChange, not by StepFrequency.
+        range.snaps_to = SnapsTo::StepValues;
+        assert_eq!(range.step(0.0, 1.0, 10.0, true, true), 1.0);
+        assert_eq!(range.step(0.0, 1.0, 10.0, true, false), 0.0);
+        assert_eq!(range.step(0.3, 0.1, 10.0, true, false).round(), 0.0);
     }
 }

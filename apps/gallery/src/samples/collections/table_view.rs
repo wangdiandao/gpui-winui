@@ -284,6 +284,7 @@ impl TableViewPage {
                 div()
                     .flex()
                     .flex_col()
+                    .max_w_full()
                     .gap(px(12.0))
                     .child(body(
                         "Bind a collection to ItemsSource and define its columns. Select a header to sort or a row to select it. Drag a header's edge to resize. Freeze the first column and scroll horizontally to keep ID visible.",
@@ -440,6 +441,7 @@ impl TableViewPage {
             div()
                 .flex()
                 .flex_col()
+                .max_w_full()
                 .gap(px(12.0))
                 .child(body(
                     "Use one TableViewSource to filter and group the same collection. Filter by name or category, then change the grouping without clearing the filter.",
@@ -672,6 +674,7 @@ impl TableViewPage {
             div()
                 .flex()
                 .flex_col()
+                .max_w_full()
                 .gap(px(12.0))
                 .child(body(
                     "Combine a text column with custom cells: an avatar and two lines of text, a status badge, a progress bar, and a read-only rating. SortMemberPath lets template columns sort by their underlying values.",
@@ -759,6 +762,7 @@ impl TableViewPage {
             div()
                 .flex()
                 .flex_col()
+                .max_w_full()
                 .gap(px(12.0))
                 .child(body(
                     "Double-click a Name or Category cell, or press F2, to edit. Press Enter to save or Esc to cancel. ID is always read-only. Clear a name to try INotifyDataErrorInfo validation, or make the whole table read-only.",
@@ -885,6 +889,7 @@ impl TableViewPage {
             div()
                 .flex()
                 .flex_col()
+                .max_w_full()
                 .gap(px(12.0))
                 .child(body(
                     "Change density, grid lines, and row banding, or clear the collection to show EmptyTemplate. This table has 1,000 items; only rows near the viewport are realized.",

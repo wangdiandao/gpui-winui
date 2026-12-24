@@ -50,6 +50,9 @@ fn range_options(entity: &gpui::Entity<SliderPage>, range: [f64; 4]) -> impl Int
                 entity.update(cx, |page, cx| {
                     if !value.is_nan() {
                         page.range[index] = value;
+                        // `RangeBase` coerces Maximum to Minimum and Value to the range.
+                        page.range[1] = page.range[1].max(page.range[0]);
+                        page.slider2 = page.slider2.clamp(page.range[0], page.range[1]);
                     }
                     cx.notify();
                 })

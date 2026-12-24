@@ -19,6 +19,8 @@ pub mod scrolling;
 pub mod status_info;
 pub mod styles;
 pub mod system;
+#[cfg(test)]
+mod tests;
 pub mod text;
 pub mod windowing;
 

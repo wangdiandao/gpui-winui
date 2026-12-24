@@ -228,3 +228,12 @@ fn every_style_setter_resource_resolves() {
         }
     }
 }
+
+#[test]
+fn empty_implicit_style_keeps_the_default_style() {
+    // Deprecated_themeresources.xaml: <Style TargetType="ProgressBar" />.
+    let style = Theme::new(ThemeVariant::Light).control_style("ProgressBar", None);
+    let min_height = style.get("MinHeight").and_then(|value| value.double());
+    assert_eq!(min_height, Some(3.0));
+    assert!(style.get("CornerRadius").is_some());
+}

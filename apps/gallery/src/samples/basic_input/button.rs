@@ -141,7 +141,7 @@ impl Render for ButtonPage {
                                     .justify_center()
                                     .child(
                                         Button::new("wrap-1")
-                                            .content(div().child(
+                                            .content(div().min_w_0().child(
                                                 "This is some text that is too long and will get cut off without wrapping",
                                             ).into_any_element())
                                             .max_w(px(240.0))
@@ -149,7 +149,7 @@ impl Render for ButtonPage {
                                     )
                                     .child(
                                         Button::new("wrap-2")
-                                            .content(div().child(
+                                            .content(div().min_w_0().child(
                                                 "This is another text that would result in being cut off without wrapping",
                                             ).into_any_element())
                                             .max_w(px(240.0)),
