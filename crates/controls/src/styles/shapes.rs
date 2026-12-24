@@ -21,7 +21,7 @@ enum Kind {
     Geometry(Geometry),
 }
 
-/// A XAML shape.
+/// A XAML shape: a rectangle, ellipse, line, or path with a fill and a stroke.
 #[derive(IntoElement)]
 pub struct Shape {
     style: StyleRefinement,

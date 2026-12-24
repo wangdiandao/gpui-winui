@@ -53,7 +53,7 @@ impl AnimatedVisualSource {
     }
 }
 
-/// A WinUI `AnimatedIcon`.
+/// A WinUI `AnimatedIcon`: an icon that animates between the states of its control.
 #[derive(IntoElement)]
 pub struct AnimatedIcon {
     id: ElementId,
