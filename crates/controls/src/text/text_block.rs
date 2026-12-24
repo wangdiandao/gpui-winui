@@ -261,17 +261,21 @@ impl TextBlock {
     text_properties!();
 }
 
+/// Selectable text: its id, `SelectionHighlightColor`, and the selection shared by the
+/// paragraphs of a block with the position in it.
+pub(crate) type TextSelection = (
+    ElementId,
+    Option<Color>,
+    Option<(gpui_base::TextSelectionHandle, u64)>,
+);
+
 /// A `Hyperlink.Click` handler, given the index of the clicked hyperlink.
 pub(crate) type LinkClickHandler = std::rc::Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 /// Renders flattened inlines: selectable, with clickable hyperlinks, or plain.
 pub(crate) fn render_flat(
     flat: FlatText,
-    selection: Option<(
-        ElementId,
-        Option<Color>,
-        Option<(gpui_base::TextSelectionHandle, u64)>,
-    )>,
+    selection: Option<TextSelection>,
     link_id: impl FnOnce() -> ElementId,
     on_link_click: Option<LinkClickHandler>,
 ) -> gpui::AnyElement {
