@@ -31,7 +31,7 @@ use super::alignment::HorizontalAlignment;
 use crate::common::{
     animated_visual::{icon, state_name},
     animated_visuals::CHEVRON_UP_DOWN_SMALL,
-    pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
+    pointer::{expand_actions, keyboard_focused, pointer_state, retained_focus, track_pointer},
     presenter::{Content, Presenter, chrome_layer},
     slide::SlideClip,
     style::{StateKeys, StyleExt},
@@ -67,6 +67,18 @@ type ChangeHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 ///
 /// The expander is uncontrolled unless [`Expander::expanded`] is set; then
 /// [`Expander::on_expanded_change`] reports the requested state.
+///
+/// # Examples
+///
+/// ```
+/// use gpui_winui_controls::layout::Expander;
+///
+/// fn advanced() -> Expander {
+///     Expander::new("advanced")
+///         .header("Advanced settings")
+///         .content("Shown while the expander is open")
+/// }
+/// ```
 #[derive(IntoElement)]
 pub struct Expander {
     id: ElementId,
@@ -377,7 +389,7 @@ impl RenderOnce for Expander {
             let on_expanding = self.on_expanding.clone();
             let on_collapsed = self.on_collapsed.clone();
             let on_change = self.on_expanded_change.clone();
-            move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
+            Rc::new(move |window: &mut Window, cx: &mut App| {
                 if !controlled {
                     internal.update(cx, |value, cx| {
                         *value = next;
@@ -391,12 +403,22 @@ impl RenderOnce for Expander {
                 if let Some(handler) = event {
                     handler(window, cx);
                 }
-            }
+            })
         };
         let mut button = gpui_base::Button::new((self.id.clone(), "header"))
             .track_focus(&focus)
             .disabled(self.disabled)
-            .on_click(on_click);
+            .on_click({
+                let on_click = on_click.clone();
+                move |_, window, cx| on_click(window, cx)
+            });
+        if !self.disabled {
+            button = expand_actions(button, move |expand, window, cx| {
+                if expand == next {
+                    on_click(window, cx);
+                }
+            });
+        }
         if let Some(label) = label {
             button = button.accessibility_label(label);
         }

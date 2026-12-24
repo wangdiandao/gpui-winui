@@ -14,10 +14,11 @@ use gpui::{
     SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window, canvas, div, point,
     px,
 };
-use gpui_base::{StyledExt as _, motion::Easing};
+use gpui_base::{StyledExt as _, TestSupportExt as _, motion::Easing};
 use gpui_winui_core::{paint::paint_arc, theme};
 use gpui_winui_theme::{Color, keys};
 
+use super::progress_bar::status_name;
 use crate::common::style::StyleExt;
 
 /// `ProgressRingIndeterminate`: `c_durationTicks` (2 s).
@@ -61,7 +62,7 @@ fn indeterminate_frame(progress: f32) -> (f32, f32, f32) {
     }
 }
 
-/// A WinUI `ProgressRing`.
+/// A WinUI `ProgressRing`: a ring that shows that an operation runs, or how far it is.
 #[derive(IntoElement)]
 pub struct ProgressRing {
     id: ElementId,
@@ -136,7 +137,10 @@ impl Styled for ProgressRing {
 }
 
 impl RenderOnce for ProgressRing {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        if self.value.is_nan() {
+            self.value = self.minimum;
+        }
         let theme = theme(cx).clone();
         let style = theme.control_style("ProgressRing", None);
         let foreground = theme.color(keys::PROGRESS_RING_FOREGROUND_THEME_BRUSH);
@@ -167,14 +171,17 @@ impl RenderOnce for ProgressRing {
 
         let mut root = div()
             .id(self.id.clone())
+            .test_support()
             .role(gpui::Role::ProgressIndicator)
             .flex_none()
             .w(length("Width"))
             .h(length("Height"))
             .min_w(length("MinWidth"))
             .min_h(length("MinHeight"));
-        if let Some(label) = self.accessibility_label {
-            root = root.aria_label(label);
+        // `ProgressRingAutomationPeer::GetNameCore`.
+        let status = animating.then_some("Busy");
+        if let Some(name) = status_name(status, self.accessibility_label) {
+            root = root.aria_label(name);
         }
         if !self.indeterminate {
             root = root

@@ -34,13 +34,14 @@ use crate::{
     common::{
         accelerator::{self, KeyboardAccelerator},
         overlay::FlyoutHandle,
-        pointer::{keyboard_focused, pointer_state, track_pointer_with_hover},
+        pointer::{expand_actions, keyboard_focused, pointer_state, track_pointer_with_hover},
         style::StyleExt,
     },
     dialogs_flyouts::{MenuFlyout, MenuFlyoutItemBase},
 };
 
 /// A WinUI `MenuBarItem`: a title that opens a menu.
+#[derive(Clone)]
 pub struct MenuBarItem {
     title: SharedString,
     items: Vec<MenuFlyoutItemBase>,
@@ -72,11 +73,29 @@ impl MenuBarItem {
 struct MenuBarState {
     open: Option<usize>,
     focus: Vec<FocusHandle>,
+    /// Whether each item has a menu to open.
+    has_menu: Vec<bool>,
     heights: Rc<RefCell<Vec<Option<Pixels>>>>,
     handles: Rc<RefCell<Vec<Option<FlyoutHandle>>>>,
 }
 
-/// A WinUI `MenuBar`.
+/// A WinUI `MenuBar`: a row of titles that each open a menu.
+///
+/// # Examples
+///
+/// ```
+/// use gpui_winui_controls::{
+///     dialogs_flyouts::MenuFlyoutItem,
+///     menus_toolbars::{MenuBar, MenuBarItem},
+/// };
+///
+/// fn menus() -> MenuBar {
+///     MenuBar::new("menus").item(
+///         MenuBarItem::new("File")
+///             .item(MenuFlyoutItem::new("New").on_click(|_window, _cx| println!("new"))),
+///     )
+/// }
+/// ```
 #[derive(IntoElement)]
 pub struct MenuBar {
     id: ElementId,
@@ -99,7 +118,8 @@ impl MenuBar {
     }
 }
 
-/// Opens the menu of `index` (or closes every menu), focusing its item as
+/// Opens the menu of `index` (or closes every menu, also when `index` has no entries),
+/// focusing its item as
 /// `MenuBarItem::OnFlyoutOpening` does.
 fn open_menu(
     state: &gpui::Entity<MenuBarState>,
@@ -113,7 +133,7 @@ fn open_menu(
         focus.focus(window, cx);
     }
     state.update(cx, |state, cx| {
-        state.open = index;
+        state.open = index.filter(|index| state.has_menu.get(*index) == Some(&true));
         cx.notify();
     });
     window.refresh();
@@ -129,6 +149,17 @@ impl RenderOnce for MenuBar {
             MenuBarState::default()
         });
         state.update(cx, |state, cx| {
+            state.has_menu = self
+                .items
+                .iter()
+                .map(|item| !item.items.is_empty())
+                .collect();
+            if let Some(open) = state.open
+                && state.has_menu.get(open) != Some(&true)
+            {
+                state.open = None;
+            }
+            state.focus.truncate(count);
             while state.focus.len() < count {
                 state.focus.push(cx.focus_handle());
             }
@@ -189,10 +220,9 @@ impl RenderOnce for MenuBar {
             let is_open = open == Some(index);
             let close_state = state.clone();
             let nav_state = state.clone();
-            let has_items = !item.items.is_empty();
             let mut menu = MenuFlyout::new(menu_id)
                 .items(item.items)
-                .open(is_open && has_items)
+                .open(is_open)
                 .on_open_change(move |opened, _, cx| {
                     if !opened {
                         close_state.update(cx, |state, cx| {
@@ -289,6 +319,7 @@ impl RenderOnce for MenuBar {
                 let press_state = state.clone();
                 let hover_state = state.clone();
                 let key_state = state.clone();
+                let action_state = state.clone();
                 let element = div()
                     .id(item_id.clone())
                     .test_support()
@@ -339,6 +370,13 @@ impl RenderOnce for MenuBar {
                         }
                         cx.stop_propagation();
                     });
+                let element = expand_actions(element, move |expanded, window, cx| {
+                    if expanded {
+                        open_menu(&action_state, Some(index), window, cx);
+                    } else if action_state.read(cx).open == Some(index) {
+                        open_menu(&action_state, None, window, cx);
+                    }
+                });
                 track_pointer_with_hover(element, &pointer, move |hovered, window, cx| {
                     // `OnMenuBarItemPointerEntered`: switch menus while one is open.
                     let current = hover_state.read(cx).open;

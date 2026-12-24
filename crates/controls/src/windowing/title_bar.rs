@@ -24,10 +24,10 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, HitboxBehavior,
-    InspectorElementId, InteractiveElement, IntoElement, LayoutId, MouseButton, ParentElement,
-    Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window,
-    WindowControlArea, canvas, div, prelude::FluentBuilder as _, px,
+    AccessibleAction, AnyElement, App, Bounds, Decorations, Element, ElementId, GlobalElementId,
+    HitboxBehavior, InspectorElementId, InteractiveElement, IntoElement, LayoutId, MouseButton,
+    ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled,
+    Window, WindowControlArea, canvas, div, prelude::FluentBuilder as _, px,
 };
 use gpui_winui_core::{
     focus::paint_focus_visual,
@@ -57,6 +57,8 @@ const BUTTON_MARGIN: f32 = 2.0;
 pub(super) const CAPTION_BUTTON_WIDTH: f32 = 46.0;
 /// Size of the Segoe Fluent Icons caption glyphs drawn by the system.
 const CAPTION_GLYPH_SIZE: f32 = 10.0;
+/// Width that the macOS traffic lights take at the left of a transparent title bar.
+const TRAFFIC_LIGHTS_WIDTH: f32 = 72.0;
 
 type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -72,7 +74,22 @@ pub enum TitleBarContentAlignment {
     Left,
 }
 
-/// A WinUI `TitleBar`.
+/// A WinUI `TitleBar`: a window's title, navigation buttons, and custom content.
+///
+/// # Examples
+///
+/// ```
+/// use gpui_winui_controls::windowing::TitleBar;
+///
+/// fn title_bar() -> TitleBar {
+///     TitleBar::new("title-bar")
+///         .title("Contoso")
+///         .back_button_visible(true)
+///         .on_back_requested(|_window, _cx| println!("back"))
+///         // Draws the caption buttons and moves the window.
+///         .window_title_bar(true)
+/// }
+/// ```
 #[derive(IntoElement)]
 pub struct TitleBar {
     id: ElementId,
@@ -392,6 +409,18 @@ pub(super) struct CaptionButtonColors {
     pub(super) inactive_foreground: Option<Color>,
 }
 
+/// Whether the title bar draws the caption buttons: macOS keeps its traffic lights over
+/// a transparent title bar, and a window with server-side decorations has its own buttons.
+fn draws_caption_buttons(window: &Window) -> bool {
+    if cfg!(windows) {
+        true
+    } else if cfg!(target_os = "macos") {
+        false
+    } else {
+        matches!(window.window_decorations(), Decorations::Client { .. })
+    }
+}
+
 /// A caption button drawn the way Windows 11 draws them, in `theme` with the
 /// application's `colors`.
 pub(super) fn caption_button(
@@ -444,8 +473,17 @@ pub(super) fn caption_button(
         .child(glyph_box(glyph, &symbol, CAPTION_GLYPH_SIZE));
     let element = track_pointer(element, &pointer);
     if cfg!(windows) {
-        // The system handles clicks on `HTMINBUTTON`/`HTMAXBUTTON`/`HTCLOSE`.
-        element
+        // The system handles clicks on `HTMINBUTTON`/`HTMAXBUTTON`/`HTCLOSE`; only
+        // assistive technology invokes the element itself.
+        match caption {
+            Caption::Minimize => element.on_a11y_action(AccessibleAction::Click, |_, window, _| {
+                window.minimize_window()
+            }),
+            Caption::Maximize | Caption::Restore => {
+                element.on_a11y_action(AccessibleAction::Click, |_, window, _| window.zoom_window())
+            }
+            Caption::Close => element,
+        }
     } else {
         element.on_click(move |_, window, _| match caption {
             Caption::Minimize => window.minimize_window(),
@@ -648,9 +686,22 @@ impl RenderOnce for TitleBar {
         if self.window_title_bar {
             drag = drag.window_control_area(WindowControlArea::Drag);
             if !cfg!(windows) {
-                drag = drag
-                    .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move());
+                drag = drag.on_mouse_down(MouseButton::Left, |event, window, _| {
+                    if event.click_count == 2 {
+                        // The system action of a double click on a title bar.
+                        if cfg!(target_os = "macos") {
+                            window.titlebar_double_click();
+                        } else if window.is_resizable() {
+                            window.zoom_window();
+                        }
+                    } else {
+                        window.start_window_move();
+                    }
+                });
             }
+        }
+        if self.window_title_bar && cfg!(target_os = "macos") && !window.is_fullscreen() {
+            drag = drag.child(div().flex_none().w(px(TRAFFIC_LIGHTS_WIDTH)));
         }
         if self.back_button_visible {
             drag = drag.child(bar_button(
@@ -794,7 +845,7 @@ impl RenderOnce for TitleBar {
             );
         bar = bar.child(drag);
 
-        if self.window_title_bar {
+        if self.window_title_bar && draws_caption_buttons(window) {
             let controls = window.window_controls();
             let mut buttons = div().flex_none().h_full().flex().flex_row();
             if window.is_minimizable() && controls.minimize {

@@ -55,7 +55,8 @@ use crate::common::{
     animated_visuals,
     bring_into_view::{focus_into_view_probes, revealing_offset},
     notify_after_draw,
-    pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
+    pane_focus::pane_focus,
+    pointer::{expand_actions, keyboard_focused, pointer_state, retained_focus, track_pointer},
     presenter::Content,
     style::StyleExt,
     wheel::contain_wheel,
@@ -417,11 +418,28 @@ struct FocusEntry {
     in_flyout: bool,
 }
 
-/// A WinUI `NavigationView`.
+/// A WinUI `NavigationView`: a pane or a top row of destinations beside the content.
 ///
 /// Selection is controlled: pass [`NavigationView::selected`] and update it from
 /// [`NavigationView::on_selection_changed`]. `IsPaneOpen` is kept by the control
 /// unless [`NavigationView::pane_open`] is set.
+///
+/// # Examples
+///
+/// ```
+/// use gpui_winui_controls::navigation::{NavigationView, NavigationViewItem};
+///
+/// fn shell(selected: &str, on_select: impl Fn(&str) + 'static) -> NavigationView {
+///     NavigationView::new("shell")
+///         .menu_items([
+///             NavigationViewItem::new("home", "Home"),
+///             NavigationViewItem::new("library", "Library"),
+///         ])
+///         .selected(Some(selected.to_owned()))
+///         .on_selection_changed(move |change, _window, _cx| on_select(&change.selected_key))
+///         .content("The selected page")
+/// }
+/// ```
 #[derive(IntoElement)]
 pub struct NavigationView {
     id: ElementId,
@@ -1117,41 +1135,63 @@ fn invoke(
         );
     }
     let has_children = item.has_children();
+    if has_children {
+        toggle_children(frame, item, placement, in_flyout, window, cx);
+        return;
+    }
+    if !item.selects_on_invoked {
+        frame.state.update(cx, |_, cx| cx.notify());
+        return;
+    }
+    // `CloseFlyoutIfRequired`.
+    let refocus = frame.state.update(cx, |state, cx| {
+        cx.notify();
+        state
+            .flyout
+            .is_some()
+            .then(|| state.close_flyout())
+            .flatten()
+    });
+    if let Some(focus) = refocus {
+        focus.focus(window, cx);
+    }
+    // `ClosePaneIfNeccessaryAfterItemIsClicked`: a light-dismiss pane closes after a leaf is invoked.
+    if frame.overlay_open {
+        (frame.set_pane_open)(false, window, cx);
+    }
+}
+
+/// `ToggleIsExpandedNavigationViewItem`: shows or hides an item's children, inline on
+/// an open left pane and in the children flyout otherwise.
+fn toggle_children(
+    frame: &Rc<Frame>,
+    item: &NavigationViewItem,
+    placement: Placement,
+    in_flyout: bool,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let key = item.key.clone();
+    if placement == Placement::Left || in_flyout {
+        toggle_expanded(frame, &key, window, cx);
+        return;
+    }
     let owner = frame
         .order
         .borrow()
         .iter()
         .find(|entry| entry.key == key && !entry.in_flyout)
         .map(|entry| entry.focus.clone());
-    let mut toggle = false;
     let refocus = frame.state.update(cx, |state, cx| {
-        let mut refocus = None;
-        if has_children {
-            // `ToggleIsExpandedNavigationViewItem`: inline on an open left pane,
-            // in the children flyout otherwise.
-            if placement == Placement::Left || in_flyout {
-                toggle = true;
-            } else if state.flyout.as_ref() == Some(&key) {
-                refocus = state.close_flyout();
-            } else {
-                state.open_flyout(key.clone(), owner);
-            }
-        } else if item.selects_on_invoked && state.flyout.is_some() {
-            // `CloseFlyoutIfRequired`.
-            refocus = state.close_flyout();
-        }
         cx.notify();
-        refocus
+        if state.flyout.as_ref() == Some(&key) {
+            return state.close_flyout();
+        }
+        state.open_flyout(key.clone(), owner);
+        None
     });
-    if toggle {
-        toggle_expanded(frame, &key, window, cx);
-    }
     if let Some(focus) = refocus {
         focus.focus(window, cx);
-    }
-    // `ClosePaneIfNeccessaryAfterItemIsClicked`: a light-dismiss pane closes after a leaf is invoked.
-    if frame.overlay_open && !has_children && item.selects_on_invoked {
-        (frame.set_pane_open)(false, window, cx);
     }
 }
 
@@ -1873,7 +1913,18 @@ fn render_item(
     }
     let button = track_pointer(button, &pointer)
         .aria_selected(selected)
-        .when(has_children, |b| b.aria_expanded(expanded))
+        .when(has_children, |b| {
+            let b = b.aria_expanded(expanded);
+            if item.disabled {
+                return b;
+            }
+            let (frame, item) = (frame.clone(), item.clone());
+            expand_actions(b, move |expand, window, cx| {
+                if expand != expanded {
+                    toggle_children(&frame, &item, placement, in_flyout, window, cx);
+                }
+            })
+        })
         .when_some(item.tooltip.clone(), |b, tip| {
             b.tooltip(move |_, cx| cx.new(|_| tooltip::Tip(tip.clone())).into())
         });
@@ -2422,6 +2473,16 @@ fn overflow_button(
     let open = frame.flyout.as_ref() == Some(&key);
     let state = frame.state.clone();
     let toggle_key = key.clone();
+    let toggle: ActionHandler = Rc::new(move |_, cx| {
+        state.update(cx, |state, cx| {
+            if state.flyout.as_ref() == Some(&toggle_key) {
+                state.close_flyout();
+            } else {
+                state.open_flyout(toggle_key.clone(), Some(focus.clone()));
+            }
+            cx.notify();
+        })
+    });
     let button = pane_button(
         id,
         glyphs::MORE,
@@ -2432,20 +2493,16 @@ fn overflow_button(
         "More".into(),
         None,
         None,
-        Rc::new(move |_, cx| {
-            state.update(cx, |state, cx| {
-                if state.flyout.as_ref() == Some(&toggle_key) {
-                    state.close_flyout();
-                } else {
-                    state.open_flyout(toggle_key.clone(), Some(focus.clone()));
-                }
-                cx.notify();
-            })
-        }),
+        toggle.clone(),
         window,
         cx,
     )
     .aria_expanded(open);
+    let button = expand_actions(button, move |expand, window, cx| {
+        if expand != open {
+            toggle(window, cx);
+        }
+    });
     let flyout = open.then(|| {
         let overflow = frame.state.read(cx).overflow.clone();
         let hidden: Vec<&NavigationViewMenuItem> = overflow
@@ -2557,6 +2614,19 @@ impl RenderOnce for NavigationView {
                 .unwrap_or_else(|| state.read(cx).pane_open.unwrap_or(true));
         let overlay = !top && display_mode != NavigationViewDisplayMode::Expanded;
         let overlay_open = overlay && pane_open;
+        let pane_focus = {
+            let toggle = ElementId::from((self.id.clone(), "toggle"));
+            let toggle = self
+                .pane_toggle_button_visible
+                .then(|| retained_focus((toggle, "focus"), window, cx));
+            pane_focus(
+                (self.id.clone(), "pane-focus"),
+                overlay_open,
+                toggle,
+                window,
+                cx,
+            )
+        };
         let closed_compact =
             !top && !pane_open && display_mode != NavigationViewDisplayMode::Minimal;
 
@@ -3155,6 +3225,7 @@ impl RenderOnce for NavigationView {
                 let state_for_dismiss = set_pane_open.clone();
                 div()
                     .id((self.id.clone(), "pane"))
+                    .track_focus(&pane_focus)
                     .relative()
                     .h_full()
                     .w(px(visible_width))
@@ -3397,6 +3468,13 @@ fn finish(
                     cx,
                 )
                 .aria_expanded(pane_open)
+                .map(|button| {
+                    expand_actions(button, move |open, window, cx| {
+                        if open != pane_open {
+                            set_pane_open(open, window, cx);
+                        }
+                    })
+                })
                 // `PaneToggleButtonStyle` `Padding` is `LayoutRoot.Margin` (4,2).
                 .ml(px(m.item_button_margin.left))
                 .mr(px(m.item_button_margin.right))

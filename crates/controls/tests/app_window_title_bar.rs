@@ -63,8 +63,11 @@ fn standard_title_bar_ignores_the_height_option(cx: &mut TestAppContext) {
         bar.bounds().size.height,
         px(height(keys::TITLE_BAR_COMPACT_HEIGHT))
     );
-    let close = find(cx, (ElementId::from("bar"), "close").into()).expect("close");
-    assert_eq!(close.label(), Some("Close"));
+    // Elsewhere the caption buttons depend on the window's decorations.
+    if cfg!(windows) {
+        let close = find(cx, (ElementId::from("bar"), "close").into()).expect("close");
+        assert_eq!(close.label(), Some("Close"));
+    }
 }
 
 #[gpui::test]

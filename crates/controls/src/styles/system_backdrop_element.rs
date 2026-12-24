@@ -22,7 +22,7 @@ use gpui_winui_theme::{Brush, Color, CornerRadius, ResourceKey, Thickness, keys}
 
 use crate::common::presenter::chrome_layer;
 
-/// A XAML `SystemBackdropElement`.
+/// A XAML `SystemBackdropElement`: a region that shows a system backdrop material.
 #[derive(IntoElement)]
 pub struct SystemBackdropElement {
     style: StyleRefinement,

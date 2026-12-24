@@ -19,6 +19,23 @@ use crate::common::overlay::{
 ///
 /// The target is built with the flyout's [`FlyoutHandle`]; a `Button` whose
 /// `Click` calls [`FlyoutHandle::show`] is the equivalent of `Button.Flyout`.
+///
+/// # Examples
+///
+/// ```
+/// use gpui_winui_controls::{basic_input::Button, dialogs_flyouts::Flyout};
+///
+/// fn details() -> Flyout {
+///     Flyout::new("details")
+///         .target(|flyout, _window, _cx| {
+///             let flyout = flyout.clone();
+///             Button::new("show")
+///                 .content("Details")
+///                 .on_click(move |_, window, cx| flyout.show(window, cx))
+///         })
+///         .content(|_flyout, _window, _cx| "More about this item")
+/// }
+/// ```
 #[derive(IntoElement)]
 pub struct Flyout {
     host: FlyoutHost,

@@ -23,7 +23,7 @@ pub enum WrapPanelItemsStretch {
     Last,
 }
 
-/// A WinUI `WrapPanel`.
+/// A WinUI `WrapPanel`: children in lines that wrap at the panel's edge.
 #[derive(IntoElement)]
 pub struct WrapPanel {
     style: StyleRefinement,

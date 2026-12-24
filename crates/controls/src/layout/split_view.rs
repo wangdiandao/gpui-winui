@@ -15,12 +15,13 @@ use std::{
 
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
-    ParentElement, Refineable as _, RenderOnce, StyleRefinement, Styled, Window, div, px,
+    ParentElement, Refineable as _, RenderOnce, StyleRefinement, Styled, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 use gpui_winui_core::{paint::Chrome, theme, visual_state::duration};
 use gpui_winui_theme::{Brush, keys};
 
-use crate::common::{presenter::chrome_layer, style::StyleExt};
+use crate::common::{pane_focus::pane_focus, presenter::chrome_layer, style::StyleExt};
 
 /// `SplitViewDisplayMode`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -68,6 +69,22 @@ const OVERLAY_CLOSE: Duration = Duration::from_millis(120);
 type OpenHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
 /// A WinUI `SplitView`: a pane and a content area.
+///
+/// # Examples
+///
+/// ```
+/// use gpui_winui_controls::layout::{SplitView, SplitViewDisplayMode};
+///
+/// fn view(open: bool) -> SplitView {
+///     SplitView::new("split")
+///         .display_mode(SplitViewDisplayMode::Overlay)
+///         .pane_open(open)
+///         // Store the requested state here.
+///         .on_pane_open_change(|_open, _window, _cx| {})
+///         .pane("Pane")
+///         .content("Content")
+/// }
+/// ```
 #[derive(IntoElement)]
 pub struct SplitView {
     id: ElementId,
@@ -311,6 +328,14 @@ impl RenderOnce for SplitView {
             content.right_0().left(px(current.content))
         };
 
+        let light_dismiss = self.open && self.mode.overlay();
+        let pane_focus = pane_focus(
+            (self.id.clone(), "pane-focus"),
+            light_dismiss,
+            None,
+            window,
+            cx,
+        );
         // `PaneRoot`: `OpenPaneLength` wide, clipped to the visible part.
         let shift = if slide {
             current.pane - open_length
@@ -332,23 +357,28 @@ impl RenderOnce for SplitView {
             pane_inner.left(px(shift))
         };
         let pane = div()
+            .track_focus(&pane_focus)
             .absolute()
             .top_0()
             .bottom_0()
             .w(px(current.pane.max(0.0)))
             .overflow_hidden()
+            // The closed pane is collapsed: nothing in it takes focus.
+            .when(current.pane <= 0.0, |pane| pane.invisible())
             .child(pane_inner);
         let pane = if right { pane.right_0() } else { pane.left_0() };
 
         // `LightDismissLayer`: an open overlay pane closes on a click outside it.
-        let dismiss = (self.open && self.mode.overlay()).then(|| {
+        let dismiss = light_dismiss.then(|| {
             let handler = self.on_pane_open_change.clone();
             let layer = div()
                 .id((self.id.clone(), "light-dismiss"))
                 .absolute()
                 .top_0()
                 .bottom_0()
+                .occlude()
                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    cx.stop_propagation();
                     if let Some(handler) = &handler {
                         handler(false, window, cx);
                     }
@@ -361,7 +391,6 @@ impl RenderOnce for SplitView {
         });
 
         let escape = self.on_pane_open_change.clone();
-        let light_dismiss = self.open && self.mode.overlay();
         let mut root = div().id(self.id).relative().overflow_hidden().on_key_down(
             move |event: &KeyDownEvent, window, cx| {
                 if light_dismiss
