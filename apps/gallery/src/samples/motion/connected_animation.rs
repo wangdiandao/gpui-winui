@@ -31,7 +31,8 @@ use super::support::{
     BoundsProbe, Curve, ENTRANCE_OFFSET, Entrance, accent, sample_page_1, sample_page_2, text,
 };
 use crate::{
-    control_example::ControlExample, sample_definition, samples::collections::data::DataObject,
+    control_example::ControlExample, sample_definition, sample_pages::scroll_viewer,
+    samples::collections::data::DataObject,
 };
 
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
@@ -762,10 +763,8 @@ impl ConnectedAnimationPage {
             .min_w(px(500.0))
             .w_full()
             .child(
-                div()
-                    .id("simple-scroll")
+                scroll_viewer("simple-scroll", window, cx)
                     .size_full()
-                    .overflow_y_scroll()
                     .child(content),
             )
             .child(self.simple.frame.layer())
@@ -809,10 +808,8 @@ impl ConnectedAnimationPage {
                     .as_ref()
                     .map(|flight| flight.to.clone());
                 let entity = entity.clone();
-                div()
-                    .id("repeater-scroll")
+                scroll_viewer("repeater-scroll", window, cx)
                     .size_full()
-                    .overflow_y_scroll()
                     .child(
                         ItemsRepeater::new("repeater", objects.len(), move |ix, _, cx| {
                             let probe = &probes[ix];

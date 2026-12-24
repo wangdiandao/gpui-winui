@@ -142,6 +142,7 @@ fn sample_page(index: usize, window: &Window, cx: &App) -> AnyElement {
                 .child(
                     div()
                         .flex_1()
+                        .min_w_0()
                         .min_h(px(200.0))
                         .m(px(12.0))
                         .child(
@@ -157,6 +158,7 @@ fn sample_page(index: usize, window: &Window, cx: &App) -> AnyElement {
                 )
                 .into_any_element()
         }
+        // The tiles' rows are `Auto`: as flexible items their height would be 0.
         2 => div()
             .flex()
             .flex_col()
@@ -169,15 +171,15 @@ fn sample_page(index: usize, window: &Window, cx: &App) -> AnyElement {
                         star(div(), 1.0)
                             .flex()
                             .flex_col()
-                            .child(tile(rgb(DARK_GRAY), 5.0))
-                            .child(tile(rgb(GRAY), 5.0)),
+                            .child(tile(rgb(DARK_GRAY), 5.0).flex_none())
+                            .child(tile(rgb(GRAY), 5.0).flex_none()),
                     )
                     .child(
                         star(div(), 1.0)
                             .flex()
                             .flex_col()
-                            .child(tile(rgb(LIGHT_GRAY), 5.0))
-                            .child(tile(rgb(DARK_GRAY), 5.0)),
+                            .child(tile(rgb(LIGHT_GRAY), 5.0).flex_none())
+                            .child(tile(rgb(DARK_GRAY), 5.0).flex_none()),
                     ),
             )
             .child(text(window, cx).m(px(5.0)))
@@ -295,6 +297,7 @@ impl Render for SelectorBarPage {
                     .id("ItemsView3")
                     .w_full()
                     .overflow_x_scroll()
+                    .restrict_scroll_to_axis()
                     .track_scroll(&self.colors_scroll)
                     .child(div().flex().flex_row().children((0..count).map(|_| {
                         div()

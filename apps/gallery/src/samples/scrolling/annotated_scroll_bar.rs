@@ -164,8 +164,8 @@ impl Render for AnnotatedScrollBarPage {
                     .min_w(px(200.0))
                     .flex()
                     .flex_col()
-                    // TextWrapping defaults to NoWrap.
-                    .child(div().whitespace_nowrap().child(
+                    // Upstream clips this line at the options pane's MaxWidth="320".
+                    .child(div().whitespace_normal().child(
                         "Changing the AnnotatedScrollBar height refreshes its Labels layout.",
                     ))
                     .child(

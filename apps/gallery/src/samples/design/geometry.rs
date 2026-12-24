@@ -291,10 +291,10 @@ impl Render for GeometryPage {
                             .child(
                                 div()
                                     .id("geometry-illustration")
-                                    .overflow_x_scroll()
+                                    .overflow_x_scroll().restrict_scroll_to_axis()
                                     .child(illustration),
                             )
-                            .child(div().id("geometry-table").overflow_x_scroll().child(table)),
+                            .child(div().id("geometry-table").overflow_x_scroll().restrict_scroll_to_axis().child(table)),
                     )
                     .source(include_str!("geometry.rs")),
             )

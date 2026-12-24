@@ -2,11 +2,11 @@
 //! `SampleSupport/SamplePages/SamplePage1..6.xaml` and `SampleSettingsPage.xaml`.
 
 use gpui::{
-    AnyElement, App, Div, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement,
-    StatefulInteractiveElement, Styled, Window, div, px, rgb,
+    AnyElement, App, Div, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement, Styled,
+    Window, div, px, rgb,
 };
 use gpui_winui::{
-    active_theme,
+    ScrollViewHandle, ScrollViewer, active_theme,
     paint::hsla,
     text::{TextSpec, TypeRamp},
     theme::keys,
@@ -71,6 +71,16 @@ fn row() -> Div {
     div().flex().flex_row()
 }
 
+/// A `ScrollViewer` that keeps its position under `id`.
+pub fn scroll_viewer(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> ScrollViewer {
+    let id = id.into();
+    let scroll = window
+        .use_keyed_state(id.clone(), cx, |_, _| ScrollViewHandle::new())
+        .read(cx)
+        .clone();
+    ScrollViewer::new(id).track_scroll(&scroll)
+}
+
 /// `SamplePage1`..`SamplePage6` (by `number`), each in its `ScrollViewer`.
 pub fn sample_page(number: usize, id: ElementId, window: &mut Window, cx: &mut App) -> AnyElement {
     use colors::*;
@@ -118,7 +128,11 @@ pub fn sample_page(number: usize, id: ElementId, window: &mut Window, cx: &mut A
                 .child(
                     div()
                         .flex_1()
+                        // Lets the text wrap: a flex item is at least as wide as its text.
+                        .min_w_0()
+                        .whitespace_normal()
                         .min_h(px(200.0))
+                        .debug_selector(|| "sample-text".into())
                         .m(px(12.0))
                         .child(
                             div()
@@ -213,11 +227,9 @@ pub fn sample_page(number: usize, id: ElementId, window: &mut Window, cx: &mut A
             )
             .child(paragraph().m(px(5.0))),
     };
-    div()
-        .id(id)
+    scroll_viewer(id, window, cx)
         .flex_1()
         .min_h_0()
-        .overflow_y_scroll()
         .child(content)
         .into_any_element()
 }
@@ -255,6 +267,16 @@ mod tests {
                 cx,
             ))
         }
+    }
+
+    #[gpui::test]
+    fn the_text_of_page_2_wraps(cx: &mut TestAppContext) {
+        cx.update(gpui_winui::init);
+        let (_, cx) = cx.add_window_view(|_, _| Host(2));
+        cx.simulate_resize(size(px(600.0), px(400.0)));
+        cx.run_until_parked();
+        let text = cx.debug_bounds("sample-text").unwrap();
+        assert!(text.right() <= px(600.0), "{text:?}");
     }
 
     #[gpui::test]
