@@ -47,6 +47,12 @@
 - **`CalendarDatePicker`** 在自身下方的浮出控件中打开 `CalendarView`，选取日期后关闭。
 - **`DatePicker`** 与 **`TimePicker`** 在自身上方打开由 `LoopingSelector` 列组成的选取器浮出控件，高亮行居中于控件，通过确认按钮、Enter 或 Space 提交值。
 
+<a id="virtualization"></a>
+
+## 虚拟化
+
+与对应的 WinUI 面板一样，可滚动的集合控件只构建可见范围内的项：`ListView`、`TableView`、`GridView`（`ItemsWrapGrid`），以及使用设置了项高度的 `UniformGridLayout` 的 `ItemsRepeater` 与 `ItemsView`。其他布局需要每一项的尺寸，因此会构建全部项。`GridView` 或 `ItemsView` 中获得焦点的项（或 Tab 停靠项）离开可见范围后仍保持构建，以便继续接收按键。项离开可见范围后仍需保留的状态应由应用持有，而不是放在项的元素中。
+
 <a id="animated-icons"></a>
 
 ## 动画图标
@@ -85,6 +91,18 @@
 - **编辑。**除非表格或列为只读，双击文本单元格或按 F2 会在其上打开 `TextBox`。Enter 提交，Escape 取消；`CellEditEnding` 报告操作与文本，应用可在提交未通过验证时保持编辑器打开。
 - **呈现。**`Density`（`Compact`、`Standard`、`Comfortable`）选择行高与内边距，`GridLinesVisibility` 选择水平与垂直网格线，`RowBackground` 与 `AlternatingRowBackground` 为行着色，没有行时由空模板代替行。
 
+<a id="titlebar-drag-regions"></a>
+
+## TitleBar 拖动区域
+
+作为窗口标题栏使用的 `TitleBar` 通过其空白区域拖动窗口。WinUI 会遍历 `TitleBar.Content` 并排除找到的交互控件；GPUI 元素无法遍历，因此由应用声明这些区域，与 `TitleBar.IsDragRegion` 相同：
+
+- 默认情况下，整个内容槽都是交互区域，不会拖动窗口。
+- `content_is_drag_region(true)` 使内容槽可拖动，包括未占满内容槽的控件旁边的空白。
+- `TitleBar::interactive(element)` 将可拖动内容槽中的元素标记为交互元素（`IsDragRegion="False"`），其边界内不会拖动窗口。
+
+与 WinUI 一致，`LeftHeader` 与 `RightHeader` 始终是交互区域。
+
 <a id="implementation-status"></a>
 
 ## 实现状态
@@ -108,3 +126,5 @@
 | `windowing` | 已移植。 |
 
 Gallery 移植了 WinUI 3 Gallery 外壳（导航窗格、标题栏搜索、主页、全部控件页、分组页、搜索结果页与设置页）、设计、辅助功能、动效与系统页面，以及上述每个控件的条目页。每个已移植页面都已使用 [`cargo xtask parity`](development.zh.md#gallery-对照) 在浅色与深色主题下与 WinUI 3 Gallery 对照；剩余差异记录在 [#27](https://github.com/wangdiandao/gpui-winui/issues/27) 的各个拉取请求中。
+
+Gallery 是本项目自己的应用，名为“GPUI WinUI Gallery”。与 WinUI 3 Gallery 不同，其主页头部只有一个指向本仓库的磁贴；条目页的 Source 菜单与 Copy link 指向控件和示例页的 Rust 文件；设置页的 About 显示本项目的版本、仓库、依赖与许可。所链接的文件由 `apps/gallery/src/project.rs` 根据页面注册推导，不符合文件命名规则的例外也记录在该文件中。

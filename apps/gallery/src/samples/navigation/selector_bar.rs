@@ -13,7 +13,11 @@ use gpui_winui::{
     theme::{CornerRadius, keys},
 };
 
-use crate::{control_example::ControlExample, sample_definition};
+use crate::{
+    control_example::ControlExample,
+    page_frame::{NavigationTransition, PageFrame, SlideEffect},
+    sample_definition,
+};
 
 /// `Symbol.Clock`, `Symbol.Share`, and `Symbol.Favorite` (`SymbolIcon`).
 const CLOCK: Glyph = Glyph::new('\u{E121}');
@@ -48,6 +52,7 @@ pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| SelectorBarPage {
         selected1: None,
         selected2: 0,
+        frame: PageFrame::entering(NavigationTransition::Slide(SlideEffect::FromLeft)),
         selected3: 0,
         colors_scroll: ScrollHandle::new(),
     })
@@ -57,6 +62,8 @@ pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
 struct SelectorBarPage {
     selected1: Option<usize>,
     selected2: usize,
+    /// `ContentFrame`.
+    frame: PageFrame<usize>,
     selected3: usize,
     colors_scroll: ScrollHandle,
 }
@@ -241,11 +248,11 @@ fn sample_page(index: usize, window: &Window, cx: &App) -> AnyElement {
 impl Render for SelectorBarPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let entity = cx.entity();
-        let set = |apply: fn(&mut SelectorBarPage, usize)| {
+        let set = |apply: fn(&mut SelectorBarPage, usize, &App)| {
             let entity = entity.clone();
             move |index: usize, _: &mut Window, cx: &mut App| {
                 entity.update(cx, |page, cx| {
-                    apply(page, index);
+                    apply(page, index, cx);
                     cx.notify();
                 })
             }
@@ -256,7 +263,7 @@ impl Render for SelectorBarPage {
             .item(SelectorBarItem::new("Shared").icon(SHARE))
             .item(SelectorBarItem::new("Favorites").icon(FAVORITE))
             .selected(self.selected1)
-            .on_selection_changed(set(|page, index| page.selected1 = Some(index)));
+            .on_selection_changed(set(|page, index, _| page.selected1 = Some(index)));
 
         let example2 = div()
             .flex()
@@ -266,10 +273,20 @@ impl Render for SelectorBarPage {
                 SelectorBar::new("SelectorBar2")
                     .items((1..=5).map(|i| SelectorBarItem::new(format!("Page{i}"))))
                     .selected(Some(self.selected2))
-                    .on_selection_changed(set(|page, index| page.selected2 = index)),
+                    .on_selection_changed(set(|page, index, cx| {
+                        // `SelectorBar2_SelectionChanged`.
+                        let transition = NavigationTransition::slide(page.selected2, index);
+                        page.frame.navigate(page.selected2, transition, false, cx);
+                        page.selected2 = index;
+                    })),
             )
-            // ContentFrame.
-            .child(sample_page(self.selected2, window, cx));
+            .child(div().w_full().overflow_hidden().child(self.frame.render(
+                &self.selected2,
+                div().w_full(),
+                window,
+                cx,
+                |index, window, cx| sample_page(*index, window, cx),
+            )));
 
         // ItemsView3 with ColorsTemplate: 112x82 ItemContainers, Margin="4".
         let (color, count) = match self.selected3 {
@@ -288,7 +305,7 @@ impl Render for SelectorBarPage {
                     .item(SelectorBarItem::new("Plum"))
                     .item(SelectorBarItem::new("PowderBlue"))
                     .selected(Some(self.selected3))
-                    .on_selection_changed(set(|page, index| page.selected3 = index)),
+                    .on_selection_changed(set(|page, index, _| page.selected3 = index)),
             )
             .child(
                 div()

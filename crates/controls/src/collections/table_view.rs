@@ -29,11 +29,11 @@ use std::{
 };
 
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, Div, ElementId, Entity, FocusHandle, InteractiveElement,
-    IntoElement, KeyDownEvent, ListAlignment, ListState, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, RenderOnce, Role, ScrollEvent,
-    SharedString, Size, StatefulInteractiveElement, StyleRefinement, Styled, Window, canvas, div,
-    list, point, prelude::FluentBuilder, px, size,
+    AbsoluteLength, AnyElement, App, Bounds, ClickEvent, DefiniteLength, Div, ElementId, Entity,
+    FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, Length, ListAlignment, ListState,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point,
+    RenderOnce, Role, ScrollEvent, SharedString, Size, StatefulInteractiveElement, StyleRefinement,
+    Styled, Window, canvas, div, list, point, prelude::FluentBuilder, px, size,
 };
 use gpui_base::TestSupportExt;
 use gpui_winui_core::{
@@ -48,7 +48,7 @@ use gpui_winui_theme::{Color, CornerRadius, ResourceKey, Theme, Thickness, keys}
 use super::parts::font_icon;
 use crate::{
     common::{
-        pointer::{keyboard_focused, pointer_state, track_pointer},
+        pointer::{expand_actions, keyboard_focused, pointer_state, track_pointer},
         style::StyleExt,
     },
     layout::{GridLength, HorizontalAlignment},
@@ -1503,6 +1503,10 @@ impl Shared {
             .aria_label(info.key.clone())
             .test_support()
             .track_focus(&focus.tab_stop(true));
+        let action_shared = self.clone();
+        let root = expand_actions(root, move |expanded, window, cx| {
+            action_shared.toggle_group(group, Some(expanded), window, cx)
+        });
         let band = track_pointer(root, &pointer)
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                 // TableViewGroupHeader::OnKeyDown.
@@ -2288,6 +2292,7 @@ impl RenderOnce for TableView {
         let header = shared.render_header(window, cx);
         let key_shared = shared.clone();
         let has_width = self.style.size.width.is_some();
+        let max_width = self.style.max_size.width;
         let mut root = div();
         *root.style() = self.style;
         root.id(self.id.clone())
@@ -2301,7 +2306,16 @@ impl RenderOnce for TableView {
             })
             .flex()
             .flex_col()
-            .when_some(natural, |root, width| root.w(px(width)))
+            .when_some(natural, |root, width| {
+                // Narrower than `MaxWidth` and than the parent, where the columns scroll.
+                let max = match max_width {
+                    Some(Length::Definite(DefiniteLength::Absolute(AbsoluteLength::Pixels(
+                        max,
+                    )))) => max,
+                    _ => px(f32::INFINITY),
+                };
+                root.w(px(width).min(max)).max_w_full()
+            })
             .when(natural.is_none() && !has_width, |root| root.w_full())
             .overflow_hidden()
             .bg(hsla(background))

@@ -42,12 +42,12 @@ struct TitleBarPage {
 
 /// `<AutoSuggestBox MaxWidth="580" HorizontalAlignment="Stretch" PlaceholderText="Search..." QueryIcon="Find" />`.
 fn search_box(id: &'static str) -> impl IntoElement {
-    div().w_full().child(
+    div().w_full().child(TitleBar::interactive(
         AutoSuggestBox::new(id)
             .max_width(580.0)
             .placeholder("Search...")
             .query_icon(symbols::Find),
-    )
+    ))
 }
 
 /// `<PersonPicture Width="30" Height="30" Initials="JD" />`.
@@ -297,6 +297,7 @@ impl Render for TitleBarWindow {
                     .icon(gallery_icon())
                     .content_alignment(TitleBarContentAlignment::Stretch)
                     .content(search_box("titleBarSearch"))
+                    .content_is_drag_region(true)
                     .right_header(person("titleBarPerson"))
                     // `IsBackButtonVisible="{x:Bind navFrame.CanGoBack}"`.
                     .back_button_visible(self.history.len() > 1)
@@ -427,8 +428,9 @@ impl Render for DragRegionsWindow {
                             .items_center()
                             .gap(px(8.0))
                             .child(div().flex_1().child(search_box("dragSearch")))
-                            .child(right),
-                    ),
+                            .child(TitleBar::interactive(right)),
+                    )
+                    .content_is_drag_region(true),
             )
             .child(
                 div()

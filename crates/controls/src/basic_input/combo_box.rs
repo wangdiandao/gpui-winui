@@ -36,7 +36,7 @@ use crate::common::{
     overlay::{
         FlyoutHandle, FlyoutHost, FlyoutShowMode, HostPresenter, OverlayMotion, PresenterChrome,
     },
-    pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
+    pointer::{flyout_actions, keyboard_focused, pointer_state, retained_focus, track_pointer},
     style::{StateKeys, StyleExt},
 };
 
@@ -65,7 +65,8 @@ const OVERLAY_MARGIN: f32 = 4.0;
 
 type SelectionHandler = Rc<dyn Fn(Option<usize>, &mut Window, &mut App)>;
 type SubmitHandler = Rc<dyn Fn(SharedString, &mut Window, &mut App) -> bool>;
-type Action = Rc<dyn Fn(&mut Window, &mut App)>;
+/// Commits the editable text; `true` when the text box lost focus.
+type SubmitAction = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type KeyHook = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App) -> bool>;
 
 /// A WinUI `ComboBox` with string items.
@@ -74,6 +75,7 @@ pub struct ComboBox {
     id: ElementId,
     items: Vec<SharedString>,
     selected: Option<Option<usize>>,
+    text: Option<SharedString>,
     header: Option<SharedString>,
     placeholder: Option<SharedString>,
     width: Option<f32>,
@@ -93,6 +95,7 @@ impl ComboBox {
             id: id.into(),
             items: Vec::new(),
             selected: None,
+            text: None,
             header: None,
             placeholder: None,
             width: None,
@@ -115,6 +118,13 @@ impl ComboBox {
     /// Controls `SelectedIndex`. Without it the combo box keeps its own selection.
     pub fn selected_index(mut self, index: Option<usize>) -> Self {
         self.selected = Some(index);
+        self
+    }
+
+    /// `Text` (editable): the custom value shown while no item is selected. Without it
+    /// the combo box keeps the last submitted text that matched no item.
+    pub fn text(mut self, text: impl Into<SharedString>) -> Self {
+        self.text = Some(text.into());
         self
     }
 
@@ -200,10 +210,15 @@ struct ComboState {
 struct EditState {
     input: Entity<InputState>,
     shown: Option<Option<usize>>,
-    submit: Rc<RefCell<Option<Action>>>,
+    /// The text of the current selection or custom value. While the input differs, there
+    /// is a pending edit that Enter, closing, or losing focus commits and Escape reverts
+    /// (`CommitRevertEditableSearch`).
+    committed: SharedString,
+    /// The last submitted text that matched no item (`m_customValueRef`).
+    custom: SharedString,
+    submit: Rc<RefCell<Option<SubmitAction>>>,
     keys: Rc<RefCell<Option<KeyHook>>>,
-    /// Set after `TextSubmitted`: show the selected item's text again (as the
-    /// Gallery does when it rejects a value); a custom value with no selection stays.
+    /// Set after a commit or revert: show the text of the selection or custom value again.
     resync: Rc<std::cell::Cell<bool>>,
     _subscriptions: [Subscription; 2],
 }
@@ -211,14 +226,16 @@ struct EditState {
 impl EditState {
     fn new(window: &mut Window, cx: &mut gpui::Context<Self>) -> Self {
         let input = cx.new(|cx| InputState::new(window, cx));
-        let submit: Rc<RefCell<Option<Action>>> = Rc::default();
+        let submit: Rc<RefCell<Option<SubmitAction>>> = Rc::default();
         let keys: Rc<RefCell<Option<KeyHook>>> = Rc::default();
         let on_enter = submit.clone();
         let on_event = cx.subscribe_in(&input, window, move |_, _, event, window, cx| {
-            if matches!(event, InputEvent::PressEnter { .. }) {
+            let blurred = matches!(event, InputEvent::Blur);
+            if blurred || matches!(event, InputEvent::PressEnter { .. }) {
                 let handler = on_enter.borrow().clone();
                 if let Some(handler) = handler {
-                    handler(window, cx);
+                    // The handler reads this state, which is being updated.
+                    window.defer(cx, move |window, cx| handler(blurred, window, cx));
                 }
             }
         });
@@ -245,11 +262,24 @@ impl EditState {
         Self {
             input,
             shown: None,
+            committed: SharedString::default(),
+            custom: SharedString::default(),
             submit,
             keys,
             resync: Rc::default(),
             _subscriptions: [on_event, intercept],
         }
+    }
+
+    /// Whether the text was edited since the last commit.
+    fn pending(&self, cx: &App) -> bool {
+        self.input.read(cx).value() != self.committed
+    }
+
+    /// Discards the pending edit on the next render.
+    fn revert(&mut self, cx: &App) {
+        self.committed = self.input.read(cx).value();
+        self.resync.set(true);
     }
 }
 
@@ -413,8 +443,20 @@ pub fn drop_down_layout(
     let height = visible as f32 * h + chrome;
     if editable {
         let mut top = box_top + box_height;
-        if top + height > window_height && box_top - height >= 0.0 {
-            top = box_top - height;
+        let mut height = height;
+        if top + height > window_height {
+            if box_top - height >= 0.0 {
+                top = box_top - height;
+            } else {
+                // A XAML popup may leave the window; this one cannot, so it takes the
+                // side with more room and scrolls.
+                let below = window_height - top;
+                let fit = ((below.max(box_top) - chrome) / h).floor().max(1.0);
+                height = fit.min(visible as f32) * h + chrome;
+                if box_top > below {
+                    top = box_top - height;
+                }
+            }
         }
         return DropDownLayout {
             top,
@@ -524,15 +566,27 @@ impl RenderOnce for ComboBox {
                 edit.update(cx, |edit, _| edit.shown = None);
             }
             let shown = edit.read(cx).shown;
-            if shown != Some(selected) {
-                let text = selected
-                    .and_then(|index| items.get(index).cloned())
-                    .unwrap_or_default();
-                let input = edit.read(cx).input.clone();
-                if shown.is_some() || selected.is_some() {
+            let text_changed = selected.is_none()
+                && self
+                    .text
+                    .as_ref()
+                    .is_some_and(|text| *text != edit.read(cx).committed);
+            if shown != Some(selected) || text_changed {
+                let (text, input) = edit.update(cx, |edit, _| {
+                    let item = selected.and_then(|index| items.get(index).cloned());
+                    if item.is_some() {
+                        edit.custom = SharedString::default();
+                    }
+                    let text = item
+                        .or_else(|| self.text.clone())
+                        .unwrap_or_else(|| edit.custom.clone());
+                    edit.shown = Some(selected);
+                    edit.committed = text.clone();
+                    (text, edit.input.clone())
+                });
+                if input.read(cx).value() != text {
                     input.update(cx, |input, cx| input.set_value(text, window, cx));
                 }
-                edit.update(cx, |edit, _| edit.shown = Some(selected));
             }
         }
 
@@ -662,6 +716,7 @@ impl RenderOnce for ComboBox {
             let handle = handle.clone();
             let selector = selector.clone();
             let editable = self.editable;
+            let edit = edit.clone();
             Rc::new(
                 move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
                     let key = event.keystroke.key.as_str();
@@ -670,6 +725,12 @@ impl RenderOnce for ComboBox {
                     match key {
                         "down" | "up" if alt || editable => handle.show(window, cx),
                         "f4" if plain => handle.show(window, cx),
+                        "escape" if edit.as_ref().is_some_and(|edit| edit.read(cx).pending(cx)) => {
+                            if let Some(edit) = &edit {
+                                edit.update(cx, |edit, cx| edit.revert(cx));
+                            }
+                            window.refresh();
+                        }
                         "down" | "up" | "home" | "end" if plain => {
                             let current = selector.current(cx);
                             let next = match key {
@@ -735,6 +796,12 @@ impl RenderOnce for ComboBox {
                             handle.hide(window, cx);
                         }
                         "left" | "right" if edit.is_none() => {}
+                        "escape" if edit.is_some() => {
+                            if let Some(edit) = &edit {
+                                edit.update(cx, |edit, cx| edit.revert(cx));
+                            }
+                            handle.hide(window, cx);
+                        }
                         _ => return false,
                     }
                     true
@@ -743,28 +810,39 @@ impl RenderOnce for ComboBox {
         };
 
         // Editable: TextSubmitted, then select the matching item.
+        let mut commit: Option<SubmitAction> = None;
         if let Some(edit) = &edit {
-            let input = edit.read(cx).input.clone();
             let on_submit = self.on_text_submitted.clone();
             let selector = selector.clone();
             let items = items.clone();
             let submit_handle = handle.clone();
-            let resync = edit.read(cx).resync.clone();
-            let submit: Action = Rc::new(move |window, cx| {
-                let text = input.read(cx).value();
-                let handled = on_submit
-                    .as_ref()
-                    .is_some_and(|on_submit| on_submit(text.clone(), window, cx));
-                if !handled {
-                    let index = items.iter().position(|item| *item == text);
-                    if index.is_some() || !text.is_empty() {
-                        selector.select(index, window, cx);
+            let submit_edit = edit.clone();
+            let submit: SubmitAction = Rc::new(move |blurred, window, cx| {
+                // Pressing an item of the open list takes focus too: closing commits.
+                if blurred && submit_handle.is_open(cx) {
+                    return;
+                }
+                if submit_edit.read(cx).pending(cx) {
+                    let text = submit_edit.update(cx, |edit, cx| {
+                        edit.revert(cx);
+                        edit.committed.clone()
+                    });
+                    // Blank text restores the selection.
+                    if !text.trim().is_empty() {
+                        submit_edit.update(cx, |edit, _| edit.custom = text.clone());
+                        let handled = on_submit
+                            .as_ref()
+                            .is_some_and(|on_submit| on_submit(text.clone(), window, cx));
+                        if !handled {
+                            let index = items.iter().position(|item| *item == text);
+                            selector.select(index, window, cx);
+                        }
                     }
                 }
-                resync.set(true);
                 submit_handle.hide(window, cx);
                 window.refresh();
             });
+            commit = Some(submit.clone());
             let closed = closed_keys.clone();
             let open = open_keys.clone();
             let hook_handle = handle.clone();
@@ -869,6 +947,9 @@ impl RenderOnce for ComboBox {
         let face_keys = closed_keys.clone();
         let id = self.id.clone();
         let editable = self.editable;
+        let text_focus = edit
+            .as_ref()
+            .map(|edit| edit.read(cx).input.read(cx).focus_handle(cx));
         let overlay_pointer = pointer_state((self.id.clone(), "overlay-pointer"), window, cx);
         let overlay_state = overlay_pointer.read(cx).common_state(disabled);
         let face_theme = theme.clone();
@@ -880,6 +961,9 @@ impl RenderOnce for ComboBox {
                 .aria_expanded(open);
             if let Some(label) = label {
                 face = face.accessibility_label(label);
+            }
+            if !disabled {
+                face = flyout_actions(face, face_handle.clone());
             }
             if editable {
                 // The text box takes focus; the face only opens the drop-down
@@ -945,7 +1029,13 @@ impl RenderOnce for ComboBox {
                     .when_some(background, |overlay, key| {
                         overlay.bg(hsla(face_theme.color(key)))
                     })
-                    .on_click(move |_, window, cx| handle.show(window, cx));
+                    .on_click(move |_, window, cx| {
+                        // The text box takes focus, so the keyboard moves through the list.
+                        if let Some(focus) = &text_focus {
+                            focus.focus(window, cx);
+                        }
+                        handle.show(window, cx)
+                    });
                 face.child(track_pointer(overlay, &overlay_pointer))
                     .child(glyph)
             } else {
@@ -1053,7 +1143,11 @@ impl RenderOnce for ComboBox {
                         {
                             let selector = list_selector.clone();
                             let handle = handle.clone();
+                            let edit = edit.clone();
                             move |window: &mut Window, cx: &mut App| {
+                                if let Some(edit) = &edit {
+                                    edit.update(cx, |edit, cx| edit.revert(cx));
+                                }
                                 selector.select(Some(index), window, cx);
                                 handle.hide(window, cx);
                             }
@@ -1113,6 +1207,12 @@ impl RenderOnce for ComboBox {
             .role(Role::ListBox)
             .offset(offset)
             .on_key_down(move |event, window, cx| host_keys(event, window, cx))
+            .on_open_change(move |open, window, cx| {
+                // Light dismiss commits the editable text (`OnClose`).
+                if !open && let Some(commit) = &commit {
+                    commit(false, window, cx);
+                }
+            })
             .target(target)
             .content(list);
 

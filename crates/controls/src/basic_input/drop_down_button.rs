@@ -29,7 +29,7 @@ use crate::{
         animated_visual::{icon, state_name},
         animated_visuals::CHEVRON_DOWN_SMALL,
         overlay::FlyoutHandle,
-        pointer::{keyboard_focused, pointer_state, retained_focus, track_pointer},
+        pointer::{flyout_actions, keyboard_focused, pointer_state, retained_focus, track_pointer},
         presenter::{Content, Presenter},
         style::{StateKeys, StyleExt},
     },
@@ -209,6 +209,9 @@ fn render_button(
         .aria_expanded(open);
     if let Some(label) = parts.accessibility_label {
         button = button.accessibility_label(label);
+    }
+    if let Some(handle) = handle.filter(|_| !parts.disabled) {
+        button = flyout_actions(button, handle.clone());
     }
     let on_click = parts.on_click;
     let show = handle.cloned();

@@ -13,13 +13,18 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    App, AppContext as _, Bounds, DispatchPhase, ElementId, Entity, Focusable as _,
-    InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement, PathBuilder, Pixels, Point, RenderOnce, Styled, Subscription, Window, canvas,
-    div, linear_color_stop, linear_gradient, point, prelude::FluentBuilder as _, px, size,
+    App, AppContext as _, Bounds, DispatchPhase, Div, ElementId, Entity, FocusHandle,
+    Focusable as _, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ParentElement, PathBuilder, Pixels, Point, RenderOnce, Role, Stateful,
+    StatefulInteractiveElement, Styled, Subscription, WeakEntity, Window, canvas, div,
+    linear_color_stop, linear_gradient, point, prelude::FluentBuilder as _, px, size,
 };
-use gpui_base::input::{Input, InputEvent, InputState};
+use gpui_base::{
+    TestSupportExt,
+    input::{Input, InputAccessibility, InputEvent, InputState},
+};
 use gpui_winui_core::{
+    focus::paint_focus_visual,
     icons::glyphs,
     paint::{BackgroundSizing, Chrome, hsla},
     text::TextSpec,
@@ -29,7 +34,7 @@ use gpui_winui_theme::{Brush, Color, CornerRadius, Theme, Thickness, keys};
 
 use crate::{
     basic_input::{ToggleButton, ToggleState},
-    common::{presenter::chrome_layer_with_focus, style::StateKeys},
+    common::{pointer::keyboard_focused, presenter::chrome_layer_with_focus, style::StateKeys},
 };
 
 /// `ColorSpectrum` MinWidth/MinHeight in the template: the spectrum, the 12px gap,
@@ -46,6 +51,8 @@ const SLIDER_BAR_HEIGHT: f32 = 12.0;
 /// `ColorSpectrumGrid` and `AlphaSliderGrid` bottom margin; `ThirdDimensionSliderGrid` is 6.
 const SECTION_GAP: f32 = 16.0;
 const THIRD_DIMENSION_GAP: f32 = 6.0;
+/// The focus visual of the sliders, as `Slider` without a `FocusVisualMargin` draws it.
+const SLIDER_FOCUS_MARGIN: Thickness = Thickness::uniform(-3.0);
 /// `RootGrid` Padding="0,4".
 const ROOT_PADDING: f32 = 4.0;
 /// Text boxes: Width="120", `HexTextBox` Width="132", label column gap 8, row margin 12.
@@ -106,6 +113,19 @@ impl Hsv {
         Self { h, s, v: max }
     }
 
+    /// `color`, keeping the hue of a gray and the saturation of black
+    /// (`ColorPicker::OnColorChanged`).
+    fn with_rgb(self, color: Color) -> Self {
+        let mut hsv = Self::from_rgb(color);
+        if hsv.s == 0.0 || hsv.v == 0.0 {
+            hsv.h = self.h;
+        }
+        if hsv.v == 0.0 {
+            hsv.s = self.s;
+        }
+        hsv
+    }
+
     fn to_rgb(self, alpha: u8) -> Color {
         let c = self.v * self.s;
         let h = (self.h.rem_euclid(360.0)) / 60.0;
@@ -148,12 +168,40 @@ enum Channel {
     Hex,
 }
 
+impl Channel {
+    /// The `AutomationName*TextBox` strings.
+    fn label(self) -> &'static str {
+        match self {
+            Self::Red => "Red",
+            Self::Green => "Green",
+            Self::Blue => "Blue",
+            Self::Hue => "Hue",
+            Self::Saturation => "Saturation",
+            Self::Value => "Value (Brightness)",
+            Self::Alpha => "Opacity",
+            Self::Hex => "RGB hex",
+        }
+    }
+
+    /// Whether an edit of `edited` leaves the text of `self` alone (`ColorUpdateReason`).
+    fn shares_edit(self, edited: Self) -> bool {
+        let group = |channel| match channel {
+            Self::Red | Self::Green | Self::Blue => 0,
+            Self::Hue | Self::Saturation | Self::Value => 1,
+            Self::Alpha => 2,
+            Self::Hex => 3,
+        };
+        group(self) == group(edited)
+    }
+}
+
 type ChangeHandler = Rc<dyn Fn(Color, &mut Window, &mut App) + 'static>;
 
 struct PickerState {
     hsv: Hsv,
     alpha: u8,
-    color: Color,
+    /// The color and `IsAlphaEnabled` the text boxes show.
+    shown: Option<(Color, Hsv, bool)>,
     expanded: bool,
     drag: Option<Drag>,
     spectrum: Option<Bounds<Pixels>>,
@@ -165,6 +213,30 @@ struct PickerState {
     alpha_enabled: bool,
     /// `ColorRepresentationComboBox`: `HSVComboBoxItem` is selected.
     hsv_representation: bool,
+    /// The text box being edited, whose text the user owns until it loses focus.
+    editing: Option<Channel>,
+    /// The tab stops: `ColorSpectrum`, `ThirdDimensionSlider`, and `AlphaSlider`.
+    spectrum_focus: FocusHandle,
+    value_focus: FocusHandle,
+    alpha_focus: FocusHandle,
+}
+
+impl PickerState {
+    /// `UpdateColorControls`: writes the current color into the text boxes, except those
+    /// `keep` names.
+    fn update_text(&self, keep: impl Fn(Channel) -> bool, window: &mut Window, cx: &mut App) {
+        let color = self.hsv.to_rgb(self.alpha);
+        for (channel, input) in &self.inputs {
+            if !keep(*channel) {
+                let text = channel_text(*channel, color, self.hsv, self.alpha_enabled);
+                input.update(cx, |input, cx| {
+                    if input.value() != text {
+                        input.set_value(text, window, cx);
+                    }
+                });
+            }
+        }
+    }
 }
 
 fn hex(color: Color, alpha: bool) -> String {
@@ -194,11 +266,16 @@ fn channel_text(channel: Channel, color: Color, hsv: Hsv, alpha_enabled: bool) -
 }
 
 /// Parses the text of `channel` into a new color, as the text box handlers of
-/// `ColorPicker.cpp` do.
-fn parse_channel(channel: Channel, text: &str, color: Color) -> Option<Color> {
+/// `ColorPicker.cpp` do: `None` for text that is not a value in the channel's range.
+fn parse_channel(channel: Channel, text: &str, hsv: Hsv, alpha: u8) -> Option<(Hsv, u8)> {
     let text = text.trim();
-    let byte = || text.parse::<u16>().ok().map(|value| value.min(255) as u8);
-    Some(match channel {
+    let color = hsv.to_rgb(alpha);
+    let byte = || text.parse::<u8>().ok();
+    let number = |text: &str, max: u16| {
+        let value = text.parse::<u16>().ok().filter(|value| *value <= max)?;
+        Some(f32::from(value))
+    };
+    let color = match channel {
         Channel::Red => Color {
             r: byte()?,
             ..color
@@ -213,22 +290,21 @@ fn parse_channel(channel: Channel, text: &str, color: Color) -> Option<Color> {
         },
         // OnHueTextChanging / OnSaturationTextChanging / OnValueTextChanging: hue in
         // 0..=359, saturation and value in 0..=100.
-        Channel::Hue | Channel::Saturation | Channel::Value => {
-            let value: f32 = text.parse::<u16>().ok()?.into();
-            let mut hsv = Hsv::from_rgb(color);
-            match channel {
-                Channel::Hue => hsv.h = value.min(359.0),
-                Channel::Saturation => hsv.s = value.min(100.0) / 100.0,
-                _ => hsv.v = value.min(100.0) / 100.0,
-            }
-            hsv.to_rgb(color.a)
+        Channel::Hue => {
+            let h = number(text, 359)?;
+            return Some((Hsv { h, ..hsv }, alpha));
+        }
+        Channel::Saturation => {
+            let s = number(text, 100)? / 100.0;
+            return Some((Hsv { s, ..hsv }, alpha));
+        }
+        Channel::Value => {
+            let v = number(text, 100)? / 100.0;
+            return Some((Hsv { v, ..hsv }, alpha));
         }
         Channel::Alpha => {
-            let percent: f32 = text.trim_end_matches('%').trim().parse().ok()?;
-            Color {
-                a: (percent.clamp(0.0, 100.0) / 100.0 * 255.0).round() as u8,
-                ..color
-            }
+            let percent = number(text.trim_end_matches('%').trim(), 100)?;
+            return Some((hsv, (percent / 100.0 * 255.0).round() as u8));
         }
         Channel::Hex => {
             let digits = text.trim_start_matches('#');
@@ -242,7 +318,8 @@ fn parse_channel(channel: Channel, text: &str, color: Color) -> Option<Color> {
                 _ => return None,
             }
         }
-    })
+    };
+    Some((hsv.with_rgb(color), color.a))
 }
 
 /// A WinUI `ColorPicker`.
@@ -350,6 +427,73 @@ fn request(state: &Entity<PickerState>, hsv: Hsv, alpha: u8, window: &mut Window
     if let Some(handler) = handler {
         handler(color, window, cx);
     }
+}
+
+/// `ColorSpectrum::OnKeyDown` and `ColorPickerSlider::OnKeyDown`: the color an arrow key
+/// moves `part` to, by 1 or, with Ctrl, by 30 degrees or 10 percent.
+fn step_part(part: Drag, key: &str, large: bool, hsv: Hsv, alpha: u8) -> Option<(Hsv, u8)> {
+    let forward = match key {
+        "left" | "down" => -1.0,
+        "right" | "up" => 1.0,
+        _ => return None,
+    };
+    let percent = if large { 10.0 } else { 1.0 } * forward;
+    // The spectrum wraps from one edge to the other.
+    let wrap = |value: f32, step: f32, max: f32| match value + step {
+        next if next < 0.0 && value <= 0.0 => max,
+        next if next > max && value >= max => 0.0,
+        next => next.clamp(0.0, max),
+    };
+    Some(match (part, key) {
+        (Drag::Spectrum, "left" | "right") => {
+            let step = if large { 30.0 } else { 1.0 } * forward;
+            let h = wrap(hsv.h, step, 359.0);
+            (Hsv { h, ..hsv }, alpha)
+        }
+        (Drag::Spectrum, _) => {
+            let s = wrap(hsv.s * 100.0, percent, 100.0) / 100.0;
+            (Hsv { s, ..hsv }, alpha)
+        }
+        (Drag::Value, _) => {
+            let v = (hsv.v * 100.0 + percent).clamp(0.0, 100.0) / 100.0;
+            (Hsv { v, ..hsv }, alpha)
+        }
+        (Drag::Alpha, _) => {
+            let value = (f32::from(alpha) / 2.55).round() + percent;
+            (hsv, (value.clamp(0.0, 100.0) * 2.55).round() as u8)
+        }
+    })
+}
+
+/// Makes `element` the tab stop of `part`.
+fn focusable(
+    element: Stateful<Div>,
+    part: Drag,
+    label: &'static str,
+    focus: &FocusHandle,
+    state: &Entity<PickerState>,
+) -> impl IntoElement + Styled + use<> {
+    let state = state.clone();
+    element
+        .track_focus(focus)
+        .role(Role::Slider)
+        .aria_label(label)
+        .test_support()
+        .on_key_down(move |event, window, cx| {
+            let modifiers = event.keystroke.modifiers;
+            if modifiers.alt || modifiers.shift || modifiers.platform {
+                return;
+            }
+            let (hsv, alpha) = {
+                let state = state.read(cx);
+                (state.hsv, state.alpha)
+            };
+            let key = event.keystroke.key.as_str();
+            if let Some((hsv, alpha)) = step_part(part, key, modifiers.control, hsv, alpha) {
+                cx.stop_propagation();
+                request(&state, hsv, alpha, window, cx);
+            }
+        })
 }
 
 fn fraction(bar: Bounds<Pixels>, position: Point<Pixels>) -> f32 {
@@ -545,7 +689,7 @@ impl RenderOnce for ColorPicker {
         let theme = theme(cx).clone();
         let id = self.id.clone();
         let state = window.use_keyed_state((id.clone(), "state"), cx, |window, cx| {
-            let handler: Rc<RefCell<Option<ChangeHandler>>> = Rc::default();
+            let picker: WeakEntity<PickerState> = cx.entity().downgrade();
             let mut inputs = Vec::new();
             let mut subscriptions = Vec::new();
             for channel in [
@@ -559,30 +703,48 @@ impl RenderOnce for ColorPicker {
                 Channel::Hex,
             ] {
                 let input = cx.new(|cx| {
-                    InputState::new(window, cx).default_value(channel_text(
+                    let mut input = InputState::new(window, cx).default_value(channel_text(
                         channel,
                         self.color,
                         Hsv::from_rgb(self.color),
                         self.alpha_enabled,
-                    ))
+                    ));
+                    input.set_accessibility(
+                        InputAccessibility::new(Some(Role::TextInput))
+                            .with_label(Some(channel.label().into())),
+                    );
+                    input
                 });
-                let handler = handler.clone();
+                let picker = picker.clone();
                 subscriptions.push(window.subscribe(
                     &input,
                     cx,
                     move |input, event: &InputEvent, window, cx| {
-                        if !matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
-                            return;
-                        }
-                        let text = input.read(cx).value();
-                        let Some(handler) = handler.borrow().clone() else {
+                        let Some(picker) = picker.upgrade() else {
                             return;
                         };
-                        if let Some(color) = CURRENT
-                            .with(|current| current.borrow().get(&input.entity_id()).copied())
-                            .and_then(|color| parse_channel(channel, &text, color))
-                        {
-                            handler(color, window, cx);
+                        match event {
+                            // OnRgbTextChanging and the others: valid text applies as it
+                            // is typed.
+                            InputEvent::Change => {
+                                let text = input.read(cx).value();
+                                let parsed = picker.update(cx, |state, _| {
+                                    state.editing = Some(channel);
+                                    // Without IsAlphaEnabled the color stays opaque.
+                                    parse_channel(channel, &text, state.hsv, state.alpha).filter(
+                                        |(_, alpha)| state.alpha_enabled || *alpha == state.alpha,
+                                    )
+                                });
+                                if let Some((hsv, alpha)) = parsed {
+                                    request(&picker, hsv, alpha, window, cx);
+                                }
+                            }
+                            // OnTextBoxLostFocus: every box shows the current color again.
+                            InputEvent::Blur => picker.update(cx, |state, cx| {
+                                state.editing = None;
+                                state.update_text(|_| false, window, cx);
+                            }),
+                            _ => {}
                         }
                     },
                 ));
@@ -591,7 +753,7 @@ impl RenderOnce for ColorPicker {
             PickerState {
                 hsv: Hsv::from_rgb(self.color),
                 alpha: self.color.a,
-                color: self.color,
+                shown: None,
                 expanded: false,
                 drag: None,
                 spectrum: None,
@@ -599,9 +761,13 @@ impl RenderOnce for ColorPicker {
                 alpha_bar: None,
                 inputs,
                 _subscriptions: subscriptions,
-                handler,
+                handler: Rc::default(),
                 alpha_enabled: self.alpha_enabled,
                 hsv_representation: false,
+                editing: None,
+                spectrum_focus: cx.focus_handle().tab_stop(true),
+                value_focus: cx.focus_handle().tab_stop(true),
+                alpha_focus: cx.focus_handle().tab_stop(true),
             }
         });
 
@@ -615,33 +781,25 @@ impl RenderOnce for ColorPicker {
                 ..self.color
             }
         };
-        let (inputs, refresh, hsv_now) = state.update(cx, |state, _| {
+        let inputs = state.update(cx, |state, cx| {
             *state.handler.borrow_mut() = self.on_change.clone();
-            let refresh = state.color != color || state.alpha_enabled != self.alpha_enabled;
             if state.hsv.to_rgb(color.a) != color {
-                let mut hsv = Hsv::from_rgb(color);
-                if hsv.s == 0.0 || hsv.v == 0.0 {
-                    hsv.h = state.hsv.h;
-                }
-                if hsv.v == 0.0 {
-                    hsv.s = state.hsv.s;
-                }
-                state.hsv = hsv;
+                state.hsv = state.hsv.with_rgb(color);
             }
             state.alpha = color.a;
-            state.color = color;
-            state.alpha_enabled = self.alpha_enabled;
-            (state.inputs.clone(), refresh, state.hsv)
-        });
-        for (_, input) in &inputs {
-            CURRENT.with(|current| current.borrow_mut().insert(input.entity_id(), color));
-        }
-        if refresh {
-            for (channel, input) in &inputs {
-                let text = channel_text(*channel, color, hsv_now, self.alpha_enabled);
-                input.update(cx, |input, cx| input.set_value(text, window, cx));
+            let shown = (color, state.hsv, self.alpha_enabled);
+            if state.shown != Some(shown) {
+                state.shown = Some(shown);
+                state.alpha_enabled = self.alpha_enabled;
+                let editing = state.editing;
+                state.update_text(
+                    |channel| editing.is_some_and(|edited| channel.shares_edit(edited)),
+                    window,
+                    cx,
+                );
             }
-        }
+            state.inputs.clone()
+        });
 
         let (hsv, alpha, expanded) = {
             let state = state.read(cx);
@@ -656,6 +814,15 @@ impl RenderOnce for ColorPicker {
         let checker = theme.color(keys::SYSTEM_LIST_LOW_COLOR);
 
         // ColorSpectrum + selection ellipse.
+        let (spectrum_focus, value_focus, alpha_focus) = {
+            let state = state.read(cx);
+            (
+                state.spectrum_focus.clone(),
+                state.value_focus.clone(),
+                state.alpha_focus.clone(),
+            )
+        };
+        let spectrum_focused = keyboard_focused(&spectrum_focus, window);
         let paint_state = state.clone();
         let spectrum_border = border_brush.clone();
         let spectrum = div()
@@ -702,10 +869,14 @@ impl RenderOnce for ColorPicker {
                         let luminance = 0.2126 * f32::from(light.r)
                             + 0.7152 * f32::from(light.g)
                             + 0.0722 * f32::from(light.b);
-                        let stroke = if luminance > 127.0 {
-                            Color::from_argb(0xFF00_0000)
-                        } else {
-                            Color::from_argb(0xFFFF_FFFF)
+                        let (stroke, focus_stroke) = {
+                            let (black, white) =
+                                (Color::from_argb(0xFF00_0000), Color::from_argb(0xFFFF_FFFF));
+                            if luminance > 127.0 {
+                                (black, white)
+                            } else {
+                                (white, black)
+                            }
                         };
                         let ellipse = Bounds {
                             origin: point(
@@ -723,7 +894,20 @@ impl RenderOnce for ColorPicker {
                                 border_thickness: Thickness::uniform(SELECTION_STROKE),
                                 corner_radius: CornerRadius::uniform(SELECTION_SIZE / 2.0),
                             }
-                            .paint(ellipse, window)
+                            .paint(ellipse, window);
+                            if spectrum_focused {
+                                // FocusEllipse: Margin="-2" around the selection ellipse.
+                                Chrome {
+                                    background: Brush::Solid(Color::TRANSPARENT),
+                                    background_sizing: BackgroundSizing::InnerBorderEdge,
+                                    border_brush: Brush::Solid(focus_stroke),
+                                    border_thickness: Thickness::uniform(SELECTION_STROKE),
+                                    corner_radius: CornerRadius::uniform(
+                                        SELECTION_SIZE / 2.0 + SELECTION_STROKE,
+                                    ),
+                                }
+                                .paint(ellipse.dilate(px(SELECTION_STROKE)), window)
+                            }
                         });
                     },
                 )
@@ -731,6 +915,14 @@ impl RenderOnce for ColorPicker {
                 .inset_0()
                 .size_full(),
             );
+
+        let spectrum = focusable(
+            spectrum,
+            Drag::Spectrum,
+            "Color picker",
+            &spectrum_focus,
+            &state,
+        );
 
         // ColorPreviewRectangle over its checkered background.
         let preview_color = hsv.to_rgb(alpha);
@@ -762,6 +954,12 @@ impl RenderOnce for ColorPicker {
 
         let slider = |part: Drag, from: Color, to: Color, value: f32, checkered: bool| {
             let paint_state = state.clone();
+            let (label, focus) = match part {
+                Drag::Alpha => ("Opacity", &alpha_focus),
+                _ => ("Value (Brightness)", &value_focus),
+            };
+            let focused = keyboard_focused(focus, window);
+            let focus_theme = theme.clone();
             let thumb_background = StateKeys::named("ColorPickerSliderThumbBackground")
                 .brush(&theme, gpui_winui_core::visual_state::CommonState::Normal);
             let outer = theme.brush(keys::SLIDER_OUTER_THUMB_BACKGROUND);
@@ -771,7 +969,7 @@ impl RenderOnce for ColorPicker {
                 .top_left;
             let thumb = theme.double(keys::SLIDER_HORIZONTAL_THUMB_WIDTH) as f32;
             let inner = theme.double(keys::COLOR_PICKER_SLIDER_INNER_THUMB_WIDTH) as f32;
-            div()
+            let slider = div()
                 .id((id.clone(), format!("{part:?}")))
                 .relative()
                 .w_full()
@@ -796,6 +994,15 @@ impl RenderOnce for ColorPicker {
                                 Drag::Alpha => state.alpha_bar = Some(track),
                                 Drag::Spectrum => {}
                             });
+                            if focused {
+                                paint_focus_visual(
+                                    bounds,
+                                    CornerRadius::uniform(corner),
+                                    SLIDER_FOCUS_MARGIN,
+                                    &focus_theme,
+                                    window,
+                                );
+                            }
                             if checkered {
                                 window.with_content_mask(
                                     Some(gpui::ContentMask { bounds: bar }),
@@ -844,7 +1051,8 @@ impl RenderOnce for ColorPicker {
                     .absolute()
                     .inset_0()
                     .size_full(),
-                )
+                );
+            focusable(slider, part, label, focus, &state)
         };
 
         let full = Hsv { v: 1.0, ..hsv }.to_rgb(255);
@@ -1134,12 +1342,6 @@ impl RenderOnce for ColorPicker {
     }
 }
 
-thread_local! {
-    /// The color each channel text box edits, by input entity.
-    static CURRENT: RefCell<std::collections::HashMap<gpui::EntityId, Color>> =
-        RefCell::default();
-}
-
 #[allow(clippy::too_many_arguments)]
 fn apply_drag(
     state: &Entity<PickerState>,
@@ -1198,43 +1400,77 @@ mod tests {
         }
     }
 
+    const WHITE: Hsv = Hsv {
+        h: 0.0,
+        s: 0.0,
+        v: 1.0,
+    };
+
+    fn parse(channel: Channel, text: &str, hsv: Hsv) -> Option<Color> {
+        parse_channel(channel, text, hsv, 255).map(|(hsv, alpha)| hsv.to_rgb(alpha))
+    }
+
     #[test]
     fn parses_text_inputs() {
-        let white = Color::from_argb(0xFFFF_FFFF);
         assert_eq!(
-            parse_channel(Channel::Red, "18", white),
+            parse(Channel::Red, "18", WHITE),
             Some(Color::from_argb(0xFF12_FFFF))
         );
         assert_eq!(
-            parse_channel(Channel::Hex, "#0000FF", white),
+            parse(Channel::Hex, "#0000FF", WHITE),
             Some(Color::from_argb(0xFF00_00FF))
         );
+        assert_eq!(parse(Channel::Alpha, "50%", WHITE).map(|c| c.a), Some(128));
+        assert_eq!(parse(Channel::Hex, "#12", WHITE), None);
+        // Values out of range are not applied.
+        assert_eq!(parse(Channel::Red, "256", WHITE), None);
+        assert_eq!(parse(Channel::Hue, "360", WHITE), None);
+        assert_eq!(parse(Channel::Alpha, "101", WHITE), None);
         assert_eq!(
-            parse_channel(Channel::Alpha, "50%", white).map(|c| c.a),
-            Some(128)
+            hex(Color::from_argb(0xFFFF_FFFF), false),
+            "#FFFFFF".to_owned()
         );
-        assert_eq!(parse_channel(Channel::Hex, "#12", white), None);
-        assert_eq!(hex(white, false), "#FFFFFF");
     }
 
     #[test]
     fn hsv_text_inputs() {
         let white = Color::from_argb(0xFFFF_FFFF);
-        let hsv = Hsv::from_rgb(white);
         // The template defaults: Hue "0", Saturation "0", Value "100".
-        assert_eq!(channel_text(Channel::Hue, white, hsv, false), "0");
-        assert_eq!(channel_text(Channel::Saturation, white, hsv, false), "0");
-        assert_eq!(channel_text(Channel::Value, white, hsv, false), "100");
-        let red = Color::from_argb(0xFFFF_0000);
-        assert_eq!(parse_channel(Channel::Saturation, "100", white), Some(red));
+        assert_eq!(channel_text(Channel::Hue, white, WHITE, false), "0");
+        assert_eq!(channel_text(Channel::Saturation, white, WHITE, false), "0");
+        assert_eq!(channel_text(Channel::Value, white, WHITE, false), "100");
+        let red = Hsv { s: 1.0, ..WHITE };
         assert_eq!(
-            parse_channel(Channel::Hue, "120", red),
+            parse(Channel::Hue, "120", red),
             Some(Color::from_argb(0xFF00_FF00))
         );
         assert_eq!(
-            parse_channel(Channel::Value, "0", red),
+            parse(Channel::Value, "0", red),
             Some(Color::from_argb(0xFF00_0000))
         );
-        assert_eq!(parse_channel(Channel::Hue, "x", red), None);
+        assert_eq!(parse(Channel::Hue, "x", red), None);
+        // The hue of white is kept for a later saturation.
+        let (green_white, _) = parse_channel(Channel::Hue, "120", WHITE, 255).unwrap();
+        assert_eq!(
+            parse(Channel::Saturation, "100", green_white),
+            Some(Color::from_argb(0xFF00_FF00))
+        );
+    }
+
+    #[test]
+    fn arrow_keys_move_a_part() {
+        let step = |part, key, large| step_part(part, key, large, WHITE, 255);
+        let (hsv, _) = step(Drag::Spectrum, "right", false).unwrap();
+        assert_eq!(hsv.h, 1.0);
+        // The spectrum wraps; the sliders stop.
+        let (hsv, _) = step(Drag::Spectrum, "left", false).unwrap();
+        assert_eq!(hsv.h, 359.0);
+        let (hsv, _) = step(Drag::Spectrum, "up", true).unwrap();
+        assert_eq!(hsv.s, 0.1);
+        let (hsv, _) = step(Drag::Value, "right", false).unwrap();
+        assert_eq!(hsv.v, 1.0);
+        let (_, alpha) = step(Drag::Alpha, "left", false).unwrap();
+        assert_eq!(alpha, 252);
+        assert_eq!(step(Drag::Alpha, "home", false), None);
     }
 }

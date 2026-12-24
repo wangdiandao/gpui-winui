@@ -15,7 +15,7 @@ use gpui::{
     RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window, canvas,
     div, point, px, quad, size, transparent_black,
 };
-use gpui_base::{StyledExt as _, motion::Easing};
+use gpui_base::{StyledExt as _, TestSupportExt as _, motion::Easing};
 use gpui_winui_core::{
     paint::{corners, hsla},
     theme,
@@ -205,6 +205,7 @@ impl RenderOnce for ProgressBar {
 
         let mut root = div()
             .id(self.id.clone())
+            .test_support()
             .role(gpui::Role::ProgressIndicator)
             .flex_none()
             .h(px(min_height))

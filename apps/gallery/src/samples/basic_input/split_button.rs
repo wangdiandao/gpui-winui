@@ -33,12 +33,15 @@ const COLORS: [(&str, u32); 9] = [
 pub fn page(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_| SplitButtonPage {
         current: rgb(0x008000),
+        text: "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Tempor commodo ullamcorper a lacus.".into(),
     })
     .into()
 }
 
 struct SplitButtonPage {
     current: Rgba,
+    /// The text of `myRichEditBox`.
+    text: SharedString,
 }
 
 fn swatch(color: u32) -> gpui::Div {
@@ -51,6 +54,7 @@ fn swatch(color: u32) -> gpui::Div {
 impl Render for SplitButtonPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let entity = cx.entity();
+        let edited = entity.clone();
         let current = self.current;
         div()
             .flex()
@@ -87,14 +91,16 @@ impl Render for SplitButtonPage {
                                         .item_label(|ix| SharedString::from(COLORS[ix].0))
                                         .maximum_columns(3)
                                         .item_click_enabled(true)
-                                        .on_item_click(move |ix, window, cx| {
-                                            // GridView_ItemClick.
-                                            entity.update(cx, |page, cx| {
-                                                page.current = rgb(COLORS[ix].1);
-                                                cx.notify();
-                                            });
-                                            handle.hide(window, cx);
-                                        })
+                                        .on_item_click(
+                                            move |ix, window, cx| {
+                                                // GridView_ItemClick.
+                                                entity.update(cx, |page, cx| {
+                                                    page.current = rgb(COLORS[ix].1);
+                                                    cx.notify();
+                                                });
+                                                handle.hide(window, cx);
+                                            },
+                                        )
                                     }),
                             ),
                     ),
@@ -105,9 +111,14 @@ impl Render for SplitButtonPage {
                         .width(240.0)
                         .foreground(Color::from_argb(0xFF00_8000))
                         .placeholder("Type something here")
-                        .text(
-                            "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Tempor commodo ullamcorper a lacus.",
-                        ),
+                        .text(self.text.clone())
+                        .on_text_changed(move |text, _, cx| {
+                            let text = text.clone();
+                            edited.update(cx, |page, cx| {
+                                page.text = text;
+                                cx.notify();
+                            })
+                        }),
                 )
                 .source(include_str!("split_button.rs")),
             )

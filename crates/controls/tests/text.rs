@@ -229,19 +229,131 @@ fn auto_suggest_box_navigates_and_submits(cx: &mut TestAppContext) {
     );
 }
 
+/// The window bounds of the suggestion `index`.
+fn suggestion(cx: &mut VisualTestContext, index: usize) -> gpui::Bounds<gpui::Pixels> {
+    let id = (
+        gpui::ElementId::from("search"),
+        SharedString::from(format!("suggestion-{index}")),
+    );
+    cx.update(|window, _| {
+        gpui_base::test_support::find(window, &[], &id.into())
+            .expect("the suggestion is rendered")
+            .bounds()
+    })
+}
+
+fn suggestions_open(cx: &mut VisualTestContext) -> bool {
+    let id = (gpui::ElementId::from("search"), "suggestion-0").into();
+    cx.update(|window, _| gpui_base::test_support::find(window, &[], &id).is_some())
+}
+
+/// Opens the suggestions of a box `top` pixels down a 400 pixel high window.
+fn open_suggestions(cx: &mut TestAppContext, top: f32) -> &mut VisualTestContext {
+    let cx = open(cx, move |_, _| {
+        div()
+            .pt(px(top))
+            .child(
+                AutoSuggestBox::new("search")
+                    .suggestions((0..20).map(|i| SharedString::from(format!("Item {i}")))),
+            )
+            .into_any_element()
+    });
+    cx.simulate_resize(gpui::size(px(600.0), px(400.0)));
+    redraw(cx);
+    click(cx, "search");
+    cx.simulate_input("i");
+    redraw(cx);
+    redraw(cx);
+    cx
+}
+
+#[gpui::test]
+fn auto_suggest_box_scrolls_to_the_selected_suggestion(cx: &mut TestAppContext) {
+    let cx = open_suggestions(cx, 0.0);
+    for _ in 0..15 {
+        key(cx, "down");
+        redraw(cx);
+    }
+    assert_eq!(find(cx, "search").value(), Some("Item 14"));
+    let item = suggestion(cx, 14);
+    assert!(item.top() > find(cx, "search").bounds().bottom());
+    assert!(item.bottom() <= px(400.0), "{item:?}");
+}
+
+#[gpui::test]
+fn auto_suggest_box_opens_above_near_the_bottom(cx: &mut TestAppContext) {
+    let cx = open_suggestions(cx, 320.0);
+    // SuggestionListPosition::Above: the first suggestion is next to the box.
+    let first = suggestion(cx, 0);
+    let editor = find(cx, "search").bounds();
+    assert!(first.bottom() <= editor.top(), "{first:?} {editor:?}");
+    assert!(first.top() > suggestion(cx, 1).top());
+    key(cx, "up");
+    assert_eq!(find(cx, "search").value(), Some("Item 0"));
+    for _ in 0..12 {
+        key(cx, "up");
+        redraw(cx);
+    }
+    assert_eq!(find(cx, "search").value(), Some("Item 12"));
+    assert!(suggestion(cx, 12).top() >= px(0.0));
+}
+
+#[gpui::test]
+fn auto_suggest_box_closes_on_a_press_elsewhere(cx: &mut TestAppContext) {
+    let cx = open_suggestions(cx, 0.0);
+    // A press in the box keeps the list.
+    click(cx, "search");
+    suggestion(cx, 0);
+    cx.simulate_click(gpui::point(px(590.0), px(5.0)), Modifiers::none());
+    redraw(cx);
+    assert!(!suggestions_open(cx));
+}
+
+/// A control without a width grows with its text only up to its container.
+#[gpui::test]
+fn text_box_stays_in_its_container(cx: &mut TestAppContext) {
+    let cx = open(cx, |_, _| {
+        div()
+            .w(px(300.0))
+            .flex()
+            .flex_col()
+            .items_start()
+            .child(TextBox::new("line"))
+            .child(
+                TextBox::new("wrap")
+                    .accepts_return(true)
+                    .wrapping(gpui_winui_controls::text::TextWrapping::Wrap),
+            )
+            .into_any_element()
+    });
+    let text = "long text ".repeat(20);
+    for id in ["line", "wrap"] {
+        let empty = find(cx, id).bounds();
+        click(cx, id);
+        cx.simulate_input(&text);
+        redraw(cx);
+        let filled = find(cx, id).bounds();
+        assert!(filled.size.width > empty.size.width);
+        assert!(filled.right() <= px(320.0), "{id} {filled:?}");
+        assert_eq!(filled.size.height > empty.size.height, id == "wrap");
+    }
+}
+
 #[gpui::test]
 fn rich_text_block_raises_hyperlink_click(cx: &mut TestAppContext) {
     use gpui_winui_controls::text::{Inline, Paragraph, RichTextBlock};
 
     let clicked = Rc::new(RefCell::new(Vec::new()));
     let log = clicked.clone();
+    let selectable = Rc::new(std::cell::Cell::new(false));
+    let selection = selectable.clone();
     let cx = open(cx, move |_, _| {
         let log = log.clone();
         div()
             .debug_selector(|| "links".into())
             .child(
                 RichTextBlock::new("links")
-                    .text_selection_enabled(false)
+                    .text_selection_enabled(selection.get())
                     .paragraph(Paragraph::new([Inline::hyperlink("first", "")]))
                     .paragraph(Paragraph::new([Inline::hyperlink("second", "")]))
                     .on_hyperlink_click(move |index, _, _| log.borrow_mut().push(index)),
@@ -259,4 +371,11 @@ fn rich_text_block_raises_hyperlink_click(cx: &mut TestAppContext) {
         cx.simulate_click(point, Modifiers::none());
     }
     assert_eq!(*clicked.borrow(), vec![0, 1]);
+    // Selectable text keeps its hyperlinks.
+    selectable.set(true);
+    cx.update(|window, _| window.refresh());
+    redraw(cx);
+    let first = gpui::point(bounds.origin.x + px(4.0), bounds.origin.y + line / 2.0);
+    cx.simulate_click(first, Modifiers::none());
+    assert_eq!(*clicked.borrow(), vec![0, 1, 0]);
 }

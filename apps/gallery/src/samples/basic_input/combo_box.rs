@@ -107,6 +107,19 @@ impl Render for ComboBoxPage {
             .editable(true)
             .items(FONT_SIZES.map(format_size))
             .selected_index(self.size_index)
+            .text(format_size(self.size))
+            .on_selection_change({
+                let page = entity.clone();
+                move |index, _, cx| {
+                    if let Some(index) = index {
+                        page.update(cx, |page, cx| {
+                            page.size_index = Some(index);
+                            page.size = FONT_SIZES[index];
+                            cx.notify();
+                        })
+                    }
+                }
+            })
             .on_text_submitted(move |text, _, cx| {
                 // Combo3_TextSubmitted: accept a listed size or a custom size between 8 and 100.
                 page.update(cx, |page, cx| {

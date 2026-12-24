@@ -93,6 +93,43 @@ impl ListViewPage {
         page
     }
 
+    /// The indices of the contacts that pass the three filters.
+    fn matching_contacts(&self) -> Vec<usize> {
+        let filters = self.filters.clone().map(|filter| filter.to_lowercase());
+        let matches = |contact: &Contact| {
+            contact.first_name.to_lowercase().contains(&filters[0])
+                && contact.last_name.to_lowercase().contains(&filters[1])
+                && contact.company.to_lowercase().contains(&filters[2])
+        };
+        (0..self.contacts.len())
+            .filter(|&ix| matches(&self.contacts[ix]))
+            .collect()
+    }
+
+    /// `OnFilterChanged`: selected contacts that still match stay selected.
+    fn set_filter(&mut self, slot: usize, text: SharedString) {
+        let before = self.matching_contacts();
+        self.filters[slot] = text;
+        let after = self.matching_contacts();
+        if let Some(selected) = self.selection.get_mut("FilteredListView") {
+            *selected = selected
+                .iter()
+                .filter_map(|&ix| after.binary_search(before.get(ix)?).ok())
+                .collect();
+        }
+    }
+
+    /// `ContactDeleteMenuItem_Click`: the other contacts keep their selection.
+    fn delete_context_contact(&mut self, ix: usize) {
+        Rc::make_mut(&mut self.context_contacts).remove(ix);
+        if let Some(selected) = self.selection.get_mut("ContextMenuList") {
+            selected.retain(|&other| other != ix);
+            for other in selected {
+                *other -= usize::from(*other > ix);
+            }
+        }
+    }
+
     fn add_message(&mut self, right: bool) {
         self.message_number += 1;
         self.messages.push(Message {
@@ -339,16 +376,10 @@ impl Render for ListViewPage {
 
         // 5. Filtering: OnFilterChanged keeps the contacts whose first name, last name,
         // and company contain the filters (case-insensitive).
-        let filters = self.filters.clone().map(|filter| filter.to_lowercase());
         let matching: Rc<Vec<Contact>> = Rc::new(
-            self.contacts
-                .iter()
-                .filter(|contact| {
-                    contact.first_name.to_lowercase().contains(&filters[0])
-                        && contact.last_name.to_lowercase().contains(&filters[1])
-                        && contact.company.to_lowercase().contains(&filters[2])
-                })
-                .cloned()
+            self.matching_contacts()
+                .into_iter()
+                .map(|ix| self.contacts[ix].clone())
                 .collect(),
         );
         let filtered = self
@@ -364,7 +395,7 @@ impl Render for ListViewPage {
                     .on_text_changed(move |text, _, cx| {
                         let text = text.clone();
                         entity.update(cx, |page, cx| {
-                            page.filters[slot] = text;
+                            page.set_filter(slot, text);
                             cx.notify();
                         })
                     }),
@@ -490,16 +521,13 @@ impl Render for ListViewPage {
                 let data = self.context_contacts.clone();
                 let delete_entity = entity.clone();
                 ListView::new("ContextMenuList", data.len(), move |ix, window, cx| {
-                    let contact = data[ix].clone();
                     let entity = delete_entity.clone();
-                    MenuFlyout::new(SharedString::from(format!("ContactMenu-{}", contact.name())))
+                    let name = data[ix].name();
+                    MenuFlyout::new(SharedString::from(format!("ContactMenu-{name}")))
                         .item(MenuFlyoutItem::new("Delete").on_click(move |_, cx| {
                             // ContactDeleteMenuItem_Click: contacts4ContextMenu.Remove(contact).
-                            let name = contact.name();
                             entity.update(cx, |page, cx| {
-                                let mut contacts = page.context_contacts.as_ref().clone();
-                                contacts.retain(|c| c.name() != name);
-                                page.context_contacts = Rc::new(contacts);
+                                page.delete_context_contact(ix);
                                 cx.notify();
                             })
                         }))
