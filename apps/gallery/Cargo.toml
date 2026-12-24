@@ -16,3 +16,8 @@ gpui-winui = { workspace = true, features = ["full"] }
 roxmltree = "0.21.2"
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+gpui-base = { workspace = true, features = ["test-support"] }
+gpui-winui-controls = { workspace = true, features = ["test-support"] }
