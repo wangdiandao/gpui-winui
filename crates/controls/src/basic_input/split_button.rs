@@ -32,6 +32,8 @@ use gpui_winui_theme::{CornerRadius, ResourceKey, Theme, Thickness, keys, styles
 
 use crate::{
     common::{
+        animated_visual::{icon, state_name},
+        animated_visuals::CHEVRON_DOWN_SMALL,
         overlay::{FlyoutHandle, FlyoutPlacementMode},
         pointer::{flyout_actions, keyboard_focused, pointer_state, retained_focus, track_pointer},
         presenter::Content,
@@ -47,11 +49,9 @@ const BORDER_WIDTH: f32 = 1.0;
 /// The `Separator` column `Width="1"`.
 const DIVIDER_WIDTH: f32 = 1.0;
 /// The secondary button's `AnimatedIcon` `Width`/`Height`.
-const CHEVRON_BOX: f32 = 12.0;
+const CHEVRON_SIZE: f32 = 12.0;
 /// The secondary button's `Padding="0,0,12,0"`.
 const CHEVRON_PADDING: f32 = 12.0;
-/// The fallback `FontIconSource` `FontSize`.
-const CHEVRON_GLYPH_SIZE: f32 = 8.0;
 
 /// The `CommonStates` of `SplitButton` (`SplitButton::UpdateVisualStates`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -468,7 +468,15 @@ fn render_split(
     .text_color(hsla(theme.color(k.primary_foreground)))
     .children(parts.content.map(Content::into_any));
 
-    let symbol = TextSpec::symbol(&theme, CHEVRON_GLYPH_SIZE);
+    let chevron = icon(
+        (id.clone(), "chevron"),
+        &CHEVRON_DOWN_SMALL,
+        state_name(secondary.common_state(parts.disabled)),
+        CHEVRON_SIZE,
+        window,
+        cx,
+    )
+    .text_color(hsla(theme.color(k.secondary_foreground)));
     let secondary_open = open_flyout.clone();
     let secondary_button = track_pointer(
         gpui_base::Button::new("secondary")
@@ -483,22 +491,7 @@ fn render_split(
     .self_stretch()
     .justify_end()
     .pr(px(CHEVRON_PADDING))
-    .child(
-        div()
-            .size(px(CHEVRON_BOX))
-            .flex()
-            .items_center()
-            .justify_center()
-            .font(symbol.font())
-            .text_size(symbol.size)
-            .line_height(px(CHEVRON_BOX))
-            .text_color(hsla(theme.color(k.secondary_foreground)))
-            .child(
-                gpui_winui_icons::glyphs::CHEVRON_DOWN_SMALL
-                    .char()
-                    .to_string(),
-            ),
-    );
+    .child(chevron);
 
     let disabled = parts.disabled;
     let keys_down = key_state.clone();

@@ -53,6 +53,29 @@ The `date-time` controls exchange `Date` (year, month, day) and `Time` (hour, mi
 
 Like their WinUI panels, the scrolling collections build only the items in view: `ListView`, `TableView`, `GridView` (`ItemsWrapGrid`), and `ItemsRepeater` and `ItemsView` with a `UniformGridLayout` that sets an item height. The other layouts need the size of every item and build them all. The item with focus, or the tab stop, of a `GridView` or `ItemsView` stays built out of view so that it keeps receiving keys. State an item must keep while it is out of view belongs to the application, not to the item's element.
 
+<a id="动画图标"></a>
+
+## Animated icons
+
+Where a WinUI template uses `AnimatedIcon`, the control plays the same animated visual: the segments, key frames, and easing come from `controls/dev/AnimatedIcon/AnimatedVisuals`, and the icon's state follows the pointer and the control. A state that changes while a segment plays waits for it, the default `AnimatedIcon` queue behavior.
+
+| Animated visual | Controls |
+| --- | --- |
+| `AnimatedAcceptVisualSource` | CheckBox, ItemContainer selection check box |
+| `AnimatedBackVisualSource` | NavigationView and TitleBar back buttons |
+| `AnimatedChevronDownSmallVisualSource` | ComboBox, DropDownButton, SplitButton, ToggleSplitButton |
+| `AnimatedChevronUpDownSmallVisualSource` | Expander, NavigationViewItem |
+| `AnimatedGlobalNavigationButtonVisualSource` | NavigationView and TitleBar pane toggle buttons |
+| `AnimatedSettingsVisualSource` | NavigationView settings item |
+
+`AnimatedIcon` and `NavigationViewItem::animated_icon` take these sources, `AnimatedChevronRightDownSmallVisualSource`, and `AnimatedFindVisualSource`.
+
+<a id="navigationview-选中标识"></a>
+
+## NavigationView selection indicator
+
+When the selection moves, the item being left and the item being selected each show an indicator (`NavigationView::PlayIndicatorAnimations`). Over 600 ms both stretch from one item to the other and shrink again. The `CornerRadius` of the item's `LayoutRoot` clips its content, so each indicator shows only inside its own item and never crosses the items in between. Between items of different depth the indicators shrink and grow in place instead.
+
 <a id="tableview"></a>
 
 ## TableView
