@@ -21,21 +21,22 @@
 //! selection indicator stretches between items over 600 ms
 //! (`NavigationView::PlayIndicatorAnimations`), clipped to the items it leaves and
 //! enters. The settings gear, the back and pane toggle buttons, and the expand
-//! chevrons are `AnimatedIcon`s.
+//! chevrons are `AnimatedIcon`s. Items slide to a new position
+//! (`NavigationView::CreateAndAttachHeaderAnimation`), while children show and hide at once.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
     rc::Rc,
     time::{Duration, Instant},
 };
 
 use gpui::{
-    Anchor, AnyElement, App, AppContext as _, Bounds, ContentMask, ElementId, Entity, FocusHandle,
-    GlobalElementId, Hsla, InspectorElementId, InteractiveElement, IntoElement, KeyDownEvent,
-    LayoutId, MouseButton, ParentElement, PathBuilder, Pixels, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement, Styled, Window, anchored, canvas, deferred, div, point,
-    prelude::FluentBuilder as _, px, quad, size, transparent_black,
+    Anchor, AnyElement, App, AppContext as _, Bounds, ContentMask, Element, ElementId, Entity,
+    FocusHandle, GlobalElementId, HitboxBehavior, Hsla, InspectorElementId, InteractiveElement,
+    IntoElement, KeyDownEvent, LayoutId, MouseButton, ParentElement, PathBuilder, Pixels,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, anchored, canvas,
+    deferred, div, point, prelude::FluentBuilder as _, px, quad, size, transparent_black,
 };
 use gpui_base::motion::Easing;
 use gpui_winui_core::{
@@ -129,6 +130,9 @@ const INDICATOR_FRAME2: (f32, f32, f32, f32) = (0.1, 0.9, 0.2, 1.0);
 /// The easing Composition gives key frames without one, as in
 /// `PlayIndicatorNonSameLevelAnimations`.
 const INDICATOR_DEFAULT_EASING: (f32, f32, f32, f32) = (0.41, 0.52, 0.0, 0.94);
+/// The implicit `Offset` animation of an item (`NavigationView::CreateAndAttachHeaderAnimation`).
+const OFFSET_DURATION: Duration = Duration::from_millis(200);
+const OFFSET_SPLINE: (f32, f32, f32, f32) = (0.0, 0.35, 0.15, 1.0);
 /// `SplitView` overlay transitions: `KeySpline="0.1,0.9 0.2,1.0"`, 0:0:0.35 to open
 /// and 0:0:0.12 to close.
 const OVERLAY_SPLINE: (f32, f32, f32, f32) = (0.1, 0.9, 0.2, 1.0);
@@ -718,6 +722,7 @@ struct IndicatorAnimation {
     from: Bounds<Pixels>,
     /// `LayoutRoot` of the item being left.
     from_item: Bounds<Pixels>,
+    from_key: SharedString,
     to: SharedString,
     start: Instant,
 }
@@ -730,6 +735,121 @@ struct Animation {
     start: Option<Instant>,
 }
 
+/// The position of an item in its list, and where it slides from.
+struct ItemOffset {
+    y: f32,
+    from: f32,
+    start: Option<Instant>,
+}
+
+impl ItemOffset {
+    fn new(y: f32) -> Self {
+        Self {
+            y,
+            from: y,
+            start: None,
+        }
+    }
+
+    /// The distance from `y`, now the position in the layout, at which to draw the item.
+    fn advance(&mut self, y: f32, animated: bool, now: Instant) -> f32 {
+        let left = |offset: &Self| {
+            let elapsed = now.duration_since(offset.start?);
+            let t = elapsed.as_secs_f32() / OFFSET_DURATION.as_secs_f32();
+            (t < 1.0).then(|| (offset.from - offset.y) * (1.0 - spline(OFFSET_SPLINE, t)))
+        };
+        if (self.y - y).abs() > 0.5 {
+            let from = self.y + left(self).unwrap_or(0.0);
+            (self.y, self.from, self.start) = (y, from, Some(now));
+        }
+        let left = left(self).filter(|_| animated);
+        if left.is_none() {
+            self.start = None;
+        }
+        left.unwrap_or(0.0)
+    }
+}
+
+type ItemOffsets = Rc<RefCell<HashMap<SharedString, ItemOffset>>>;
+
+/// An item that slides when its position in the list changes.
+struct SlidingItem {
+    child: AnyElement,
+    key: SharedString,
+    offsets: ItemOffsets,
+    /// The top of the list, which scrolls with the items.
+    list: Rc<Cell<Pixels>>,
+}
+
+impl Element for SlidingItem {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        // The item is laid out as if it were not wrapped.
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let y = f32::from(bounds.origin.y - self.list.get());
+        let left = {
+            let mut offsets = self.offsets.borrow_mut();
+            let offset = offsets
+                .entry(self.key.clone())
+                .or_insert_with(|| ItemOffset::new(y));
+            let left = offset.advance(y, !cx.reduce_motion(), Instant::now());
+            if offset.start.is_some() {
+                window.request_animation_frame();
+            }
+            left
+        };
+        let offset = point(px(0.0), px(left));
+        if left != 0.0 {
+            // It may pass over other items, which must not get its clicks.
+            let place = Bounds::new(bounds.origin + offset, bounds.size);
+            window.insert_hitbox(place, HitboxBehavior::BlockMouseExceptScroll);
+        }
+        window.with_element_offset(offset, |window| {
+            self.child.prepaint(window, cx);
+        });
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
+}
+
 /// State the control keeps between frames.
 struct NavState {
     width: f32,
@@ -737,6 +857,7 @@ struct NavState {
     display_mode: Option<NavigationViewDisplayMode>,
     expanded: HashSet<SharedString>,
     declared: HashMap<SharedString, bool>,
+    offsets: ItemOffsets,
     /// The item whose children flyout is open, or [`OVERFLOW_KEY`].
     flyout: Option<SharedString>,
     /// The element that opened the flyout; focus returns to it.
@@ -764,6 +885,7 @@ impl NavState {
             display_mode: None,
             expanded: HashSet::new(),
             declared: HashMap::new(),
+            offsets: Rc::default(),
             flyout: None,
             flyout_owner: None,
             focus_flyout: false,
@@ -1043,6 +1165,11 @@ struct Frame {
     indicator: Option<SharedString>,
     animating: bool,
     expanded: HashSet<SharedString>,
+    /// The pane is closed, or closing, to icons: children are hidden.
+    closed_compact: bool,
+    offsets: ItemOffsets,
+    /// The tops of the menu and of the footer.
+    lists: [Rc<Cell<Pixels>>; 2],
     flyout: Option<SharedString>,
     overlay_open: bool,
     top: bool,
@@ -1057,6 +1184,30 @@ struct Frame {
 }
 
 impl Frame {
+    /// Lets an item of the pane slide when its position changes.
+    fn sliding(&self, key: &SharedString, footer: bool, child: AnyElement) -> AnyElement {
+        SlidingItem {
+            child,
+            key: key.clone(),
+            offsets: self.offsets.clone(),
+            list: self.lists[usize::from(footer)].clone(),
+        }
+        .into_any_element()
+    }
+
+    /// Finds the top of a list. It goes before the items.
+    fn list_top(&self, footer: bool) -> impl IntoElement + use<> {
+        let top = self.lists[usize::from(footer)].clone();
+        canvas(
+            move |bounds, _, _| top.set(bounds.origin.y),
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_0()
+    }
+
     fn text(&self) -> TextSpec {
         TextSpec::control(&self.theme)
     }
@@ -1577,10 +1728,16 @@ fn render_entry(
             out.push(line.bg(hsla(color)).into_any_element());
         }
         NavigationViewMenuItem::Item(item) => {
-            out.push(render_item(
-                frame, item, placement, depth, footer, in_flyout, window, cx,
-            ));
-            if placement == Placement::Left && frame.expanded.contains(&item.key) {
+            let element = render_item(frame, item, placement, depth, footer, in_flyout, window, cx);
+            out.push(if placement == Placement::Top || in_flyout {
+                element
+            } else {
+                frame.sliding(&item.key, footer, element)
+            });
+            if placement == Placement::Left
+                && frame.expanded.contains(&item.key)
+                && (in_flyout || !frame.closed_compact)
+            {
                 for child in &item.children {
                     render_entry(
                         frame,
@@ -2721,13 +2878,15 @@ impl RenderOnce for NavigationView {
             if state.indicator != indicator {
                 let from = state.indicator.as_ref().and_then(|key| {
                     let rects = state.rects.borrow();
-                    Some((*rects.get(key)?, *rects.get(&layout_root_key(key))?))
+                    let from = *rects.get(key)?;
+                    Some((from, *rects.get(&layout_root_key(key))?, key.clone()))
                 });
                 state.animation = match (from, &indicator) {
-                    (Some((from, from_item)), Some(to)) if !reduce_motion => {
+                    (Some((from, from_item, from_key)), Some(to)) if !reduce_motion => {
                         Some(IndicatorAnimation {
                             from,
                             from_item,
+                            from_key,
                             to: to.clone(),
                             start: Instant::now(),
                         })
@@ -2761,6 +2920,9 @@ impl RenderOnce for NavigationView {
             indicator: indicator.clone(),
             animating: animation.is_some(),
             expanded: expanded_set,
+            closed_compact,
+            offsets: state.read(cx).offsets.clone(),
+            lists: Default::default(),
             flyout: state.read(cx).flyout.clone(),
             overlay_open,
             top,
@@ -3131,10 +3293,16 @@ impl RenderOnce for NavigationView {
                     );
                 }
                 if let Some(settings) = &settings_item {
-                    footer_items.push(render_item(
-                        &frame, settings, placement, 0, true, false, window, cx,
-                    ));
+                    let element =
+                        render_item(&frame, settings, placement, 0, true, false, window, cx);
+                    footer_items.push(frame.sliding(&settings.key, true, element));
                 }
+                // An item that was hidden appears in its place.
+                let shown: HashSet<SharedString> = (frame.order.borrow().iter())
+                    .filter(|entry| !entry.in_flyout)
+                    .map(|entry| entry.key.clone())
+                    .collect();
+                (frame.offsets.borrow_mut()).retain(|key, _| shown.contains(key));
                 let scroll = window
                     .use_keyed_state((self.id.clone(), "menu-scroll"), cx, |_, _| {
                         gpui::ScrollHandle::new()
@@ -3296,6 +3464,7 @@ impl RenderOnce for NavigationView {
                                     .track_scroll(&scroll)
                                     .map(|pane| contain_wheel(pane, &scroll))
                                     .role(Role::List)
+                                    .child(frame.list_top(false))
                                     .children(items),
                             )
                             .child(after_items)
@@ -3309,6 +3478,7 @@ impl RenderOnce for NavigationView {
                                     .id((self.id.clone(), "footer-items"))
                                     .flex_none()
                                     .role(Role::List)
+                                    .child(frame.list_top(true))
                                     .children(footer_items),
                             ),
                         m.pane_content_margin,
@@ -3507,6 +3677,8 @@ fn finish(
         } else {
             m.indicator_radius
         };
+        // The indicator of an item that was hidden goes with it.
+        let left_shown = (frame.order.borrow().iter()).any(|entry| entry.key == animation.from_key);
         root = root.child(
             canvas(
                 |_, _, _| {},
@@ -3522,7 +3694,10 @@ fn finish(
                     let t = (animation.start.elapsed().as_secs_f32()
                         / INDICATOR_DURATION.as_secs_f32())
                     .min(1.0);
-                    let frames = indicator_frames(animation.from, to, top, t);
+                    let mut frames = indicator_frames(animation.from, to, top, t);
+                    if !left_shown {
+                        frames[0].opacity = 0.0;
+                    }
                     for (frame, item) in frames.into_iter().zip([animation.from_item, to_item]) {
                         let bounds = clip.map_or(item, |clip| clip.intersect(&item));
                         window.with_content_mask(Some(ContentMask { bounds }), |window| {
@@ -3552,6 +3727,22 @@ mod tests {
     use gpui::{Bounds, point, px, size};
 
     use super::*;
+
+    #[test]
+    fn items_slide_and_turn_back_without_a_jump() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let mut item = ItemOffset::new(40.0);
+        assert_eq!(item.advance(40.0, true, at(0)), 0.0);
+        // It is drawn where it was, then goes to its new place.
+        assert_eq!(item.advance(120.0, true, at(0)), -80.0);
+        let left = item.advance(120.0, true, at(40));
+        assert!(left > -80.0 && left < 0.0, "{left}");
+        assert!((item.advance(40.0, true, at(40)) - (80.0 + left)).abs() < 0.01);
+        assert_eq!(item.advance(40.0, true, at(240)), 0.0);
+        assert!(item.start.is_none());
+        assert_eq!(item.advance(120.0, false, at(241)), 0.0);
+    }
 
     fn rect(y: f32) -> Bounds<Pixels> {
         Bounds {

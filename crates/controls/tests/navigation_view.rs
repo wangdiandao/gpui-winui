@@ -167,6 +167,10 @@ fn left_items_select_and_report_state(cx: &mut TestAppContext) {
 #[gpui::test]
 fn parents_expand_and_selects_on_invoked(cx: &mut TestAppContext) {
     let (log, cx) = open(cx, NavigationViewPaneDisplayMode::Left, false);
+    // The items below take their place at once.
+    cx.update(|_, cx| {
+        gpui_base::set_reduce_motion_preference(gpui_base::ReduceMotionPreference::Reduce, cx);
+    });
     assert!(find(cx, &item_id("mail")).is_none());
     assert_eq!(
         find(cx, &item_id("account")).and_then(|s| s.expanded()),
@@ -190,6 +194,42 @@ fn parents_expand_and_selects_on_invoked(cx: &mut TestAppContext) {
     log.borrow_mut().clear();
     click(cx, &item_id("docs"));
     assert_eq!(*log.borrow(), vec!["invoked:docs".to_owned()]);
+}
+
+#[gpui::test]
+fn items_below_slide_when_children_show_or_hide(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx, NavigationViewPaneDisplayMode::Left, false);
+    cx.update(|_, cx| {
+        gpui_base::set_reduce_motion_preference(gpui_base::ReduceMotionPreference::Allow, cx);
+    });
+    let docs = |cx: &mut VisualTestContext| {
+        let docs = find(cx, &item_id("docs")).expect("docs");
+        f32::from(docs.bounds().origin.y)
+    };
+    let toggle = ElementId::from((ElementId::from("nav"), "toggle"));
+    // Expand the item, close the pane, open it again, collapse the item.
+    for (clicked, shows) in [
+        (item_id("account"), true),
+        (toggle.clone(), false),
+        (toggle, true),
+        (item_id("account"), false),
+    ] {
+        let before = docs(cx);
+        click(cx, &clicked);
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        // The children do not wait for the items below.
+        assert_eq!(find(cx, &item_id("mail")).is_some(), shows);
+        let mut positions = Vec::new();
+        for _ in 0..40 {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+            positions.push(docs(cx));
+        }
+        let after = docs(cx);
+        assert!((after > before) == shows && after != before);
+        let between = |y: &f32| (y - before).abs() > 1.0 && (y - after).abs() > 1.0;
+        assert!(positions.iter().any(between), "{positions:?}");
+    }
 }
 
 #[gpui::test]
