@@ -180,3 +180,25 @@ fn caption_buttons_are_drawn_at_the_right(cx: &mut TestAppContext) {
     );
     assert_eq!(close.bounds().size.height, bar.size.height);
 }
+
+struct Fixed;
+
+impl Render for Fixed {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let bar = TitleBar::new("bar").window_title_bar(true).height(40.0);
+        div().w_full().child(bar.content(div()))
+    }
+}
+
+#[gpui::test]
+fn a_height_replaces_the_default_one(cx: &mut TestAppContext) {
+    cx.update(gpui_winui_core::init);
+    let (_root, cx) = cx.add_window_view(|window, cx| {
+        let view = cx.new(|_| Fixed);
+        Root::new(view, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(find(cx, "bar".into()).bounds().size.height, px(40.0));
+    let close = ElementId::from((ElementId::from("bar"), "close"));
+    assert_eq!(find(cx, close).bounds().size.height, px(40.0));
+}

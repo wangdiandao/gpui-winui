@@ -105,6 +105,7 @@ pub struct TitleBar {
     content_is_drag_region: bool,
     right_header: Option<AnyElement>,
     window_title_bar: bool,
+    height: Option<f32>,
     on_back_requested: Option<Handler>,
     on_pane_toggle_requested: Option<Handler>,
     caption: Option<SystemCaption>,
@@ -142,6 +143,7 @@ impl TitleBar {
             content_is_drag_region: false,
             right_header: None,
             window_title_bar: false,
+            height: None,
             on_back_requested: None,
             on_pane_toggle_requested: None,
             caption: None,
@@ -236,6 +238,12 @@ impl TitleBar {
     /// drags the window and the caption buttons are drawn at the right.
     pub fn window_title_bar(mut self, window_title_bar: bool) -> Self {
         self.window_title_bar = window_title_bar;
+        self
+    }
+
+    /// Sets `Height`, also of the caption buttons. By default it depends on the content.
+    pub fn height(mut self, height: f32) -> Self {
+        self.height = Some(height);
         self
     }
 
@@ -603,10 +611,12 @@ impl RenderOnce for TitleBar {
             self.content.is_some() || self.left_header.is_some() || self.right_header.is_some();
         let height = match &self.caption {
             Some(caption) => caption.height,
-            None => double(if expanded {
-                keys::TITLE_BAR_EXPANDED_HEIGHT
-            } else {
-                keys::TITLE_BAR_COMPACT_HEIGHT
+            None => self.height.unwrap_or_else(|| {
+                double(if expanded {
+                    keys::TITLE_BAR_EXPANDED_HEIGHT
+                } else {
+                    keys::TITLE_BAR_COMPACT_HEIGHT
+                })
             }),
         };
         // `UpdateLeftHeaderSpacing`.
