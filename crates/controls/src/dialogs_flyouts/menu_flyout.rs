@@ -15,7 +15,7 @@
 //! with Enter, Space, or Right, overlapping its owner by 4 px.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -23,7 +23,7 @@ use std::{
 use gpui::{
     AnyElement, App, Bounds, ElementId, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
     ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled,
-    Toggled, Window, canvas, deferred, div, point, px,
+    Toggled, Window, canvas, deferred, div, point, prelude::FluentBuilder as _, px,
 };
 use gpui_base::{POPUP_PRIORITY, Positioner};
 use gpui_winui_core::{
@@ -42,7 +42,7 @@ use crate::common::{
     accelerator,
     overlay::{
         FlyoutHandle, FlyoutHost, FlyoutPlacementMode, FlyoutShowMode, HostPresenter,
-        OverlayMotion, OverlaySurface, PresenterChrome,
+        OverlayMotion, OverlaySurface, PresenterChrome, menu_closing, menu_opening,
     },
     pointer::{expand_actions, pointer_state, track_pointer_with_hover},
     style::StyleExt,
@@ -55,6 +55,8 @@ const MENU_SHOW_DELAY: Duration = Duration::from_millis(400);
 const SUB_MENU_OVERLAP: f32 = 4.0;
 /// `ClosedRatio` that `MenuFlyout::PreparePopupTheme` gives its transition.
 const MENU_CLOSED_RATIO: f32 = 0.5;
+/// `ClosedRatio` of the transition of a submenu.
+const SUB_MENU_CLOSED_RATIO: f32 = 0.67;
 /// Glyph sizes in the item templates (`CheckGlyph`/`SubItemChevron` `FontSize="12"`,
 /// `IconRoot` `Width="16" Height="16"`, check `Margin="0,0,16,0"`).
 const CHECK_GLYPH_SIZE: f32 = 12.0;
@@ -364,6 +366,12 @@ struct Level {
     focused: Option<usize>,
     keyboard: bool,
     open_sub: Option<usize>,
+    /// When `open_sub` opened.
+    opened_at: Option<Instant>,
+    /// The submenu that closed last, which fades out, and when it did.
+    closing: Option<(usize, Instant)>,
+    /// The height of the submenu in the last frame.
+    sub_height: Rc<Cell<Pixels>>,
     hover: Option<(usize, Instant)>,
     rows: Rc<RefCell<Vec<Option<Bounds<Pixels>>>>>,
 }
@@ -404,8 +412,10 @@ impl MenuState {
     }
 
     fn close_from(&mut self, level: usize) {
-        if let Some(l) = self.levels.get_mut(level) {
-            l.open_sub = None;
+        if let Some(l) = self.levels.get_mut(level)
+            && let Some(index) = l.open_sub.take()
+        {
+            l.closing = Some((index, Instant::now()));
         }
         for l in self.levels.iter_mut().skip(level + 1) {
             *l = Level {
@@ -495,6 +505,7 @@ fn open_sub(
         state.close_from(level);
         let l = state.level(level);
         l.open_sub = Some(index);
+        l.opened_at = Some(Instant::now());
         l.focused = Some(index);
         l.hover = None;
         let sub = state.level(level + 1);
@@ -1054,21 +1065,35 @@ fn render_level(
         .map(|(index, item)| render_row(ctx, level, index, item, flags, window, cx))
         .collect();
 
-    let (open, rows) = {
-        let state = ctx.state.read(cx);
-        let level_state = state.levels.get(level);
-        (
-            level_state.and_then(|l| l.open_sub),
-            level_state.map(|l| l.rows.clone()),
-        )
-    };
-    let Some(open) = open else {
+    let now = Instant::now();
+    let animated = !cx.reduce_motion();
+    let Some(level_state) = ctx.state.read(cx).levels.get(level) else {
         return elements;
     };
-    let Some(children) = items.get(open).and_then(|item| item.children()) else {
+    let height = level_state.sub_height.clone();
+    let open = level_state.open_sub.is_some();
+    let (sub, (opacity, remaining, sliding)) = match (level_state.open_sub, level_state.closing) {
+        (Some(index), _) => {
+            let opening = level_state
+                .opened_at
+                .filter(|_| animated)
+                .map(|start| menu_opening(start, height.get().into(), SUB_MENU_CLOSED_RATIO, now));
+            (index, opening.unwrap_or((1.0, 0.0, false)))
+        }
+        (None, Some((index, start))) if animated => match menu_closing(start, now) {
+            Some(opacity) => (index, (opacity, 0.0, false)),
+            None => return elements,
+        },
+        _ => return elements,
+    };
+    let owner = level_state.rows.borrow().get(sub).copied().flatten();
+    let Some(children) = items.get(sub).and_then(|item| item.children()) else {
         return elements;
     };
-    let Some(owner) = rows.and_then(|rows| rows.borrow().get(open).copied().flatten()) else {
+    if sliding || !open {
+        window.request_animation_frame();
+    }
+    let Some(owner) = owner else {
         window.request_animation_frame();
         return elements;
     };
@@ -1085,22 +1110,32 @@ fn render_level(
     )
     .children(sub_rows);
     let owned = ctx.handle.owned_bounds(cx);
+    // Until its height is known, a submenu that slides in has no place to start from.
+    let unmeasured = sliding && height.get() == px(0.0);
     let position = point(owner.right() - px(SUB_MENU_OVERLAP), owner.top());
     let positioner = Positioner::corner(gpui::Anchor::TopLeft, position)
         .margin(px(0.0))
-        .occlude()
-        .on_position(move |resolved| owned.borrow_mut().push(resolved.bounds));
+        .on_position(move |resolved| {
+            height.set(resolved.bounds.size.height);
+            owned.borrow_mut().push(resolved.bounds);
+        });
+    let positioner = if open {
+        positioner.occlude()
+    } else {
+        positioner
+    };
+    let panel = div()
+        .id((ctx.id.clone(), "submenu-role"))
+        .role(Role::Menu)
+        .relative()
+        .top(px(-remaining))
+        .opacity(if unmeasured { 0.0 } else { opacity })
+        .child(surface);
+    let clip = div().when(sliding, |clip| clip.overflow_hidden());
     elements.push(
-        deferred(
-            positioner.child(
-                div()
-                    .id((ctx.id.clone(), "submenu-role"))
-                    .role(Role::Menu)
-                    .child(surface),
-            ),
-        )
-        .with_priority(POPUP_PRIORITY + level + 1)
-        .into_any_element(),
+        deferred(positioner.child(clip.child(panel)))
+            .with_priority(POPUP_PRIORITY + level + 1)
+            .into_any_element(),
     );
     elements
 }
@@ -1268,7 +1303,17 @@ impl RenderOnce for MenuFlyout {
             window.use_keyed_state((self.id.clone(), "menu"), cx, |_, _| MenuState::default());
         let open = handle.is_open(cx);
         if !open && state.read(cx).initialized {
-            state.update(cx, |state, _| *state = MenuState::default());
+            // An open submenu fades out with the menu.
+            let closing_at = handle.closing_at(cx);
+            state.update(cx, |state, _| {
+                let root = std::mem::take(state.level(0));
+                *state = MenuState::default();
+                *state.level(0) = Level {
+                    closing: root.open_sub.zip(closing_at),
+                    rows: root.rows,
+                    ..Level::default()
+                };
+            });
         }
         let items = Rc::new(self.items);
         if open && !state.read(cx).initialized {

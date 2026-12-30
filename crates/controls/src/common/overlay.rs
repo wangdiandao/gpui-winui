@@ -434,6 +434,11 @@ impl FlyoutHandle {
         self.0.read(cx).open
     }
 
+    /// When the flyout started to close, if it did with a transition.
+    pub(crate) fn closing_at(&self, cx: &App) -> Option<Instant> {
+        self.0.read(cx).closing_at
+    }
+
     /// Whether the flyout was opened from the keyboard.
     pub fn opened_by_keyboard(&self, cx: &App) -> bool {
         self.0.read(cx).opened_by_keyboard
@@ -786,6 +791,27 @@ fn ease(spline: (f32, f32, f32, f32), t: f32) -> f32 {
         .map_or(t, |easing| easing.sample(t))
 }
 
+/// `MenuPopupThemeTransition` as a menu of height `length` opens: its opacity, how
+/// far it still is from its place, and whether the transition is still playing.
+pub(crate) fn menu_opening(
+    opened_at: Instant,
+    length: f32,
+    closed_ratio: f32,
+    now: Instant,
+) -> (f32, f32, bool) {
+    let progress =
+        |duration| crate::common::motion::progress(opened_at, Duration::ZERO, duration, now);
+    let t = progress(MENU_OPEN_DURATION);
+    let remaining = length * closed_ratio * (1.0 - ease(MENU_OPEN_SPLINE, t));
+    (progress(OPACITY_CHANGE_DURATION), remaining, t < 1.0)
+}
+
+/// The opacity of a menu that started to close at `start`, until it is gone.
+pub(crate) fn menu_closing(start: Instant, now: Instant) -> Option<f32> {
+    let t = crate::common::motion::progress(start, Duration::ZERO, OPACITY_CHANGE_DURATION, now);
+    (t < 1.0).then_some(1.0 - t)
+}
+
 impl RenderOnce for FlyoutHost {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let handle = match self.handle.take() {
@@ -921,25 +947,19 @@ impl RenderOnce for FlyoutHost {
                     animating = t < 1.0;
                 }
                 OverlayMotion::Menu { closed_ratio } => {
-                    opacity = fade;
-                    let t = crate::common::motion::progress(
-                        opened_at,
-                        Duration::ZERO,
-                        MENU_OPEN_DURATION,
-                        now,
-                    );
                     let length = handle
                         .0
                         .read(cx)
                         .surface
                         .get()
                         .map_or(0.0, |bounds| f32::from(bounds.size.height));
-                    let remaining = length * closed_ratio * (1.0 - ease(MENU_OPEN_SPLINE, t));
+                    let remaining;
+                    (opacity, remaining, animating) =
+                        menu_opening(opened_at, length, closed_ratio, now);
                     // Opening above the target slides up from below; otherwise down from above.
                     let up = handle.resolved_placement(cx) == Some(Placement::Top);
                     translate = point(px(0.0), px(if up { remaining } else { -remaining }));
-                    clip = t < 1.0;
-                    animating = t < 1.0;
+                    clip = animating;
                 }
             }
             animating |= fade < 1.0

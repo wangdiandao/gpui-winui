@@ -217,6 +217,38 @@ fn menu_keyboard_navigation_and_submenu(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn submenu_slides_in_and_fades_out(cx: &mut TestAppContext) {
+    let (_, _, cx) = open(cx);
+    cx.update(|_, cx| {
+        gpui_base::set_reduce_motion_preference(gpui_base::ReduceMotionPreference::Allow, cx)
+    });
+    let trigger = bounds(cx, "open-menu").expect("trigger");
+    cx.simulate_click(trigger.center(), Modifiers::none());
+    redraw(cx);
+    for step in ["down", "down", "down", "right"] {
+        key(cx, step);
+    }
+    let start = bounds(cx, "item-1-0").expect("submenu opens");
+    let wait = || std::thread::sleep(std::time::Duration::from_millis(300));
+    wait();
+    redraw(cx);
+    let end = bounds(cx, "item-1-0").expect("submenu stays open");
+    assert!(start.top() < end.top(), "slides down from above");
+    // Closing it, alone or with the whole menu, leaves it to fade.
+    key(cx, "left");
+    assert!(bounds(cx, "item-1-0").is_some());
+    wait();
+    redraw(cx);
+    assert!(bounds(cx, "item-1-0").is_none());
+    key(cx, "right");
+    key(cx, "escape");
+    assert!(bounds(cx, "item-1-0").is_some());
+    wait();
+    redraw(cx);
+    assert!(bounds(cx, "item-1-0").is_none());
+}
+
+#[gpui::test]
 fn flyout_focuses_its_content(cx: &mut TestAppContext) {
     let (_, _, cx) = open(cx);
     key(cx, "tab");
